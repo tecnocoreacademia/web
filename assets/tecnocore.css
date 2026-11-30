@@ -1749,3 +1749,159 @@ body.tc-mode-light:not(.tc-platform-mode) footer h4 { color: #0f172a !important;
   border: 1px dashed var(--border);
   border-radius: 10px;
 }
+
+
+/* =========================================================================
+   AJUSTE DE CONTRASTE Y LEGIBILIDAD EN MODO CLARO (TODAS LAS PÁGINAS)
+   ========================================================================= */
+body.tc-mode-light {
+  --sky: #0284c7;
+  --cyan: #0369a1;
+  --gold: #d97706;
+  --gold-light: #b45309;
+  --green: #15803d;
+  --purple: #7c3aed;
+  --text: #0f172a;
+  --muted: #475569;
+  color: #0f172a;
+}
+
+body.tc-mode-light .grad {
+  background: linear-gradient(135deg, #0284c7, #1d4ed8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+body.tc-mode-light .pill {
+  background: #e0f2fe;
+  border-color: #bae6fd;
+  color: #0369a1;
+}
+body.tc-mode-light .pill.gold {
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+body.tc-mode-light .lead {
+  color: #334155 !important;
+}
+
+/* Textos de Sobre Mí, Timeline, FAQ y Tarjetas en modo claro */
+body.tc-mode-light .sobremi-block p,
+body.tc-mode-light .sobremi-block strong,
+body.tc-mode-light .sobremi-exp-card p,
+body.tc-mode-light .sobremi-kpi-label,
+body.tc-mode-light #sobre-mi p,
+body.tc-mode-light #sobre-mi strong,
+body.tc-mode-light .tc-timeline-step p,
+body.tc-mode-light .tc-timeline-step strong,
+body.tc-mode-light .card p,
+body.tc-mode-light .card li {
+  color: #1e293b !important;
+}
+
+body.tc-mode-light .sobremi-block span[style*="color:var(--sky)"],
+body.tc-mode-light .sobremi-exp-card strong[style*="color:var(--sky)"],
+body.tc-mode-light #sobre-mi strong[style*="color:var(--sky)"] {
+  color: #0284c7 !important;
+}
+body.tc-mode-light #sobre-mi strong[style*="color:var(--gold-light)"],
+body.tc-mode-light .tc-timeline-step strong[style*="color:var(--gold-light)"] {
+  color: #b45309 !important;
+}
+body.tc-mode-light .sobremi-kpi-val[style*="color:#4ade80"] {
+  color: #15803d !important;
+}
+body.tc-mode-light .sobremi-kpi-val[style*="color:#c084fc"] {
+  color: #7c3aed !important;
+}
+
+body.tc-mode-light .sobremi-quote {
+  background: linear-gradient(135deg, #fef3c7 0%, #e0f2fe 100%);
+  border-color: #f59e0b;
+}
+body.tc-mode-light .sobremi-quote-mark,
+body.tc-mode-light .sobremi-quote cite {
+  color: #b45309 !important;
+}
+
+body.tc-mode-light .tc-step-badge {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+body.tc-mode-light .tc-step-badge.gold {
+  background: #fef3c7;
+  border-color: #fbbf24;
+  color: #92400e;
+}
+
+/* Bloques oscuros inline de portada adaptados a modo claro */
+body.tc-mode-light .tc-book-section .grid-2 > div {
+  background: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #1e293b !important;
+}
+body.tc-mode-light section[style*="rgba(6,16,36"] {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+body.tc-mode-light section[style*="rgba(6,16,36"] .badge {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+}
+body.tc-mode-light .tc-book-cover,
+body.tc-mode-light .tc-book-cover * {
+  color: #f8fafc !important;
+}
+body.tc-mode-light .tc-book-cover .tc-book-price {
+  color: #fde047 !important;
+}
+body.tc-mode-light .tc-carousel-arrow {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+/* Tablas, inputs, modales y drawer en modo claro */
+body.tc-mode-light .tc-table th {
+  color: #334155;
+  background: #f1f5f9;
+}
+body.tc-mode-light .tc-table td {
+  color: #0f172a;
+  border-bottom-color: #e2e8f0;
+}
+body.tc-mode-light .tc-input,
+body.tc-mode-light .tc-select,
+body.tc-mode-light .tc-textarea {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+body.tc-mode-light .modal-card {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+body.tc-mode-light .drawer {
+  background: #ffffff;
+  border-right-color: #e2e8f0;
+  color: #0f172a;
+}
+body.tc-mode-light .drawer-link {
+  color: #334155;
+}
+body.tc-mode-light .drawer-link.active,
+body.tc-mode-light .drawer-link:hover {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+body.tc-mode-light .btn-primary {
+  color: #ffffff !important;
+}
+body.tc-mode-light .btn-gold {
+  color: #0f172a !important;
+}

@@ -12,23 +12,30 @@
   <main class="wrap" style="padding-top:16px;padding-bottom:50px">
     <!-- SUB-NAV DEL CURSO -->
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)">
-      <div style="display:flex;align-items:center;gap:10px">
+      <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:240px">
         <a href="campus.html" class="btn btn-ghost" style="padding:6px 12px;font-size:12.5px">← Mis Cursos</a>
-        <div>
-          <h2 id="aula-curso-titulo" style="font-size:18px;margin-bottom:0">Cargando curso...</h2>
-          <span id="aula-progreso-txt" style="font-size:12px;color:var(--sky);font-family:var(--mono)">Progreso: 0%</span>
+        <div style="flex:1;max-width:460px">
+          <h2 id="aula-curso-titulo" style="font-size:18px;margin-bottom:3px">Cargando curso...</h2>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="progress-bar-bg" style="flex:1;height:6px"><div class="progress-bar-fill" id="aula-progress-bar" style="width:0%"></div></div>
+            <span id="aula-progreso-txt" style="font-size:11.5px;color:var(--accent-text);font-family:var(--mono);font-weight:800;white-space:nowrap">0%</span>
+          </div>
         </div>
       </div>
-      <div id="aula-curso-badge" class="badge badge-activa">MATRÍCULA ACTIVA</div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button type="button" id="btn-toggle-moodle-index" class="btn btn-ghost" style="padding:6px 12px;font-size:12.5px;display:none" onclick="document.getElementById('sidebar-temario').classList.toggle('mobile-open')">📚 Índice</button>
+        <div id="aula-curso-badge" class="badge badge-activa">MATRÍCULA ACTIVA</div>
+      </div>
     </div>
 
     <div class="moodle-layout">
       <!-- SIDEBAR IZQUIERDO: ÍNDICE MOODLE -->
       <aside class="moodle-sidebar" id="sidebar-temario">
-        <div style="font-weight:800;font-size:14px;color:var(--text);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:800;font-size:14px;color:var(--text);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center">
           <span>Índice del Curso</span>
           <span id="sidebar-contador" style="font-size:11px;color:var(--muted);font-family:var(--mono)"></span>
         </div>
+        <input type="text" id="aula-buscar-tema" class="tc-input" placeholder="Buscar tema..." style="min-height:34px;padding:6px 10px;font-size:12.5px;margin-bottom:12px" oninput="renderSidebarTemario()">
         <div id="sidebar-arbol">Cargando temario...</div>
       </aside>
 
@@ -183,6 +190,8 @@
             </div>
             <textarea id="notas-privadas" class="tc-textarea" placeholder="Escribe aquí tus anotaciones personales, comandos clave o recordatorios para este tema..." style="min-height:90px;font-size:13.5px"></textarea>
           </div>
+          <!-- NAVEGACIÓN ANTERIOR / SIGUIENTE TEMA -->
+          <div id="aula-prev-next" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)"></div>
         </div>
       </div>
     </div>
@@ -196,7 +205,125 @@
     let currentLeccionId = null;
     let cursoData = null;
     let leccionesList = [];
+    let leccionActivaGlobal = null;
     let saveTimeout = null;
+    const aulaCollapsed = {};
+
+    function actualizarProgresoHeader() {
+      const total = leccionesList.length;
+      const comp = leccionesList.filter(l => l.progreso_usuario?.estado_leccion === "completada").length;
+      const pct = total > 0 ? Math.round((comp / total) * 100) : 0;
+      const bar = document.getElementById("aula-progress-bar");
+      const txt = document.getElementById("aula-progreso-txt");
+      if (bar) bar.style.width = `${pct}%`;
+      if (txt) txt.textContent = `${pct}% (${comp}/${total})`;
+    }
+
+    function renderSidebarTemario() {
+      const arbolBox = document.getElementById("sidebar-arbol");
+      const q = (document.getElementById("aula-buscar-tema")?.value || "").trim().toLowerCase();
+      const filtradas = q
+        ? leccionesList.filter(l =>
+            (l.titulo || "").toLowerCase().includes(q) ||
+            (l.bloque_titulo || "").toLowerCase().includes(q) ||
+            (l.codigo_tema || "").toLowerCase().includes(q)
+          )
+        : leccionesList;
+
+      document.getElementById("sidebar-contador").textContent = `${leccionesList.length} temas`;
+
+      const bloques = {};
+      filtradas.forEach(l => {
+        const bKey = `Bloque ${l.bloque_numero}: ${l.bloque_titulo}`;
+        if (!bloques[bKey]) bloques[bKey] = [];
+        bloques[bKey].push(l);
+      });
+
+      if (Object.keys(bloques).length === 0) {
+        arbolBox.innerHTML = `<div style="padding:14px;text-align:center;color:var(--muted);font-size:12.5px">No se encontraron temas.</div>`;
+        return;
+      }
+
+      arbolBox.innerHTML = Object.entries(bloques).map(([bTitulo, items]) => {
+        const isCol = !q && !!aulaCollapsed[bTitulo];
+        return `
+          <div class="moodle-block">
+            <div class="moodle-block-header" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center" onclick="aulaCollapsed[${JSON.stringify(bTitulo)}] = !aulaCollapsed[${JSON.stringify(bTitulo)}]; renderSidebarTemario();">
+              <span>${bTitulo}</span>
+              <span style="font-size:11px;opacity:0.75">${isCol ? "▸" : "▾"}</span>
+            </div>
+            <div style="${isCol ? "display:none" : ""}">
+              ${items.map(it => {
+                let ico = "📖";
+                if (it.tipo_item === "practica_guiada") ico = "🛠️";
+                if (it.tipo_item === "examen_bloque") ico = "📝";
+                if (it.tipo_item === "proyecto_final") ico = "🏆";
+
+                const isAct = leccionActivaGlobal && leccionActivaGlobal.id === it.id;
+                const isComp = it.progreso_usuario?.estado_leccion === "completada";
+
+                return `
+                  <a href="aula.html?curso=${currentCursoSlug}&leccion=${it.slug}" class="moodle-item ${isAct ? 'active' : ''} ${isComp ? 'completed' : ''}">
+                    <span style="display:flex;align-items:center;gap:8px">
+                      <span>${ico}</span>
+                      <span style="font-size:12.5px">${it.codigo_tema ? `<strong>${it.codigo_tema}:</strong> ` : ''}${it.titulo}</span>
+                    </span>
+                    ${isComp ? `<span style="color:var(--green);font-weight:900">✓</span>` : ''}
+                  </a>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTeoriaRich(raw) {
+      if (!raw) return "<p>Contenido explicativo del tema.</p>";
+      // Si ya viene como HTML con etiquetas de bloque, respetarlo
+      if (/<(p|div|h[1-6]|ul|ol|table|pre)\b/i.test(raw)) return raw;
+
+      const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const codeBlocks = [];
+      let text = raw.replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+        const idx = codeBlocks.length;
+        const cleanCode = esc(code.trimEnd());
+        codeBlocks.push(`
+          <div class="tc-code-wrap">
+            <div class="tc-code-head">
+              <span>${(lang || "código").toUpperCase()}</span>
+              <button type="button" class="tc-copy-btn" onclick="window.tcCopyCode(this)">📋 Copiar</button>
+            </div>
+            <pre class="tc-code-pre"><code>${cleanCode}</code></pre>
+          </div>
+        `);
+        return `@@CODEBLOCK_${idx}@@`;
+      });
+
+      text = esc(text)
+        .replace(/^### (.*)$/gm, '<h4 style="font-size:16px;margin:14px 0 6px;color:var(--accent-text)">$1</h4>')
+        .replace(/^## (.*)$/gm, '<h3 style="font-size:18px;margin:16px 0 8px;color:var(--text)">$1</h3>')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/`([^`]+)`/g, '<code class="tc-inline-code">$1</code>')
+        .replace(/^- (.*)$/gm, '<div style="padding-left:14px;margin:3px 0">• $1</div>')
+        .replace(/\n/g, "<br>");
+
+      codeBlocks.forEach((html, idx) => {
+        text = text.replace(`@@CODEBLOCK_${idx}@@`, html);
+      });
+      return text;
+    }
+
+    window.tcCopyCode = async (btn) => {
+      const pre = btn.closest(".tc-code-wrap")?.querySelector("code");
+      if (!pre) return;
+      try {
+        await navigator.clipboard.writeText(pre.textContent);
+        const orig = btn.textContent;
+        btn.textContent = "✓ Copiado";
+        setTimeout(() => { btn.textContent = orig; }, 1500);
+      } catch (_) {}
+    };
 
     async function cargarAula() {
       const urlParams = new URLSearchParams(window.location.search);
@@ -222,18 +349,6 @@
         const lRes = await window.TC_API.lecciones.arbol(cursoData.id);
         leccionesList = lRes.lecciones || [];
 
-        // Renderizar menú lateral estilo Moodle
-        const arbolBox = document.getElementById("sidebar-arbol");
-        document.getElementById("sidebar-contador").textContent = `${leccionesList.length} temas`;
-
-        // Agrupar por bloque
-        const bloques = {};
-        leccionesList.forEach(l => {
-          const bKey = `Bloque ${l.bloque_numero}: ${l.bloque_titulo}`;
-          if (!bloques[bKey]) bloques[bKey] = [];
-          bloques[bKey].push(l);
-        });
-
         // Seleccionar lección activa
         let leccionActiva = null;
         if (leccionSlug) {
@@ -242,33 +357,10 @@
         if (!leccionActiva && leccionesList.length > 0) {
           leccionActiva = leccionesList[0];
         }
+        leccionActivaGlobal = leccionActiva;
 
-        arbolBox.innerHTML = Object.entries(bloques).map(([bTitulo, items]) => `
-          <div class="moodle-block">
-            <div class="moodle-block-header">${bTitulo}</div>
-            <div>
-              ${items.map(it => {
-                let ico = "📖";
-                if (it.tipo_item === "practica_guiada") ico = "🛠️";
-                if (it.tipo_item === "examen_bloque") ico = "📝";
-                if (it.tipo_item === "proyecto_final") ico = "🏆";
-
-                const isAct = leccionActiva && leccionActiva.id === it.id;
-                const isComp = it.progreso_usuario?.estado_leccion === "completada";
-
-                return `
-                  <a href="aula.html?curso=${currentCursoSlug}&leccion=${it.slug}" class="moodle-item ${isAct ? 'active' : ''} ${isComp ? 'completed' : ''}">
-                    <span style="display:flex;align-items:center;gap:8px">
-                      <span>${ico}</span>
-                      <span style="font-size:12.5px">${it.codigo_tema ? `<strong>${it.codigo_tema}:</strong> ` : ''}${it.titulo}</span>
-                    </span>
-                    ${isComp ? `<span style="color:var(--green);font-weight:900">✓</span>` : ''}
-                  </a>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        `).join('');
+        actualizarProgresoHeader();
+        renderSidebarTemario();
 
         // Cargar detalle de la lección seleccionada
         if (leccionActiva) {
@@ -300,8 +392,27 @@
       document.getElementById("lec-estado-completado").style.display = isComp ? "inline" : "none";
       document.getElementById("btn-completar-tema").textContent = isComp ? "✓ Tema Completado" : "Marcar tema como completado";
 
-      // Teoría
-      document.getElementById("lec-contenido-teoria").innerHTML = lec.contenido_teoria || "<p>Contenido explicativo del tema.</p>";
+      // Teoría (Markdown + Bloques de código copiables)
+      const teoriaEl = document.getElementById("lec-contenido-teoria");
+      teoriaEl.style.whiteSpace = "normal";
+      teoriaEl.innerHTML = renderTeoriaRich(lec.contenido_teoria);
+
+      // Guardar última lección visitada para "Continuar donde lo dejaste"
+      try {
+        localStorage.setItem(`tc_last_lesson_${currentCursoSlug}`, lec.slug);
+      } catch (_) {}
+
+      // Botones Anterior / Siguiente tema
+      const navBox = document.getElementById("aula-prev-next");
+      if (navBox) {
+        const curIdx = leccionesList.findIndex(l => l.id === lec.id);
+        const prevLec = curIdx > 0 ? leccionesList[curIdx - 1] : null;
+        const nextLec = (curIdx >= 0 && curIdx < leccionesList.length - 1) ? leccionesList[curIdx + 1] : null;
+        navBox.innerHTML = `
+          <div>${prevLec ? `<a href="aula.html?curso=${currentCursoSlug}&leccion=${prevLec.slug}" class="btn btn-ghost">← ${prevLec.titulo}</a>` : ''}</div>
+          <div>${nextLec ? `<a href="aula.html?curso=${currentCursoSlug}&leccion=${nextLec.slug}" class="btn btn-primary">${nextLec.titulo} →</a>` : `<a href="campus.html" class="btn btn-gold">Volver al Campus 🎓</a>`}</div>
+        `;
+      }
 
       // Vídeo
       const vBox = document.getElementById("lec-video-box");
@@ -463,6 +574,14 @@
           estado_leccion: "completada"
         });
         window.tcToast("¡Tema completado con éxito!", "success");
+        const lecObj = leccionesList.find(l => l.id === currentLeccionId);
+        if (lecObj) {
+          lecObj.progreso_usuario = { ...(lecObj.progreso_usuario || {}), estado_leccion: "completada" };
+        }
+        document.getElementById("lec-estado-completado").style.display = "inline";
+        document.getElementById("btn-completar-tema").textContent = "✓ Tema Completado";
+        actualizarProgresoHeader();
+        renderSidebarTemario();
         document.getElementById("lec-estado-completado").style.display = "inline";
         document.getElementById("btn-completar-tema").textContent = "✓ Tema Completado";
         if (res.porcentaje_curso !== undefined) {

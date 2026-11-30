@@ -1996,3 +1996,131 @@ body.tc-mode-light .modal-card .tc-textarea {
   border-color: #cbd5e1 !important;
   color: #0f172a !important;
 }
+
+
+/* =========================================================================
+   MEJORAS DE AULA, CAMPUS, ACCESIBILIDAD Y CÓDIGO COPIABLE
+   ========================================================================= */
+.tc-code-wrap {
+  margin: 12px 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: #030816;
+}
+.tc-code-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 12px;
+  background: #08152b;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+  font: 800 10.5px var(--mono);
+  color: #7dd3fc;
+}
+.tc-copy-btn {
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: #e0f2fe;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font: 700 11px var(--sans);
+  cursor: pointer;
+}
+.tc-copy-btn:hover { background: rgba(56, 189, 248, 0.28); }
+.tc-code-pre {
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  font: 13px/1.55 var(--mono);
+  color: #e2e8f0;
+}
+.tc-inline-code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--accent-soft, rgba(56, 189, 248, 0.14));
+  color: var(--accent-text, #38bdf8);
+}
+
+/* Aviso adaptable a Modo Oscuro / Claro en Campus */
+.tc-warn-box {
+  background: rgba(234, 179, 8, 0.14);
+  border: 1px solid rgba(234, 179, 8, 0.45);
+  color: #fde047;
+  padding: 10px 12px;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+body.tc-mode-light .tc-warn-box {
+  background: #fef9c3;
+  border-color: #fde047;
+  color: #854d0e;
+}
+
+/* Índice del Aula en móvil */
+@media (max-width: 859px) {
+  #btn-toggle-moodle-index { display: inline-flex !important; }
+  .moodle-sidebar {
+    display: none;
+    margin-bottom: 16px;
+  }
+  .moodle-sidebar.mobile-open {
+    display: block;
+    animation: tcFadeUp 0.25s ease both;
+  }
+}
+
+/* Ojo ver contraseña */
+.tc-pass-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.tc-pass-wrap input {
+  padding-right: 42px !important;
+  width: 100%;
+}
+.tc-eye-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 4px;
+  line-height: 1;
+}
+
+/* Botón flotante ↑ Subir */
+#tc-scroll-top-btn {
+  position: fixed;
+  right: 20px;
+  bottom: 22px;
+  z-index: 900;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-hi, rgba(56, 189, 248, 0.45));
+  background: var(--accent-strong, #0284c7);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(2, 132, 199, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition: opacity 0.22s, transform 0.22s;
+}
+#tc-scroll-top-btn.visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+#tc-scroll-top-btn:hover { transform: translateY(-2px); }

@@ -41,6 +41,10 @@
           <h3 style="margin-bottom:16px">🔑 Seguridad y Contraseña</h3>
           <form id="form-cambio-pass">
             <div class="field">
+              <label for="pass-actual">Contraseña actual</label>
+              <input type="password" id="pass-actual" class="tc-input" placeholder="Tu contraseña actual" required>
+            </div>
+            <div class="field">
               <label for="pass-nueva">Nueva contraseña</label>
               <input type="password" id="pass-nueva" class="tc-input" placeholder="Mínimo 6 caracteres" minlength="6" required>
             </div>
@@ -122,19 +126,49 @@
 
     document.getElementById("form-cambio-pass").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const actual = document.getElementById("pass-actual").value;
       const p1 = document.getElementById("pass-nueva").value;
       const p2 = document.getElementById("pass-nueva2").value;
+      const btn = document.getElementById("btn-cambiar-pass");
       const msg = document.getElementById("pass-msg");
 
       if (p1 !== p2) {
         msg.className = "status-msg err";
-        msg.textContent = "❌ Las contraseñas no coinciden.";
+        msg.textContent = "❌ Las contraseñas nuevas no coinciden.";
         return;
       }
 
-      msg.className = "status-msg ok";
-      msg.textContent = "✅ Contraseña actualizada correctamente en tu sesión.";
-      document.getElementById("form-cambio-pass").reset();
+      btn.disabled = true;
+      btn.textContent = "Actualizando...";
+      msg.className = "status-msg";
+
+      try {
+        const cfg = window.TC_CONFIG || {};
+        const token = localStorage.getItem("tc_jwt_token") || "";
+        const res = await fetch(`${cfg.FUNCTIONS_URL}/api/auth-perfil`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
+            "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`,
+            "x-user-token": token
+          },
+          body: JSON.stringify({ password_actual: actual, password_nueva: p1 })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "No se pudo actualizar la contraseña");
+
+        msg.className = "status-msg ok";
+        msg.textContent = "✅ Contraseña actualizada correctamente.";
+        window.tcToast("Contraseña actualizada ✓", "success");
+        document.getElementById("form-cambio-pass").reset();
+      } catch (err) {
+        msg.className = "status-msg err";
+        msg.textContent = "❌ " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Actualizar Contraseña";
+      }
     });
   </script>
 </body>

@@ -606,4 +606,50 @@ document.addEventListener("DOMContentLoaded", async () => {
       e.target.classList.remove("open");
     }
   });
+
+  // =========================================================================
+  // ACCESIBILIDAD GLOBAL: TECLA ESCAPE, BOTÓN SUBIR ARRIBA Y OJO EN CLAVES
+  // =========================================================================
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      document.querySelectorAll(".modal-bg.open").forEach((m) => m.classList.remove("open"));
+      if (typeof window.closeDrawer === "function") window.closeDrawer();
+      if (typeof window.closePlatformSidebar === "function") window.closePlatformSidebar();
+      const aulaSide = document.getElementById("sidebar-temario");
+      if (aulaSide) aulaSide.classList.remove("mobile-open");
+    }
+  });
+
+  // Botón flotante "↑ Subir"
+  const scrollBtn = document.createElement("button");
+  scrollBtn.id = "tc-scroll-top-btn";
+  scrollBtn.type = "button";
+  scrollBtn.title = "Volver arriba";
+  scrollBtn.setAttribute("aria-label", "Volver arriba");
+  scrollBtn.textContent = "↑";
+  scrollBtn.onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
+  document.body.appendChild(scrollBtn);
+  window.addEventListener("scroll", () => {
+    scrollBtn.classList.toggle("visible", window.scrollY > 360);
+  }, { passive: true });
+
+  // Botón "👁️ Ver contraseña" automático en inputs password
+  document.querySelectorAll('input[type="password"]').forEach((inp) => {
+    if (inp.parentElement && !inp.parentElement.classList.contains("tc-pass-wrap")) {
+      const wrap = document.createElement("div");
+      wrap.className = "tc-pass-wrap";
+      inp.parentNode.insertBefore(wrap, inp);
+      wrap.appendChild(inp);
+      const eye = document.createElement("button");
+      eye.type = "button";
+      eye.className = "tc-eye-btn";
+      eye.setAttribute("aria-label", "Mostrar u ocultar contraseña");
+      eye.textContent = "👁️";
+      eye.onclick = () => {
+        inp.type = inp.type === "password" ? "text" : "password";
+        eye.textContent = inp.type === "password" ? "👁️" : "🙈";
+      };
+      wrap.appendChild(eye);
+    }
+  });
 });

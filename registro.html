@@ -49,12 +49,18 @@
 
           <div class="field">
             <label for="reg-pass">Contraseña *</label>
-            <input type="password" id="reg-pass" class="tc-input" placeholder="Mínimo 6 caracteres" minlength="6" required>
+            <div class="tc-pass-wrap">
+              <input type="password" id="reg-pass" class="tc-input" placeholder="Mínimo 6 caracteres" minlength="6" required>
+              <button type="button" class="tc-eye-btn" aria-label="Mostrar contraseña" onclick="const i=document.getElementById('reg-pass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈'">👁️</button>
+            </div>
           </div>
 
           <div class="field">
             <label for="reg-pass2">Confirmar contraseña *</label>
-            <input type="password" id="reg-pass2" class="tc-input" placeholder="Repite tu contraseña" minlength="6" required>
+            <div class="tc-pass-wrap">
+              <input type="password" id="reg-pass2" class="tc-input" placeholder="Repite tu contraseña" minlength="6" required>
+              <button type="button" class="tc-eye-btn" aria-label="Mostrar contraseña" onclick="const i=document.getElementById('reg-pass2');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈'">👁️</button>
+            </div>
           </div>
 
           <button type="submit" id="btn-registro" class="btn btn-gold" style="width:100%;margin-top:8px">

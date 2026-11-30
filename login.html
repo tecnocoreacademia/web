@@ -330,7 +330,10 @@
           <input type="text" id="login-identificador" class="login-field-input" placeholder="Introduce tu usuario" required autofocus autocomplete="username">
 
           <label for="login-pass" class="login-field-label">Contraseña</label>
-          <input type="password" id="login-pass" class="login-field-input" placeholder="Introduce tu contraseña" required autocomplete="current-password">
+          <div style="position:relative;margin-bottom:16px">
+            <input type="password" id="login-pass" class="login-field-input" style="margin-bottom:0;padding-right:42px" placeholder="Introduce tu contraseña" required autocomplete="current-password">
+            <button type="button" onclick="const i=document.getElementById('login-pass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈'" aria-label="Mostrar contraseña" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:16px;padding:4px">👁️</button>
+          </div>
 
           <button type="submit" id="btn-login" class="login-btn-submit">
             Conectar al Sistema

@@ -11,11 +11,14 @@
 
   <main class="wrap" style="padding-top:20px;padding-bottom:60px">
     <!-- CABECERA LIMPIA ESTILO MOODLE (SIN BOTONES REDUNDANTES) -->
-    <div style="margin-bottom:22px">
+    <div style="margin-bottom:18px">
       <div class="pill"><span class="dot"></span> CAMPUS VIRTUAL LMS</div>
       <h1 id="campus-saludo" style="margin-bottom:4px">Hola, Estudiante</h1>
       <p class="lead" style="margin-bottom:0">Sigue tu progreso, accede a tus aulas virtuales o descarga tus diplomas oficiales.</p>
     </div>
+
+    <!-- RESUMEN RÁPIDO DEL ALUMNO (KPIs) -->
+    <div id="campus-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:22px"></div>
 
     <!-- 3 PESTAÑAS SUPERIORES CON CONTADORES -->
     <div class="tc-tabs-bar" id="campus-tabs">
@@ -49,6 +52,16 @@
 
     <!-- PESTAÑA 3: CATÁLOGO DE CURSOS DISPONIBLES -->
     <section id="tab-panel-catalogo" class="tc-tab-panel">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+        <input type="text" id="campus-cat-buscar" class="tc-input" placeholder="Buscar curso por nombre, categoría o profesor..." style="flex:1;min-width:220px;min-height:40px;font-size:13.5px" oninput="renderCampusCatalogo()">
+        <select id="campus-cat-nivel" class="tc-select" style="width:auto;min-height:40px;font-size:13px" onchange="renderCampusCatalogo()">
+          <option value="">Todos los niveles</option>
+          <option value="desde_cero">Desde cero</option>
+          <option value="basico">Básico</option>
+          <option value="intermedio">Intermedio</option>
+          <option value="avanzado">Avanzado</option>
+        </select>
+      </div>
       <div id="otros-cursos-grid" class="grid-3" style="margin-top:0">
         <div style="color:var(--muted);padding:20px;grid-column:1/-1">Cargando catálogo...</div>
       </div>
@@ -97,6 +110,35 @@
         document.getElementById("count-activos").textContent = activas.length;
         document.getElementById("count-completados").textContent = completadas.length;
 
+        // Render KPIs de resumen arriba
+        const progMedio = activas.length > 0
+          ? Math.round(activas.reduce((acc, m) => acc + (parseFloat(m.porcentaje_progreso) || 0), 0) / activas.length)
+          : (completadas.length > 0 ? 100 : 0);
+        const conNota = matriculas.filter(m => m.nota_final !== null && m.nota_final !== undefined);
+        const notaMedia = conNota.length > 0
+          ? (conNota.reduce((acc, m) => acc + parseFloat(m.nota_final), 0) / conNota.length).toFixed(2)
+          : "-";
+        const diplomasCount = completadas.filter(m => m.diploma_generado && m.codigo_diploma).length;
+
+        document.getElementById("campus-kpis").innerHTML = `
+          <div class="card" style="padding:14px 16px">
+            <div style="font:800 10.5px var(--mono);color:var(--accent-text)">CURSOS ACTIVOS</div>
+            <div style="font:900 24px var(--mono);margin-top:4px">${activas.length}</div>
+          </div>
+          <div class="card" style="padding:14px 16px">
+            <div style="font:800 10.5px var(--mono);color:var(--accent-text)">PROGRESO MEDIO</div>
+            <div style="font:900 24px var(--mono);margin-top:4px">${progMedio}%</div>
+          </div>
+          <div class="card" style="padding:14px 16px">
+            <div style="font:800 10.5px var(--mono);color:#4ade80">NOTA MEDIA</div>
+            <div style="font:900 24px var(--mono);margin-top:4px">${notaMedia}</div>
+          </div>
+          <div class="card" style="padding:14px 16px">
+            <div style="font:800 10.5px var(--mono);color:var(--gold-light)">DIPLOMAS OFICIALES</div>
+            <div style="font:900 24px var(--mono);margin-top:4px">${diplomasCount}</div>
+          </div>
+        `;
+
         // Render Pestaña 1: Cursos Activos
         const misCursosGrid = document.getElementById("mis-cursos-grid");
         if (activas.length === 0) {
@@ -130,9 +172,11 @@
               `;
             }
 
+            const lastSlug = (() => { try { return localStorage.getItem(`tc_last_lesson_${c.slug}`); } catch (_) { return null; } })();
+            const aulaUrl = lastSlug ? `aula.html?curso=${c.slug}&leccion=${encodeURIComponent(lastSlug)}` : `aula.html?curso=${c.slug}`;
             const accionBtn = m.estado_matricula === "activa"
-              ? `<a href="aula.html?curso=${c.slug}" class="btn btn-primary" style="width:100%">Entrar al Aula →</a>`
-              : `<div style="background:#fef9c3;border:1px solid #fde047;padding:9px;border-radius:10px;text-align:center;font-size:12px;color:#854d0e;font-weight:700">⏳ Matrícula pendiente de confirmación por el docente.</div>`;
+              ? `<a href="${aulaUrl}" class="btn btn-primary" style="width:100%">${lastSlug ? "Continuar donde lo dejaste →" : "Entrar al Aula →"}</a>`
+              : `<div class="tc-warn-box">⏳ Matrícula pendiente de confirmación por el docente.</div>`;
 
             return `
               <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
@@ -191,7 +235,7 @@
                   </div>
                 </div>
               `
-              : `<div style="background:#fef9c3;border:1px solid #fde047;padding:10px;border-radius:10px;margin-top:12px;font-size:12px;color:#854d0e">⏳ Curso aprobado. Pendiente de emisión del diploma por el docente.</div>`;
+              : `<div class="tc-warn-box" style="margin-top:12px">⏳ Curso aprobado. Pendiente de emisión del diploma por el docente.</div>`;
 
             return `
               <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
@@ -228,30 +272,9 @@
         // 2. Cargar Catálogo (cursos en los que aún no está matriculado)
         const cursosRes = await window.TC_API.cursos.listar({ publico: "true" });
         const todosCursos = cursosRes.cursos || [];
-        const noMatriculados = todosCursos.filter(c => !matriculadosCursoIds.includes(c.id));
-        const otrosGrid = document.getElementById("otros-cursos-grid");
-        document.getElementById("count-catalogo").textContent = noMatriculados.length;
-
-        if (noMatriculados.length === 0) {
-          otrosGrid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted)">¡Enhorabuena! Ya estás matriculado en todos los cursos publicados.</div>`;
-        } else {
-          otrosGrid.innerHTML = noMatriculados.map(c => `
-            <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
-              <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                  <span class="badge badge-publicado">${c.nivel.toUpperCase().replace('_', ' ')}</span>
-                  <span style="font-size:12px;color:var(--muted);font-family:var(--mono)">⏱️ ${c.duracion_estimada_horas}h</span>
-                </div>
-                <h4 style="font-size:16px;margin-bottom:4px">${c.titulo}</h4>
-                <div style="font-size:12px;color:var(--accent-text);margin-bottom:6px;font-weight:700">👨‍🏫 ${c.profesor ? c.profesor.nombre_completo : 'TecnoCore'}</div>
-                <p style="font-size:12.5px;color:var(--muted)">${c.descripcion_corta || ''}</p>
-              </div>
-              <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border)">
-                <a href="curso-detalle.html?slug=${c.slug}" class="btn btn-primary" style="width:100%">Ver ficha y matricularme →</a>
-              </div>
-            </div>
-          `).join('');
-        }
+        window._campusCatalogoNoMat = todosCursos.filter(c => !matriculadosCursoIds.includes(c.id));
+        document.getElementById("count-catalogo").textContent = window._campusCatalogoNoMat.length;
+        renderCampusCatalogo();
       } catch (err) {
         console.error("Error al cargar campus:", err);
         document.getElementById("mis-cursos-grid").innerHTML = `
@@ -261,6 +284,47 @@
         `;
       }
     });
+
+    function renderCampusCatalogo() {
+      const otrosGrid = document.getElementById("otros-cursos-grid");
+      const base = window._campusCatalogoNoMat || [];
+      const q = (document.getElementById("campus-cat-buscar")?.value || "").trim().toLowerCase();
+      const niv = document.getElementById("campus-cat-nivel")?.value || "";
+
+      const lista = base.filter(c => {
+        if (niv && c.nivel !== niv) return false;
+        if (q) {
+          const hit = (c.titulo || "").toLowerCase().includes(q) ||
+            (c.categoria || "").toLowerCase().includes(q) ||
+            (c.descripcion_corta || "").toLowerCase().includes(q) ||
+            (c.profesor?.nombre_completo || "").toLowerCase().includes(q);
+          if (!hit) return false;
+        }
+        return true;
+      });
+
+      if (lista.length === 0) {
+        otrosGrid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted)">${base.length === 0 ? "¡Enhorabuena! Ya estás matriculado en todos los cursos publicados." : "No hay cursos que coincidan con tu búsqueda."}</div>`;
+        return;
+      }
+
+      otrosGrid.innerHTML = lista.map(c => `
+        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <span class="badge badge-publicado">${c.nivel.toUpperCase().replace('_', ' ')}</span>
+              <span style="font-size:12px;color:var(--muted);font-family:var(--mono)">⏱️ ${c.duracion_estimada_horas}h</span>
+            </div>
+            <h4 style="font-size:16px;margin-bottom:4px">${c.titulo}</h4>
+            <div style="font-size:12px;color:var(--accent-text);margin-bottom:6px;font-weight:700">👨‍🏫 ${c.profesor ? c.profesor.nombre_completo : 'TecnoCore'}</div>
+            <p style="font-size:12.5px;color:var(--muted)">${c.descripcion_corta || ''}</p>
+          </div>
+          <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border)">
+            <a href="curso-detalle.html?slug=${c.slug}" class="btn btn-primary" style="width:100%">Ver ficha y matricularme →</a>
+          </div>
+        </div>
+      `).join('');
+    }
   </script>
 </body>
 </html>

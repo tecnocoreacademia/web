@@ -1967,6 +1967,62 @@ body.tc-platform-mode.tc-mode-dark .tc-textarea {
   color: #f8fafc !important;
 }
 
+/* Modales y bloques Moodle en Plataforma Oscura */
+body.tc-platform-mode.tc-mode-dark .moodle-sidebar {
+  background: rgba(8, 20, 44, 0.9) !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
+  color: #f8fafc !important;
+}
+body.tc-platform-mode.tc-mode-dark .moodle-block {
+  background: rgba(9, 20, 42, 0.78) !important;
+  border-color: rgba(56, 189, 248, 0.2) !important;
+}
+body.tc-platform-mode.tc-mode-dark .moodle-block-header {
+  background: #0a1b38 !important;
+  color: var(--accent-text) !important;
+  border-bottom-color: rgba(56, 189, 248, 0.2) !important;
+}
+body.tc-platform-mode.tc-mode-dark .moodle-item {
+  color: #cbd5e1 !important;
+  border-bottom-color: rgba(255, 255, 255, 0.05) !important;
+}
+body.tc-platform-mode.tc-mode-dark .moodle-item:hover,
+body.tc-platform-mode.tc-mode-dark .moodle-item.active {
+  background: rgba(56, 189, 248, 0.14) !important;
+  color: #ffffff !important;
+  border-left-color: var(--accent) !important;
+}
+body.tc-platform-mode.tc-mode-dark .progress-bar-bg {
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+body.tc-platform-mode.tc-mode-dark .tc-toast {
+  background: #0b1b3a !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+}
+body.tc-platform-mode.tc-mode-dark .status-msg.ok {
+  background: rgba(34, 197, 94, 0.15) !important;
+  color: #86efac !important;
+  border-color: rgba(34, 197, 94, 0.45) !important;
+}
+body.tc-platform-mode.tc-mode-dark .status-msg.err {
+  background: rgba(239, 68, 68, 0.15) !important;
+  color: #fca5a5 !important;
+  border-color: rgba(239, 68, 68, 0.45) !important;
+}
+body.tc-platform-mode.tc-mode-dark .badge-borrador,
+body.tc-platform-mode.tc-mode-dark .badge-oculto {
+  background: rgba(148, 163, 184, 0.14) !important;
+  color: #cbd5e1 !important;
+  border-color: rgba(148, 163, 184, 0.3) !important;
+}
+body.tc-platform-mode.tc-mode-dark .pill.gold {
+  background: rgba(234, 179, 8, 0.15) !important;
+  border-color: rgba(234, 179, 8, 0.45) !important;
+  color: #fde047 !important;
+}
+
 /* Modales en Modo Claro */
 body.tc-mode-light .modal-bg {
   background: rgba(15, 23, 42, 0.5) !important;

@@ -331,9 +331,29 @@
         return;
       }
 
+      // Comprobar si la web está en mantenimiento (mostrar aviso visual)
+      let webEnMantenimiento = false;
+      try {
+        const cfg = window.TC_CONFIG || {};
+        const mantRes = await fetch(`${cfg.FUNCTIONS_URL}/api/config`, {
+          headers: {
+            "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
+            "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`
+          }
+        });
+        const mantData = await mantRes.json();
+        webEnMantenimiento = mantData.mantenimiento === true;
+      } catch (_) {}
+
       const form = document.getElementById("form-login");
       const btn = document.getElementById("btn-login");
       const msg = document.getElementById("login-msg");
+
+      // Si venimos de mantenimiento.html con ?modo=admin, mostrar aviso
+      if (webEnMantenimiento) {
+        msg.className = "status-msg";
+        msg.innerHTML = `<span style="color:#f59e0b;font-size:12px">🛠️ Web en mantenimiento — Solo el administrador puede acceder.</span>`;
+      }
 
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -345,7 +365,18 @@
         msg.className = "status-msg";
 
         try {
-          await window.TC_API.auth.login(identificador, password);
+          const loginRes = await window.TC_API.auth.login(identificador, password);
+
+          // Si hay mantenimiento y el usuario no es admin, bloquear
+          if (webEnMantenimiento && loginRes.usuario?.rol !== "admin") {
+            await window.TC_API.auth.logout();
+            btn.disabled = false;
+            btn.textContent = "Conectar al Sistema";
+            msg.className = "status-msg err";
+            msg.innerHTML = "🛠️ <strong>Web en mantenimiento.</strong><br>Solo el administrador puede acceder en este momento. Inténtalo más tarde.";
+            return;
+          }
+
           msg.className = "status-msg ok";
           msg.textContent = "✅ Identificación correcta. Accediendo...";
           setTimeout(() => {

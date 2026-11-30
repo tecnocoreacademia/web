@@ -299,6 +299,26 @@
         return;
       }
 
+      // Comprobar modo mantenimiento: si no es admin, redirigir
+      try {
+        const cfg = window.TC_CONFIG || {};
+        const mantRes = await fetch(`${cfg.FUNCTIONS_URL}/api/config`, {
+          headers: {
+            "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
+            "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`
+          }
+        });
+        const mantData = await mantRes.json();
+        if (mantData.mantenimiento === true && user.rol !== "admin") {
+          status.textContent = "Web en mantenimiento";
+          bar.style.width = "100%";
+          await new Promise(r => setTimeout(r, 800));
+          try { await window.TC_API.auth.logout(); } catch (_) {}
+          location.href = "mantenimiento.html";
+          return;
+        }
+      } catch (_) {}
+
       // Paso 3: Mostrar nombre de usuario
       status.textContent = `¡Bienvenido, ${user.nombre_completo}!`;
       bar.style.width = "90%";

@@ -11,10 +11,44 @@ document.addEventListener("DOMContentLoaded", async () => {
   const currentPage = document.body.dataset.page || "inicio";
 
   // Páginas sin layout (pantalla completa)
-  const noLayoutPages = ["login", "registro", "cargando"];
+  const noLayoutPages = ["login", "registro", "cargando", "mantenimiento"];
   if (noLayoutPages.includes(currentPage)) {
     document.dispatchEvent(new CustomEvent("tc:ready", { detail: { user: null } }));
     return;
+  }
+
+  // =========================================================================
+  // COMPROBACIÓN DE MODO MANTENIMIENTO (antes de renderizar nada)
+  // =========================================================================
+  try {
+    const cfg = window.TC_CONFIG || { FUNCTIONS_URL: "" };
+    const mantRes = await fetch(`${cfg.FUNCTIONS_URL}/api/config`, {
+      headers: {
+        "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
+        "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`
+      }
+    });
+    const mantData = await mantRes.json();
+
+    if (mantData.mantenimiento === true) {
+      // Verificar si el usuario actual es admin antes de redirigir
+      let esAdmin = false;
+      try {
+        if (window.TC_API) {
+          const meCheck = await window.TC_API.auth.me();
+          if (meCheck?.authenticated && meCheck.usuario?.rol === "admin") {
+            esAdmin = true;
+          }
+        }
+      } catch (_) {}
+
+      if (!esAdmin) {
+        window.location.href = "mantenimiento.html";
+        return;
+      }
+    }
+  } catch (mantErr) {
+    console.warn("No se pudo verificar modo mantenimiento:", mantErr.message);
   }
 
   // SVG Logotipo oficial TecnoCore

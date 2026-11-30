@@ -35,6 +35,11 @@
           <p id="admin-section-subtitle" style="font-size:13.5px;color:var(--muted)">Aprueba solicitudes, gestiona roles o crea nuevas cuentas de acceso.</p>
         </div>
         <div style="display:flex;gap:8px;align-items:center">
+          <div id="maint-toggle-wrap" style="display:none;align-items:center;gap:8px">
+            <span id="maint-status-dot" style="width:10px;height:10px;border-radius:50%;display:inline-block"></span>
+            <span id="maint-status-text" style="font-family:var(--mono);font-size:11px;font-weight:800"></span>
+            <button id="btn-maint-toggle" class="btn" style="padding:6px 14px;min-height:auto;font-size:12px;font-weight:800;border-radius:99px;cursor:pointer" onclick="toggleMantenimiento()"></button>
+          </div>
           <button class="btn btn-ghost" style="padding:8px 14px;min-height:auto;font-size:12.5px" onclick="cargarTodo()">🔄 Actualizar</button>
         </div>
       </div>
@@ -1494,6 +1499,90 @@
       }
     });
 
+    // ===== MODO MANTENIMIENTO =====
+    let mantActivo = false;
+
+    async function cargarEstadoMantenimiento() {
+      try {
+        const cfg = window.TC_CONFIG || {};
+        const res = await fetch(`${cfg.FUNCTIONS_URL}/api/config`, {
+          headers: {
+            "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
+            "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`
+          }
+        });
+        const data = await res.json();
+        mantActivo = data.mantenimiento === true;
+        actualizarUIMantenimiento();
+      } catch (e) {
+        console.warn("Error al cargar estado mantenimiento:", e);
+      }
+    }
+
+    function actualizarUIMantenimiento() {
+      const wrap = document.getElementById("maint-toggle-wrap");
+      const dot = document.getElementById("maint-status-dot");
+      const text = document.getElementById("maint-status-text");
+      const btn = document.getElementById("btn-maint-toggle");
+
+      wrap.style.display = "flex";
+
+      if (mantActivo) {
+        dot.style.background = "#ef4444";
+        dot.style.boxShadow = "0 0 8px rgba(239,68,68,0.5)";
+        text.textContent = "MANTENIMIENTO ACTIVO";
+        text.style.color = "#ef4444";
+        btn.textContent = "🟢 Desactivar";
+        btn.style.background = "rgba(34,197,94,0.12)";
+        btn.style.color = "#22c55e";
+        btn.style.border = "1px solid rgba(34,197,94,0.3)";
+      } else {
+        dot.style.background = "#22c55e";
+        dot.style.boxShadow = "0 0 8px rgba(34,197,94,0.5)";
+        text.textContent = "WEB ONLINE";
+        text.style.color = "#22c55e";
+        btn.textContent = "🛠️ Activar Mantenimiento";
+        btn.style.background = "rgba(239,68,68,0.1)";
+        btn.style.color = "#ef4444";
+        btn.style.border = "1px solid rgba(239,68,68,0.3)";
+      }
+    }
+
+    async function toggleMantenimiento() {
+      const nuevoEstado = !mantActivo;
+      const mensaje = nuevoEstado
+        ? "⚠️ ¿Activar modo mantenimiento?\n\nLos alumnos y profesores NO podrán acceder a la web ni al campus. Solo tú (administrador) podrás iniciar sesión."
+        : "¿Desactivar modo mantenimiento y abrir la web al público?";
+
+      if (!confirm(mensaje)) return;
+
+      try {
+        const cfg = window.TC_CONFIG || {};
+        const token = localStorage.getItem("tc_jwt_token") || "";
+        const res = await fetch(`${cfg.FUNCTIONS_URL}/api/config`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
+            "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`,
+            "x-user-token": token
+          },
+          body: JSON.stringify({ mantenimiento: nuevoEstado })
+        });
+        const data = await res.json();
+
+        if (data.ok) {
+          mantActivo = nuevoEstado;
+          actualizarUIMantenimiento();
+          window.tcToast(data.mensaje, nuevoEstado ? "error" : "success");
+        } else {
+          window.tcToast("Error: " + (data.error || "No se pudo cambiar"), "error");
+        }
+      } catch (e) {
+        window.tcToast("Error de conexión: " + e.message, "error");
+      }
+    }
+
     document.addEventListener("tc:ready", (e) => {
       const user = e.detail?.user;
       if (!user) {
@@ -1513,6 +1602,7 @@
       if (btnCrear) btnCrear.style.display = "inline-flex";
 
       cargarTodo();
+      cargarEstadoMantenimiento();
 
       // Listeners de filtros
       document.getElementById("filtro-usr-buscar").addEventListener("input", cargarUsuarios);

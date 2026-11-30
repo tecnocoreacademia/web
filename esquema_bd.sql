@@ -410,3 +410,19 @@ CREATE TRIGGER trg_leads_actualizacion
     BEFORE UPDATE ON public.leads_web
     FOR EACH ROW
     EXECUTE FUNCTION public.actualizar_fecha_modificacion();
+
+
+
+-- ----------------------------------------------------------------------------
+-- 9. TABLA: CONFIGURACIÓN (Flags globales del sitio: mantenimiento, etc.)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.configuracion (
+    clave TEXT PRIMARY KEY,
+    valor JSONB NOT NULL DEFAULT '{}'::jsonb,
+    fecha_actualizacion TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Insertar flag de mantenimiento por defecto (desactivado)
+INSERT INTO public.configuracion (clave, valor)
+VALUES ('mantenimiento', '{"activo": false}'::jsonb)
+ON CONFLICT (clave) DO NOTHING;

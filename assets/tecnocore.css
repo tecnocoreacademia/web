@@ -1132,3 +1132,165 @@ body.tc-platform-mode .status-msg.err { background: #fee2e2; color: #991b1b; bor
   .tc-platform-content { padding: 18px 14px 48px; }
 }
 
+
+
+/* =========================================================================
+   SECCIÓN "SOBRE MÍ — TU DOCENTE"
+   ========================================================================= */
+
+/* Bloque contenedor con borde lateral */
+.sobremi-block {
+  background: rgba(6, 16, 36, 0.65);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--sky);
+  border-radius: 18px;
+  padding: 28px 24px;
+}
+
+.sobremi-block-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.sobremi-num {
+  flex-shrink: 0;
+  width: 50px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1.5px solid rgba(56, 189, 248, 0.25);
+  font: 900 20px var(--mono);
+  color: var(--sky);
+}
+
+/* Tarjetas de experiencia */
+.sobremi-exp-card {
+  background: rgba(5, 11, 24, 0.75);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px 18px;
+  transition: border-color 0.3s, transform 0.3s;
+}
+
+.sobremi-exp-card:hover {
+  border-color: var(--border-hi);
+  transform: translateY(-3px);
+}
+
+.sobremi-exp-icon {
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+
+/* Cita motivacional */
+.sobremi-quote {
+  background: linear-gradient(135deg, rgba(234, 179, 8, 0.08) 0%, rgba(56, 189, 248, 0.05) 100%);
+  border: 1.5px solid rgba(234, 179, 8, 0.3);
+  border-radius: 16px;
+  padding: 24px 28px;
+  margin-bottom: 20px;
+  text-align: center;
+  position: relative;
+}
+
+.sobremi-quote-mark {
+  font-size: 36px;
+  color: var(--gold-light);
+  line-height: 1;
+  margin-bottom: 6px;
+  opacity: 0.6;
+}
+
+.sobremi-quote p {
+  font-size: 20px;
+  font-weight: 900;
+  color: #fff;
+  line-height: 1.4;
+  margin-bottom: 8px;
+}
+
+.sobremi-quote cite {
+  font: 700 12px var(--mono);
+  color: var(--gold-light);
+  font-style: normal;
+  letter-spacing: 0.5px;
+}
+
+/* KPIs visuales */
+.sobremi-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.sobremi-kpi {
+  background: rgba(6, 16, 36, 0.75);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  padding: 22px 18px;
+  text-align: center;
+  transition: border-color 0.3s, transform 0.3s;
+}
+
+.sobremi-kpi:hover {
+  border-color: var(--border-hi);
+  transform: translateY(-3px);
+}
+
+.sobremi-kpi-val {
+  font: 900 32px var(--mono);
+  line-height: 1.1;
+  margin-bottom: 8px;
+}
+
+.sobremi-kpi-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(203, 213, 225, 0.85);
+  line-height: 1.4;
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  .sobremi-block {
+    padding: 20px 16px;
+  }
+
+  .sobremi-block-head {
+    gap: 12px;
+  }
+
+  .sobremi-num {
+    width: 42px;
+    height: 42px;
+    font-size: 17px;
+    border-radius: 12px;
+  }
+
+  .sobremi-quote {
+    padding: 18px 16px;
+  }
+
+  .sobremi-quote p {
+    font-size: 17px;
+  }
+
+  .sobremi-kpi-val {
+    font-size: 26px;
+  }
+
+  .sobremi-kpis {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 400px) {
+  .sobremi-kpis {
+    grid-template-columns: 1fr;
+  }
+}

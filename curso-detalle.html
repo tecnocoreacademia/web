@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Temario y Ficha de Curso · TecnoCore Academia</title>
+  <meta name="description" content="Consulta el temario completo por bloques, evaluación, requisitos previos y matrícula del curso en TecnoCore Academia.">
+  <meta property="og:title" content="Temario de Curso · TecnoCore Academia">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="logo.png">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="assets/tecnocore.css">
 </head>
@@ -15,7 +19,9 @@
     <div id="curso-content" style="display:none">
       <!-- CABECERA CURSO -->
       <div style="margin-bottom:24px">
-        <a href="cursos.html" style="font-size:13px;color:var(--sky);font-weight:700">← Volver al catálogo</a>
+        <nav class="tc-breadcrumb" aria-label="Ruta de navegación">
+          <a href="index.html">Inicio</a><span class="sep"></span><a href="cursos.html">Cursos</a><span class="sep"></span><span id="bc-curso-titulo">Curso</span>
+        </nav>
         <div style="display:flex;gap:8px;align-items:center;margin:12px 0 8px">
           <span class="badge badge-publicado" id="c-nivel">NIVEL</span>
           <span class="badge" style="background:#0c1d38;color:#93c5fd" id="c-categoria">CATEGORÍA</span>
@@ -78,7 +84,7 @@
             </div>
 
             <div id="c-cta-box" style="margin-bottom:20px">
-              <button id="btn-matricular" class="btn btn-primary" style="font-size:15px;width:100%">Matricularme ahora 🚀</button>
+              <button id="btn-matricular" class="btn btn-primary" style="font-size:15px;width:100%" disabled>Comprobando acceso...</button>
             </div>
 
             <!-- DESGLOSE DE EVALUACIÓN OFICIAL -->
@@ -179,6 +185,9 @@
         }
 
         // Rellenar cabecera y datos
+        document.title = `${curso.titulo} · TecnoCore Academia`;
+        const bcTitle = document.getElementById("bc-curso-titulo");
+        if (bcTitle) bcTitle.textContent = curso.titulo;
         document.getElementById("c-titulo").textContent = curso.titulo;
         document.getElementById("c-subtitulo").textContent = curso.subtitulo || curso.descripcion_corta || "";
         document.getElementById("c-nivel").textContent = curso.nivel.toUpperCase().replace("_", " ");
@@ -284,12 +293,15 @@
         const btnMatricular = document.getElementById("btn-matricular");
 
         if (leccionesRes.matriculado) {
+          btnMatricular.disabled = false;
           btnMatricular.textContent = "Entrar al Aula Virtual →";
           btnMatricular.className = "btn btn-gold";
           btnMatricular.onclick = () => {
             location.href = `aula.html?curso=${curso.slug}`;
           };
         } else {
+          btnMatricular.disabled = false;
+          btnMatricular.textContent = "Matricularme ahora 🚀";
           btnMatricular.onclick = async () => {
             if (!me.authenticated) {
               location.href = `login.html?redirect=curso-detalle.html?slug=${curso.slug}`;

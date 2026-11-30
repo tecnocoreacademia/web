@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Verificador Oficial de Diplomas · TecnoCore Academia</title>
+  <meta name="description" content="Valida la autenticidad de cualquier diploma o certificado oficial emitido por TecnoCore Academia.">
+  <meta property="og:title" content="Verificador Oficial de Diplomas · TecnoCore Academia">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="logo.png">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="assets/tecnocore.css">
 </head>
@@ -11,6 +15,9 @@
 
   <main class="wrap" style="padding-top:20px;padding-bottom:50px">
     <div style="max-width:760px;margin:0 auto">
+      <nav class="tc-breadcrumb" aria-label="Ruta de navegación">
+        <a href="index.html">Inicio</a><span class="sep"></span><span>Verificar Diploma</span>
+      </nav>
       <div style="text-align:center;margin-bottom:28px">
         <div class="pill gold"><span class="dot"></span> VALIDACIÓN CRIPTOGRÁFICA</div>
         <h1>Verificador de <span class="grad">Diplomas y Certificados</span></h1>
@@ -73,6 +80,11 @@
               <span style="color:var(--green)">●</span> Emisión Directa por Docente Titular
             </div>
           </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid rgba(56,189,248,0.2)">
+            <a id="btn-ver-diploma-full" href="#" class="btn btn-gold" style="flex:1;min-width:200px">🎓 Ver Diploma Oficial Completo</a>
+            <button type="button" id="btn-imprimir-diploma" class="btn btn-primary" style="flex:1;min-width:180px">🖨️ Imprimir / Guardar PDF</button>
+          </div>
         </div>
       </div>
     </div>
@@ -101,6 +113,9 @@
           document.getElementById("cert-nota").textContent = `${data.nota_final || 'Aprobado'} / 10`;
           document.getElementById("cert-fecha").textContent = data.fecha_emision ? new Date(data.fecha_emision).toLocaleDateString("es-ES", { year: "numeric", month: "long", day: "numeric" }) : "Fecha no registrada";
           document.getElementById("cert-codigo").textContent = data.codigo_diploma;
+          const dipUrl = `diploma.html?codigo=${encodeURIComponent(data.codigo_diploma)}`;
+          document.getElementById("btn-ver-diploma-full").href = dipUrl;
+          document.getElementById("btn-imprimir-diploma").onclick = () => window.open(dipUrl, "_blank");
           resBox.style.display = "block";
         }
       } catch (err) {

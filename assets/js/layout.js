@@ -11,6 +11,34 @@ document.addEventListener("DOMContentLoaded", async () => {
   const currentPage = document.body.dataset.page || "inicio";
 
   // =========================================================================
+  // INYECTAR PRECONNECT, MANIFEST Y THEME-COLOR EN <head>
+  // =========================================================================
+  (function injectHeadMeta() {
+    const head = document.head;
+    // Preconnect to Supabase for faster API calls
+    if (!head.querySelector('link[rel="preconnect"][href*="supabase"]')) {
+      const pc = document.createElement("link");
+      pc.rel = "preconnect";
+      pc.href = (window.TC_CONFIG || {}).FUNCTIONS_URL ? new URL((window.TC_CONFIG || {}).FUNCTIONS_URL).origin : "";
+      if (pc.href) head.appendChild(pc);
+    }
+    // Manifest for PWA
+    if (!head.querySelector('link[rel="manifest"]')) {
+      const m = document.createElement("link");
+      m.rel = "manifest";
+      m.href = "manifest.json";
+      head.appendChild(m);
+    }
+    // Theme color for mobile status bar
+    if (!head.querySelector('meta[name="theme-color"]')) {
+      const tc = document.createElement("meta");
+      tc.name = "theme-color";
+      tc.content = "#050b18";
+      head.appendChild(tc);
+    }
+  })();
+
+  // =========================================================================
   // GESTOR GLOBAL DE TEMA (OSCURO PREDETERMINADO / CLARO)
   // =========================================================================
   const THEME_KEY = "tc_theme";
@@ -652,4 +680,63 @@ document.addEventListener("DOMContentLoaded", async () => {
       wrap.appendChild(eye);
     }
   });
+
+  // =========================================================================
+  // TOUCH SWIPE PARA CARRUSELES (.tc-hero-carousel)
+  // =========================================================================
+  document.querySelectorAll(".tc-hero-carousel").forEach((carousel) => {
+    let startX = 0;
+    let diff = 0;
+    carousel.addEventListener("touchstart", (e) => { startX = e.touches[0].clientX; diff = 0; }, { passive: true });
+    carousel.addEventListener("touchmove", (e) => { diff = e.touches[0].clientX - startX; }, { passive: true });
+    carousel.addEventListener("touchend", () => {
+      if (Math.abs(diff) > 50) {
+        const btn = carousel.querySelector(diff < 0 ? ".tc-carousel-arrow.next" : ".tc-carousel-arrow.prev");
+        if (btn) btn.click();
+      }
+    });
+  });
+
+  // =========================================================================
+  // FAQ ACCORDION AUTO-INIT
+  // =========================================================================
+  document.querySelectorAll(".tc-accordion-item").forEach((item) => {
+    const header = item.querySelector(".tc-accordion-header");
+    if (header) {
+      header.addEventListener("click", () => {
+        const wasOpen = item.classList.contains("open");
+        // Close siblings
+        item.closest(".tc-accordion")?.querySelectorAll(".tc-accordion-item.open").forEach((s) => s.classList.remove("open"));
+        if (!wasOpen) item.classList.add("open");
+      });
+    }
+  });
+
+  // =========================================================================
+  // INLINE VALIDATION HELPER (blur validation on required inputs)
+  // =========================================================================
+  document.querySelectorAll("form .tc-input[required], form .tc-textarea[required]").forEach((inp) => {
+    inp.addEventListener("blur", () => {
+      if (!inp.value.trim() || (inp.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inp.value))) {
+        inp.classList.add("tc-invalid");
+      } else {
+        inp.classList.remove("tc-invalid");
+      }
+    });
+    inp.addEventListener("input", () => inp.classList.remove("tc-invalid"));
+  });
+
+  // =========================================================================
+  // ARIA-LABELS PARA BOTONES SIN LABEL
+  // =========================================================================
+  document.querySelectorAll("button.drawer-close:not([aria-label])").forEach((b) => b.setAttribute("aria-label", "Cerrar"));
+  document.querySelectorAll(".modal-bg button.drawer-close:not([aria-label])").forEach((b) => b.setAttribute("aria-label", "Cerrar modal"));
+
+  // Update theme-color meta on theme change
+  const origToggle = window.toggleTcTheme;
+  window.toggleTcTheme = () => {
+    origToggle();
+    const tcMeta = document.querySelector('meta[name="theme-color"]');
+    if (tcMeta) tcMeta.content = document.body.classList.contains("tc-mode-light") ? "#ffffff" : "#050b18";
+  };
 });

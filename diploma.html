@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Diploma Oficial · TecnoCore Academia</title>
+  <meta name="description" content="Diploma Oficial de Aprovechamiento emitido por TecnoCore Academia con código verificable.">
+  <meta name="theme-color" content="#030712">
   <link rel="icon" type="image/png" href="logo.png">
   <style>
     @page {
@@ -300,7 +302,7 @@
     }
 
     @media print {
-      body { background: #030712; padding: 0; }
+      body { background: #030712 !important; padding: 0; }
       .diploma-toolbar { display: none !important; }
       .diploma-sheet {
         max-width: none;
@@ -312,6 +314,22 @@
         print-color-adjust: exact;
       }
     }
+    body.tc-mode-light {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    body.tc-mode-light .diploma-toolbar {
+      background: rgba(255, 255, 255, 0.92);
+      border-color: rgba(2, 132, 199, 0.25);
+      color: #0f172a;
+    }
+    body.tc-mode-light .diploma-toolbar > div:first-child { color: #1e293b !important; }
+    body.tc-mode-light .tbtn:not(.tbtn-gold):not(.tbtn-primary) {
+      background: #ffffff;
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
+    body.tc-mode-light #loading-state { color: #475569; }
   </style>
 </head>
 <body>
@@ -322,6 +340,7 @@
     </div>
     <div class="toolbar-actions">
       <button class="tbtn" onclick="history.back()">← Volver</button>
+      <button class="tbtn" id="btn-dip-theme" onclick="toggleDiplomaTheme()">☀️ Modo Claro</button>
       <button class="tbtn tbtn-primary" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
       <button class="tbtn tbtn-gold" id="btn-descargar-html" onclick="descargarDiplomaHTML()" disabled>📥 Descargar Diploma HTML</button>
     </div>
@@ -528,6 +547,18 @@
       a.remove();
       URL.revokeObjectURL(url);
     }
+
+    function applyDiplomaTheme(theme) {
+      const isLight = theme === "light";
+      document.body.classList.toggle("tc-mode-light", isLight);
+      localStorage.setItem("tc_theme", isLight ? "light" : "dark");
+      const btn = document.getElementById("btn-dip-theme");
+      if (btn) btn.textContent = isLight ? "🌙 Modo Oscuro" : "☀️ Modo Claro";
+    }
+    function toggleDiplomaTheme() {
+      applyDiplomaTheme(document.body.classList.contains("tc-mode-light") ? "dark" : "light");
+    }
+    applyDiplomaTheme(localStorage.getItem("tc_theme") || "dark");
 
     document.addEventListener("DOMContentLoaded", cargarDiploma);
   </script>

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Mi Campus Virtual · TecnoCore LMS</title>
+  <meta name="description" content="Accede a tus cursos activos, sigue tu progreso, descarga diplomas oficiales y explora el catálogo del Campus Virtual TecnoCore.">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="assets/tecnocore.css">
 </head>
@@ -285,7 +286,9 @@
       }
     });
 
-    function renderCampusCatalogo() {
+    window._campusCatLimit = 12;
+    function renderCampusCatalogo(resetLimit = false) {
+      if (resetLimit) window._campusCatLimit = 12;
       const otrosGrid = document.getElementById("otros-cursos-grid");
       const base = window._campusCatalogoNoMat || [];
       const q = (document.getElementById("campus-cat-buscar")?.value || "").trim().toLowerCase();
@@ -308,7 +311,10 @@
         return;
       }
 
-      otrosGrid.innerHTML = lista.map(c => `
+      const visibles = lista.slice(0, window._campusCatLimit);
+      const quedan = lista.length - visibles.length;
+
+      otrosGrid.innerHTML = visibles.map(c => `
         <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
           <div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
@@ -323,7 +329,13 @@
             <a href="curso-detalle.html?slug=${c.slug}" class="btn btn-primary" style="width:100%">Ver ficha y matricularme →</a>
           </div>
         </div>
-      `).join('');
+      `).join('') + (quedan > 0 ? `
+        <div style="grid-column:1/-1;text-align:center;margin-top:8px">
+          <button type="button" class="btn btn-ghost" onclick="window._campusCatLimit += 12; renderCampusCatalogo(false);">
+            Cargar más cursos (${quedan} restantes) ↓
+          </button>
+        </div>
+      ` : '');
     }
   </script>
 </body>

@@ -4,13 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Registro de Nuevos Alumnos · TecnoCore Campus</title>
+  <meta name="description" content="Solicita tu cuenta de alumno en el Campus Virtual LMS de TecnoCore Academia.">
+  <meta name="theme-color" content="#050b18">
+  <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="assets/tecnocore.css">
 </head>
 <body data-page="registro">
 
-  <main class="wrap" style="padding-top:30px;padding-bottom:60px">
+  <main class="wrap" style="padding-top:24px;padding-bottom:60px">
     <div style="max-width:480px;margin:0 auto">
+      <div style="margin-bottom:14px">
+        <a href="index.html" style="font-size:13px;color:var(--sky);font-weight:700">← Volver al Inicio</a>
+      </div>
       <div style="text-align:center;margin-bottom:24px">
         <div class="pill gold"><span class="dot"></span> NUEVA MATRÍCULA</div>
         <h1 style="font-size:28px">Crear Cuenta de <span class="grad">Alumno</span></h1>
@@ -53,6 +59,8 @@
               <input type="password" id="reg-pass" class="tc-input" placeholder="Mínimo 6 caracteres" minlength="6" required>
               <button type="button" class="tc-eye-btn" aria-label="Mostrar contraseña" onclick="const i=document.getElementById('reg-pass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈'">👁️</button>
             </div>
+            <div class="tc-pass-strength"><div class="tc-pass-strength-fill" id="reg-pass-bar"></div></div>
+            <div class="tc-pass-strength-label" id="reg-pass-label" style="color:var(--muted)"></div>
           </div>
 
           <div class="field">
@@ -84,6 +92,30 @@
   <script src="assets/js/api.js"></script>
   <script src="assets/js/layout.js"></script>
   <script>
+    // Medidor de fuerza de contraseña en tiempo real
+    document.getElementById("reg-pass").addEventListener("input", (e) => {
+      const val = e.target.value;
+      const bar = document.getElementById("reg-pass-bar");
+      const lbl = document.getElementById("reg-pass-label");
+      if (!val) { bar.style.width = "0"; lbl.textContent = ""; return; }
+      let score = 0;
+      if (val.length >= 6) score++;
+      if (val.length >= 10) score++;
+      if (/[A-Z]/.test(val) && /[0-9]/.test(val)) score++;
+      if (/[^A-Za-z0-9]/.test(val)) score++;
+      const levels = [
+        { w: "25%", c: "#ef4444", t: "Débil (usa al menos 6 caracteres)" },
+        { w: "50%", c: "#f59e0b", t: "Aceptable (añade mayúsculas o números)" },
+        { w: "75%", c: "#38bdf8", t: "Buena seguridad" },
+        { w: "100%", c: "#22c55e", t: "Contraseña fuerte ✓" }
+      ];
+      const lv = levels[Math.max(0, Math.min(3, score - 1))];
+      bar.style.width = lv.w;
+      bar.style.background = lv.c;
+      lbl.style.color = lv.c;
+      lbl.textContent = lv.t;
+    });
+
     document.getElementById("form-registro").addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = document.getElementById("btn-registro");

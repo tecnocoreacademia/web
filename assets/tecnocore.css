@@ -2124,3 +2124,99 @@ body.tc-mode-light .tc-warn-box {
   transform: translateY(0);
 }
 #tc-scroll-top-btn:hover { transform: translateY(-2px); }
+
+
+/* ===================================================================
+   UX AUDIT — 30 MEJORAS GLOBALES (Nov 2026)
+   =================================================================== */
+
+/* --- FadeIn suave al cargar cada página --- */
+@keyframes tcFadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+main.wrap, main.tc-aula-layout, .login-split { animation: tcFadeIn 0.32s ease-out both; }
+
+/* --- FAQ Accordion interactivo --- */
+.tc-accordion { display: grid; gap: 10px; margin-top: 18px; }
+.tc-accordion-item { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; transition: border-color 0.25s; background: var(--surface); }
+.tc-accordion-item:hover { border-color: var(--border-hi); }
+.tc-accordion-header { width: 100%; background: transparent; border: none; color: var(--text); padding: 18px 20px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font: 700 16px var(--sans); text-align: left; gap: 12px; }
+.tc-accordion-header .tc-acc-icon { font-size: 13px; transition: transform 0.3s; color: var(--sky); flex-shrink: 0; }
+.tc-accordion-item.open .tc-acc-icon { transform: rotate(90deg); }
+.tc-accordion-body { max-height: 0; overflow: hidden; transition: max-height 0.35s ease; }
+.tc-accordion-item.open .tc-accordion-body { max-height: 400px; }
+.tc-accordion-body-inner { padding: 0 20px 18px; font-size: 14.5px; line-height: 1.7; color: var(--muted); }
+
+/* --- Password strength bar --- */
+.tc-pass-strength { height: 5px; border-radius: 99px; background: rgba(148,178,212,0.12); margin-top: 8px; overflow: hidden; }
+.tc-pass-strength-fill { height: 100%; border-radius: 99px; width: 0; transition: width 0.3s, background 0.3s; }
+.tc-pass-strength-label { font-size: 11px; margin-top: 4px; font-weight: 700; letter-spacing: 0.3px; }
+
+/* --- Breadcrumbs --- */
+.tc-breadcrumb { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-bottom: 14px; flex-wrap: wrap; }
+.tc-breadcrumb a { color: var(--sky); font-weight: 600; }
+.tc-breadcrumb a:hover { text-decoration: underline; }
+.tc-breadcrumb .sep::after { content: '›'; margin: 0 2px; }
+
+/* --- Inline field validation --- */
+.tc-input.tc-invalid, .tc-textarea.tc-invalid, .tc-select.tc-invalid { border-color: var(--red) !important; box-shadow: 0 0 0 3px rgba(239,68,68,0.1) !important; }
+.tc-field-error { font-size: 11.5px; color: var(--red); margin-top: 4px; display: block; font-weight: 600; }
+
+/* --- Drawer active link highlight --- */
+.drawer-link.active { color: var(--sky) !important; font-weight: 800; border-left: 3px solid var(--sky); padding-left: 16px; background: rgba(56,189,248,0.06); }
+
+/* --- Testimonials section --- */
+.tc-testimonials { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 18px; }
+.tc-testimonial { border: 1px solid var(--border); border-radius: 14px; padding: 20px; background: var(--surface); }
+.tc-testimonial-text { font-size: 14px; line-height: 1.7; color: var(--muted); font-style: italic; margin-bottom: 12px; }
+.tc-testimonial-author { font-size: 13px; font-weight: 700; color: var(--text); }
+.tc-testimonial-role { font-size: 11px; color: var(--sky); font-family: var(--mono); }
+
+/* --- Light mode: override hardcoded dark inline colors --- */
+body:not(.tc-mode-dark) [style*="color:#fff"],
+body:not(.tc-mode-dark) [style*="color: #fff"],
+body:not(.tc-mode-dark) [style*="color:#ffffff"] { color: var(--text) !important; }
+
+body:not(.tc-mode-dark) [style*="color:#f1f5f9"],
+body:not(.tc-mode-dark) [style*="color:#e2e8f0"],
+body:not(.tc-mode-dark) [style*="color:#d6eaff"],
+body:not(.tc-mode-dark) [style*="color:#d1d5db"],
+body:not(.tc-mode-dark) [style*="color:#cbd5e1"] { color: var(--muted) !important; }
+
+body:not(.tc-mode-dark) [style*="background:#050b18"],
+body:not(.tc-mode-dark) [style*="background:#020611"],
+body:not(.tc-mode-dark) [style*="background:#0c1932"],
+body:not(.tc-mode-dark) [style*="background:#091428"],
+body:not(.tc-mode-dark) [style*="background:#0c1d38"],
+body:not(.tc-mode-dark) [style*="background:#0b2144"],
+body:not(.tc-mode-dark) [style*="background:#1e1b4b"] { background: var(--surface) !important; }
+
+body:not(.tc-mode-dark) [style*="background:rgba(5,11,24"],
+body:not(.tc-mode-dark) [style*="background:rgba(12,26,52"],
+body:not(.tc-mode-dark) [style*="background:rgba(6,16,36"],
+body:not(.tc-mode-dark) [style*="background:rgba(7,19,42"],
+body:not(.tc-mode-dark) [style*="background:rgba(4,10,24"],
+body:not(.tc-mode-dark) [style*="background:rgba(11,22,44"],
+body:not(.tc-mode-dark) [style*="background:rgba(14,30,60"],
+body:not(.tc-mode-dark) [style*="background:rgba(15,31,61"],
+body:not(.tc-mode-dark) [style*="background:rgba(3,8,20"] { background: var(--surface) !important; }
+
+body:not(.tc-mode-dark) [style*="border-top:1px solid rgba(255,255,255"],
+body:not(.tc-mode-dark) [style*="border-bottom:1px solid rgba(255,255,255"],
+body:not(.tc-mode-dark) [style*="border-top:1px dashed rgba(255,255,255"],
+body:not(.tc-mode-dark) [style*="border:1px solid rgba(255,255,255"],
+body:not(.tc-mode-dark) [style*="border:1.5px solid rgba(255,255,255"] { border-color: var(--border) !important; }
+
+/* verificar-diploma certificate card */
+body:not(.tc-mode-dark) [style*="background:linear-gradient(145deg,#0a1b38"] {
+  background: linear-gradient(145deg, var(--surface-solid), var(--surface)) !important;
+  border-color: var(--border-hi) !important;
+}
+
+/* curso-detalle sidebar sticky card */
+body:not(.tc-mode-dark) [style*="border-color:var(--border-hi)"][style*="position:sticky"] { background: var(--surface); }
+
+/* Footer light mode text */
+body:not(.tc-mode-dark) footer h4 { color: var(--text) !important; }
+body:not(.tc-mode-dark) footer a[style*="color:var(--sky)"] { color: var(--sky) !important; }

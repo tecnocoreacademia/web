@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Web en Mantenimiento · TecnoCore Academia</title>
+  <meta name="description" content="TecnoCore Academia se encuentra en mantenimiento temporal aplicando mejoras.">
+  <meta name="theme-color" content="#050b18">
   <link rel="icon" type="image/png" href="logo.png">
   <style>
     :root {
@@ -252,9 +254,47 @@
       .logo-stage { width: 170px; height: 170px; }
       .logo-img { width: 130px; height: 130px; }
     }
+
+    body.tc-mode-light {
+      background: #f8fafc;
+      color: #0f172a;
+      color-scheme: light;
+    }
+    body.tc-mode-light .maint-title {
+      background: linear-gradient(135deg, #0f172a 20%, var(--sky-dark) 80%);
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+    body.tc-mode-light .maint-subtitle { color: #334155; }
+    body.tc-mode-light .maint-sub2 { color: #0284c7; }
+    body.tc-mode-light .progress-wrap { background: rgba(15, 23, 42, 0.1); }
+    body.tc-mode-light .admin-link {
+      background: #ffffff;
+      border-color: #cbd5e1;
+      color: #334155;
+    }
+    .maint-theme-btn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 10;
+      padding: 8px 14px;
+      border-radius: 99px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(15, 23, 42, 0.7);
+      color: #f8fafc;
+      font: 700 12px var(--sans);
+      cursor: pointer;
+    }
+    body.tc-mode-light .maint-theme-btn {
+      background: #ffffff;
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
   </style>
 </head>
 <body>
+  <button type="button" class="maint-theme-btn" id="maint-theme-btn" onclick="toggleMaintTheme()">☀️ Modo Claro</button>
 
   <div class="particles" id="particles"></div>
   <div class="bg-glow"></div>
@@ -299,6 +339,18 @@
         container.appendChild(p);
       }
     })();
+
+    function applyMaintTheme(t) {
+      const isLight = t === "light";
+      document.body.classList.toggle("tc-mode-light", isLight);
+      localStorage.setItem("tc_theme", isLight ? "light" : "dark");
+      const b = document.getElementById("maint-theme-btn");
+      if (b) b.textContent = isLight ? "🌙 Modo Oscuro" : "☀️ Modo Claro";
+    }
+    function toggleMaintTheme() {
+      applyMaintTheme(document.body.classList.contains("tc-mode-light") ? "dark" : "light");
+    }
+    applyMaintTheme(localStorage.getItem("tc_theme") || "dark");
   </script>
 </body>
 </html>

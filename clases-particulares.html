@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Clases Particulares SMR y ASIR · TecnoCore Academia</title>
+  <meta name="description" content="Clases particulares online y presenciales de SMR, ASIR, Linux, Bash, Redes y SQL con Carlos Prieto (Matrícula de Honor ASIR).">
+  <meta property="og:title" content="Clases Particulares SMR y ASIR · TecnoCore Academia">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="logo.png">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="assets/tecnocore.css">
 </head>
@@ -11,6 +15,9 @@
 
   <main class="wrap" style="padding-top:20px;padding-bottom:50px">
     <div style="max-width:840px;margin:0 auto">
+      <nav class="tc-breadcrumb" aria-label="Ruta de navegación">
+        <a href="index.html">Inicio</a><span class="sep"></span><span>Clases Particulares</span>
+      </nav>
       <div class="pill gold"><span class="dot"></span> TUTORÍAS PERSONALIZADAS</div>
       <h1>Clases Particulares y Refuerzo <span class="grad">SMR &amp; ASIR</span></h1>
       <p class="lead">
@@ -28,10 +35,30 @@
         </div>
       </div>
 
+      <!-- ORIENTACIÓN DE TARIFAS -->
+      <div class="card" style="margin-bottom:24px;border-color:rgba(234,179,8,0.35);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px">
+        <div>
+          <span class="badge" style="background:rgba(234,179,8,0.14);color:var(--gold-light)">💶 TARIFAS TRANSPARENTES</span>
+          <h4 style="margin-top:6px;margin-bottom:2px">Primera valoración gratuita · Bonos flexibles por horas</h4>
+          <p style="font-size:13px;color:var(--muted);margin:0">Clases individuales desde <strong>15 €/h</strong> (tarifa reducida en grupos de 2-3 compañeros o bonos mensuales).</p>
+        </div>
+      </div>
+
       <!-- FORMULARIO CONECTADO A PUBLIC.LEADS_WEB -->
       <div class="card" style="border-color:var(--border-hi);padding:28px 24px">
         <h3 style="font-size:21px;margin-bottom:6px">Solicitar información o reservar plaza</h3>
         <p style="font-size:14px;color:var(--muted);margin-bottom:20px">Completa el formulario y te responderemos en menos de 24 horas laborables.</p>
+
+        <div id="lead-exito-panel" style="display:none;text-align:center;padding:24px 12px;animation:tcFadeIn 0.3s ease">
+          <div style="font-size:52px;margin-bottom:10px">🎉</div>
+          <h3 style="font-size:22px;color:var(--green);margin-bottom:8px">¡Solicitud Enviada con Éxito!</h3>
+          <p style="font-size:14px;color:var(--muted);max-width:460px;margin:0 auto 20px;line-height:1.6">
+            Hemos recibido tu consulta correctamente. Carlos revisará tu caso y te contactará en menos de 24 horas laborables.
+          </p>
+          <button type="button" class="btn btn-ghost" onclick="document.getElementById('lead-exito-panel').style.display='none';document.getElementById('form-clases').style.display='block';document.getElementById('form-clases').reset();">
+            Enviar otra consulta
+          </button>
+        </div>
 
         <form id="form-clases">
           <div class="grid-2">
@@ -117,9 +144,11 @@
 
       try {
         const res = await window.TC_API.leads.enviar(payload);
-        status.className = "status-msg ok";
-        status.textContent = "✅ ¡Solicitud registrada correctamente! Te responderemos muy pronto.";
-        document.getElementById("form-clases").reset();
+        document.getElementById("form-clases").style.display = "none";
+        const exitoPanel = document.getElementById("lead-exito-panel");
+        exitoPanel.style.display = "block";
+        exitoPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (window.tcToast) window.tcToast("✅ ¡Solicitud enviada correctamente!", "success");
       } catch (err) {
         status.className = "status-msg err";
         status.textContent = "❌ Error al enviar la solicitud: " + err.message;

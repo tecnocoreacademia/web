@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Iniciar Sesión · TecnoCore Campus</title>
+  <meta name="description" content="Inicia sesión en el Campus Virtual LMS de TecnoCore Academia.">
+  <meta name="theme-color" content="#020612">
+  <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="assets/tecnocore.css">
   <style>
@@ -301,9 +304,58 @@
       .login-form-panel { flex: 1 1 auto; padding: 18px 16px 32px; }
       .login-form-card { padding: 24px 20px; }
     }
+
+    .login-top-bar {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+    .login-top-bar > * { pointer-events: auto; }
+    .login-back-btn, .login-theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 99px;
+      background: rgba(6, 15, 32, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #e0f2fe;
+      font: 700 12.5px var(--sans);
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      text-decoration: none;
+      transition: 0.2s;
+    }
+    .login-back-btn:hover, .login-theme-btn:hover { border-color: var(--sky); transform: translateY(-1px); }
+
+    body.login-page.tc-mode-light {
+      background: linear-gradient(135deg, #f8fafc 0%, #e0f2fe 50%, #f1f5f9 100%);
+      color: #0f172a;
+    }
+    body.login-page.tc-mode-light .login-split { background: none; }
+    body.login-page.tc-mode-light .login-brand-title { color: #0f172a; text-shadow: none; }
+    body.login-page.tc-mode-light .login-brand-sub { color: #0284c7; text-shadow: none; }
+    body.login-page.tc-mode-light .login-brand-credit { color: #475569; text-shadow: none; }
+    body.login-page.tc-mode-light .login-brand-divider { background: linear-gradient(90deg, transparent, #0284c7, transparent); }
+    body.login-page.tc-mode-light .login-form-card { background: rgba(255, 255, 255, 0.94); border-color: #cbd5e1; box-shadow: 0 20px 50px rgba(15,23,42,0.1); }
+    body.login-page.tc-mode-light .login-form-card h2 { color: #0f172a; }
+    body.login-page.tc-mode-light .login-field-input { background: #f8fafc; color: #0f172a; border-color: #cbd5e1; }
+    body.login-page.tc-mode-light .login-back-btn,
+    body.login-page.tc-mode-light .login-theme-btn { background: #ffffff; color: #0f172a; border-color: #cbd5e1; }
   </style>
 </head>
 <body class="login-page" data-page="login">
+
+  <div class="login-top-bar">
+    <a href="index.html" class="login-back-btn">← Volver al Inicio</a>
+    <button type="button" class="login-theme-btn" id="login-theme-btn" onclick="toggleLoginTheme()">☀️ Modo Claro</button>
+  </div>
 
   <div class="login-split">
     <!-- PANEL IZQUIERDO: BRANDING -->
@@ -335,6 +387,14 @@
             <button type="button" onclick="const i=document.getElementById('login-pass');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈'" aria-label="Mostrar contraseña" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:16px;padding:4px">👁️</button>
           </div>
 
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;font-size:12.5px">
+            <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);cursor:pointer">
+              <input type="checkbox" id="login-remember" checked style="accent-color:var(--sky);width:15px;height:15px">
+              <span>Recordarme</span>
+            </label>
+            <a href="#" onclick="event.preventDefault();document.getElementById('modal-forgot').classList.add('open')" style="color:var(--sky);font-weight:700">¿Olvidaste tu clave?</a>
+          </div>
+
           <button type="submit" id="btn-login" class="login-btn-submit">
             Conectar al Sistema
           </button>
@@ -350,10 +410,47 @@
     </div>
   </div>
 
+  <!-- MODAL OLVIDÉ MI CONTRASEÑA -->
+  <div class="modal-bg" id="modal-forgot">
+    <div class="modal-card" style="max-width:420px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0;font-size:18px">🔑 Recuperar Contraseña</h3>
+        <button type="button" class="drawer-close" aria-label="Cerrar" onclick="document.getElementById('modal-forgot').classList.remove('open')">✕</button>
+      </div>
+      <p style="font-size:13.5px;color:var(--muted);line-height:1.65;margin-bottom:16px">
+        Por seguridad académica, el restablecimiento de contraseñas lo gestiona directamente el administrador o tu profesor de TecnoCore.
+      </p>
+      <p style="font-size:13px;color:var(--sky);margin-bottom:18px">
+        Contacta indicando tu <strong>@usuario</strong> o correo electrónico para recibir una clave temporal al instante.
+      </p>
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <a href="clases-particulares.html" class="btn btn-ghost" style="font-size:13px">Formulario de Contacto</a>
+        <button type="button" class="btn btn-primary" style="font-size:13px" onclick="document.getElementById('modal-forgot').classList.remove('open')">Entendido</button>
+      </div>
+    </div>
+  </div>
+
   <script src="js/config.js"></script>
   <script src="assets/js/api.js"></script>
   <script>
+    function applyLoginTheme(t) {
+      const isLight = t === "light";
+      document.body.classList.toggle("tc-mode-light", isLight);
+      localStorage.setItem("tc_theme", isLight ? "light" : "dark");
+      const b = document.getElementById("login-theme-btn");
+      if (b) b.textContent = isLight ? "🌙 Modo Oscuro" : "☀️ Modo Claro";
+    }
+    function toggleLoginTheme() {
+      applyLoginTheme(document.body.classList.contains("tc-mode-light") ? "dark" : "light");
+    }
+    applyLoginTheme(localStorage.getItem("tc_theme") || "dark");
+
     document.addEventListener("DOMContentLoaded", async () => {
+      const savedUser = localStorage.getItem("tc_remember_user");
+      if (savedUser) {
+        const idInput = document.getElementById("login-identificador");
+        if (idInput) idInput.value = savedUser;
+      }
       const me = await window.TC_API.auth.me();
       if (me.authenticated && me.usuario) {
         location.href = "cargando.html";
@@ -395,6 +492,12 @@
 
         try {
           const loginRes = await window.TC_API.auth.login(identificador, password);
+          const rememberEl = document.getElementById("login-remember");
+          if (rememberEl && rememberEl.checked) {
+            localStorage.setItem("tc_remember_user", identificador);
+          } else {
+            localStorage.removeItem("tc_remember_user");
+          }
 
           // Si hay mantenimiento y el usuario no es admin, bloquear
           if (webEnMantenimiento && loginRes.usuario?.rol !== "admin") {

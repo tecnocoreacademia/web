@@ -1393,7 +1393,9 @@ body.tc-mode-dark::after {
   animation: tcWatermarkFloat 14s ease-in-out infinite alternate;
 }
 
-body.tc-mode-dark > * {
+body.tc-mode-dark > main,
+body.tc-mode-dark > footer,
+body.tc-mode-dark > .tc-shell {
   position: relative;
   z-index: 1;
 }

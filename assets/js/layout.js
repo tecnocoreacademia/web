@@ -38,7 +38,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // =========================================================================
   const initScrollAnimations = () => {
     const targets = document.querySelectorAll(
-      ".section, .card, .tc-timeline-step, .sobremi-block, .sobremi-kpi, .sobremi-exp-card, .tc-book-section"
+      ".card, .tc-timeline-step, .sobremi-block, .sobremi-kpi, .sobremi-exp-card, .tc-book-section"
     );
     if (!("IntersectionObserver" in window)) return;
     const obs = new IntersectionObserver((entries) => {
@@ -48,15 +48,16 @@ document.addEventListener("DOMContentLoaded", async () => {
           obs.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.08, rootMargin: "0px 0px -30px 0px" });
+    }, { threshold: 0.01, rootMargin: "0px 0px 40px 0px" });
 
     targets.forEach((el, idx) => {
-      // No ocultar elementos ya visibles arriba del todo
       const rect = el.getBoundingClientRect();
-      if (rect.top > window.innerHeight * 0.92) {
+      if (rect.top > window.innerHeight * 0.95) {
         el.classList.add("tc-reveal");
-        el.style.transitionDelay = `${Math.min((idx % 4) * 60, 180)}ms`;
+        el.style.transitionDelay = `${Math.min((idx % 4) * 50, 150)}ms`;
         obs.observe(el);
+        // Seguridad: nunca dejar ningún bloque oculto más de 900ms
+        setTimeout(() => el.classList.add("visible"), 900);
       }
     });
   };

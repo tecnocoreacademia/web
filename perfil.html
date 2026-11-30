@@ -21,15 +21,15 @@
         <div class="card">
           <h3 style="margin-bottom:16px">👤 Información Personal</h3>
           <div style="font-size:14px;line-height:2">
-            <div><span style="color:var(--muted)">Nombre:</span> <strong id="perfil-nombre" style="color:#fff">-</strong></div>
-            <div><span style="color:var(--muted)">Usuario:</span> <strong id="perfil-user" style="color:var(--sky);font-family:var(--mono)">-</strong></div>
-            <div><span style="color:var(--muted)">Correo:</span> <strong id="perfil-email" style="color:#fff">-</strong></div>
+            <div><span style="color:var(--muted)">Nombre:</span> <strong id="perfil-nombre" style="color:var(--text)">-</strong></div>
+            <div><span style="color:var(--muted)">Usuario:</span> <strong id="perfil-user" style="color:var(--accent-text);font-family:var(--mono)">-</strong></div>
+            <div><span style="color:var(--muted)">Correo:</span> <strong id="perfil-email" style="color:var(--text)">-</strong></div>
             <div><span style="color:var(--muted)">Rol:</span> <span id="perfil-rol" class="badge badge-publicado">-</span></div>
             <div><span style="color:var(--muted)">Estado:</span> <span id="perfil-estado" class="badge badge-aprobado">-</span></div>
             <div><span style="color:var(--muted)">Miembro desde:</span> <span id="perfil-fecha" style="color:var(--muted)">-</span></div>
           </div>
 
-          <div style="margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.06)">
+          <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border)">
             <button class="btn btn-danger" style="font-size:13px;width:100%" onclick="cerrarSesion()">
               Cerrar Sesión Activa
             </button>
@@ -98,15 +98,18 @@
           `;
         } else {
           container.innerHTML = list.map(d => `
-            <div style="background:#061022;border:1px solid rgba(56,189,248,0.2);padding:16px;border-radius:12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+            <div style="background:var(--bg-2);border:1px solid var(--border);padding:16px;border-radius:12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
               <div>
-                <strong style="font-size:15px;color:#fff">${d.curso?.titulo || 'Curso Oficial'}</strong>
-                <div style="font-family:var(--mono);font-size:12px;color:var(--sky);margin-top:2px">Código: ${d.codigo_diploma}</div>
+                <strong style="font-size:15px;color:var(--text)">${d.curso?.titulo || 'Curso Oficial'}</strong>
+                <div style="font-family:var(--mono);font-size:12px;color:var(--accent-text);margin-top:2px">Código: ${d.codigo_diploma}</div>
                 <div style="font-size:11.5px;color:var(--muted)">Fecha de expedición: ${d.fecha_emision_diploma ? new Date(d.fecha_emision_diploma).toLocaleDateString("es-ES") : '-'}</div>
               </div>
-              <div style="display:flex;gap:8px">
-                <a href="verificar-diploma.html?codigo=${encodeURIComponent(d.codigo_diploma)}" target="_blank" class="btn btn-primary" style="padding:6px 14px;font-size:12px">
-                  🛡️ Ver y Verificar Certificado
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <a href="diploma.html?codigo=${encodeURIComponent(d.codigo_diploma)}" target="_blank" class="btn btn-primary" style="padding:6px 14px;font-size:12px">
+                  📥 Descargar Diploma
+                </a>
+                <a href="verificar-diploma.html?codigo=${encodeURIComponent(d.codigo_diploma)}" target="_blank" class="btn btn-ghost" style="padding:6px 14px;font-size:12px">
+                  🛡️ Verificar
                 </a>
               </div>
             </div>

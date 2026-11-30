@@ -129,6 +129,17 @@
 
       <!-- PESTAÑA 4: MIS ALUMNOS Y DIPLOMAS -->
       <section id="prof-view-matriculas" class="prof-tab-view">
+        <div class="tc-tabs-bar" id="prof-mat-subtabs" style="margin-bottom:16px">
+          <button class="tc-tab-btn active" data-subtab="activos" onclick="switchProfMatSubtab('activos')">
+            <span>👨‍🎓 Alumnos Activos</span>
+            <span class="tc-tab-count" id="prof-count-activos">0</span>
+          </button>
+          <button class="tc-tab-btn" data-subtab="completados" onclick="switchProfMatSubtab('completados')">
+            <span>🏆 Cursos Completados</span>
+            <span class="tc-tab-count" id="prof-count-completados">0</span>
+          </button>
+        </div>
+
         <div class="card" style="margin-bottom:16px">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -142,7 +153,7 @@
                 <option value="completada">Completada</option>
               </select>
             </div>
-            <span style="font-size:12px;color:var(--accent-text)">Solo puedes emitir diplomas de alumnos de tus cursos</span>
+            <span style="font-size:12px;color:var(--accent-text);font-weight:700">Solo puedes emitir diplomas de alumnos de tus cursos</span>
           </div>
         </div>
 
@@ -231,7 +242,7 @@
               <input type="number" id="c-form-horas" class="tc-input" value="0" min="0">
             </div>
           </div>
-          <div style="background:#040a16;padding:12px;border-radius:12px;border:1px solid var(--border);margin-bottom:14px">
+          <div style="background:var(--bg-2);padding:12px;border-radius:12px;border:1px solid var(--border);margin-bottom:14px">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
               <strong style="font-size:12px;color:var(--accent-text)">⚖️ Pesos de Evaluación (Suma = 100%)</strong>
               <span id="pesos-suma-tag" style="font-family:var(--mono);font-size:12px;font-weight:800;color:var(--green)">100% ✓</span>
@@ -343,7 +354,7 @@
           <button class="drawer-close" onclick="cerrarModalCorregir()">✕</button>
         </div>
         <div id="corr-info" style="font-size:13px;color:var(--muted);margin-bottom:10px"></div>
-        <div id="corr-contenido-visor" style="background:#020611;border:1px solid var(--border);border-radius:10px;padding:10px;max-height:160px;overflow-y:auto;font-family:var(--mono);font-size:12px;color:#86efac;margin-bottom:12px;white-space:pre-wrap"></div>
+        <div id="corr-contenido-visor" style="background:var(--bg-2);border:1px solid var(--border);border-radius:10px;padding:10px;max-height:160px;overflow-y:auto;font-family:var(--mono);font-size:12px;color:var(--text);margin-bottom:12px;white-space:pre-wrap"></div>
         <form id="form-calificar-entrega">
           <input type="hidden" id="corr-id">
           <input type="hidden" id="corr-tipo-item">
@@ -377,6 +388,15 @@
     let misCursos = [];
     let soloPendientes = false;
     let currentProfUser = null;
+    let profMatSubtab = "activos";
+
+    function switchProfMatSubtab(subtab) {
+      profMatSubtab = subtab;
+      document.querySelectorAll("#prof-mat-subtabs .tc-tab-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.subtab === subtab);
+      });
+      cargarMatriculas();
+    }
 
     const profSectionMeta = {
       cursos: { title: "Mis Cursos Asignados", sub: "Crea y gestiona los cursos que impartes en TecnoCore." },
@@ -618,9 +638,16 @@
 
       try {
         const res = await window.TC_API.matriculas.listar(params);
-        const mats = res.matriculas || [];
+        const todas = res.matriculas || [];
+        const activas = todas.filter(m => m.estado_matricula !== "completada" && m.aprobado !== true);
+        const completadas = todas.filter(m => m.estado_matricula === "completada" || m.aprobado === true);
+
+        document.getElementById("prof-count-activos").textContent = activas.length;
+        document.getElementById("prof-count-completados").textContent = completadas.length;
+
+        const mats = profMatSubtab === "completados" ? completadas : activas;
         if (mats.length === 0) {
-          body.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted)">No tienes alumnos matriculados en tus cursos todavía.</td></tr>`;
+          body.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted)">No hay alumnos en esta vista todavía.</td></tr>`;
           return;
         }
 

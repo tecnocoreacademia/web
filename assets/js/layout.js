@@ -277,7 +277,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="tc-sidebar-user">
           <div class="tc-sidebar-avatar">${iniciales}</div>
           <div style="min-width:0">
-            <div style="font-weight:800;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sessionUser.nombre_completo}</div>
+            <div style="font-weight:800;font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sessionUser.nombre_completo}</div>
             <div style="font-size:11px;color:var(--accent-text);font-family:var(--mono)">${rolLabel}</div>
           </div>
         </div>
@@ -293,9 +293,9 @@ document.addEventListener("DOMContentLoaded", async () => {
               <span>Web Pública</span>
             </span>
           </a>
-          <button class="tc-slink" onclick="cerrarSesion()" style="color:#fca5a5">
+          <button class="tc-slink" onclick="cerrarSesion()" style="color:#dc2626">
             <span class="tc-slink-left">
-              <span class="tc-slink-icon" style="background:rgba(239,68,68,0.12);color:#fca5a5;width:26px;height:26px">${icons.logout}</span>
+              <span class="tc-slink-icon" style="background:rgba(220,38,38,0.1);color:#dc2626;width:26px;height:26px">${icons.logout}</span>
               <span>Cerrar Sesión</span>
             </span>
           </button>
@@ -313,7 +313,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               <div class="brand-txt"><b>TecnoCore</b><span>${rolLabel}</span></div>
             </div>
           </div>
-          <button onclick="cerrarSesion()" class="btn-ghost" style="padding:6px 12px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid rgba(239,68,68,0.4);color:#fca5a5;background:rgba(239,68,68,0.1);cursor:pointer">Salir</button>
+          <button onclick="cerrarSesion()" class="btn-ghost" style="padding:6px 12px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid #fecaca;color:#dc2626;background:#fef2f2;cursor:pointer">Salir</button>
         </header>
         <div class="tc-platform-content" id="tc-platform-content"></div>
       </div>
@@ -361,31 +361,22 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // =========================================================================
-  // MODO ZONA PÚBLICA
+  // MODO ZONA PÚBLICA (NAVEGACIÓN ULTRA-MINIMALISTA: 4 ELEMENTOS)
   // =========================================================================
-  let authButtonHTML = `
-    <div style="display:flex;gap:8px;align-items:center">
-      <a href="login.html" class="btn-ghost" style="padding:7px 14px;border-radius:99px;font-size:13px;font-weight:700">Iniciar sesión</a>
-      <a href="registro.html" class="btn-login-top">Registrarme →</a>
-    </div>
+  const panelHref = isAdmin ? "admin.html" : isProfesor ? "profesor.html" : "campus.html";
+  const campusBtnHref = isLoggedIn ? panelHref : "login.html";
+
+  const authButtonHTML = `
+    <a href="${campusBtnHref}" class="btn-login-top" style="padding:8px 18px">🎓 Entrar al Campus</a>
   `;
 
   let drawerUserHTML = `
-    <a href="login.html" class="btn btn-primary">🔐 Iniciar Sesión</a>
+    <a href="login.html" class="btn btn-primary">🎓 Entrar al Campus</a>
     <a href="registro.html" class="btn btn-ghost" style="margin-top:6px">📝 Crear Cuenta de Alumno</a>
   `;
 
   if (isLoggedIn) {
-    const panelHref = isAdmin ? "admin.html" : isProfesor ? "profesor.html" : "campus.html";
-    const panelText = isAdmin ? "🛡️ Panel Admin" : isProfesor ? "👨‍🏫 Panel Profesor" : "🎓 Mi Campus";
-
-    authButtonHTML = `
-      <div style="display:flex;gap:10px;align-items:center">
-        <a href="${panelHref}" class="btn-login-top" style="padding:6px 14px">${panelText}</a>
-        <a href="perfil.html" title="Mi Perfil" style="display:flex;align-items:center;color:var(--muted);font-size:13px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,0.05)">👤</a>
-      </div>
-    `;
-
+    const panelText = isAdmin ? "🛡️ Entrar al Panel Admin" : isProfesor ? "👨‍🏫 Entrar al Panel Profesor" : "🎓 Entrar al Campus";
     drawerUserHTML = `
       <div style="background:rgba(12,26,48,0.9);padding:12px;border-radius:12px;margin-bottom:8px;border:1px solid var(--border)">
         <div style="font-weight:800;font-size:14px;color:#fff">${sessionUser.nombre_completo}</div>
@@ -408,17 +399,15 @@ document.addEventListener("DOMContentLoaded", async () => {
             ${svgLogo}
             <div class="brand-txt">
               <b>TecnoCore Academia</b>
-              <span>LMS &amp; Portal Oficial</span>
+              <span>LMS &amp; Formación IT</span>
             </div>
           </a>
         </div>
 
         <nav class="tc-nav-desktop" style="display:none">
           <a href="index.html" class="${currentPage === 'inicio' ? 'active' : ''}">Inicio</a>
-          <a href="cursos.html" class="${currentPage === 'cursos' ? 'active' : ''}">Cursos</a>
+          <a href="cursos.html" class="${currentPage === 'cursos' ? 'active' : ''}">Cursos y Libro</a>
           <a href="clases-particulares.html" class="${currentPage === 'clases' ? 'active' : ''}">Clases Particulares</a>
-          <a href="recursos.html" class="${currentPage === 'recursos' ? 'active' : ''}">Recursos Gratis</a>
-          <a href="verificar-diploma.html" class="${currentPage === 'verificar' ? 'active' : ''}">Verificar Diploma</a>
         </nav>
 
         <div id="topbar-auth-cluster">
@@ -438,12 +427,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       </div>
 
       <nav class="drawer-nav">
-        <div class="drawer-sec">Academia &amp; Cursos</div>
+        <div class="drawer-sec">Navegación</div>
         <a href="index.html" class="drawer-link ${currentPage === 'inicio' ? 'active' : ''}">🏠 Inicio</a>
-        <a href="cursos.html" class="drawer-link ${currentPage === 'cursos' ? 'active' : ''}">💻 Catálogo de Cursos</a>
-        <a href="clases-particulares.html" class="drawer-link ${currentPage === 'clases' ? 'active' : ''}">🧑‍🏫 Clases Particulares SMR/ASIR</a>
-        <a href="recursos.html" class="drawer-link ${currentPage === 'recursos' ? 'active' : ''}">📚 Recursos y Chuletas Gratis</a>
-        <a href="verificar-diploma.html" class="drawer-link ${currentPage === 'verificar' ? 'active' : ''}">🛡️ Verificar Certificados</a>
+        <a href="cursos.html" class="drawer-link ${currentPage === 'cursos' ? 'active' : ''}">💻 Cursos y Libro</a>
+        <a href="clases-particulares.html" class="drawer-link ${currentPage === 'clases' ? 'active' : ''}">🧑‍🏫 Clases Particulares</a>
+        <div class="drawer-sec">Recursos</div>
+        <a href="recursos.html" class="drawer-link ${currentPage === 'recursos' ? 'active' : ''}">📚 Recursos Gratuitos</a>
+        <a href="verificar-diploma.html" class="drawer-link ${currentPage === 'verificar' ? 'active' : ''}">🛡️ Verificar Diploma</a>
       </nav>
 
       <div class="drawer-foot" id="drawer-user-box">

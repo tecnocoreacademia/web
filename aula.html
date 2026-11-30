@@ -25,7 +25,7 @@
     <div class="moodle-layout">
       <!-- SIDEBAR IZQUIERDO: ÍNDICE MOODLE -->
       <aside class="moodle-sidebar" id="sidebar-temario">
-        <div style="font-weight:800;font-size:14px;color:#fff;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:800;font-size:14px;color:var(--text);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
           <span>Índice del Curso</span>
           <span id="sidebar-contador" style="font-size:11px;color:var(--muted);font-family:var(--mono)"></span>
         </div>
@@ -53,14 +53,14 @@
             <h1 id="lec-titulo" style="font-size:clamp(20px,4vw,28px);margin-bottom:6px">Título de la lección</h1>
             <p id="lec-resumen" style="font-size:14px;color:var(--muted);margin-bottom:12px"></p>
             <div style="display:flex;gap:14px;align-items:center;font-size:12px;color:var(--muted);font-family:var(--mono)">
-              <span>⏱️ Duración estimada: <strong id="lec-duracion" style="color:#fff">0</strong> min</span>
+              <span>⏱️ Duración estimada: <strong id="lec-duracion" style="color:var(--text)">0</strong> min</span>
               <span id="lec-estado-completado" style="color:var(--green);font-weight:700;display:none">✓ Completada</span>
             </div>
           </div>
 
           <!-- REPRODUCTOR DE VÍDEO (SI TIENE VIDEO_URL) -->
-          <div id="lec-video-box" style="display:none;margin-bottom:18px;border-radius:18px;overflow:hidden;border:1.5px solid var(--border);background:#020611">
-            <div style="padding:10px 14px;background:#091428;border-bottom:1px solid var(--border);font:700 12px var(--mono);color:var(--sky);display:flex;justify-content:space-between">
+          <div id="lec-video-box" style="display:none;margin-bottom:18px;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:var(--surface)">
+            <div style="padding:10px 14px;background:var(--bg-2);border-bottom:1px solid var(--border);font:700 12px var(--mono);color:var(--accent-text);display:flex;justify-content:space-between">
               <span>📹 Clase Explicativa</span>
               <span id="video-visto-badge" style="color:var(--green);display:none">✓ Vídeo visto</span>
             </div>
@@ -79,24 +79,24 @@
 
           <!-- CONTENIDO TEÓRICO PRINCIPAL -->
           <div class="card" id="lec-teoria-box" style="margin-bottom:18px">
-            <h3 style="font-size:16px;margin-bottom:12px;color:var(--sky)">📖 Desarrollo del Tema</h3>
-            <div id="lec-contenido-teoria" style="font-size:14.5px;line-height:1.75;color:#e2e8f0;white-space:pre-wrap"></div>
+            <h3 style="font-size:16px;margin-bottom:12px;color:var(--accent-text)">📖 Desarrollo del Tema</h3>
+            <div id="lec-contenido-teoria" style="font-size:14.5px;line-height:1.75;color:var(--text);white-space:pre-wrap"></div>
           </div>
 
           <!-- RECURSOS EXTRA (JSONB) -->
           <div class="card" id="lec-extra-box" style="margin-bottom:18px;display:none">
-            <h4 style="font-size:14px;color:var(--gold-light);margin-bottom:10px">📎 Recursos Adicionales y Scripts</h4>
+            <h4 style="font-size:14px;color:var(--accent-text);margin-bottom:10px">📎 Recursos Adicionales y Scripts</h4>
             <div id="lec-extra-list" style="display:grid;gap:8px"></div>
           </div>
 
           <!-- MÓDULO DE ACTIVIDAD / BOLETÍN PRÁCTICO -->
-          <div class="card" id="modulo-actividad" style="display:none;border-color:var(--border-hi);margin-bottom:18px">
+          <div class="card" id="modulo-actividad" style="display:none;border-color:var(--accent-border);margin-bottom:18px">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-              <h3 style="font-size:18px;color:#fff">🛠️ Actividad y Boletín Práctico</h3>
-              <span class="badge" style="background:#0c2847;color:var(--sky)" id="act-max-nota">Nota máx: 10</span>
+              <h3 style="font-size:18px;color:var(--text)">🛠️ Actividad y Boletín Práctico</h3>
+              <span class="badge badge-publicado" id="act-max-nota">Nota máx: 10</span>
             </div>
-            <h4 id="act-titulo" style="font-size:15px;color:var(--sky);margin-bottom:8px">Título de la práctica</h4>
-            <div id="act-instrucciones" style="font-size:14px;color:#cbd5e1;line-height:1.6;margin-bottom:14px"></div>
+            <h4 id="act-titulo" style="font-size:15px;color:var(--accent-text);margin-bottom:8px">Título de la práctica</h4>
+            <div id="act-instrucciones" style="font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:14px"></div>
 
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">
               <a id="act-boletin-btn" href="#" target="_blank" class="btn btn-ghost" style="font-size:12.5px;padding:7px 12px;display:none">
@@ -108,8 +108,8 @@
             </div>
 
             <!-- FORMULARIO DE ENTREGA -->
-            <div style="background:#040915;padding:18px;border-radius:14px;border:1px solid rgba(56,189,248,0.2)">
-              <h4 style="font-size:14px;color:#fff;margin-bottom:10px">📤 Buzón de Entrega de Solución</h4>
+            <div style="background:var(--bg-2);padding:18px;border-radius:12px;border:1px solid var(--border)">
+              <h4 style="font-size:14px;color:var(--text);margin-bottom:10px">📤 Buzón de Entrega de Solución</h4>
               <form id="form-subir-entrega">
                 <div class="field">
                   <label for="ent-codigo">Código fuente o script (.sh, comandos o enlace GitHub/Drive)</label>
@@ -174,9 +174,9 @@
           </div>
 
           <!-- CUADERNO DE NOTAS PERSONALES DEL ALUMNO (PERSISTENTE) -->
-          <div class="card" style="background:#040a16;border:1px dashed var(--border)">
+          <div class="card" style="background:var(--bg-2);border:1px dashed var(--border-hi)">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-              <label for="notas-privadas" style="font-size:13px;font-weight:800;color:var(--sky)">
+              <label for="notas-privadas" style="font-size:13px;font-weight:800;color:var(--accent-text)">
                 📝 Cuaderno de Notas Personales (Solo visible para ti)
               </label>
               <span id="notas-guardadas-tag" style="font-size:11px;color:var(--green);font-family:var(--mono);display:none">Guardado ✓</span>
@@ -413,13 +413,13 @@
         }
 
         container.innerHTML = items.map(ent => `
-          <div style="background:#091428;border:1px solid rgba(56,189,248,0.15);padding:10px 14px;border-radius:10px;margin-bottom:8px">
+          <div style="background:var(--surface);border:1px solid var(--border);padding:10px 14px;border-radius:10px;margin-bottom:8px">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-              <strong style="color:#fff">Intento #${ent.numero_intento}</strong>
+              <strong style="color:var(--text)">Intento #${ent.numero_intento}</strong>
               <span class="badge badge-${ent.estado_entrega}">${ent.estado_entrega.toUpperCase().replace('_', ' ')}</span>
             </div>
-            ${ent.nota !== null ? `<div style="font-size:14px;color:var(--gold-light);font-weight:800;margin:4px 0">Nota: ${ent.nota} / 10</div>` : ''}
-            ${ent.feedback_profesor ? `<div style="background:rgba(2,132,199,0.1);padding:6px 10px;border-radius:6px;margin-top:6px;color:#bae6fd"><strong>Comentario del profesor:</strong> ${ent.feedback_profesor}</div>` : ''}
+            ${ent.nota !== null ? `<div style="font-size:14px;color:var(--accent-text);font-weight:800;margin:4px 0">Nota: ${ent.nota} / 10</div>` : ''}
+            ${ent.feedback_profesor ? `<div style="background:var(--accent-soft);padding:6px 10px;border-radius:6px;margin-top:6px;color:var(--text)"><strong>Comentario del profesor:</strong> ${ent.feedback_profesor}</div>` : ''}
             <div style="font-size:11px;color:var(--muted);margin-top:4px;font-family:var(--mono)">Entregado: ${new Date(ent.fecha_entrega).toLocaleString()}</div>
           </div>
         `).join('');
@@ -439,13 +439,13 @@
         }
 
         box.innerHTML = items.map(ex => `
-          <div style="background:#07152b;border:1.5px solid var(--border-hi);padding:12px;border-radius:10px;margin-bottom:8px">
+          <div style="background:var(--bg-2);border:1px solid var(--border);padding:12px;border-radius:10px;margin-bottom:8px">
             <div style="display:flex;justify-content:space-between;align-items:center">
               <span>Intento #${ex.numero_intento}</span>
               <span class="badge badge-${ex.estado_evaluacion}">${ex.estado_evaluacion.toUpperCase()}</span>
             </div>
             ${ex.nota !== null ? `<div style="font-size:16px;color:${ex.aprobado ? 'var(--green)' : 'var(--red)'};font-weight:900;margin:6px 0">Nota: ${ex.nota} / 10 (${ex.aprobado ? 'APROBADO' : 'SUSPENSO'})</div>` : ''}
-            ${ex.feedback_profesor ? `<div style="margin-top:6px;color:#d1d5db"><strong>Feedback:</strong> ${ex.feedback_profesor}</div>` : ''}
+            ${ex.feedback_profesor ? `<div style="margin-top:6px;color:var(--text)"><strong>Feedback:</strong> ${ex.feedback_profesor}</div>` : ''}
           </div>
         `).join('');
       } catch (e) {

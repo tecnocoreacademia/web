@@ -262,6 +262,44 @@
           </table>
         </div>
       </section>
+
+      <!-- =================================================================== -->
+      <!-- PESTAÑA 7: SERVIDOR Y ALMACENAMIENTO                                -->
+      <!-- =================================================================== -->
+      <section id="tab-view-servidor" class="admin-tab-view">
+        <div id="srv-stats-grid" class="grid-3" style="margin-bottom:20px">
+          <div class="card"><div style="font-size:12px;color:var(--muted)">Cargando estadísticas del servidor...</div></div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px;padding:16px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <select id="filtro-srv-bucket" class="tc-select" style="min-height:38px;font-size:13px;width:auto" onchange="renderArchivosServidor()">
+                <option value="">Todos los buckets</option>
+              </select>
+              <input type="text" id="filtro-srv-buscar" class="tc-input" placeholder="Buscar archivo por nombre o ruta..." style="min-width:240px;min-height:38px;font-size:13px" oninput="renderArchivosServidor()">
+            </div>
+            <button type="button" class="btn btn-primary" style="padding:7px 14px;font-size:12.5px" onclick="cargarServidor()">🔄 Recargar Servidor</button>
+          </div>
+        </div>
+
+        <div class="tc-table-wrap">
+          <table class="tc-table">
+            <thead>
+              <tr>
+                <th>Bucket</th>
+                <th>Archivo / Ruta</th>
+                <th>Tamaño</th>
+                <th>Actualizado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-servidor-body">
+              <tr><td colspan="5" style="text-align:center;padding:28px;color:var(--muted)">Cargando archivos almacenados...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
 
     <!-- MODAL CREAR / EDITAR CURSO -->
@@ -647,7 +685,8 @@
       lecciones: { title: "Constructor de Temario Moodle", sub: "Organiza bloques, lecciones, apuntes PDF y boletines en Supabase Storage." },
       correcciones: { title: "Bandeja de Corrección", sub: "Revisa y califica entregas de boletines, exámenes y proyectos finales." },
       matriculas: { title: "Matrículas y Diplomas", sub: "Controla el progreso de los alumnos y emite certificados oficiales." },
-      leads: { title: "CRM Leads Web", sub: "Solicitudes de clases particulares y descargas de recursos gratuitos." }
+      leads: { title: "CRM Leads Web", sub: "Solicitudes de clases particulares y descargas de recursos gratuitos." },
+      servidor: { title: "Servidor y Almacenamiento", sub: "Estadísticas globales del sistema y gestión de archivos en Supabase Storage." }
     };
 
     function switchAdminTab(tabName) {
@@ -660,6 +699,7 @@
         document.getElementById("admin-section-title").textContent = meta.title;
         document.getElementById("admin-section-subtitle").textContent = meta.sub;
       }
+      if (tabName === "servidor") cargarServidor();
     }
 
     function calcularSumaPesos() {
@@ -761,6 +801,7 @@
                 ${u.estado !== 'denegado' ? `<button class="btn btn-ghost" style="padding:4px 8px;font-size:11px;min-height:auto" onclick="cambiarEstadoUsuario(${u.id}, 'denegado')">Denegar</button>` : ''}
                 ${u.estado !== 'bloqueado' ? `<button class="btn btn-danger" style="padding:4px 8px;font-size:11px;min-height:auto" onclick="cambiarEstadoUsuario(${u.id}, 'bloqueado')">Bloquear</button>` : ''}
                 <button class="btn btn-ghost" style="padding:4px 8px;font-size:11px;min-height:auto" onclick='abrirModalClave(${u.id}, ${JSON.stringify(u.nombre_completo)}, ${JSON.stringify(u.usuario)})'>🔑 Clave</button>
+                ${u.id !== window.currentUser?.id ? `<button class="btn btn-danger" style="padding:4px 8px;font-size:11px;min-height:auto" onclick='eliminarUsuario(${u.id}, ${JSON.stringify(u.nombre_completo)})' title="Eliminar usuario y sus archivos (conserva diplomas)">🗑️</button>` : ''}
               </div>
             </td>
           </tr>
@@ -823,6 +864,7 @@
               <div style="display:flex;gap:6px">
                 <button class="btn btn-ghost" style="padding:4px 8px;font-size:11.5px;min-height:auto" onclick='abrirModalCurso(${JSON.stringify(c)})'>✏️ Editar</button>
                 <a href="curso-detalle.html?slug=${c.slug}" target="_blank" class="btn btn-primary" style="padding:4px 8px;font-size:11.5px;min-height:auto">Ver Web</a>
+                <button class="btn btn-danger" style="padding:4px 8px;font-size:11.5px;min-height:auto" onclick='eliminarCurso(${c.id}, ${JSON.stringify(c.titulo)})' title="Eliminar curso">🗑️</button>
               </div>
             </td>
           </tr>
@@ -921,9 +963,12 @@
               <td><span class="badge badge-${estado}">${estado.toUpperCase()}</span></td>
               <td style="font-weight:800;color:var(--gold-light)">${nota}</td>
               <td>
-                <button class="btn btn-primary" style="padding:4px 10px;font-size:11.5px;min-height:auto" onclick='abrirModalCorregir(${JSON.stringify(it)})'>
-                  ✍️ Corregir
-                </button>
+                <div style="display:flex;gap:4px">
+                  <button class="btn btn-primary" style="padding:4px 10px;font-size:11.5px;min-height:auto" onclick='abrirModalCorregir(${JSON.stringify(it)})'>
+                    ✍️ Corregir
+                  </button>
+                  <button class="btn btn-danger" style="padding:4px 8px;font-size:11.5px;min-height:auto" onclick="eliminarEntrega(${it.id}, '${it.tipoOrigen}')" title="Eliminar entrega">🗑️</button>
+                </div>
               </td>
             </tr>
           `;
@@ -1045,7 +1090,10 @@
               </td>
               <td>${diplomaCell}</td>
               <td>
-                <button class="btn btn-ghost" style="padding:3px 7px;font-size:11px;min-height:auto" onclick="editarNotasMatricula(${m.id}, '${m.notas_profesor || ''}')">📝 Notas</button>
+                <div style="display:flex;gap:4px">
+                  <button class="btn btn-ghost" style="padding:3px 7px;font-size:11px;min-height:auto" onclick="editarNotasMatricula(${m.id}, '${m.notas_profesor || ''}')">📝 Notas</button>
+                  <button class="btn btn-danger" style="padding:3px 7px;font-size:11px;min-height:auto" onclick="eliminarMatricula(${m.id})" title="Eliminar matrícula">🗑️</button>
+                </div>
               </td>
             </tr>
           `;
@@ -1147,7 +1195,10 @@
             <td style="font-size:12px;color:var(--muted)">${l.notas_admin || '-'}</td>
             <td style="font-size:11px;color:var(--muted)">${new Date(l.fecha_solicitud).toLocaleDateString()}</td>
             <td>
-              <button class="btn btn-ghost" style="padding:3px 7px;font-size:11px;min-height:auto" onclick="editarNotasLead(${l.id}, '${l.notas_admin || ''}')">✏️ Nota</button>
+              <div style="display:flex;gap:4px">
+                <button class="btn btn-ghost" style="padding:3px 7px;font-size:11px;min-height:auto" onclick="editarNotasLead(${l.id}, '${l.notas_admin || ''}')">✏️ Nota</button>
+                <button class="btn btn-danger" style="padding:3px 7px;font-size:11px;min-height:auto" onclick="eliminarLead(${l.id})" title="Eliminar lead">🗑️</button>
+              </div>
             </td>
           </tr>
         `).join('');
@@ -1464,6 +1515,188 @@
         btn.textContent = "Guardar Nueva Contraseña";
       }
     });
+
+    // ===== FUNCIONES DE ELIMINACIÓN GLOBAL Y SERVIDOR =====
+    async function adminApiFetch(path, method = "GET") {
+      const cfg = window.TC_CONFIG || {};
+      const token = localStorage.getItem("tc_jwt_token") || "";
+      const res = await fetch(`${cfg.FUNCTIONS_URL}/api/${path}`, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
+          "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`,
+          "x-user-token": token
+        }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Error en servidor");
+      return data;
+    }
+
+    async function eliminarUsuario(id, nombre) {
+      if (!confirm(`⚠️ ¿Eliminar definitivamente al usuario "${nombre}"?\n\nSe borrarán sus entregas, archivos subidos y progreso.\nSus DIPLOMAS emitidos seguirán siendo válidos y verificables.`)) return;
+      try {
+        const res = await adminApiFetch(`admin-usuarios?id=${id}`, "DELETE");
+        window.tcToast(res.mensaje || "Usuario eliminado", "success");
+        cargarUsuarios();
+        cargarMatriculas();
+      } catch (err) {
+        window.tcToast("Error: " + err.message, "error");
+      }
+    }
+
+    async function eliminarCurso(id, titulo) {
+      if (!confirm(`⚠️ ¿Eliminar el curso "${titulo}" y todo su temario?\n\nLos diplomas ya emitidos seguirán siendo verificables.`)) return;
+      try {
+        await window.TC_API.cursos.eliminar(id);
+        window.tcToast("Curso eliminado", "info");
+        cargarCursos();
+        cargarMatriculas();
+      } catch (err) {
+        window.tcToast("Error: " + err.message, "error");
+      }
+    }
+
+    async function eliminarEntrega(id, tipoOrigen) {
+      if (!confirm("¿Seguro que deseas eliminar esta entrega/examen y su archivo adjunto?")) return;
+      try {
+        const route = tipoOrigen === "examen" ? `examenes?id=${id}` : `entregas?id=${id}`;
+        await adminApiFetch(route, "DELETE");
+        window.tcToast("Entrega eliminada", "info");
+        cargarCorrecciones();
+      } catch (err) {
+        window.tcToast("Error: " + err.message, "error");
+      }
+    }
+
+    async function eliminarMatricula(id) {
+      if (!confirm("¿Eliminar esta matrícula? (Si ya tiene diploma generado, se conservará en el archivo oficial)")) return;
+      try {
+        await adminApiFetch(`matriculas?id=${id}`, "DELETE");
+        window.tcToast("Matrícula eliminada", "info");
+        cargarMatriculas();
+      } catch (err) {
+        window.tcToast("Error: " + err.message, "error");
+      }
+    }
+
+    async function eliminarLead(id) {
+      if (!confirm("¿Eliminar esta solicitud de lead?")) return;
+      try {
+        await adminApiFetch(`leads?id=${id}`, "DELETE");
+        window.tcToast("Lead eliminado", "info");
+        cargarLeads();
+      } catch (err) {
+        window.tcToast("Error: " + err.message, "error");
+      }
+    }
+
+    let servidorArchivosCache = [];
+    function formatBytes(bytes) {
+      if (!bytes || bytes === 0) return "0 B";
+      const k = 1024;
+      const sizes = ["B", "KB", "MB", "GB"];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+    }
+
+    async function cargarServidor() {
+      const statsGrid = document.getElementById("srv-stats-grid");
+      const body = document.getElementById("tabla-servidor-body");
+      try {
+        const res = await adminApiFetch("admin-servidor", "GET");
+        const s = res.stats || {};
+        servidorArchivosCache = res.archivos || [];
+
+        const selBucket = document.getElementById("filtro-srv-bucket");
+        const currentBucket = selBucket.value;
+        selBucket.innerHTML = `<option value="">Todos los buckets (${(s.buckets || []).length})</option>` +
+          (s.buckets || []).map(b => `<option value="${b}">${b}</option>`).join("");
+        selBucket.value = currentBucket;
+
+        statsGrid.innerHTML = `
+          <div class="card">
+            <div style="font:800 11px var(--mono);color:var(--accent-text)">USUARIOS REGISTRADOS</div>
+            <div style="font:900 30px var(--mono);margin:6px 0">${s.usuarios_total || 0}</div>
+            <div style="font-size:12px;color:var(--muted)">${s.alumnos || 0} alumnos · ${s.profesores || 0} profes · ${s.admins || 0} admin</div>
+          </div>
+          <div class="card">
+            <div style="font:800 11px var(--mono);color:var(--accent-text)">CURSOS Y TEMARIO</div>
+            <div style="font:900 30px var(--mono);margin:6px 0">${s.cursos_total || 0}</div>
+            <div style="font-size:12px;color:var(--muted)">${s.cursos_publicados || 0} publicados · ${s.lecciones_total || 0} lecciones</div>
+          </div>
+          <div class="card">
+            <div style="font:800 11px var(--mono);color:var(--gold-light)">DIPLOMAS Y MATRÍCULAS</div>
+            <div style="font:900 30px var(--mono);margin:6px 0">${s.diplomas_total || 0}</div>
+            <div style="font-size:12px;color:var(--muted)">${s.matriculas_total || 0} matrículas · ${s.entregas_total || 0} entregas</div>
+          </div>
+          <div class="card">
+            <div style="font:800 11px var(--mono);color:#4ade80">ARCHIVOS SUBIDOS</div>
+            <div style="font:900 30px var(--mono);margin:6px 0">${s.archivos_total || 0}</div>
+            <div style="font-size:12px;color:var(--muted)">Buckets: ${(s.buckets || []).join(", ") || "Ninguno"}</div>
+          </div>
+          <div class="card">
+            <div style="font:800 11px var(--mono);color:#38bdf8">ESPACIO OCUPADO</div>
+            <div style="font:900 30px var(--mono);margin:6px 0">${formatBytes(s.storage_bytes || 0)}</div>
+            <div style="font-size:12px;color:var(--muted)">Almacenamiento total en Supabase</div>
+          </div>
+          <div class="card">
+            <div style="font:800 11px var(--mono);color:#c084fc">CRM LEADS WEB</div>
+            <div style="font:900 30px var(--mono);margin:6px 0">${s.leads_total || 0}</div>
+            <div style="font-size:12px;color:var(--muted)">${s.usuarios_pendientes || 0} cuentas pendientes</div>
+          </div>
+        `;
+
+        renderArchivosServidor();
+      } catch (err) {
+        statsGrid.innerHTML = `<div class="card" style="grid-column:1/-1;color:#ef4444">Error cargando servidor: ${err.message}</div>`;
+        body.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:#ef4444">${err.message}</td></tr>`;
+      }
+    }
+
+    function renderArchivosServidor() {
+      const body = document.getElementById("tabla-servidor-body");
+      const bucket = document.getElementById("filtro-srv-bucket").value;
+      const buscar = (document.getElementById("filtro-srv-buscar").value || "").trim().toLowerCase();
+
+      const lista = servidorArchivosCache.filter(f => {
+        if (bucket && f.bucket !== bucket) return false;
+        if (buscar && !f.path.toLowerCase().includes(buscar) && !f.bucket.toLowerCase().includes(buscar)) return false;
+        return true;
+      });
+
+      if (lista.length === 0) {
+        body.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--muted)">No hay archivos que coincidan con el filtro.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = lista.map(f => `
+        <tr>
+          <td><span class="badge badge-publicado">${f.bucket}</span></td>
+          <td style="font-family:var(--mono);font-size:12px;word-break:break-all">${f.path}</td>
+          <td style="font-family:var(--mono);font-size:12px;white-space:nowrap">${formatBytes(f.size)}</td>
+          <td style="font-size:12px;color:var(--muted);white-space:nowrap">${f.updated_at ? new Date(f.updated_at).toLocaleString() : '-'}</td>
+          <td>
+            <div style="display:flex;gap:6px">
+              <a href="${f.url}" target="_blank" class="btn btn-ghost" style="padding:3px 8px;font-size:11px;min-height:auto">🔗 Abrir</a>
+              <button class="btn btn-danger" style="padding:3px 8px;font-size:11px;min-height:auto" onclick='eliminarArchivoServidor(${JSON.stringify(f.bucket)}, ${JSON.stringify(f.path)})'>🗑️ Eliminar</button>
+            </div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function eliminarArchivoServidor(bucket, path) {
+      if (!confirm(`⚠️ ¿Eliminar permanentemente el archivo?\n\nBucket: ${bucket}\nRuta: ${path}`)) return;
+      try {
+        await adminApiFetch(`admin-servidor?bucket=${encodeURIComponent(bucket)}&path=${encodeURIComponent(path)}`, "DELETE");
+        window.tcToast("Archivo eliminado del servidor", "success");
+        cargarServidor();
+      } catch (err) {
+        window.tcToast("Error al eliminar archivo: " + err.message, "error");
+      }
+    }
 
     // ===== MODO MANTENIMIENTO =====
     let mantActivo = false;

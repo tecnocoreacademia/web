@@ -1905,3 +1905,94 @@ body.tc-mode-light .btn-primary {
 body.tc-mode-light .btn-gold {
   color: #0f172a !important;
 }
+
+
+/* =========================================================================
+   MODALES Y TARJETAS DE PLATAFORMA: MODO OSCURO Y MODO CLARO COMPLETOS
+   ========================================================================= */
+body.tc-mode-dark .modal-bg {
+  background: rgba(2, 6, 16, 0.78) !important;
+  backdrop-filter: blur(6px);
+}
+body.tc-mode-dark .modal-card {
+  background: linear-gradient(155deg, #071329, #0b1d3d) !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.35) !important;
+  color: #f8fafc !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72) !important;
+}
+body.tc-mode-dark .modal-card h3,
+body.tc-mode-dark .modal-card h4,
+body.tc-mode-dark .modal-card strong {
+  color: #f8fafc !important;
+}
+body.tc-mode-dark .modal-card label {
+  color: #cbd5e1 !important;
+}
+body.tc-mode-dark .modal-card .drawer-close {
+  background: rgba(56, 189, 248, 0.12) !important;
+  border-color: rgba(56, 189, 248, 0.32) !important;
+  color: #e2e8f0 !important;
+}
+body.tc-mode-dark .modal-card .tc-input,
+body.tc-mode-dark .modal-card .tc-select,
+body.tc-mode-dark .modal-card .tc-textarea {
+  background: #040b18 !important;
+  border-color: rgba(56, 189, 248, 0.28) !important;
+  color: #f8fafc !important;
+}
+
+body.tc-platform-mode.tc-mode-dark .card {
+  background: rgba(8, 20, 44, 0.86) !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
+  color: #f8fafc !important;
+}
+body.tc-platform-mode.tc-mode-dark .tc-table-wrap {
+  background: rgba(8, 20, 44, 0.86) !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
+}
+body.tc-platform-mode.tc-mode-dark .tc-table th {
+  background: rgba(5, 13, 30, 0.9) !important;
+  color: #94b2d4 !important;
+  border-bottom-color: rgba(56, 189, 248, 0.2) !important;
+}
+body.tc-platform-mode.tc-mode-dark .tc-table td {
+  color: #e2e8f0 !important;
+  border-bottom-color: rgba(56, 189, 248, 0.1) !important;
+}
+body.tc-platform-mode.tc-mode-dark .tc-input,
+body.tc-platform-mode.tc-mode-dark .tc-select,
+body.tc-platform-mode.tc-mode-dark .tc-textarea {
+  background: #040b18 !important;
+  border-color: rgba(56, 189, 248, 0.28) !important;
+  color: #f8fafc !important;
+}
+
+/* Modales en Modo Claro */
+body.tc-mode-light .modal-bg {
+  background: rgba(15, 23, 42, 0.5) !important;
+  backdrop-filter: blur(4px);
+}
+body.tc-mode-light .modal-card {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22) !important;
+}
+body.tc-mode-light .modal-card h3,
+body.tc-mode-light .modal-card h4,
+body.tc-mode-light .modal-card strong,
+body.tc-mode-light .modal-card label {
+  color: #0f172a !important;
+}
+body.tc-mode-light .modal-card .drawer-close {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+body.tc-mode-light .modal-card .tc-input,
+body.tc-mode-light .modal-card .tc-select,
+body.tc-mode-light .modal-card .tc-textarea {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}

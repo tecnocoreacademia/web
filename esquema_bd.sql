@@ -426,3 +426,21 @@ CREATE TABLE IF NOT EXISTS public.configuracion (
 INSERT INTO public.configuracion (clave, valor)
 VALUES ('mantenimiento', '{"activo": false}'::jsonb)
 ON CONFLICT (clave) DO NOTHING;
+
+
+-- ----------------------------------------------------------------------------
+-- 10. TABLA: DIPLOMAS_ARCHIVO (Conservación permanente de diplomas emitidos)
+-- Mantiene los diplomas verificables aunque se elimine el usuario o el curso.
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.diplomas_archivo (
+    codigo_diploma VARCHAR(40) PRIMARY KEY,
+    alumno_nombre VARCHAR(120) NOT NULL,
+    alumno_usuario VARCHAR(80),
+    curso_titulo VARCHAR(180) NOT NULL,
+    codigo_curso VARCHAR(30),
+    profesor_nombre VARCHAR(120),
+    horas INTEGER NOT NULL DEFAULT 0,
+    nota_final NUMERIC(4,2),
+    fecha_emision TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    diploma_pdf_url TEXT
+);

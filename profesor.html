@@ -37,8 +37,11 @@
 
       <!-- PESTAÑA 1: MIS CURSOS -->
       <section id="prof-view-cursos" class="prof-tab-view active">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-          <h3>Cursos que impartes</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <h3>Cursos que impartes</h3>
+            <input type="text" id="prof-filtro-curso-buscar" class="tc-input" placeholder="Buscar curso..." style="min-width:220px;min-height:36px;font-size:13px" oninput="renderProfCursos()">
+          </div>
           <button class="btn btn-primary" onclick="abrirModalCurso()">+ Crear Nuevo Curso</button>
         </div>
 
@@ -67,7 +70,8 @@
         <div class="tc-moodle-toolbar">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             <label for="sel-curso-temario" style="font-size:13px;font-weight:800;color:var(--accent-text);white-space:nowrap">Curso:</label>
-            <select id="sel-curso-temario" class="tc-select" style="min-width:240px"></select>
+            <select id="sel-curso-temario" class="tc-select" style="min-width:220px"></select>
+            <input type="text" id="prof-filtro-temario-buscar" class="tc-input" placeholder="Buscar tema o bloque..." style="min-width:200px;min-height:36px;font-size:13px" oninput="renderProfLecciones()">
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost" onclick="window.TCMoodleBuilder.crearBloque('prof-moodle-builder', parseInt(document.getElementById('sel-curso-temario').value))">+ Nuevo Bloque</button>
@@ -82,8 +86,11 @@
 
       <!-- PESTAÑA 3: BANDEJA DE CORRECCIÓN -->
       <section id="prof-view-correcciones" class="prof-tab-view">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-          <h3>Entregas y Exámenes</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <h3>Entregas y Exámenes</h3>
+            <input type="text" id="prof-filtro-corr-buscar" class="tc-input" placeholder="Buscar alumno o prueba..." style="min-width:220px;min-height:36px;font-size:13px" oninput="renderProfCorrecciones()">
+          </div>
           <div style="display:flex;gap:8px">
             <button class="btn btn-ghost" onclick="filtrarSoloPendientes(true)">Solo Pendientes</button>
             <button class="btn btn-ghost" onclick="filtrarSoloPendientes(false)">Ver Todas</button>
@@ -127,6 +134,7 @@
         <div class="card" style="margin-bottom:16px">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <input type="text" id="prof-filtro-mat-buscar" class="tc-input" placeholder="Buscar alumno, curso o diploma..." style="min-width:230px;min-height:38px;font-size:13px" oninput="renderProfMatriculas()">
               <select id="filtro-mat-curso" class="tc-select" style="width:auto">
                 <option value="">Todos mis cursos</option>
               </select>
@@ -437,7 +445,6 @@
     function cerrarModalCorregir() { document.getElementById("modal-corregir").classList.remove("open"); }
 
     async function cargarCursos() {
-      const body = document.getElementById("tabla-cursos-body");
       const selCursoTemario = document.getElementById("sel-curso-temario");
       const selMatCurso = document.getElementById("filtro-mat-curso");
 
@@ -450,34 +457,48 @@
         selCursoTemario.innerHTML = misCursos.map(c => `<option value="${c.id}">${c.codigo_curso} - ${c.titulo}</option>`).join('');
         selMatCurso.innerHTML = `<option value="">Todos mis cursos</option>` + misCursos.map(c => `<option value="${c.id}">${c.codigo_curso} - ${c.titulo}</option>`).join('');
 
-        if (misCursos.length === 0) {
-          body.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted)">Aún no tienes cursos creados o asignados.</td></tr>`;
-          return;
-        }
-
-        body.innerHTML = misCursos.map(c => `
-          <tr>
-            <td style="font-family:var(--mono);color:var(--accent-text)">${c.codigo_curso}</td>
-            <td><strong>${c.titulo}</strong></td>
-            <td>${c.categoria} <br><small style="color:var(--muted)">${c.nivel}</small></td>
-            <td>€${c.precio}</td>
-            <td style="font-family:var(--mono);font-size:12px">${c.peso_ejercicios}% / ${c.peso_examenes_bloque}% / ${c.peso_proyecto_final}%</td>
-            <td><span class="badge badge-${c.estado}">${c.estado.toUpperCase()}</span></td>
-            <td>
-              <div style="display:flex;gap:6px">
-                <button class="btn btn-ghost" style="padding:4px 8px;font-size:11.5px;min-height:auto" onclick='abrirModalCurso(${JSON.stringify(c)})'>✏️ Editar</button>
-                <button class="btn btn-danger" style="padding:4px 8px;font-size:11.5px;min-height:auto" onclick='eliminarCurso(${c.id}, ${JSON.stringify(c.titulo)})' title="Eliminar curso">🗑️</button>
-              </div>
-            </td>
-          </tr>
-        `).join('');
-
+        renderProfCursos();
         cargarLecciones();
       } catch (e) {
         console.error("Error cursos profesor:", e);
       }
     }
 
+    function renderProfCursos() {
+      const body = document.getElementById("tabla-cursos-body");
+      const q = (document.getElementById("prof-filtro-curso-buscar")?.value || "").trim().toLowerCase();
+      const lista = q
+        ? misCursos.filter(c =>
+            (c.codigo_curso || "").toLowerCase().includes(q) ||
+            (c.titulo || "").toLowerCase().includes(q) ||
+            (c.categoria || "").toLowerCase().includes(q)
+          )
+        : misCursos;
+
+      if (lista.length === 0) {
+        body.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted)">No hay cursos que coincidan.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = lista.map(c => `
+        <tr>
+          <td style="font-family:var(--mono);color:var(--accent-text)">${c.codigo_curso}</td>
+          <td><strong>${c.titulo}</strong></td>
+          <td>${c.categoria} <br><small style="color:var(--muted)">${c.nivel}</small></td>
+          <td>€${c.precio}</td>
+          <td style="font-family:var(--mono);font-size:12px">${c.peso_ejercicios}% / ${c.peso_examenes_bloque}% / ${c.peso_proyecto_final}%</td>
+          <td><span class="badge badge-${c.estado}">${c.estado.toUpperCase()}</span></td>
+          <td>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-ghost" style="padding:4px 8px;font-size:11.5px;min-height:auto" onclick='abrirModalCurso(${JSON.stringify(c)})'>✏️ Editar</button>
+              <button class="btn btn-danger" style="padding:4px 8px;font-size:11.5px;min-height:auto" onclick='eliminarCurso(${c.id}, ${JSON.stringify(c.titulo)})' title="Eliminar curso">🗑️</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    let profLeccionesCache = [];
     async function cargarLecciones() {
       const cursoId = document.getElementById("sel-curso-temario").value;
       const host = document.getElementById("prof-moodle-builder");
@@ -488,20 +509,27 @@
 
       try {
         const res = await window.TC_API.lecciones.arbol(parseInt(cursoId));
-        const lecciones = res.lecciones || [];
+        profLeccionesCache = res.lecciones || [];
         window.leccionesCache = {};
-        lecciones.forEach(l => { window.leccionesCache[l.id] = l; });
-
-        window.TCMoodleBuilder.render("prof-moodle-builder", parseInt(cursoId), lecciones, {
-          reload: cargarLecciones,
-          onQuickAdd: (prefill) => abrirModalLeccion(null, prefill),
-          onEdit: (id) => abrirModalLeccion(window.leccionesCache[id]),
-          onDelete: (id) => eliminarLeccion(id),
-          onToggleProp: (id, prop, val) => toggleLeccionProp(id, prop, val)
-        });
+        profLeccionesCache.forEach(l => { window.leccionesCache[l.id] = l; });
+        renderProfLecciones();
       } catch (e) {
         console.error("Error lecciones:", e);
       }
+    }
+
+    function renderProfLecciones() {
+      const cursoId = document.getElementById("sel-curso-temario").value;
+      if (!cursoId) return;
+      const q = document.getElementById("prof-filtro-temario-buscar")?.value || "";
+      window.TCMoodleBuilder.render("prof-moodle-builder", parseInt(cursoId), profLeccionesCache, {
+        searchQuery: q,
+        reload: cargarLecciones,
+        onQuickAdd: (prefill) => abrirModalLeccion(null, prefill),
+        onEdit: (id) => abrirModalLeccion(window.leccionesCache[id]),
+        onDelete: (id) => eliminarLeccion(id),
+        onToggleProp: (id, prop, val) => toggleLeccionProp(id, prop, val)
+      });
     }
 
     async function toggleLeccionProp(id, prop, nuevoValor) {
@@ -530,8 +558,8 @@
       cargarCorrecciones();
     }
 
+    let profCorreccionesCache = [];
     async function cargarCorrecciones() {
-      const body = document.getElementById("tabla-correcciones-body");
       try {
         const params = soloPendientes ? { pendientes: "true" } : {};
         const [entRes, exRes] = await Promise.all([
@@ -540,21 +568,38 @@
         ]);
         const entregas = (entRes.entregas || []).map(e => ({ ...e, tipoOrigen: "ejercicio" }));
         const examenes = (exRes.examenes || []).map(e => ({ ...e, tipoOrigen: "examen" }));
-        const todos = [...entregas, ...examenes];
+        profCorreccionesCache = [...entregas, ...examenes];
 
-        const pendientesCount = todos.filter(t => ["entregado", "en_revision", "pendiente_revision"].includes(t.estado_entrega || t.estado_evaluacion)).length;
+        const pendientesCount = profCorreccionesCache.filter(t => ["entregado", "en_revision", "pendiente_revision"].includes(t.estado_entrega || t.estado_evaluacion)).length;
         const bCorr = document.getElementById("badge-count-correcciones");
         if (bCorr) {
           bCorr.style.display = pendientesCount > 0 ? "inline" : "none";
           bCorr.textContent = pendientesCount;
         }
 
-        if (todos.length === 0) {
-          body.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--muted)">No hay entregas pendientes.</td></tr>`;
-          return;
-        }
+        renderProfCorrecciones();
+      } catch (e) {
+        console.error("Error correcciones:", e);
+      }
+    }
 
-        body.innerHTML = todos.map(it => {
+    function renderProfCorrecciones() {
+      const body = document.getElementById("tabla-correcciones-body");
+      const q = (document.getElementById("prof-filtro-corr-buscar")?.value || "").trim().toLowerCase();
+      const todos = q
+        ? profCorreccionesCache.filter(it =>
+            (it.alumno?.nombre_completo || "").toLowerCase().includes(q) ||
+            (it.leccion?.titulo || "").toLowerCase().includes(q) ||
+            (it.estado_entrega || it.estado_evaluacion || "").toLowerCase().includes(q)
+          )
+        : profCorreccionesCache;
+
+      if (todos.length === 0) {
+        body.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--muted)">No hay entregas que coincidan.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = todos.map(it => {
           const isEx = it.tipoOrigen === "examen";
           const estado = isEx ? it.estado_evaluacion : it.estado_entrega;
           const nota = it.nota !== null ? `${it.nota} / 10` : '-';
@@ -617,8 +662,8 @@
       }
     });
 
+    let profMatriculasCache = [];
     async function cargarMatriculas() {
-      const body = document.getElementById("tabla-matriculas-body");
       const cursoId = document.getElementById("filtro-mat-curso").value;
       const estado = document.getElementById("filtro-mat-estado").value;
       const params = {};
@@ -627,20 +672,39 @@
 
       try {
         const res = await window.TC_API.matriculas.listar(params);
-        const todas = res.matriculas || [];
-        const activas = todas.filter(m => m.estado_matricula !== "completada" && m.aprobado !== true);
-        const completadas = todas.filter(m => m.estado_matricula === "completada" || m.aprobado === true);
+        profMatriculasCache = res.matriculas || [];
+        renderProfMatriculas();
+      } catch (e) {
+        console.error("Error matriculas:", e);
+      }
+    }
 
-        document.getElementById("prof-count-activos").textContent = activas.length;
-        document.getElementById("prof-count-completados").textContent = completadas.length;
+    function renderProfMatriculas() {
+      const body = document.getElementById("tabla-matriculas-body");
+      const q = (document.getElementById("prof-filtro-mat-buscar")?.value || "").trim().toLowerCase();
+      const todas = q
+        ? profMatriculasCache.filter(m =>
+            (m.alumno?.nombre_completo || "").toLowerCase().includes(q) ||
+            (m.alumno?.email || "").toLowerCase().includes(q) ||
+            (m.curso?.titulo || "").toLowerCase().includes(q) ||
+            (m.curso?.codigo_curso || "").toLowerCase().includes(q) ||
+            (m.codigo_diploma || "").toLowerCase().includes(q)
+          )
+        : profMatriculasCache;
 
-        const mats = profMatSubtab === "completados" ? completadas : activas;
-        if (mats.length === 0) {
-          body.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted)">No hay alumnos en esta vista todavía.</td></tr>`;
-          return;
-        }
+      const activas = todas.filter(m => m.estado_matricula !== "completada" && m.aprobado !== true);
+      const completadas = todas.filter(m => m.estado_matricula === "completada" || m.aprobado === true);
 
-        body.innerHTML = mats.map(m => {
+      document.getElementById("prof-count-activos").textContent = activas.length;
+      document.getElementById("prof-count-completados").textContent = completadas.length;
+
+      const mats = profMatSubtab === "completados" ? completadas : activas;
+      if (mats.length === 0) {
+        body.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted)">No hay alumnos que coincidan.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = mats.map(m => {
           const c = m.curso || {};
           const u = m.alumno || {};
           const progreso = parseFloat(m.porcentaje_progreso || 0);

@@ -83,7 +83,17 @@ window.TCMoodleBuilder = (() => {
     const host = document.getElementById(containerId);
     if (!host) return;
 
-    const blocks = groupIntoBlocks(cursoId, lecciones);
+    const q = (callbacks?.searchQuery || "").trim().toLowerCase();
+    const filtradas = q
+      ? (lecciones || []).filter((l) =>
+          (l.titulo || "").toLowerCase().includes(q) ||
+          (l.bloque_titulo || "").toLowerCase().includes(q) ||
+          (l.codigo_tema || "").toLowerCase().includes(q) ||
+          (l.tipo_item || "").toLowerCase().includes(q)
+        )
+      : lecciones;
+
+    const blocks = groupIntoBlocks(cursoId, filtradas);
 
     if (blocks.length === 0) {
       host.innerHTML = `

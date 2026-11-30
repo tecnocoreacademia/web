@@ -96,8 +96,11 @@
       <!-- PESTAÑA 2: GESTIÓN DE CURSOS -->
       <!-- =================================================================== -->
       <section id="tab-view-cursos" class="admin-tab-view">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-          <h3 style="font-size:18px">Listado y Configuración de Cursos</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <h3 style="font-size:18px">Listado de Cursos</h3>
+            <input type="text" id="filtro-curso-buscar" class="tc-input" placeholder="Buscar curso por código, título o profe..." style="min-width:250px;min-height:38px;font-size:13px" oninput="renderCursosTabla()">
+          </div>
           <button class="btn btn-primary" style="padding:7px 14px;font-size:13px" onclick="abrirModalCurso()">+ Crear Nuevo Curso</button>
         </div>
 
@@ -128,7 +131,8 @@
         <div class="tc-moodle-toolbar">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             <label for="sel-curso-temario" style="font-size:13px;font-weight:800;color:var(--accent-text,var(--sky));white-space:nowrap">Curso:</label>
-            <select id="sel-curso-temario" class="tc-select" style="min-height:40px;font-size:13.5px;min-width:240px"></select>
+            <select id="sel-curso-temario" class="tc-select" style="min-height:40px;font-size:13.5px;min-width:220px"></select>
+            <input type="text" id="filtro-temario-buscar" class="tc-input" placeholder="Buscar tema o bloque..." style="min-width:200px;min-height:38px;font-size:13px" oninput="renderAdminLecciones()">
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost" style="padding:7px 14px;font-size:13px" onclick="window.TCMoodleBuilder.crearBloque('admin-moodle-builder', parseInt(document.getElementById('sel-curso-temario').value))">+ Nuevo Bloque</button>
@@ -145,8 +149,11 @@
       <!-- PESTAÑA 4: BANDEJA DE CORRECCIÓN -->
       <!-- =================================================================== -->
       <section id="tab-view-correcciones" class="admin-tab-view">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-          <h3 style="font-size:18px">Entregas de Boletines y Exámenes Pendientes</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <h3 style="font-size:18px">Entregas y Exámenes</h3>
+            <input type="text" id="filtro-corr-buscar" class="tc-input" placeholder="Buscar alumno, email o prueba..." style="min-width:240px;min-height:38px;font-size:13px" oninput="renderCorreccionesTabla()">
+          </div>
           <div style="display:flex;gap:8px">
             <button class="btn btn-ghost" id="filtro-corr-pendientes" style="padding:6px 12px;font-size:12px" onclick="filtrarSoloPendientes(true)">Solo Pendientes</button>
             <button class="btn btn-ghost" id="filtro-corr-todas" style="padding:6px 12px;font-size:12px" onclick="filtrarSoloPendientes(false)">Ver Todas</button>
@@ -181,6 +188,7 @@
         <div class="card" style="margin-bottom:18px;padding:16px">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <input type="text" id="filtro-mat-buscar" class="tc-input" placeholder="Buscar alumno, curso o código diploma..." style="min-width:240px;min-height:40px;font-size:13px" oninput="renderMatriculasTabla()">
               <select id="filtro-mat-curso" class="tc-select" style="min-height:40px;font-size:13px;width:auto">
                 <option value="">Todos los cursos</option>
               </select>
@@ -223,6 +231,7 @@
         <div class="card" style="margin-bottom:18px;padding:16px">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <input type="text" id="filtro-lead-buscar" class="tc-input" placeholder="Buscar nombre, email, teléfono o tema..." style="min-width:240px;min-height:40px;font-size:13px" oninput="renderLeadsTabla()">
               <select id="filtro-lead-tipo" class="tc-select" style="min-height:40px;font-size:13px;width:auto">
                 <option value="">Todos los tipos</option>
                 <option value="clases_particulares">Clases Particulares</option>
@@ -277,9 +286,13 @@
               <select id="filtro-srv-bucket" class="tc-select" style="min-height:38px;font-size:13px;width:auto" onchange="renderArchivosServidor()">
                 <option value="">Todos los buckets</option>
               </select>
-              <input type="text" id="filtro-srv-buscar" class="tc-input" placeholder="Buscar archivo por nombre o ruta..." style="min-width:240px;min-height:38px;font-size:13px" oninput="renderArchivosServidor()">
+              <input type="text" id="filtro-srv-buscar" class="tc-input" placeholder="Buscar por archivo, usuario que subió u origen..." style="min-width:260px;min-height:38px;font-size:13px" oninput="renderArchivosServidor()">
             </div>
-            <button type="button" class="btn btn-primary" style="padding:7px 14px;font-size:12.5px" onclick="cargarServidor()">🔄 Recargar Servidor</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" id="btn-srv-del-sel" class="btn btn-danger" style="padding:7px 14px;font-size:12.5px;display:none" onclick="eliminarSeleccionadosServidor()">🗑️ Eliminar seleccionados (<span id="srv-sel-count">0</span>)</button>
+              <button type="button" class="btn btn-danger" style="padding:7px 14px;font-size:12.5px" onclick="eliminarTodosArchivosServidor()">🔥 Vaciar Todo el Storage</button>
+              <button type="button" class="btn btn-primary" style="padding:7px 14px;font-size:12.5px" onclick="cargarServidor()">🔄 Recargar</button>
+            </div>
           </div>
         </div>
 
@@ -287,15 +300,17 @@
           <table class="tc-table">
             <thead>
               <tr>
+                <th style="width:36px"><input type="checkbox" id="srv-check-all" onchange="toggleSelectAllServidor(this.checked)" title="Seleccionar todos los visibles"></th>
                 <th>Bucket</th>
                 <th>Archivo / Ruta</th>
+                <th>Subido por / Origen</th>
                 <th>Tamaño</th>
                 <th>Actualizado</th>
                 <th>Acciones</th>
               </tr>
             </thead>
             <tbody id="tabla-servidor-body">
-              <tr><td colspan="5" style="text-align:center;padding:28px;color:var(--muted)">Cargando archivos almacenados...</td></tr>
+              <tr><td colspan="7" style="text-align:center;padding:28px;color:var(--muted)">Cargando archivos almacenados...</td></tr>
             </tbody>
           </table>
         </div>
@@ -832,7 +847,6 @@
     }
 
     async function cargarCursos() {
-      const body = document.getElementById("tabla-cursos-body");
       const selCursoTemario = document.getElementById("sel-curso-temario");
       const selMatCurso = document.getElementById("filtro-mat-curso");
 
@@ -844,58 +858,80 @@
         selCursoTemario.innerHTML = globalCursos.map(c => `<option value="${c.id}">${c.codigo_curso} - ${c.titulo}</option>`).join('');
         selMatCurso.innerHTML = `<option value="">Todos los cursos</option>` + globalCursos.map(c => `<option value="${c.id}">${c.codigo_curso} - ${c.titulo}</option>`).join('');
 
-        if (globalCursos.length === 0) {
-          body.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px">No hay cursos creados.</td></tr>`;
-          return;
-        }
-
-        body.innerHTML = globalCursos.map(c => `
-          <tr>
-            <td style="font-family:var(--mono);color:var(--sky)">${c.codigo_curso}</td>
-            <td>
-              <strong>${c.titulo}</strong><br>
-              <small style="color:var(--muted)">👨‍🏫 ${c.profesor ? c.profesor.nombre_completo : 'Sin profesor asignado'}</small>
-            </td>
-            <td>${c.categoria} <br><small style="color:var(--muted)">${c.nivel}</small></td>
-            <td>€${c.precio} ${c.precio_oferta ? `<small style="color:var(--gold-light)">(Oferta €${c.precio_oferta})</small>` : ''}</td>
-            <td style="font-family:var(--mono);font-size:12px">${c.peso_ejercicios}% / ${c.peso_examenes_bloque}% / ${c.peso_proyecto_final}%</td>
-            <td><span class="badge badge-${c.estado}">${c.estado.toUpperCase()}</span></td>
-            <td>
-              <div style="display:flex;gap:6px">
-                <button class="btn btn-ghost" style="padding:4px 8px;font-size:11.5px;min-height:auto" onclick='abrirModalCurso(${JSON.stringify(c)})'>✏️ Editar</button>
-                <a href="curso-detalle.html?slug=${c.slug}" target="_blank" class="btn btn-primary" style="padding:4px 8px;font-size:11.5px;min-height:auto">Ver Web</a>
-                <button class="btn btn-danger" style="padding:4px 8px;font-size:11.5px;min-height:auto" onclick='eliminarCurso(${c.id}, ${JSON.stringify(c.titulo)})' title="Eliminar curso">🗑️</button>
-              </div>
-            </td>
-          </tr>
-        `).join('');
-
+        renderCursosTabla();
         cargarLecciones();
       } catch (e) {
         console.error("Error cursos:", e);
       }
     }
 
+    function renderCursosTabla() {
+      const body = document.getElementById("tabla-cursos-body");
+      const q = (document.getElementById("filtro-curso-buscar")?.value || "").trim().toLowerCase();
+      const lista = q
+        ? globalCursos.filter(c =>
+            (c.codigo_curso || "").toLowerCase().includes(q) ||
+            (c.titulo || "").toLowerCase().includes(q) ||
+            (c.categoria || "").toLowerCase().includes(q) ||
+            (c.profesor?.nombre_completo || "").toLowerCase().includes(q)
+          )
+        : globalCursos;
+
+      if (lista.length === 0) {
+        body.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted)">No hay cursos que coincidan con la búsqueda.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = lista.map(c => `
+        <tr>
+          <td style="font-family:var(--mono);color:var(--sky)">${c.codigo_curso}</td>
+          <td>
+            <strong>${c.titulo}</strong><br>
+            <small style="color:var(--muted)">👨‍🏫 ${c.profesor ? c.profesor.nombre_completo : 'Sin profesor asignado'}</small>
+          </td>
+          <td>${c.categoria} <br><small style="color:var(--muted)">${c.nivel}</small></td>
+          <td>€${c.precio} ${c.precio_oferta ? `<small style="color:var(--gold-light)">(Oferta €${c.precio_oferta})</small>` : ''}</td>
+          <td style="font-family:var(--mono);font-size:12px">${c.peso_ejercicios}% / ${c.peso_examenes_bloque}% / ${c.peso_proyecto_final}%</td>
+          <td><span class="badge badge-${c.estado}">${c.estado.toUpperCase()}</span></td>
+          <td>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-ghost" style="padding:4px 8px;font-size:11.5px;min-height:auto" onclick='abrirModalCurso(${JSON.stringify(c)})'>✏️ Editar</button>
+              <a href="curso-detalle.html?slug=${c.slug}" target="_blank" class="btn btn-primary" style="padding:4px 8px;font-size:11.5px;min-height:auto">Ver Web</a>
+              <button class="btn btn-danger" style="padding:4px 8px;font-size:11.5px;min-height:auto" onclick='eliminarCurso(${c.id}, ${JSON.stringify(c.titulo)})' title="Eliminar curso">🗑️</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    let globalAdminLecciones = [];
     async function cargarLecciones() {
       const cursoId = document.getElementById("sel-curso-temario").value;
       if (!cursoId) return;
 
       try {
         const res = await window.TC_API.lecciones.arbol(parseInt(cursoId));
-        const lecciones = res.lecciones || [];
+        globalAdminLecciones = res.lecciones || [];
         window.leccionesCache = {};
-        lecciones.forEach(l => { window.leccionesCache[l.id] = l; });
-
-        window.TCMoodleBuilder.render("admin-moodle-builder", parseInt(cursoId), lecciones, {
-          reload: cargarLecciones,
-          onQuickAdd: (prefill) => abrirModalLeccion(null, prefill),
-          onEdit: (id) => abrirModalLeccion(window.leccionesCache[id]),
-          onDelete: (id) => eliminarLeccion(id),
-          onToggleProp: (id, prop, val) => toggleLeccionProp(id, prop, val)
-        });
+        globalAdminLecciones.forEach(l => { window.leccionesCache[l.id] = l; });
+        renderAdminLecciones();
       } catch (e) {
         console.error("Error lecciones:", e);
       }
+    }
+
+    function renderAdminLecciones() {
+      const cursoId = document.getElementById("sel-curso-temario").value;
+      if (!cursoId) return;
+      const q = document.getElementById("filtro-temario-buscar")?.value || "";
+      window.TCMoodleBuilder.render("admin-moodle-builder", parseInt(cursoId), globalAdminLecciones, {
+        searchQuery: q,
+        reload: cargarLecciones,
+        onQuickAdd: (prefill) => abrirModalLeccion(null, prefill),
+        onEdit: (id) => abrirModalLeccion(window.leccionesCache[id]),
+        onDelete: (id) => eliminarLeccion(id),
+        onToggleProp: (id, prop, val) => toggleLeccionProp(id, prop, val)
+      });
     }
 
     async function toggleLeccionProp(id, prop, nuevoValor) {
@@ -920,8 +956,8 @@
       }
     }
 
+    let globalCorrecciones = [];
     async function cargarCorrecciones() {
-      const body = document.getElementById("tabla-correcciones-body");
       try {
         const params = soloPendientes ? { pendientes: "true" } : {};
         const [entRes, exRes] = await Promise.all([
@@ -931,9 +967,9 @@
 
         const entregas = (entRes.entregas || []).map(e => ({ ...e, tipoOrigen: "ejercicio" }));
         const examenes = (exRes.examenes || []).map(e => ({ ...e, tipoOrigen: "examen" }));
-        const todos = [...entregas, ...examenes];
+        globalCorrecciones = [...entregas, ...examenes];
 
-        const pendientesCount = todos.filter(t => ["entregado", "en_revision", "pendiente_revision"].includes(t.estado_entrega || t.estado_evaluacion)).length;
+        const pendientesCount = globalCorrecciones.filter(t => ["entregado", "en_revision", "pendiente_revision"].includes(t.estado_entrega || t.estado_evaluacion)).length;
         const bCorr = document.getElementById("badge-count-correcciones");
         if (pendientesCount > 0) {
           bCorr.style.display = "inline";
@@ -942,12 +978,30 @@
           bCorr.style.display = "none";
         }
 
-        if (todos.length === 0) {
-          body.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--muted)">No hay entregas pendientes de corrección.</td></tr>`;
-          return;
-        }
+        renderCorreccionesTabla();
+      } catch (e) {
+        console.error("Error correcciones:", e);
+      }
+    }
 
-        body.innerHTML = todos.map(it => {
+    function renderCorreccionesTabla() {
+      const body = document.getElementById("tabla-correcciones-body");
+      const q = (document.getElementById("filtro-corr-buscar")?.value || "").trim().toLowerCase();
+      const todos = q
+        ? globalCorrecciones.filter(it =>
+            (it.alumno?.nombre_completo || "").toLowerCase().includes(q) ||
+            (it.alumno?.email || "").toLowerCase().includes(q) ||
+            (it.leccion?.titulo || "").toLowerCase().includes(q) ||
+            (it.estado_entrega || it.estado_evaluacion || "").toLowerCase().includes(q)
+          )
+        : globalCorrecciones;
+
+      if (todos.length === 0) {
+        body.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--muted)">No hay entregas que coincidan.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = todos.map(it => {
           const isEx = it.tipoOrigen === "examen";
           const estado = isEx ? it.estado_evaluacion : it.estado_entrega;
           const nota = it.nota !== null ? `${it.nota} / 10` : '-';
@@ -1024,8 +1078,8 @@
       }
     });
 
+    let globalMatriculas = [];
     async function cargarMatriculas() {
-      const body = document.getElementById("tabla-matriculas-body");
       const cursoId = document.getElementById("filtro-mat-curso").value;
       const estado = document.getElementById("filtro-mat-estado").value;
 
@@ -1035,14 +1089,32 @@
 
       try {
         const res = await window.TC_API.matriculas.listar(params);
-        const mats = res.matriculas || [];
+        globalMatriculas = res.matriculas || [];
+        renderMatriculasTabla();
+      } catch (e) {
+        console.error("Error matriculas:", e);
+      }
+    }
 
-        if (mats.length === 0) {
-          body.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--muted)">No hay matrículas registradas.</td></tr>`;
-          return;
-        }
+    function renderMatriculasTabla() {
+      const body = document.getElementById("tabla-matriculas-body");
+      const q = (document.getElementById("filtro-mat-buscar")?.value || "").trim().toLowerCase();
+      const mats = q
+        ? globalMatriculas.filter(m =>
+            (m.alumno?.nombre_completo || "").toLowerCase().includes(q) ||
+            (m.alumno?.email || "").toLowerCase().includes(q) ||
+            (m.curso?.titulo || "").toLowerCase().includes(q) ||
+            (m.curso?.codigo_curso || "").toLowerCase().includes(q) ||
+            (m.codigo_diploma || "").toLowerCase().includes(q)
+          )
+        : globalMatriculas;
 
-        body.innerHTML = mats.map(m => {
+      if (mats.length === 0) {
+        body.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--muted)">No hay matrículas que coincidan.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = mats.map(m => {
           const c = m.curso || {};
           const u = m.alumno || {};
           const progreso = parseFloat(m.porcentaje_progreso || 0);
@@ -1145,8 +1217,8 @@
       }
     }
 
+    let globalLeads = [];
     async function cargarLeads() {
-      const body = document.getElementById("tabla-leads-body");
       const tipo = document.getElementById("filtro-lead-tipo").value;
       const estado = document.getElementById("filtro-lead-estado").value;
 
@@ -1156,10 +1228,10 @@
 
       try {
         const res = await window.TC_API.leads.listar(params);
-        const leads = res.leads || [];
-        document.getElementById("leads-total-count").textContent = `${leads.length} leads`;
+        globalLeads = res.leads || [];
+        document.getElementById("leads-total-count").textContent = `${globalLeads.length} leads`;
 
-        const nuevos = leads.filter(l => l.estado_seguimiento === "nuevo").length;
+        const nuevos = globalLeads.filter(l => l.estado_seguimiento === "nuevo").length;
         const bLeads = document.getElementById("badge-count-leads");
         if (nuevos > 0) {
           bLeads.style.display = "inline";
@@ -1168,12 +1240,31 @@
           bLeads.style.display = "none";
         }
 
-        if (leads.length === 0) {
-          body.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--muted)">No hay leads registrados.</td></tr>`;
-          return;
-        }
+        renderLeadsTabla();
+      } catch (e) {
+        console.error("Error leads:", e);
+      }
+    }
 
-        body.innerHTML = leads.map(l => `
+    function renderLeadsTabla() {
+      const body = document.getElementById("tabla-leads-body");
+      const q = (document.getElementById("filtro-lead-buscar")?.value || "").trim().toLowerCase();
+      const leads = q
+        ? globalLeads.filter(l =>
+            (l.nombre || "").toLowerCase().includes(q) ||
+            (l.email || "").toLowerCase().includes(q) ||
+            (l.telefono || "").toLowerCase().includes(q) ||
+            (l.asignatura_o_tema || "").toLowerCase().includes(q) ||
+            (l.recurso_solicitado || "").toLowerCase().includes(q)
+          )
+        : globalLeads;
+
+      if (leads.length === 0) {
+        body.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--muted)">No hay leads que coincidan.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = leads.map(l => `
           <tr>
             <td><span class="badge badge-publicado">${l.tipo_solicitud.replace('_', ' ').toUpperCase()}</span></td>
             <td>
@@ -1662,29 +1753,115 @@
 
       const lista = servidorArchivosCache.filter(f => {
         if (bucket && f.bucket !== bucket) return false;
-        if (buscar && !f.path.toLowerCase().includes(buscar) && !f.bucket.toLowerCase().includes(buscar)) return false;
+        if (buscar) {
+          const match = (f.path || "").toLowerCase().includes(buscar) ||
+            (f.bucket || "").toLowerCase().includes(buscar) ||
+            (f.subido_por || "").toLowerCase().includes(buscar) ||
+            (f.origen || "").toLowerCase().includes(buscar);
+          if (!match) return false;
+        }
         return true;
       });
 
+      const checkAll = document.getElementById("srv-check-all");
+      if (checkAll) checkAll.checked = false;
+      actualizarSeleccionServidor();
+
       if (lista.length === 0) {
-        body.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--muted)">No hay archivos que coincidan con el filtro.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted)">No hay archivos que coincidan con el filtro.</td></tr>`;
         return;
       }
 
-      body.innerHTML = lista.map(f => `
+      body.innerHTML = lista.map((f, idx) => `
         <tr>
+          <td><input type="checkbox" class="srv-file-chk" data-bucket="${f.bucket}" data-path="${encodeURIComponent(f.path)}" onchange="actualizarSeleccionServidor()"></td>
           <td><span class="badge badge-publicado">${f.bucket}</span></td>
           <td style="font-family:var(--mono);font-size:12px;word-break:break-all">${f.path}</td>
+          <td>
+            <div style="font-weight:700;font-size:12.5px">${f.subido_por || 'Desconocido'}</div>
+            <div style="font-size:11px;color:var(--muted)">${f.origen || '-'}</div>
+          </td>
           <td style="font-family:var(--mono);font-size:12px;white-space:nowrap">${formatBytes(f.size)}</td>
           <td style="font-size:12px;color:var(--muted);white-space:nowrap">${f.updated_at ? new Date(f.updated_at).toLocaleString() : '-'}</td>
           <td>
             <div style="display:flex;gap:6px">
               <a href="${f.url}" target="_blank" class="btn btn-ghost" style="padding:3px 8px;font-size:11px;min-height:auto">🔗 Abrir</a>
-              <button class="btn btn-danger" style="padding:3px 8px;font-size:11px;min-height:auto" onclick='eliminarArchivoServidor(${JSON.stringify(f.bucket)}, ${JSON.stringify(f.path)})'>🗑️ Eliminar</button>
+              <button class="btn btn-danger" style="padding:3px 8px;font-size:11px;min-height:auto" onclick='eliminarArchivoServidor(${JSON.stringify(f.bucket)}, ${JSON.stringify(f.path)})'>🗑️</button>
             </div>
           </td>
         </tr>
       `).join("");
+    }
+
+    function toggleSelectAllServidor(checked) {
+      document.querySelectorAll(".srv-file-chk").forEach(cb => { cb.checked = checked; });
+      actualizarSeleccionServidor();
+    }
+
+    function actualizarSeleccionServidor() {
+      const checked = document.querySelectorAll(".srv-file-chk:checked");
+      const btn = document.getElementById("btn-srv-del-sel");
+      const count = document.getElementById("srv-sel-count");
+      if (count) count.textContent = checked.length;
+      if (btn) btn.style.display = checked.length > 0 ? "inline-flex" : "none";
+    }
+
+    async function eliminarSeleccionadosServidor() {
+      const checked = Array.from(document.querySelectorAll(".srv-file-chk:checked"));
+      if (checked.length === 0) return;
+      if (!confirm(`⚠️ ¿Eliminar permanentemente los ${checked.length} archivos seleccionados?`)) return;
+
+      const archivos = checked.map(cb => ({
+        bucket: cb.dataset.bucket,
+        path: decodeURIComponent(cb.dataset.path)
+      }));
+
+      try {
+        const cfg = window.TC_CONFIG || {};
+        const token = localStorage.getItem("tc_jwt_token") || "";
+        const res = await fetch(`${cfg.FUNCTIONS_URL}/api/admin-servidor`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
+            "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`,
+            "x-user-token": token
+          },
+          body: JSON.stringify({ archivos })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Error al eliminar");
+        window.tcToast(data.mensaje || "Archivos eliminados", "success");
+        cargarServidor();
+      } catch (err) {
+        window.tcToast("Error: " + err.message, "error");
+      }
+    }
+
+    async function eliminarTodosArchivosServidor() {
+      if (!confirm("🚨 PELIGRO: ¿Estás SEGURO de que quieres eliminar TODOS los archivos subidos en TODOS los buckets de Supabase Storage?\n\nEsta acción NO se puede deshacer.")) return;
+      if (!confirm("⚠️ Última confirmación: se borrarán TODOS los PDFs, entregas y proyectos almacenados. ¿Continuar?")) return;
+
+      try {
+        const cfg = window.TC_CONFIG || {};
+        const token = localStorage.getItem("tc_jwt_token") || "";
+        const res = await fetch(`${cfg.FUNCTIONS_URL}/api/admin-servidor`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
+            "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`,
+            "x-user-token": token
+          },
+          body: JSON.stringify({ todos: true })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Error al vaciar");
+        window.tcToast(data.mensaje || "Storage vaciado por completo", "success");
+        cargarServidor();
+      } catch (err) {
+        window.tcToast("Error: " + err.message, "error");
+      }
     }
 
     async function eliminarArchivoServidor(bucket, path) {

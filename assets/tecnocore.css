@@ -1294,3 +1294,456 @@ body.tc-platform-mode .status-msg.err { background: #fee2e2; color: #991b1b; bor
     grid-template-columns: 1fr;
   }
 }
+
+
+/* =========================================================================
+   SISTEMA GLOBAL DE TEMA (OSCURO METÁLICO PREDETERMINADO / CLARO) + LOGO FONDO
+   ========================================================================= */
+@keyframes tcWatermarkFloat {
+  0% { transform: scale(1) translateY(0); opacity: 0.04; }
+  100% { transform: scale(1.04) translateY(-8px); opacity: 0.065; }
+}
+
+@keyframes tcFadeUp {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes tcPulseSoft {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.25); }
+  50% { box-shadow: 0 0 22px 2px rgba(56, 189, 248, 0.35); }
+}
+
+/* Scroll reveal animations */
+.tc-reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tc-reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Micro-animaciones globales en tarjetas, botones e insignias */
+.card, .tc-timeline-step, .sobremi-block, .sobremi-kpi, .sobremi-exp-card, .tc-book-section {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.28s ease;
+}
+.btn {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.btn:active { transform: scale(0.97); }
+
+/* Marca con logo.png visible en todas partes */
+.brand-logo-img {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.38);
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  transition: transform 0.3s ease;
+}
+.brand:hover .brand-logo-img { transform: rotate(-6deg) scale(1.06); }
+
+/* Botón conmutador de tema */
+.tc-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--border-hi, rgba(56, 189, 248, 0.4));
+  background: rgba(56, 189, 248, 0.1);
+  color: var(--text, #f8fafc);
+  font: 700 12.5px var(--sans);
+  cursor: pointer;
+  transition: 0.2s;
+  white-space: nowrap;
+}
+.tc-theme-btn:hover {
+  background: rgba(56, 189, 248, 0.2);
+  transform: translateY(-1px);
+}
+
+/* =========================================================================
+   MODO OSCURO METÁLICO AZUL (PREDETERMINADO EN TODA LA WEB Y CAMPUS)
+   ========================================================================= */
+body.tc-mode-dark {
+  color-scheme: dark;
+  background:
+    radial-gradient(90% 45% at 15% 0%, rgba(14, 165, 233, 0.24), transparent 65%),
+    radial-gradient(75% 42% at 90% 95%, rgba(29, 78, 216, 0.26), transparent 65%),
+    linear-gradient(145deg, #030917 0%, #071631 40%, #0b2349 74%, #040b18 100%) !important;
+  background-attachment: fixed !important;
+  color: #f8fafc;
+}
+
+body.tc-mode-dark::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: url("../logo.png") center center / min(60vw, 460px) no-repeat;
+  opacity: 0.045;
+  pointer-events: none;
+  z-index: 0;
+  filter: drop-shadow(0 0 36px rgba(56, 189, 248, 0.22));
+  animation: tcWatermarkFloat 14s ease-in-out infinite alternate;
+}
+
+body.tc-mode-dark > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Plataforma Privada en Modo Oscuro (Mantiene acentos por rol sobre azul metálico) */
+body.tc-platform-mode.tc-mode-dark {
+  --bg: #050d1e;
+  --bg-2: #0a1936;
+  --surface: rgba(8, 20, 44, 0.86);
+  --surface-solid: #091733;
+  --border: rgba(56, 189, 248, 0.22);
+  --border-hi: rgba(56, 189, 248, 0.48);
+  --text: #f8fafc;
+  --muted: #94b2d4;
+  color: #f8fafc;
+}
+body.tc-platform-mode.tc-mode-dark.tc-theme-alumno {
+  --accent: #38bdf8;
+  --accent-strong: #0284c7;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --accent-border: rgba(56, 189, 248, 0.38);
+  --accent-text: #7dd3fc;
+}
+body.tc-platform-mode.tc-mode-dark.tc-theme-profesor {
+  --accent: #fb923c;
+  --accent-strong: #ea580c;
+  --accent-soft: rgba(251, 146, 60, 0.14);
+  --accent-border: rgba(251, 146, 60, 0.38);
+  --accent-text: #fdba74;
+}
+body.tc-platform-mode.tc-mode-dark.tc-theme-admin {
+  --accent: #a855f7;
+  --accent-strong: #7c3aed;
+  --accent-soft: rgba(168, 85, 247, 0.14);
+  --accent-border: rgba(168, 85, 247, 0.4);
+  --accent-text: #d8b4fe;
+}
+
+body.tc-platform-mode.tc-mode-dark .tc-sidebar {
+  background: rgba(5, 13, 30, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-right: 1px solid rgba(56, 189, 248, 0.2);
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.45);
+}
+body.tc-platform-mode.tc-mode-dark .tc-sidebar-head,
+body.tc-platform-mode.tc-mode-dark .tc-sidebar-foot {
+  border-color: rgba(56, 189, 248, 0.18);
+}
+body.tc-platform-mode.tc-mode-dark .brand-txt b { color: #f8fafc; }
+body.tc-platform-mode.tc-mode-dark .tc-sidebar-sec { color: #7dd3fc; opacity: 0.75; }
+body.tc-platform-mode.tc-mode-dark .tc-slink { color: #cbd5e1; }
+body.tc-platform-mode.tc-mode-dark .tc-slink:hover { background: rgba(56, 189, 248, 0.1); color: #ffffff; }
+body.tc-platform-mode.tc-mode-dark .tc-platform-topbar {
+  background: rgba(5, 13, 30, 0.92);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+}
+body.tc-platform-mode.tc-mode-dark .tc-platform-topbar .burger-btn {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.3);
+  color: var(--accent);
+}
+body.tc-platform-mode.tc-mode-dark h1,
+body.tc-platform-mode.tc-mode-dark h2,
+body.tc-platform-mode.tc-mode-dark h3,
+body.tc-platform-mode.tc-mode-dark h4 { color: #f8fafc; }
+body.tc-platform-mode.tc-mode-dark .lead { color: #94b2d4; }
+body.tc-platform-mode.tc-mode-dark .field label { color: #cbd5e1; }
+body.tc-platform-mode.tc-mode-dark .btn-ghost {
+  background: rgba(12, 27, 56, 0.78);
+  border-color: rgba(56, 189, 248, 0.28);
+  color: #e2e8f0;
+}
+body.tc-platform-mode.tc-mode-dark .btn-ghost:hover {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: var(--accent);
+}
+body.tc-platform-mode.tc-mode-dark .tc-tabs-bar { border-bottom-color: rgba(56, 189, 248, 0.22); }
+body.tc-platform-mode.tc-mode-dark .tc-tab-btn {
+  background: rgba(8, 20, 44, 0.8);
+  border-color: rgba(56, 189, 248, 0.24);
+  color: #94b2d4;
+}
+body.tc-platform-mode.tc-mode-dark .tc-tab-btn:hover { color: #ffffff; }
+body.tc-platform-mode.tc-mode-dark .tc-tab-btn.active {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: #ffffff;
+}
+body.tc-platform-mode.tc-mode-dark .tc-tab-count { background: rgba(255, 255, 255, 0.12); }
+
+/* =========================================================================
+   MODO CLARO EN ZONA PÚBLICA (CUANDO EL USUARIO ELIGE MODO BLANCO)
+   ========================================================================= */
+body.tc-mode-light:not(.tc-platform-mode) {
+  color-scheme: light;
+  --bg: #f8fafc;
+  --bg-2: #f1f5f9;
+  --surface: #ffffff;
+  --surface-solid: #ffffff;
+  --border: #e2e8f0;
+  --border-hi: #0284c7;
+  --text: #0f172a;
+  --muted: #475569;
+  background: #f8fafc;
+  color: #0f172a;
+}
+body.tc-mode-light:not(.tc-platform-mode)::before {
+  background-image:
+    linear-gradient(rgba(2, 132, 199, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(2, 132, 199, 0.04) 1px, transparent 1px);
+}
+body.tc-mode-light:not(.tc-platform-mode) .topbar {
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid #e2e8f0;
+}
+body.tc-mode-light:not(.tc-platform-mode) .brand-txt b {
+  background: none;
+  -webkit-background-clip: initial;
+  color: #0f172a;
+}
+body.tc-mode-light:not(.tc-platform-mode) .tc-nav-desktop a { color: #334155; }
+body.tc-mode-light:not(.tc-platform-mode) .tc-nav-desktop a:hover,
+body.tc-mode-light:not(.tc-platform-mode) .tc-nav-desktop a.active {
+  color: #0284c7;
+  background: rgba(2, 132, 199, 0.08);
+}
+body.tc-mode-light:not(.tc-platform-mode) .card,
+body.tc-mode-light:not(.tc-platform-mode) .sobremi-block,
+body.tc-mode-light:not(.tc-platform-mode) .sobremi-exp-card,
+body.tc-mode-light:not(.tc-platform-mode) .sobremi-kpi,
+body.tc-mode-light:not(.tc-platform-mode) .tc-timeline-step {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #0f172a;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+body.tc-mode-light:not(.tc-platform-mode) h1,
+body.tc-mode-light:not(.tc-platform-mode) h2,
+body.tc-mode-light:not(.tc-platform-mode) h3,
+body.tc-mode-light:not(.tc-platform-mode) h4,
+body.tc-mode-light:not(.tc-platform-mode) .sobremi-quote p {
+  color: #0f172a !important;
+}
+body.tc-mode-light:not(.tc-platform-mode) .tc-hero-carousel {
+  background: linear-gradient(135deg, #e0f2fe, #ffffff);
+  border-color: #bae6fd;
+}
+body.tc-mode-light:not(.tc-platform-mode) .tc-book-section {
+  background: linear-gradient(135deg, #fffbeb, #ffffff);
+  border-color: #fde047;
+}
+body.tc-mode-light:not(.tc-platform-mode) .tc-book-cover {
+  background: linear-gradient(155deg, #0f172a, #1e293b);
+}
+body.tc-mode-light:not(.tc-platform-mode) .btn-ghost {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+body.tc-mode-light:not(.tc-platform-mode) .tc-theme-btn {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+body.tc-mode-light:not(.tc-platform-mode) footer {
+  background: #f1f5f9 !important;
+  border-top-color: #e2e8f0 !important;
+}
+body.tc-mode-light:not(.tc-platform-mode) footer h4 { color: #0f172a !important; }
+
+/* =========================================================================
+   CONSTRUCTOR VISUAL MOODLE (DRAG & DROP BLOQUES Y LECCIONES)
+   ========================================================================= */
+.tc-moodle-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+}
+
+.tc-moodle-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tc-moodle-block {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+  animation: tcFadeUp 0.35s ease both;
+}
+.tc-moodle-block.drag-over {
+  border-color: var(--accent, #38bdf8);
+  box-shadow: 0 0 0 3px var(--accent-soft, rgba(56, 189, 248, 0.25));
+}
+.tc-moodle-block.dragging {
+  opacity: 0.5;
+  transform: scale(0.99);
+}
+
+.tc-moodle-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 13px 16px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.tc-moodle-block-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.tc-drag-handle {
+  cursor: grab;
+  user-select: none;
+  font-size: 16px;
+  color: var(--muted);
+  padding: 4px 6px;
+  border-radius: 6px;
+  line-height: 1;
+}
+.tc-drag-handle:hover {
+  background: var(--accent-soft, rgba(56, 189, 248, 0.14));
+  color: var(--accent-text, #38bdf8);
+}
+.tc-drag-handle:active { cursor: grabbing; }
+
+.tc-moodle-block-badge {
+  font: 800 11px var(--mono);
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--accent-soft, rgba(56, 189, 248, 0.15));
+  color: var(--accent-text, #38bdf8);
+  border: 1px solid var(--accent-border, rgba(56, 189, 248, 0.35));
+  white-space: nowrap;
+}
+
+.tc-moodle-block-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+  transition: background 0.15s;
+}
+.tc-moodle-block-name:hover {
+  background: var(--accent-soft, rgba(56, 189, 248, 0.1));
+}
+
+.tc-moodle-block-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tc-moodle-items {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 54px;
+}
+.tc-moodle-items.drag-over-list {
+  background: var(--accent-soft, rgba(56, 189, 248, 0.08));
+}
+
+.tc-moodle-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  transition: transform 0.18s, border-color 0.18s, opacity 0.18s;
+}
+.tc-moodle-item:hover {
+  border-color: var(--accent-border, rgba(56, 189, 248, 0.45));
+  transform: translateX(2px);
+}
+.tc-moodle-item.dragging {
+  opacity: 0.45;
+  transform: scale(0.98);
+}
+.tc-moodle-item.is-hidden {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+.tc-moodle-item-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.tc-moodle-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.tc-mini-btn {
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: 700 11.5px var(--sans);
+  cursor: pointer;
+  transition: 0.15s;
+}
+.tc-mini-btn:hover {
+  border-color: var(--accent, #38bdf8);
+  color: var(--accent-text, #38bdf8);
+}
+.tc-mini-btn.danger:hover {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.tc-moodle-empty {
+  text-align: center;
+  padding: 16px;
+  font-size: 12.5px;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}

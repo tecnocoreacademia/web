@@ -10,6 +10,57 @@
 document.addEventListener("DOMContentLoaded", async () => {
   const currentPage = document.body.dataset.page || "inicio";
 
+  // =========================================================================
+  // GESTOR GLOBAL DE TEMA (OSCURO PREDETERMINADO / CLARO)
+  // =========================================================================
+  const THEME_KEY = "tc_theme";
+  const applyTheme = (theme) => {
+    const t = theme === "light" ? "light" : "dark";
+    document.body.classList.remove("tc-mode-dark", "tc-mode-light");
+    document.body.classList.add(t === "light" ? "tc-mode-light" : "tc-mode-dark");
+    localStorage.setItem(THEME_KEY, t);
+    document.querySelectorAll("[data-tc-theme-toggle]").forEach((btn) => {
+      const isDark = t === "dark";
+      const compact = btn.dataset.compact === "true";
+      btn.innerHTML = isDark ? (compact ? "☀️" : "☀️ Modo Claro") : (compact ? "🌙" : "🌙 Modo Oscuro");
+      btn.title = isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro metálico";
+    });
+  };
+  applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+
+  window.toggleTcTheme = () => {
+    const current = localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+    applyTheme(current === "dark" ? "light" : "dark");
+  };
+
+  // =========================================================================
+  // ANIMACIONES DE APARICIÓN AL HACER SCROLL (INTERSECTION OBSERVER)
+  // =========================================================================
+  const initScrollAnimations = () => {
+    const targets = document.querySelectorAll(
+      ".section, .card, .tc-timeline-step, .sobremi-block, .sobremi-kpi, .sobremi-exp-card, .tc-book-section"
+    );
+    if (!("IntersectionObserver" in window)) return;
+    const obs = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("visible");
+          obs.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: "0px 0px -30px 0px" });
+
+    targets.forEach((el, idx) => {
+      // No ocultar elementos ya visibles arriba del todo
+      const rect = el.getBoundingClientRect();
+      if (rect.top > window.innerHeight * 0.92) {
+        el.classList.add("tc-reveal");
+        el.style.transitionDelay = `${Math.min((idx % 4) * 60, 180)}ms`;
+        obs.observe(el);
+      }
+    });
+  };
+
   // Páginas sin layout (pantalla completa)
   const noLayoutPages = ["login", "registro", "cargando", "mantenimiento"];
   if (noLayoutPages.includes(currentPage)) {
@@ -51,22 +102,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     console.warn("No se pudo verificar modo mantenimiento:", mantErr.message);
   }
 
-  // SVG Logotipo oficial TecnoCore
-  const svgLogo = `
-    <svg viewBox="0 0 1580 1580" aria-hidden="true">
-      <circle cx="790" cy="790" r="735" fill="#fff"/>
-      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <g stroke="#D8AE45" stroke-width="56">
-          <circle cx="788" cy="222" r="52"/><circle cx="560" cy="325" r="52"/><circle cx="1017" cy="325" r="52"/>
-          <path d="M788 280V640M610 372L692 450V570M968 372L886 450V570"/>
-        </g>
-        <path d="M265 578H200V1160Q200 1240 282 1240C500 1240 650 1250 700 1310Q790 1400 880 1310C930 1250 1080 1240 1298 1240Q1378 1240 1378 1160V578H1313" stroke="#115E8C" stroke-width="60"/>
-        <path d="M295 480C520 485 700 540 790 665C880 540 1060 485 1285 480V1118C1060 1125 900 1170 840 1262L790 1305L740 1262C680 1170 520 1125 295 1118Z" fill="#fff" stroke="#2BB3D3" stroke-width="60"/>
-        <path d="M790 665V1290" stroke="#2BB3D3" stroke-width="60"/>
-        <path d="M920 745L1005 845L920 935M1060 940H1180" stroke="#115E8C" stroke-width="50"/>
-        <circle cx="790" cy="790" r="735" stroke="#115E8C" stroke-width="64"/>
-      </g>
-    </svg>`;
+  // Logotipo oficial TecnoCore (visible en toda la web y plataforma)
+  const svgLogo = `<img src="logo.png" alt="TecnoCore Logo" class="brand-logo-img">`;
 
   // Iconos SVG limpios para el menú de plataforma
   const icons = {
@@ -321,6 +358,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         </nav>
 
         <div class="tc-sidebar-foot">
+          <button type="button" class="tc-slink" data-tc-theme-toggle onclick="toggleTcTheme()" style="font-size:12.5px">
+            ☀️ Modo Claro
+          </button>
           <a href="index.html" class="tc-slink" style="font-size:12.5px;color:var(--muted)">
             <span class="tc-slink-left">
               <span class="tc-slink-icon" style="width:26px;height:26px">${icons.globe}</span>
@@ -347,7 +387,10 @@ document.addEventListener("DOMContentLoaded", async () => {
               <div class="brand-txt"><b>TecnoCore</b><span>${rolLabel}</span></div>
             </div>
           </div>
-          <button onclick="cerrarSesion()" class="btn-ghost" style="padding:6px 12px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid #fecaca;color:#dc2626;background:#fef2f2;cursor:pointer">Salir</button>
+          <div style="display:flex;align-items:center;gap:8px">
+            <button type="button" class="tc-theme-btn" data-tc-theme-toggle data-compact="true" onclick="toggleTcTheme()" style="padding:6px 10px">☀️</button>
+            <button onclick="cerrarSesion()" class="btn-ghost" style="padding:6px 12px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid #fecaca;color:#dc2626;background:#fef2f2;cursor:pointer">Salir</button>
+          </div>
         </header>
         <div class="tc-platform-content" id="tc-platform-content"></div>
       </div>
@@ -390,18 +433,25 @@ document.addEventListener("DOMContentLoaded", async () => {
       window.closePlatformSidebar();
     };
 
-    document.dispatchEvent(new CustomEvent("tc:ready", { detail: { user: sessionUser } }));
+    applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+    initScrollAnimations();
+    applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+  initScrollAnimations();
+  document.dispatchEvent(new CustomEvent("tc:ready", { detail: { user: sessionUser } }));
     return;
   }
 
   // =========================================================================
-  // MODO ZONA PÚBLICA (NAVEGACIÓN ULTRA-MINIMALISTA: 4 ELEMENTOS)
+  // MODO ZONA PÚBLICA (NAVEGACIÓN ULTRA-MINIMALISTA + BOTÓN TEMA)
   // =========================================================================
   const panelHref = isAdmin ? "admin.html" : isProfesor ? "profesor.html" : "campus.html";
   const campusBtnHref = isLoggedIn ? panelHref : "login.html";
 
   const authButtonHTML = `
-    <a href="${campusBtnHref}" class="btn-login-top" style="padding:8px 18px">🎓 Entrar al Campus</a>
+    <div style="display:flex;align-items:center;gap:8px">
+      <button type="button" class="tc-theme-btn" data-tc-theme-toggle data-compact="true" onclick="toggleTcTheme()">☀️</button>
+      <a href="${campusBtnHref}" class="btn-login-top" style="padding:8px 18px">🎓 Entrar al Campus</a>
+    </div>
   `;
 
   let drawerUserHTML = `
@@ -468,6 +518,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="drawer-sec">Recursos</div>
         <a href="recursos.html" class="drawer-link ${currentPage === 'recursos' ? 'active' : ''}">📚 Recursos Gratuitos</a>
         <a href="verificar-diploma.html" class="drawer-link ${currentPage === 'verificar' ? 'active' : ''}">🛡️ Verificar Diploma</a>
+        <div class="drawer-sec">Apariencia</div>
+        <button type="button" class="drawer-link" data-tc-theme-toggle onclick="toggleTcTheme()" style="width:100%;text-align:left;background:transparent;border:none;cursor:pointer">☀️ Modo Claro</button>
       </nav>
 
       <div class="drawer-foot" id="drawer-user-box">
@@ -526,6 +578,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("close-drawer").onclick = closeDrawer;
   backdrop.onclick = closeDrawer;
 
+  applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+  initScrollAnimations();
   document.dispatchEvent(new CustomEvent("tc:ready", { detail: { user: sessionUser } }));
 
   // =========================================================================

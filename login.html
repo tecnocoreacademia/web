@@ -7,17 +7,42 @@
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="assets/tecnocore.css">
   <style>
-    /* ===== LOGIN SPLIT-SCREEN CON FONDO DEGRADADO AZUL ELÉCTRICO Y BLANCO EN MOVIMIENTO LENTO ===== */
+    /* ===== LOGIN SPLIT-SCREEN CON FONDO OSCURO TECNOLÓGICO AZUL METÁLICO ===== */
     body.login-page {
       padding-top: 0 !important;
       min-height: 100dvh;
       display: flex;
       align-items: stretch;
-      background: linear-gradient(125deg, #03152e, #0284c7, #0ea5e9, #dbeafe, #ffffff, #38bdf8, #031c3d);
-      background-size: 360% 360%;
-      animation: electricGradientShift 24s ease-in-out infinite;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(56, 189, 248, 0.16), transparent 45%),
+        radial-gradient(circle at 82% 78%, rgba(2, 132, 199, 0.22), transparent 50%),
+        linear-gradient(135deg, #020612 0%, #06132b 35%, #0b234a 68%, #030a18 100%);
+      background-size: 200% 200%;
+      animation: electricGradientShift 18s ease-in-out infinite;
+      position: relative;
+      overflow-x: hidden;
     }
-    body.login-page::before { display: none; }
+    body.login-page::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+      background-size: 46px 46px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    body.login-page::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: url("logo.png") center center / min(65vw, 520px) no-repeat;
+      opacity: 0.045;
+      pointer-events: none;
+      z-index: 0;
+      filter: drop-shadow(0 0 40px rgba(56, 189, 248, 0.25));
+    }
 
     @keyframes electricGradientShift {
       0% { background-position: 0% 50%; }
@@ -29,8 +54,9 @@
       display: flex;
       width: 100%;
       min-height: 100dvh;
-      background: rgba(3, 10, 24, 0.34);
-      backdrop-filter: blur(4px);
+      position: relative;
+      z-index: 1;
+      background: radial-gradient(ellipse at center, transparent 35%, rgba(2, 6, 16, 0.55) 100%);
     }
 
     /* ===== PANEL IZQUIERDO (Branding con logo grande y efectos detrás) ===== */

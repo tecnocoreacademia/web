@@ -62,37 +62,21 @@
         </div>
       </section>
 
-      <!-- PESTAÑA 2: TEMARIO MOODLE -->
+      <!-- PESTAÑA 2: TEMARIO MOODLE (DRAG & DROP) -->
       <section id="prof-view-lecciones" class="prof-tab-view">
-        <div class="card" style="margin-bottom:16px">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
-            <div style="display:flex;align-items:center;gap:10px">
-              <label for="sel-curso-temario" style="font-size:13px;font-weight:800;color:var(--accent-text);white-space:nowrap">Curso:</label>
-              <select id="sel-curso-temario" class="tc-select" style="min-width:240px"></select>
-            </div>
-            <button class="btn btn-primary" onclick="abrirModalLeccion()">+ Añadir Ítem / Lección</button>
+        <div class="tc-moodle-toolbar">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <label for="sel-curso-temario" style="font-size:13px;font-weight:800;color:var(--accent-text);white-space:nowrap">Curso:</label>
+            <select id="sel-curso-temario" class="tc-select" style="min-width:240px"></select>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-ghost" onclick="window.TCMoodleBuilder.crearBloque('prof-moodle-builder', parseInt(document.getElementById('sel-curso-temario').value))">+ Nuevo Bloque</button>
+            <button type="button" class="btn btn-primary" onclick="abrirModalLeccion()">+ Añadir Lección / Actividad</button>
           </div>
         </div>
 
-        <div class="tc-table-wrap">
-          <table class="tc-table">
-            <thead>
-              <tr>
-                <th>Bloque</th>
-                <th>Orden</th>
-                <th>Tipo</th>
-                <th>Código</th>
-                <th>Título</th>
-                <th>Solucionario</th>
-                <th>Preview</th>
-                <th>Estado</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="tabla-lecciones-body">
-              <tr><td colspan="9" style="text-align:center;padding:24px;color:var(--muted)">Selecciona un curso para ver su temario.</td></tr>
-            </tbody>
-          </table>
+        <div id="prof-moodle-builder">
+          <div class="tc-moodle-empty">Selecciona un curso para gestionar sus bloques y lecciones.</div>
         </div>
       </section>
 
@@ -384,6 +368,7 @@
   <script src="js/config.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/layout.js"></script>
+  <script src="assets/js/moodle-builder.js"></script>
   <script>
     let misCursos = [];
     let soloPendientes = false;
@@ -492,9 +477,9 @@
 
     async function cargarLecciones() {
       const cursoId = document.getElementById("sel-curso-temario").value;
-      const body = document.getElementById("tabla-lecciones-body");
+      const host = document.getElementById("prof-moodle-builder");
       if (!cursoId) {
-        body.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--muted)">Crea o selecciona un curso para ver su temario.</td></tr>`;
+        if (host) host.innerHTML = `<div class="tc-moodle-empty">Crea o selecciona un curso para ver su temario.</div>`;
         return;
       }
 
@@ -503,30 +488,26 @@
         const lecciones = res.lecciones || [];
         window.leccionesCache = {};
         lecciones.forEach(l => { window.leccionesCache[l.id] = l; });
-        if (lecciones.length === 0) {
-          body.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--muted)">Este curso no tiene temas aún.</td></tr>`;
-          return;
-        }
-        body.innerHTML = lecciones.map(l => `
-          <tr>
-            <td>B${l.bloque_numero}</td>
-            <td>#${l.orden_leccion}</td>
-            <td><span class="badge badge-publicado">${l.tipo_item}</span></td>
-            <td style="font-family:var(--mono);color:var(--muted)">${l.codigo_tema || '-'}</td>
-            <td><strong>${l.titulo}</strong></td>
-            <td>${l.mostrar_solucionario ? '🟢 Visible' : '⚪ Oculto'}</td>
-            <td>${l.es_gratis_preview ? '🟢 Gratis' : '🔒 Privado'}</td>
-            <td><span class="badge badge-${l.estado}">${l.estado.toUpperCase()}</span></td>
-            <td>
-              <div style="display:flex;gap:4px">
-                <button class="btn btn-ghost" style="padding:3px 7px;font-size:11px;min-height:auto" onclick="abrirModalLeccion(window.leccionesCache[${l.id}])" title="Editar lección">✏️</button>
-                <button class="btn btn-danger" style="padding:3px 7px;font-size:11px;min-height:auto" onclick="eliminarLeccion(${l.id})" title="Eliminar lección">🗑️</button>
-              </div>
-            </td>
-          </tr>
-        `).join('');
+
+        window.TCMoodleBuilder.render("prof-moodle-builder", parseInt(cursoId), lecciones, {
+          reload: cargarLecciones,
+          onQuickAdd: (prefill) => abrirModalLeccion(null, prefill),
+          onEdit: (id) => abrirModalLeccion(window.leccionesCache[id]),
+          onDelete: (id) => eliminarLeccion(id),
+          onToggleProp: (id, prop, val) => toggleLeccionProp(id, prop, val)
+        });
       } catch (e) {
         console.error("Error lecciones:", e);
+      }
+    }
+
+    async function toggleLeccionProp(id, prop, nuevoValor) {
+      try {
+        await window.TC_API.lecciones.guardar({ id, [prop]: nuevoValor });
+        window.tcToast("Actualizado ✓", "success");
+        cargarLecciones();
+      } catch (err) {
+        window.tcToast("Error: " + err.message, "error");
       }
     }
 
@@ -750,21 +731,23 @@
       }
     }
 
-    function abrirModalLeccion(leccion = null) {
+    function abrirModalLeccion(leccion = null, prefill = null) {
       const cursoId = document.getElementById("sel-curso-temario").value;
       if (!cursoId) return window.tcToast("Selecciona primero un curso", "error");
       document.getElementById("form-guardar-leccion").reset();
       document.getElementById("lec-form-id").value = leccion ? leccion.id : "";
       document.getElementById("lec-form-curso-id").value = cursoId;
-      document.getElementById("lec-form-bloque-num").value = leccion ? leccion.bloque_numero : "1";
-      document.getElementById("lec-form-bloque-tit").value = leccion ? (leccion.bloque_titulo || "Bloque 1: Introducción") : "Bloque 1: Introducción";
+      document.getElementById("lec-form-bloque-num").value = leccion ? leccion.bloque_numero : (prefill?.bloque_numero || "1");
+      document.getElementById("lec-form-bloque-tit").value = leccion ? (leccion.bloque_titulo || "Bloque 1: Introducción") : (prefill?.bloque_titulo || "Bloque 1: Introducción");
       if (leccion) {
         document.getElementById("lec-form-orden").value = leccion.orden_leccion;
+      } else if (prefill?.orden_leccion) {
+        document.getElementById("lec-form-orden").value = prefill.orden_leccion;
       } else {
-        const filasActuales = document.querySelectorAll("#tabla-lecciones-body tr td:first-child").length;
-        document.getElementById("lec-form-orden").value = filasActuales > 0 ? filasActuales + 1 : 1;
+        const itemsActuales = document.querySelectorAll("#prof-moodle-builder .tc-moodle-item").length;
+        document.getElementById("lec-form-orden").value = itemsActuales + 1;
       }
-      document.getElementById("lec-form-tipo").value = leccion ? leccion.tipo_item : "leccion";
+      document.getElementById("lec-form-tipo").value = leccion ? leccion.tipo_item : (prefill?.tipo_item || "leccion");
       document.getElementById("lec-form-cod").value = leccion ? (leccion.codigo_tema || "") : "";
       document.getElementById("lec-form-dur").value = leccion ? (leccion.duracion_minutos || 0) : "15";
       document.getElementById("lec-form-tit").value = leccion ? leccion.titulo : "";
@@ -772,11 +755,17 @@
       document.getElementById("lec-form-teoria").value = leccion ? (leccion.contenido_teoria || "") : "";
       document.getElementById("lec-form-apuntes-url").value = leccion ? (leccion.pdf_apuntes_url || "") : "";
       document.getElementById("lec-form-boletin-url").value = leccion ? (leccion.pdf_boletin_url || "") : "";
-      document.getElementById("lec-form-actividad").checked = leccion ? !!leccion.tiene_actividad : false;
+      document.getElementById("lec-form-actividad").checked = leccion ? !!leccion.tiene_actividad : (prefill?.tipo_item === "practica_guiada");
       document.getElementById("lec-form-sol-visible").checked = leccion ? !!leccion.mostrar_solucionario : false;
       document.getElementById("lec-form-preview").checked = leccion ? !!leccion.es_gratis_preview : false;
       document.getElementById("modal-leccion").classList.add("open");
     }
+
+    document.getElementById("lec-form-tit").addEventListener("input", (e) => {
+      if (!document.getElementById("lec-form-id").value) {
+        document.getElementById("lec-form-slug").value = window.TCMoodleBuilder.slugify(e.target.value);
+      }
+    });
 
     document.getElementById("form-guardar-leccion").addEventListener("submit", async (e) => {
       e.preventDefault();

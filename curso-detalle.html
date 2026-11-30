@@ -122,14 +122,19 @@
 
     <!-- MODAL DE VISTA PREVIA GRATUITA -->
     <div class="modal-bg" id="modal-preview">
-      <div class="modal-card" style="max-width:680px">
+      <div class="modal-card" style="max-width:740px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
           <span class="badge badge-publicado">PREVIEW GRATIS</span>
-          <button class="drawer-close" onclick="cerrarPreview()">✕</button>
+          <button class="drawer-close" aria-label="Cerrar" onclick="cerrarPreview()">✕</button>
         </div>
         <h3 id="preview-titulo" style="font-size:20px;margin-bottom:10px">Título Lección Preview</h3>
         <div id="preview-video-box" style="margin-bottom:14px;display:none"></div>
-        <div id="preview-contenido" style="max-height:340px;overflow-y:auto;font-size:14px;line-height:1.7;color:#d1d5db;background:#050b16;padding:14px;border-radius:12px;border:1px solid var(--border)"></div>
+        <div id="preview-contenido" style="max-height:320px;overflow-y:auto;font-size:14px;line-height:1.7;color:var(--text);background:var(--bg-2);padding:14px;border-radius:12px;border:1px solid var(--border)"></div>
+        <div id="preview-files-box" style="margin-top:14px;display:none;background:var(--bg-2);border:1px solid var(--border);border-radius:12px;padding:14px">
+          <div style="font-size:12px;font-family:var(--mono);font-weight:800;color:var(--sky);text-transform:uppercase;margin-bottom:10px">📎 Archivos y PDFs Adjuntos (Preview)</div>
+          <div id="preview-files-list" style="display:grid;gap:8px"></div>
+          <div id="preview-pdf-embed" style="margin-top:12px;display:none"></div>
+        </div>
         <div style="margin-top:16px;text-align:right">
           <button class="btn btn-primary" onclick="cerrarPreview()">Cerrar Vista Previa</button>
         </div>
@@ -142,22 +147,81 @@
   <script src="assets/js/layout.js"></script>
   <script>
     let currentCurso = null;
+    window._previewLessonsMap = {};
 
     function cerrarPreview() {
       document.getElementById("modal-preview").classList.remove("open");
+      const pdfEmbed = document.getElementById("preview-pdf-embed");
+      if (pdfEmbed) { pdfEmbed.style.display = "none"; pdfEmbed.innerHTML = ""; }
     }
 
-    function abrirPreview(titulo, contenido, videoUrl) {
-      document.getElementById("preview-titulo").textContent = titulo;
-      document.getElementById("preview-contenido").innerHTML = contenido || "<p>Contenido de muestra no disponible.</p>";
+    function verPdfInlinePreview(url) {
+      const pdfEmbed = document.getElementById("preview-pdf-embed");
+      if (!pdfEmbed) return;
+      pdfEmbed.style.display = "block";
+      pdfEmbed.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span style="font-size:12px;color:var(--muted)">Visor de documento</span>
+          <button type="button" class="btn btn-ghost" style="padding:3px 8px;font-size:11px;min-height:auto" onclick="document.getElementById('preview-pdf-embed').style.display='none';document.getElementById('preview-pdf-embed').innerHTML=''">Ocultar visor ✕</button>
+        </div>
+        <iframe src="${url}" style="width:100%;height:380px;border-radius:10px;border:1px solid var(--border);background:#fff"></iframe>
+      `;
+    }
+
+    function abrirPreview(leccionId) {
+      const lec = window._previewLessonsMap[leccionId];
+      if (!lec) return;
+
+      document.getElementById("preview-titulo").textContent = lec.titulo || "Vista Previa";
+      const texto = lec.contenido_teoria || lec.resumen_corto || lec.instrucciones_actividad || "";
+      document.getElementById("preview-contenido").innerHTML = texto
+        ? texto.replace(/\n/g, "<br>")
+        : "<p style='color:var(--muted)'>Esta lección incluye material descargable en los adjuntos de abajo.</p>";
+
       const videoBox = document.getElementById("preview-video-box");
-      if (videoUrl) {
+      if (lec.video_url) {
         videoBox.style.display = "block";
-        videoBox.innerHTML = `<iframe src="${videoUrl}" style="width:100%;height:280px;border-radius:10px;border:none" allowfullscreen></iframe>`;
+        videoBox.innerHTML = `<iframe src="${lec.video_url}" style="width:100%;height:280px;border-radius:10px;border:none" allowfullscreen></iframe>`;
       } else {
         videoBox.style.display = "none";
         videoBox.innerHTML = "";
       }
+
+      // Archivos adjuntos (PDFs y recursos)
+      const files = [];
+      if (lec.pdf_apuntes_url) files.push({ label: "📄 Apuntes del Tema (PDF)", url: lec.pdf_apuntes_url, isPdf: /\.pdf($|\?)/i.test(lec.pdf_apuntes_url) });
+      if (lec.presentacion_url) files.push({ label: "📊 Presentación / Diapositivas", url: lec.presentacion_url, isPdf: /\.pdf($|\?)/i.test(lec.presentacion_url) });
+      if (lec.pdf_boletin_url) files.push({ label: "📋 Boletín / Actividad Práctica (PDF)", url: lec.pdf_boletin_url, isPdf: /\.pdf($|\?)/i.test(lec.pdf_boletin_url) });
+      if (lec.solucionario_url) files.push({ label: "🔑 Solucionario (PDF)", url: lec.solucionario_url, isPdf: /\.pdf($|\?)/i.test(lec.solucionario_url) });
+      if (Array.isArray(lec.recursos_extra)) {
+        lec.recursos_extra.forEach((r) => {
+          if (r && r.url) files.push({ label: `📁 ${r.titulo || "Recurso adjunto"}`, url: r.url, isPdf: /\.pdf($|\?)/i.test(r.url) });
+        });
+      }
+
+      const filesBox = document.getElementById("preview-files-box");
+      const filesList = document.getElementById("preview-files-list");
+      const pdfEmbed = document.getElementById("preview-pdf-embed");
+      pdfEmbed.style.display = "none";
+      pdfEmbed.innerHTML = "";
+
+      if (files.length > 0) {
+        filesBox.style.display = "block";
+        filesList.innerHTML = files.map((f) => `
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface)">
+            <span style="font-size:13px;font-weight:700;color:var(--text)">${f.label}</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${f.isPdf ? `<button type="button" class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px;min-height:auto" onclick="verPdfInlinePreview('${f.url.replace(/'/g, "\\'")}')">👁️ Ver aquí</button>` : ""}
+              <a href="${f.url}" target="_blank" rel="noopener" class="btn btn-ghost" style="padding:4px 10px;font-size:11.5px;min-height:auto">↗ Abrir</a>
+              <a href="${f.url}" download target="_blank" rel="noopener" class="btn btn-primary" style="padding:4px 10px;font-size:11.5px;min-height:auto">📥 Descargar</a>
+            </div>
+          </div>
+        `).join("");
+      } else {
+        filesBox.style.display = "none";
+        filesList.innerHTML = "";
+      }
+
       document.getElementById("modal-preview").classList.add("open");
     }
 
@@ -266,8 +330,11 @@
                   if (it.tipo_item === "examen_bloque") icono = "📝";
                   if (it.tipo_item === "proyecto_final") icono = "🏆";
 
+                  if (it.es_gratis_preview) {
+                    window._previewLessonsMap[it.id] = it;
+                  }
                   const previewBtn = it.es_gratis_preview
-                    ? `<button class="btn btn-ghost" style="padding:4px 10px;font-size:11px;min-height:auto" onclick="abrirPreview('${it.titulo}', \`${(it.contenido_teoria || it.resumen_corto || '').replace(/`/g, "\\`")}\`, '${it.video_url || ''}')">👁️ Vista Previa Gratis</button>`
+                    ? `<button class="btn btn-ghost" style="padding:4px 10px;font-size:11px;min-height:auto" onclick="abrirPreview(${it.id})">👁️ Vista Previa Gratis</button>`
                     : `<span style="font-size:11px;color:var(--muted)">🔒 Alumnos</span>`;
 
                   return `

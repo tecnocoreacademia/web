@@ -83,6 +83,10 @@ window.TCMoodleBuilder = (() => {
     const host = document.getElementById(containerId);
     if (!host) return;
 
+    // Guardar siempre callbacks y estado ANTES del return temprano cuando no hay bloques
+    window.TCMoodleBuilder._callbacks = callbacks || window.TCMoodleBuilder._callbacks;
+    window.TCMoodleBuilder._state = { containerId, cursoId, lecciones: lecciones || [] };
+
     const q = (callbacks?.searchQuery || "").trim().toLowerCase();
     const filtradas = q
       ? (lecciones || []).filter((l) =>
@@ -178,9 +182,7 @@ window.TCMoodleBuilder = (() => {
       </div>
     `;
 
-    // Guardar callbacks actuales
-    window.TCMoodleBuilder._callbacks = callbacks;
-    window.TCMoodleBuilder._state = { containerId, cursoId, lecciones };
+    // Guardar callbacks actuales (ya guardados arriba)
     attachDragAndDrop(containerId, cursoId, lecciones, callbacks);
   }
 
@@ -320,6 +322,10 @@ window.TCMoodleBuilder = (() => {
     slugify,
     render,
     crearBloque(containerId, cursoId) {
+      if (!cursoId || isNaN(cursoId)) {
+        if (window.tcToast) window.tcToast("Selecciona primero un curso", "error");
+        return;
+      }
       const state = this._state || {};
       const blocks = groupIntoBlocks(cursoId, state.lecciones || []);
       const nextNum = blocks.length > 0 ? Math.max(...blocks.map((b) => b.bloque_numero)) + 1 : 1;

@@ -3491,8 +3491,12 @@ Genera exactamente ${numTemas} objetos dentro de "temas", repartidos en 3 o 4 bl
         total_bloques: Math.max(1, bloquesUnicos.size),
         total_temas: temas.length,
         total_ejercicios: totalEjercicios,
-        tipo_acceso: cursoBorrador.tipo_acceso || "gratis",
+tipo_acceso: cursoBorrador.tipo_acceso || "gratis",
         precio: cursoBorrador.tipo_acceso === "gratis" ? 0 : (parseFloat(cursoBorrador.precio) || 29),
+        peso_ejercicios: 20,
+        peso_examenes_bloque: 50,
+        peso_proyecto_final: 30,
+        profesor_id: window.currentUser?.id || undefined,
         estado: "publicado",
         destacado: true
       };

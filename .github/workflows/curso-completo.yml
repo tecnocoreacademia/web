@@ -1,0 +1,48 @@
+name: Generar Curso Completo con IA
+
+on:
+  workflow_dispatch:
+    inputs:
+      curso_id:
+        description: "ID del curso en public.cursos"
+        required: true
+        type: string
+      curso_json:
+        description: "JSON completo del curso generado con IA"
+        required: true
+        type: string
+      gemini_api_key:
+        description: "API Key de Gemini (opcional si ya está en secrets)"
+        required: false
+        type: string
+
+jobs:
+  generar-curso:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar FFmpeg y Python
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          pip install requests playwright
+          playwright install chromium
+
+      - name: Ejecutar generador de curso IA
+        env:
+          CURSO_ID: ${{ inputs.curso_id }}
+          CURSO_JSON: ${{ inputs.curso_json }}
+          GEMINI_API_KEY: ${{ inputs.gemini_api_key || secrets.GEMINI_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+        run: python scripts/generar_curso_ia.py

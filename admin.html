@@ -2990,7 +2990,7 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
       <div>
         <div class="pill gold" style="margin-bottom:6px"><span class="dot"></span> TECNOCORE LMS · GENERADOR DE CURSOS COMPLETOS</div>
         <h2 style="margin:0;font-size:22px">🎓 Crear Curso Completo con IA</h2>
-        <p style="margin:4px 0 0;font-size:13px;color:var(--muted)">Mapa del Tesoro (PDF + Vídeo 0), apuntes y ejercicios en PDF con portada Poppins + SVG, vídeos de 10 min en YouTube, playlist, miniaturas, tags y publicación en Supabase.</p>
+        <p style="margin:4px 0 0;font-size:13px;color:var(--muted)">Mapa del Tesoro (PDF + Vídeo 0), apuntes y ejercicios en PDF con portada Poppins + SVG, vídeos en YouTube, playlist, miniaturas, tags y publicación en Supabase.</p>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
         <button type="button" class="btn btn-ghost" style="padding:7px 12px;font-size:12px;min-height:auto" onclick="toggleConfigCursoIA()">⚙️ Claves / Storage</button>
@@ -3011,7 +3011,7 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
           <input type="text" id="cur-bucket-boletines" class="tc-input" value="boletines" style="min-height:38px;font-size:13px">
         </div>
         <div>
-          <label style="display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px">Workflow GitHub Cursos (opcional)</label>
+          <label style="display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px">Workflow GitHub Cursos</label>
           <input type="text" id="cur-wf-nombre" class="tc-input" value="TecnoCore Curso Completo IA" style="min-height:38px;font-size:13px">
         </div>
       </div>
@@ -3097,6 +3097,7 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
           <div>
             <span style="font-size:12px;font-weight:800;color:#38bdf8;letter-spacing:.5px">📡 MONITOR EN TIEMPO REAL · GENERACIÓN Y SUBIDA A YOUTUBE</span>
             <div id="cur-monitor-resumen" style="font-size:13.5px;font-weight:700;color:#fff;margin-top:3px"></div>
+            <div id="cur-monitor-enlaces" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;font-size:12px"></div>
           </div>
           <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px;min-height:auto" onclick="refrescarProgresoCursoEnVivo()">🔄 Refrescar ahora</button>
         </div>
@@ -3118,6 +3119,15 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
   let cursoBorrador = null;
   let cursoIdCreado = null;
   let timerMonitorCurso = null;
+
+  function escHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
 
   function inyectarBotonCrearCurso() {
     const refBtn = document.getElementById("btn-abrir-ia-contenido") ||
@@ -3177,6 +3187,14 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
     document.getElementById("cur-paso-diseno").style.display = "block";
   };
 
+  function limpiarYParsearJSON(texto) {
+    const limpio = String(texto || "")
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/```\s*$/i, "")
+      .trim();
+    return JSON.parse(limpio);
+  }
+
   async function pedirGeminiCurso(prompt) {
     const key = (localStorage.getItem("tc_gemini_key") || "").trim();
     if (!key) {
@@ -3190,56 +3208,12 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
 
     let modelos = ["models/gemini-3.8-flash", "models/gemini-flash-latest", "models/gemini-2.5-flash"];
     try {
-      const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
-      if (listRes.ok) {
-        const listData = await listRes.json();
-        const excluidos = ["omni", "live", "image", "audio", "tts", "embedding", "vision", "2.0"];
-        const activos = (listData.models || [])
-          .filter(m =>
-            Array.isArray(m.supportedGenerationMethods) &&
-            m.supportedGenerationMethods.includes("generateContent") &&
-            m.name.toLowerCase().includes("flash") &&
-            !excluidos.some(ex => m.name.toLowerCase().includes(ex))
-          )
-          .map(m => m.name);
-
-        const prioridad = [
-          "models/gemini-3.8-flash",
-          "models/gemini-flash-latest",
-          "models/gemini-2.5-flash",
-          "models/gemini-2.5-flash-lite"
-        ];
-        activos.sort((a, b) => {
-          const ia = prioridad.indexOf(a);
-          const ib = prioridad.indexOf(b);
-          if (ia !== -1 && ib !== -1) return ia - ib;
-          if (ia !== -1) return -1;
-          if (ib !== -1) return 1;
-          return b.localeCompare(a);
-        });
-        if (activos.length > 0) modelos = activos;
-      }
-    } catch (_) {}
-
-    let ultimoErr = "Error de conexión con Gemini.";
-    for (const m of modelos) {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${m}:generateContent?key=${encodeURIComponent(key)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.85, responseMimeType: "application/json" }
-        })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        return JSON.parse(data.candidates[0].content.parts[0].text);
-      }
-      ultimoErr = data?.error?.message || `Error ${res.status}`;
+      const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`); if (listRes.ok) { const listData = await listRes.json(); const excluidos = ["omni", "live", "image", "audio", "tts", "embedding", "vision", "2.0"]; const activos = (listData.models || []) .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent") && m.name.toLowerCase().includes("flash") && !excluidos.some(ex => m.name.toLowerCase().includes(ex)) ) .map(m => m.name);  const prioridad = [ "models/gemini-3.8-flash", "models/gemini-flash-latest", "models/gemini-2.5-flash", "models/gemini-2.5-flash-lite" ]; activos.sort((a, b) => { const ia = prioridad.indexOf(a); const ib = prioridad.indexOf(b); if (ia !== -1 && ib !== -1) return ia - ib; if (ia !== -1) return -1; if (ib !== -1) return 1; return b.localeCompare(a); }); if (activos.length > 0) modelos = activos; } } catch (_) {}  let ultimoErr = "Error de conexión con Gemini."; for (const m of modelos) { const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${m}:generateContent?key=${encodeURIComponent(key)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.85, responseMimeType: "application/json" } }) }); const data = await res.json(); if (res.ok) { const texto = data?.candidates?.[0]?.content?.parts?.[0]?.text; if (!texto) throw new Error("Gemini devolvió una respuesta vacía."); return limpiarYParsearJSON(texto); } ultimoErr = data?.error?.message || `Error ${res.status}`;
       if (![400, 404, 429, 500, 503].includes(res.status)) break;
     }
     throw new Error(ultimoErr);
   }
+
   window.sugerirIdeasCursosIA = async function () {
     const grid = document.getElementById("cur-grid-ideas");
     grid.innerHTML = `<div class="card" style="grid-column:1/-1;color:var(--sky)">✨ Pensando ideas de cursos básicos con mucha demanda...</div>`;
@@ -3247,7 +3221,7 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
       const data = await pedirGeminiCurso(`
 Eres el fundador y profe de TecnoCore Academia (academia española de informática práctica y amigable).
 Sugiere 3 ideas de cursos básicos completos de informática para principiantes, estudiantes o curiosos (por ejemplo: informática básica sin miedo, seguridad digital para el día a día, organización de archivos y nube, Linux/Bash desde cero, etc.).
-Responde SOLO con JSON:
+Responde ÚNICAMENTE con un objeto JSON válido con esta estructura exacta:
 {
   "ideas": [
     {
@@ -3258,21 +3232,37 @@ Responde SOLO con JSON:
     }
   ]
 }`);
-      const ideas = data.ideas || [];
-      grid.innerHTML = ideas.map((it, i) => `
-        <div class="card" style="background:#081226;border:1px solid rgba(56,189,248,0.25);padding:14px;display:flex;flex-direction:column;justify-content:space-between">
-          <div>
-            <span style="font-size:10px;font-weight:800;color:#fbbf24;background:rgba(251,191,36,0.12);padding:3px 8px;border-radius:99px">IDEA ${i + 1} · ${it.categoria || "CURSO"}</span>
-            <h4 style="margin:8px 0 6px;font-size:15px;color:#fff">${it.titulo}</h4>
-            <p style="font-size:12px;color:#cbd5e1;margin:0 0 8px">${it.subtitulo || ""}</p>
-            <p style="font-size:11.5px;color:var(--muted);margin:0 0 12px">${it.gancho || ""}</p>
+      const ideas = Array.isArray(data?.ideas) ? data.ideas : (Array.isArray(data) ? data : []);
+      if (!ideas.length) {
+        grid.innerHTML = `<div class="card" style="grid-column:1/-1;color:var(--muted)">No llegaron ideas en este intento. Pulsa de nuevo en "Pedir ideas de cursos a la IA".</div>`;
+        return;
+      }
+      grid.innerHTML = ideas.map((it, i) => {
+        const tit = String(it?.titulo || `Curso práctico #${i + 1}`).trim();
+        const sub = String(it?.subtitulo || "").trim();
+        const cat = String(it?.categoria || "CURSO").trim();
+        const gancho = String(it?.gancho || "").trim();
+        return `
+          <div class="card" style="background:#081226;border:1px solid rgba(56,189,248,0.25);padding:14px;display:flex;flex-direction:column;justify-content:space-between">
+            <div>
+              <span style="font-size:10px;font-weight:800;color:#fbbf24;background:rgba(251,191,36,0.12);padding:3px 8px;border-radius:99px">IDEA ${i + 1} ·${escHtml(cat)}</span>
+              <h4 style="margin:8px 0 6px;font-size:15px;color:#fff">${escHtml(tit)}</h4>
+              <p style="font-size:12px;color:#cbd5e1;margin:0 0 8px">${escHtml(sub)}</p>
+              <p style="font-size:11.5px;color:var(--muted);margin:0 0 12px">${escHtml(gancho)}</p>
+            </div>
+            <button type="button" class="btn btn-primary" style="width:100%;font-size:12px;padding:7px 10px" data-idea-titulo="${escHtml(tit)}" onclick="usarIdeaSugeridaBtn(this)">🎯 Usar esta idea de curso</button>
           </div>
-          <button type="button" class="btn btn-primary" style="width:100%;font-size:12px;padding:7px 10px" onclick='document.getElementById("cur-titulo-input").value=${JSON.stringify(it.titulo)};generarEstructuraCursoCompleta()'>🎯 Usar esta idea de curso</button>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     } catch (e) {
-      grid.innerHTML = `<div class="card" style="grid-column:1/-1;color:#f87171">${e.message}</div>`;
+      grid.innerHTML = `<div class="card" style="grid-column:1/-1;color:#f87171">${escHtml(e.message)}</div>`;
     }
+  };
+
+  window.usarIdeaSugeridaBtn = function (btn) {
+    const tit = btn.getAttribute("data-idea-titulo") || "";
+    document.getElementById("cur-titulo-input").value = tit;
+    generarEstructuraCursoCompleta();
   };
 
   window.generarEstructuraCursoCompleta = async function () {
@@ -3288,32 +3278,104 @@ Responde SOLO con JSON:
     document.getElementById("cur-cargando-titulo").textContent = `Construyendo "${tituloBase}" (${numTemas} temas + Mapa del Tesoro)...`;
 
     try {
-      const plan = await pedirGeminiCurso(`
+      const raw = await pedirGeminiCurso(`
 Eres Carlos, técnico superior ASIR, pedagogo y creador de TecnoCore Academia.
 Diseña un curso completo y súper cercano, amigable, natural y con gracia sobre: "${tituloBase}".
-El tono debe ser como hablar con un amigo/profe enrollado que te explica las cosas sin ponerte cara de examen ni soltar palabros complicados.
-Debe incluir:
-1. Datos generales del curso (código, slug, subtítulo, descripción corta y larga, categoría, nivel, requisitos, entorno práctico, array "que_aprenderas", array "etiquetas" de 12-15 tags SEO para YouTube, duracion_estimada_horas = ${numTemas}).
-2. "mapa_tesoro": guía de bienvenida divertida tipo "Mapa del Tesoro" (saludo con gracia, qué vas a descubrir en este viaje, qué necesitas, cómo sacarle partido y cómo empieza el Vídeo 0 de bienvenida).
-3. Exactamente ${numTemas} temas distribuidos en 3 o 4 bloques lógicos. Cada tema tendrá:
-   - "bloque_numero": int
-   - "bloque_titulo": string
-   - "orden_leccion": int (1..${numTemas})
-   - "titulo": string
-   - "resumen_corto": string
-   - "lema_portada": string (frase corta y graciosa/amigable para la portada del PDF)
-   - "dibujo_tipo": string ("pc_feliz" | "carpetas" | "escudo" | "terminal" | "nube" | "red")
-   - "contenido_teoria": string (explicación clara, detallada y amena en Markdown/HTML, con ejemplos cotidianos y trucos)
-   - "ejercicios": array de 3 ejercicios prácticos paso a paso con su pista/solución breve
-   - "miniatura_titulo": string (3-5 palabras potentes para la miniatura 1280x720)
-   - "tags_video": array de 8-12 etiquetas de búsqueda en YouTube
-   - "guion_video_10min": string (guion extenso y natural para una clase de ~8-10 minutos explicando todo el tema con calma, ejemplos y chispa)
+El tono debe ser como hablar con un amigo/profe enrollado que explica las cosas sin poner cara de examen ni soltar palabros complicados.
 
-Responde SOLO con un JSON válido.`);
+Devuelve ÚNICAMENTE un objeto JSON válido en la raíz con ESTAS CLAVES EXACTAS (no metas todo dentro de otro objeto padre):
+{
+  "titulo": "${tituloBase.replace(/"/g, '\\"')}",
+  "subtitulo": "Subtítulo cercano y motivador",
+  "codigo_curso": "TC-CUR-01",
+  "slug": "slug-del-curso",
+  "descripcion_corta": "Resumen corto de 1 o 2 frases (máximo 200 caracteres)",
+  "descripcion_larga": "Descripción completa y cercana del curso",
+  "categoria": "Informática Básica",
+  "requisitos_previos": "Ninguno. Empezamos desde cero paso a paso.",
+  "entorno_practico": "Ordenador o portátil con ganas de probar sin miedo.",
+  "que_aprenderas": ["Punto 1", "Punto 2", "Punto 3", "Punto 4"],
+  "etiquetas": ["tecnocore", "informatica desde cero", "curso gratis"],
+  "duracion_estimada_horas": ${numTemas},
+  "mapa_tesoro": {
+    "saludo": "Saludo divertido y cercano de bienvenida tipo Mapa del Tesoro",
+    "que_ofrece": "Qué vas a descubrir y dominar en este viaje",
+    "ruta": "Inicio → Bloques prácticos → Ejercicios → Dominio total",
+    "guion_bienvenida": "Guion hablado de unos 60 segundos para el Vídeo 0 de bienvenida"
+  },
+  "temas": [
+    {
+      "bloque_numero": 1,
+      "bloque_titulo": "Bloque 1: Primeros pasos",
+      "orden_leccion": 1,
+      "titulo": "Título del tema 1",
+      "resumen_corto": "De qué va este tema en 1 frase",
+      "lema_portada": "Frase corta y con gracia para la portada del PDF",
+      "dibujo_tipo": "pc_feliz",
+      "contenido_teoria": "Explicación clara, detallada y amena con ejemplos cotidianos",
+      "ejercicios": [
+        { "titulo": "Ejercicio 1", "enunciado": "Qué hay que hacer paso a paso", "pista": "Truco rápido" }
+      ],
+      "miniatura_titulo": "3-5 palabras potentes",
+      "tags_video": ["tecnocore", "informatica", "tutorial"],
+      "guion_video_10min": "Guion claro y natural para explicar este tema paso a paso en vídeo"
+    }
+  ]
+}
 
-      plan.tipo_acceso = tipoAcceso;
-      plan.precio = precio;
-      plan.voz_ia = document.getElementById("cur-voz").value || "Aoede";
+Genera exactamente ${numTemas} objetos dentro de "temas", repartidos en 3 o 4 bloques lógicos. Para "dibujo_tipo" usa solo: "pc_feliz", "escudo" o "mapa_tesoro".`);
+
+      const base = raw?.curso || raw?.datos_generales || raw || {};
+      const temasRaw = Array.isArray(base.temas) ? base.temas : (Array.isArray(raw?.temas) ? raw.temas : []);
+      if (!temasRaw.length) {
+        throw new Error("La IA no devolvió la lista de temas. Inténtalo de nuevo.");
+      }
+
+      const tiposSvgValidos = ["pc_feliz", "escudo", "mapa_tesoro"];
+      const mapaRaw = (base.mapa_tesoro && typeof base.mapa_tesoro === "object")
+        ? base.mapa_tesoro
+        : ((raw?.mapa_tesoro && typeof raw.mapa_tesoro === "object") ? raw.mapa_tesoro : {});
+
+      const plan = {
+        titulo: String(base.titulo || base.titulo_curso || base.nombre || tituloBase).trim(),
+        subtitulo: String(base.subtitulo || "Aprende informática paso a paso, con buen rollo y sin agobios.").trim(),
+        codigo_curso: String(base.codigo_curso || base.codigo || "").trim(),
+        slug: String(base.slug || "").trim(),
+        descripcion_corta: String(base.descripcion_corta || base.descripcion || base.subtitulo || tituloBase).trim(),
+        descripcion_larga: String(base.descripcion_larga || base.descripcion || mapaRaw.saludo || tituloBase).trim(),
+        categoria: String(base.categoria || "Informática Básica").trim(),
+        requisitos_previos: String(base.requisitos_previos || "Ninguno. Empezamos desde cero paso a paso.").trim(),
+        entorno_practico: String(base.entorno_practico || "Ordenador o portátil y ganas de probar sin miedo.").trim(),
+        que_aprenderas: Array.isArray(base.que_aprenderas) ? base.que_aprenderas.map(String) : [],
+        etiquetas: Array.isArray(base.etiquetas) ? base.etiquetas.map(String) : ["tecnocore", "informatica desde cero"],
+        duracion_estimada_horas: Number(base.duracion_estimada_horas) || temasRaw.length,
+        mapa_tesoro: {
+          saludo: String(mapaRaw.saludo || "¡Arrancamos aventura! Aquí venimos a entenderlo todo con calma y buen rollo.").trim(),
+          que_ofrece: String(mapaRaw.que_ofrece || base.descripcion_larga || tituloBase).trim(),
+          ruta: String(mapaRaw.ruta || "Inicio → Bloques prácticos → Ejercicios → Dominio total").trim(),
+          guion_bienvenida: String(mapaRaw.guion_bienvenida || `¡Hola! Qué alegría tenerte en ${tituloBase}. Hoy abrimos el mapa del tesoro para que veas paso a paso todo lo que vamos a conseguir. ¡Vamos allá!`).trim()
+        },
+        temas: temasRaw.map((t, idx) => {
+          const dibujo = String(t?.dibujo_tipo || "pc_feliz").trim();
+          return {
+            bloque_numero: Number(t?.bloque_numero) || 1,
+            bloque_titulo: String(t?.bloque_titulo || `Bloque ${Number(t?.bloque_numero) || 1}`).trim(),
+            orden_leccion: idx + 1,
+            titulo: String(t?.titulo || t?.nombre || `Tema ${idx + 1}`).trim(), resumen_corto: String(t?.resumen_corto || t?.resumen || t?.titulo || `Tema ${idx + 1}`).trim(),
+            lema_portada: String(t?.lema_portada || "¡Sin rollos raros, directo a lo que sirve de verdad!").trim(),
+            dibujo_tipo: tiposSvgValidos.includes(dibujo) ? dibujo : "pc_feliz",
+            contenido_teoria: String(t?.contenido_teoria || t?.teoria || t?.resumen_corto || "").trim(),
+            ejercicios: Array.isArray(t?.ejercicios) ? t.ejercicios.map((ej, k) => ({
+              titulo: String(ej?.titulo || `Ejercicio ${k + 1}`).trim(), enunciado: String(ej?.enunciado || "").trim(), pista: String(ej?.pista || "").trim() })) : [], miniatura_titulo: String(t?.miniatura_titulo || t?.titulo || `Tema ${idx + 1}`).trim(),
+            tags_video: Array.isArray(t?.tags_video) ? t.tags_video.map(String) : ["tecnocore", "informatica"],
+            guion_video_10min: String(t?.guion_video_10min || t?.guion || t?.contenido_teoria || t?.titulo || "").trim()
+          };
+        }),
+        tipo_acceso: tipoAcceso,
+        precio: precio,
+        voz_ia: document.getElementById("cur-voz").value || "Aoede"
+      };
+
       cursoBorrador = plan;
 
       document.getElementById("cur-cargando-box").style.display = "none";
@@ -3329,6 +3391,7 @@ Responde SOLO con un JSON válido.`);
   function pintarRevisionCurso(plan) {
     const temas = plan.temas || [];
     const esGratis = plan.tipo_acceso === "gratis";
+    const tituloSeguro = String(plan.titulo || "Curso TecnoCore");
     document.getElementById("cur-resumen-badge").textContent =
       `${esGratis ? "🟢 GRATUITO (PÚBLICO)" : `🔒 DE PAGO · €${plan.precio} (OCULTO)`} · ${temas.length} TEMAS`;
 
@@ -3337,12 +3400,12 @@ Responde SOLO con un JSON válido.`);
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
         <div>
           <span style="font-size:11px;font-weight:800;color:#fbbf24">🗺️ VÍDEO 0 + PDF MAPA DEL TESORO (GUÍA DEL CURSO)</span>
-          <h3 style="margin:4px 0 6px;font-size:18px;color:#fff">${plan.titulo}</h3>
-          <p style="margin:0 0 8px;font-size:13px;color:#e2e8f0">${mapa.saludo || plan.descripcion_corta || ""}</p>
-          <div style="font-size:12px;color:#93c5fd"><strong>Ruta del tesoro:</strong> ${mapa.ruta || "Inicio → Bloques prácticos → Ejercicios → Dominio total"}</div>
+          <h3 style="margin:4px 0 6px;font-size:18px;color:#fff">${escHtml(tituloSeguro)}</h3>
+          <p style="margin:0 0 8px;font-size:13px;color:#e2e8f0">${escHtml(mapa.saludo || plan.descripcion_corta || "")}</p>
+          <div style="font-size:12px;color:#93c5fd"><strong>Ruta del tesoro:</strong> ${escHtml(mapa.ruta || "Inicio → Bloques prácticos → Ejercicios → Dominio total")}</div>
         </div>
         <div style="text-align:right;font-family:var(--mono);font-size:11.5px;color:#4ade80">
-          <div>Playlist: ${plan.titulo}</div>
+          <div>Playlist: ${escHtml(tituloSeguro)}</div>
           <div>Visibilidad: ${esGratis ? "PUBLIC" : "UNLISTED (oculto)"}</div>
         </div>
       </div>
@@ -3351,12 +3414,12 @@ Responde SOLO con un JSON válido.`);
     document.getElementById("cur-lista-temas").innerHTML = temas.map((t, idx) => `
       <div class="card" style="background:#081226;border:1px solid rgba(56,189,248,0.22);padding:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-          <span style="font-family:var(--mono);font-size:11px;color:var(--sky)">BLOQUE ${t.bloque_numero || 1} · TEMA ${idx + 1}</span>
-          <span style="font-size:11px;color:#fbbf24">📄 PDF Teoría + PDF Ejercicios + 🎬 Vídeo</span>
+          <span style="font-family:var(--mono);font-size:11px;color:var(--sky)">BLOQUE ${Number(t.bloque_numero) || 1} · TEMA ${idx + 1}</span>
+          <span style="font-size:11px;color:#fbbf24">📄 PDF Teoría + Ejercicios + 🎬 Vídeo</span>
         </div>
-        <h4 style="margin:0 0 6px;font-size:15px;color:#fff">${t.titulo}</h4>
-        <p style="margin:0 0 8px;font-size:12px;color:#cbd5e1">${t.resumen_corto || ""}</p>
-        <div style="font-size:11.5px;color:var(--muted)">Portada PDF: <em>"${t.lema_portada || "¡Sin palabras raras!"}"</em></div>
+        <h4 style="margin:0 0 6px;font-size:15px;color:#fff">${escHtml(t.titulo)}</h4>
+        <p style="margin:0 0 8px;font-size:12px;color:#cbd5e1">${escHtml(t.resumen_corto || "")}</p>
+        <div style="font-size:11.5px;color:var(--muted)">Portada PDF: <em>"${escHtml(t.lema_portada || "¡Sin palabras raras!")}"</em></div>
       </div>
     `).join("");
   }
@@ -3370,6 +3433,26 @@ Responde SOLO con un JSON válido.`);
       .slice(0, 80);
   }
 
+  function prepararPayloadGitHubSeguro(plan) {
+    // GitHub Actions limita los inputs de workflow_dispatch a 65.535 caracteres.
+    // Si el curso es muy largo, recortamos progresivamente textos largos para no pasar de 58.000 chars.
+    let copia = JSON.parse(JSON.stringify(plan));
+    let serializado = JSON.stringify(copia);
+    if (serializado.length <= 58000) return serializado;
+
+    const limites = [1800, 1200, 800, 500];
+    for (const maxChars of limites) {
+      copia.temas = (copia.temas || []).map(t => ({
+        ...t,
+        contenido_teoria: String(t.contenido_teoria || "").slice(0, maxChars),
+        guion_video_10min: String(t.guion_video_10min || "").slice(0, maxChars)
+      }));
+      serializado = JSON.stringify(copia);
+      if (serializado.length <= 58000) return serializado;
+    }
+    return serializado.slice(0, 58000);
+  }
+
   window.lanzarCursoEnPlataformaYCloud = async function () {
     if (!cursoBorrador) return;
     const btn = document.getElementById("btn-lanzar-curso-completo");
@@ -3377,26 +3460,34 @@ Responde SOLO con un JSON válido.`);
     btn.textContent = "⏳ Creando curso en Supabase...";
 
     try {
-      const slugBase = slugifyLocal(cursoBorrador.slug || cursoBorrador.titulo) + "-" + Date.now().toString().slice(-4);
-      const codigoCurso = (cursoBorrador.codigo_curso || "TC-CUR-" + Date.now().toString().slice(-4)).toUpperCase().slice(0, 25);
-      const temas = cursoBorrador.temas || [];
-      const bloquesUnicos = new Set(temas.map(t => t.bloque_numero || 1));
-      const totalEjercicios = temas.reduce((acc, t) => acc + ((t.ejercicios || []).length || 3), 0);
+      const tituloFinal = String(cursoBorrador.titulo || document.getElementById("cur-titulo-input")?.value || "Curso TecnoCore").trim();
+      const slugBase = slugifyLocal(cursoBorrador.slug || tituloFinal) + "-" + Date.now().toString().slice(-4);
+      const codigoBase = String(cursoBorrador.codigo_curso || "TC-CUR-" + Date.now().toString().slice(-4)).trim();
+      const codigoCurso = (codigoBase + "-" + Date.now().toString().slice(-3)).toUpperCase().slice(0, 25);
+      const temas = Array.isArray(cursoBorrador.temas) ? cursoBorrador.temas : [];
+      const bloquesUnicos = new Set(temas.map(t => Number(t.bloque_numero) || 1));
+      const totalEjercicios = temas.reduce((acc, t) => acc + ((Array.isArray(t.ejercicios) ? t.ejercicios.length : 0) || 3), 0);
+      const descCortaFinal = String(cursoBorrador.descripcion_corta || cursoBorrador.subtitulo || tituloFinal).slice(0, 240);
+      const descLargaFinal = String(cursoBorrador.descripcion_larga || cursoBorrador.mapa_tesoro?.saludo || descCortaFinal);
 
       const cursoPayload = {
         codigo_curso: codigoCurso,
-        titulo: cursoBorrador.titulo,
-        subtitulo: cursoBorrador.subtitulo || "Aprende informática paso a paso, con buen rollo y sin agobios.",
+        titulo: tituloFinal,
+        subtitulo: String(cursoBorrador.subtitulo || "Aprende informática paso a paso, con buen rollo y sin agobios."),
         slug: slugBase,
-        descripcion_corta: (cursoBorrador.descripcion_corta || cursoBorrador.titulo).slice(0, 240),
-        descripcion_larga: cursoBorrador.descripcion_larga || cursoBorrador.mapa_tesoro?.saludo || "",
-        categoria: cursoBorrador.categoria || "Informática Básica",
+        descripcion_corta: descCortaFinal,
+        descripcion_larga: descLargaFinal,
+        categoria: String(cursoBorrador.categoria || "Informática Básica"),
         nivel: "desde_cero",
-        requisitos_previos: cursoBorrador.requisitos_previos || "Ninguno. Empezamos desde cero paso a paso.",
-        entorno_practico: cursoBorrador.entorno_practico || "Ordenador o portátil y ganas de probar sin miedo.",
-        que_aprenderas: Array.isArray(cursoBorrador.que_aprenderas) ? cursoBorrador.que_aprenderas : temas.map(t => t.titulo),
-        etiquetas: Array.isArray(cursoBorrador.etiquetas) ? cursoBorrador.etiquetas : ["tecnocore", "informatica desde cero"],
-        duracion_estimada_horas: parseInt(cursoBorrador.duracion_estimada_horas, 10) || temas.length,
+        requisitos_previos: String(cursoBorrador.requisitos_previos || "Ninguno. Empezamos desde cero paso a paso."),
+        entorno_practico: String(cursoBorrador.entorno_practico || "Ordenador o portátil y ganas de probar sin miedo."),
+        que_aprenderas: (Array.isArray(cursoBorrador.que_aprenderas) && cursoBorrador.que_aprenderas.length)
+          ? cursoBorrador.que_aprenderas
+          : temas.map(t => String(t.titulo || "")),
+        etiquetas: (Array.isArray(cursoBorrador.etiquetas) && cursoBorrador.etiquetas.length)
+          ? cursoBorrador.etiquetas
+          : ["tecnocore", "informatica desde cero"],
+        duracion_estimada_horas: parseInt(cursoBorrador.duracion_estimada_horas, 10) || Math.max(1, temas.length),
         total_bloques: Math.max(1, bloquesUnicos.size),
         total_temas: temas.length,
         total_ejercicios: totalEjercicios,
@@ -3407,61 +3498,29 @@ Responde SOLO con un JSON válido.`);
       };
 
       const resCurso = await window.TC_API.cursos.guardar(cursoPayload);
-      const cursoGuardado = resCurso.curso || resCurso;
-      cursoIdCreado = cursoGuardado.id;
-
-      // Insertar cada tema en public.lecciones
-      for (let i = 0; i < temas.length; i++) {
-        const t = temas[i];
-        const ejerciciosTxt = (t.ejercicios || [])
-          .map((ej, k) => `${k + 1}. **${ej.titulo || "Ejercicio"}**: ${ej.enunciado || ""}`)
-          .join("\n\n");
-
-        await window.TC_API.lecciones.guardar({
-          curso_id: cursoIdCreado,
-          bloque_numero: t.bloque_numero || 1,
-          bloque_titulo: t.bloque_titulo || `Bloque ${t.bloque_numero || 1}`,
-          orden_leccion: i + 1,
-          tipo_item: "leccion",
-          codigo_tema: `T${String(i + 1).padStart(2, "0")}`,
-          titulo: t.titulo,
-          slug: `${slugBase}-tema-${i + 1}-${slugifyLocal(t.titulo).slice(0, 35)}`,
-          resumen_corto: (t.resumen_corto || t.titulo).slice(0, 220),
-          contenido_teoria: t.contenido_teoria || "",
-          duracion_minutos: 10,
-          tiene_actividad: true,
-          titulo_actividad: `Ejercicios prácticos: ${t.titulo}`,
-          instrucciones_actividad: ejerciciosTxt || "Completa el boletín de ejercicios del tema.",
-          es_gratis_preview: cursoBorrador.tipo_acceso === "gratis" && i === 0,
-          estado: "publicado"
-        });
+      const cursoGuardado = resCurso?.curso || resCurso;
+      cursoIdCreado = cursoGuardado?.id;
+      if (!cursoIdCreado) {
+        throw new Error("Supabase no devolvió el ID del curso creado.");
       }
 
-      if (typeof window.cargarCursos === "function") window.cargarCursos();
-
-      // Disparar GitHub Actions si hay token configurado
-      const ghToken = (localStorage.getItem("tc_gh_token") || "").trim();
-      const ghRepo = (localStorage.getItem("tc_gh_repo") || "tecnocoreacademia/web").trim();
-      const geminiKey = (localStorage.getItem("tc_gemini_key") || "").trim();
-      const wfNombre = (localStorage.getItem("tc_cur_wf_nombre") || "TecnoCore Curso Completo IA").trim();
-
-      const monitorBox = document.getElementById("cur-monitor-tiempo-real");
-      monitorBox.style.display = "block";
-
-      const estadoInicial = {
-        curso_id: cursoIdCreado,
-        titulo_curso: cursoBorrador.titulo,
-        tipo_acceso: cursoBorrador.tipo_acceso,
-        playlist_titulo: `${cursoBorrador.titulo} · TecnoCore Academia`,
-        mapa_tesoro_video: { estado: "en_cola", titulo: `Vídeo 0: Bienvenida y Mapa del Tesoro · ${cursoBorrador.titulo}` },
-        temas: temas.map((t, idx) => ({
-          orden: idx + 1,
-          titulo: t.titulo,
+      for (let i = 0; i < temas.length; i++) {
+        const t = temas[i];
+        const tituloTema = String(t.titulo || `Tema ${i + 1}`).trim();
+        const ejerciciosTxt = (Array.isArray(t.ejercicios) ? t.ejercicios : [])
+          .map((ej, k) => `${k + 1}. **${String(ej?.titulo || "Ejercicio")}**: ${String(ej?.enunciado || "")}`) .join("\n\n");  await window.TC_API.lecciones.guardar({ curso_id: cursoIdCreado, bloque_numero: Number(t.bloque_numero) || 1, bloque_titulo: String(t.bloque_titulo || `Bloque ${Number(t.bloque_numero) || 1}`),
+          orden_leccion: i + 1,
+          tipo_item: "leccion",
+          codigo_tema: `T${String(i + 1).padStart(2, "0")}`, titulo: tituloTema, slug: `${slugBase}-tema-${i + 1}-${slugifyLocal(tituloTema).slice(0, 35)}`,
+          resumen_corto: String(t.resumen_corto || tituloTema).slice(0, 220),
+          contenido_teoria: String(t.contenido_teoria || ""),
+          duracion_minutos: 10,
+          tiene_actividad: true,
+          titulo_actividad: `Ejercicios prácticos: ${tituloTema}`, instrucciones_actividad: ejerciciosTxt || "Completa el boletín de ejercicios del tema.", es_gratis_preview: cursoBorrador.tipo_acceso === "gratis" && i === 0, estado: "publicado" }); }  if (typeof window.cargarCursos === "function") window.cargarCursos();  const ghToken = (localStorage.getItem("tc_gh_token") || "").trim(); let ghRepo = (localStorage.getItem("tc_gh_repo") || "tecnocoreacademia/web").trim(); if (ghRepo.includes("github.io")) ghRepo = "tecnocoreacademia/web"; const geminiKey = (localStorage.getItem("tc_gemini_key") || "").trim(); const wfNombre = (localStorage.getItem("tc_cur_wf_nombre") || "TecnoCore Curso Completo IA").trim();  const monitorBox = document.getElementById("cur-monitor-tiempo-real"); monitorBox.style.display = "block";  const estadoInicial = { curso_id: cursoIdCreado, titulo_curso: tituloFinal, tipo_acceso: cursoBorrador.tipo_acceso, temas: temas.map((t, idx) => ({ orden: idx + 1, titulo: String(t.titulo || `Tema ${idx + 1}`),
           estado: "pendiente",
-          paso: "Esperando turno",
+          paso: "Esperando turno en GitHub Actions",
           video_url: "",
-          pdf_apuntes_url: "",
-          pdf_boletin_url: ""
+          pdf_apuntes_url: ""
         }))
       };
 
@@ -3470,35 +3529,40 @@ Responde SOLO con un JSON válido.`);
       if (ghToken && ghRepo) {
         const headersGH = {
           "Accept": "application/vnd.github+json",
-          "Authorization": `Bearer ${ghToken}`,
-          "Content-Type": "application/json"
-        };
-        const wfListRes = await fetch(`https://api.github.com/repos/${ghRepo}/actions/workflows`, { headers: headersGH });
+          "Authorization": `Bearer ${ghToken}`, "Content-Type": "application/json" }; const wfListRes = await fetch(`https://api.github.com/repos/${ghRepo}/actions/workflows`, { headers: headersGH });
         const wfListData = await wfListRes.json().catch(() => ({}));
+        if (!wfListRes.ok) {
+          throw new Error(wfListData?.message || `No se pudo acceder a ${ghRepo} (${wfListRes.status}).`);
+        }
+
         const wfObj = (wfListData.workflows || []).find(w =>
-          w.name === wfNombre || String(w.path || "").includes("curso")
+          w.name === wfNombre || String(w.path || "").includes("curso-completo")
         );
 
         if (wfObj) {
-          await fetch(`https://api.github.com/repos/${ghRepo}/actions/workflows/${wfObj.id}/dispatches`, {
+          const dispRes = await fetch(`https://api.github.com/repos/${ghRepo}/actions/workflows/${wfObj.id}/dispatches`, {
             method: "POST",
             headers: headersGH,
             body: JSON.stringify({
               ref: "main",
               inputs: {
                 curso_id: String(cursoIdCreado),
-                curso_json: JSON.stringify(cursoBorrador),
+                curso_json: prepararPayloadGitHubSeguro({ ...cursoBorrador, titulo: tituloFinal }),
                 bucket_apuntes: localStorage.getItem("tc_cur_bucket_apuntes") || "apuntes",
                 bucket_boletines: localStorage.getItem("tc_cur_bucket_boletines") || "boletines",
                 gemini_api_key: geminiKey
               }
             })
           });
+          if (!dispRes.ok) {
+            const errDisp = await dispRes.json().catch(() => ({}));
+            throw new Error(errDisp?.message || `GitHub rechazó el workflow (${dispRes.status}).`);
+          }
           document.getElementById("cur-monitor-log").innerHTML =
-            `✅ Curso guardado en la base de datos y workflow <strong>${wfObj.name}</strong> lanzado en GitHub Actions.`;
+            `✅ Curso guardado en Supabase y workflow <strong>${escHtml(wfObj.name)}</strong> lanzado en GitHub Actions.`;
         } else {
           document.getElementById("cur-monitor-log").innerHTML =
-            `✅ Curso y ${temas.length} temas guardados en Supabase. Añade el workflow <em>${wfNombre}</em> en GitHub Actions para renderizar automáticamente los PDFs y vídeos.`;
+            `✅ Curso y ${temas.length} temas guardados en Supabase. No se encontró el workflow <em>${escHtml(wfNombre)}</em> en${escHtml(ghRepo)}.`;
         }
       } else {
         document.getElementById("cur-monitor-log").innerHTML =
@@ -3521,9 +3585,19 @@ Responde SOLO con un JSON válido.`);
     const hechos = temas.filter(t => t.estado === "completado" || t.estado === "subido").length;
     const pct = Math.round((hechos / total) * 100);
 
-    document.getElementById("cur-monitor-barra").style.width = `${pct}%`;
-    document.getElementById("cur-monitor-resumen").textContent =
-      `Curso: ${info.titulo_curso || ""} · Vídeos completados: ${hechos} de ${total} (${pct}%) · Quedan por subir: ${Math.max(0, total - hechos)}`;
+    document.getElementById("cur-monitor-barra").style.width = `${pct}\%`; document.getElementById("cur-monitor-resumen").textContent = `Curso: ${info.titulo_curso || ""} · Vídeos completados: ${hechos} de ${total} (${pct}%) · Quedan por subir: ${Math.max(0, total - hechos)}`;
+
+    const enlaces = [];
+    if (info.playlist_url) {
+      enlaces.push(`<a href="${escHtml(info.playlist_url)}" target="_blank" style="color:#fbbf24;font-weight:700">📑 Ver Playlist YouTube</a>`);
+    }
+    if (info.video_bienvenida_url) {
+      enlaces.push(`<a href="${escHtml(info.video_bienvenida_url)}" target="_blank" style="color:#38bdf8;font-weight:700">🎬 Vídeo 0 Bienvenida</a>`);
+    }
+    if (info.pdf_mapa_tesoro_url) {
+      enlaces.push(`<a href="${escHtml(info.pdf_mapa_tesoro_url)}" target="_blank" style="color:#4ade80;font-weight:700">🗺️ PDF Mapa del Tesoro</a>`);
+    }
+    document.getElementById("cur-monitor-enlaces").innerHTML = enlaces.join("");
 
     const iconoEstado = (st) => {
       if (st === "completado" || st === "subido") return "✅ Subido";
@@ -3536,11 +3610,12 @@ Responde SOLO con un JSON válido.`);
     document.getElementById("cur-monitor-lista").innerHTML = temas.map(t => `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:#081226;border:1px solid rgba(255,255,255,0.07);font-size:12.5px">
         <div>
-          <strong style="color:#fff">Tema ${t.orden}: ${t.titulo}</strong>
-          <div style="font-size:11px;color:var(--muted)">${t.paso || ""}</div>
+          <strong style="color:#fff">Tema ${t.orden}:${escHtml(t.titulo)}</strong>
+          <div style="font-size:11px;color:var(--muted)">${escHtml(t.paso || "")}</div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;white-space:nowrap">
-          ${t.video_url ? `<a href="${t.video_url}" target="_blank" style="color:#38bdf8;font-weight:700">▶️ Ver vídeo</a>` : ""}
+        <div style="display:flex;align-items:center;gap:10px;white-space:nowrap">
+          ${t.pdf_apuntes_url ? `<a href="${escHtml(t.pdf_apuntes_url)}" target="_blank" style="color:#4ade80;font-weight:700">📄 PDF</a>` : ""}
+          ${t.video_url ? `<a href="${escHtml(t.video_url)}" target="_blank" style="color:#38bdf8;font-weight:700">▶️ Vídeo</a>` : ""}
           <span style="font-family:var(--mono);font-size:11.5px;color:#fbbf24">${iconoEstado(t.estado)}</span>
         </div>
       </div>
@@ -3551,14 +3626,28 @@ Responde SOLO con un JSON válido.`);
     if (!cursoIdCreado) return;
     try {
       const cfg = window.TC_CONFIG || {};
-      const res = await fetch(`${cfg.SUPABASE_URL}/rest/v1/lecciones?curso_id=eq.${cursoIdCreado}&order=orden_leccion.asc`, {
-        headers: {
-          "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
-          "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`
+      const headers = {
+        "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
+        "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}` };  const [cfgRes, lecRes] = await Promise.all([ fetch(`${cfg.SUPABASE_URL}/rest/v1/configuracion?clave=eq.curso_job_actual&select=valor`, { headers }),
+        fetch(`${cfg.SUPABASE_URL}/rest/v1/lecciones?curso_id=eq.${cursoIdCreado}&order=orden_leccion.asc`, { headers })
+      ]);
+
+      let jobVivo = null;
+      if (cfgRes.ok) {
+        const cfgFilas = await cfgRes.json();
+        const val = cfgFilas?.[0]?.valor;
+        if (val && Number(val.curso_id) === Number(cursoIdCreado)) {
+          jobVivo = val;
         }
-      });
-      if (!res.ok) return;
-      const filas = await res.json();
+      }
+
+      if (jobVivo && Array.isArray(jobVivo.temas) && jobVivo.temas.length) {
+        renderMonitorCurso(jobVivo);
+        return;
+      }
+
+      if (!lecRes.ok) return;
+      const filas = await lecRes.json();
       if (!Array.isArray(filas) || !filas.length) return;
 
       renderMonitorCurso({
@@ -3570,12 +3659,12 @@ Responde SOLO con un JSON válido.`);
           paso: f.video_url
             ? `Vídeo y PDFs listos${f.pdf_apuntes_url ? " · PDF Apuntes ✓" : ""}`
             : "En cola de renderizado de vídeo y PDFs",
-          video_url: f.video_url || ""
+          video_url: f.video_url || "",
+          pdf_apuntes_url: f.pdf_apuntes_url || ""
         }))
       });
     } catch (_) {}
   };
 })();
-</script>
-</body>
+</script></body>
 </html>

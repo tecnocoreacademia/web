@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-TecnoCore Autopilot · Motor de Vídeo Vertical Profesional (1080x1920 · 30 FPS)
-Renderizado web determinista con HTML5 + CSS3 + SVG + Playwright (Chromium) + FFmpeg
-y Locución Ultra-Natural con Respiraciones, Pausas Orgánicas y Cambios de Expresión.
+TecnoCore Autopilot · Motor de Vídeo Vertical Generativo (1080x1920 · 30 FPS)
+Renderizado determinista de escenas HTML5 + CSS3 + SVG diseñadas por IA con
+Playwright (Chromium) + FFmpeg, subtítulos Karaoke sincronizados y locución
+actoral ultra-natural en español de España.
 """
 
 import asyncio
@@ -48,131 +49,135 @@ DIR_SALIDA.mkdir(parents=True, exist_ok=True)
 
 
 # ==============================================================================
-# PLANIFICACIÓN DE CONTENIDO CON IA (SI NO SE PASA JSON EXTERNO)
+# PLANIFICACIÓN GENERATIVA CON IA (CUANDO SE EJECUTA SIN JSON DE ADMIN.HTML)
 # ==============================================================================
+
+def _plan_respaldo_generativo(tema: str) -> dict:
+    """Plan generativo local de respaldo si no hay GEMINI_API_KEY disponible."""
+    tema_esc = html.escape(tema)
+    return {
+        "tema_elegido": tema,
+        "categoria": "basica",
+        "voz_ia": "Aoede",
+        "guion_locucion": (
+            "¿Sabías que cuando le das a apagar... tu ordenador en realidad no se cierra del todo? "
+            "Ojo, porque este es el fallo número uno por el que tu equipo va cada día más lento. "
+            "Windows guarda parte de la sesión para encender más rápido, sí... pero arrastrando errores acumulados. "
+            "Así que si notas el ordenador atascado, dale siempre a reiniciar. "
+            "Eso sí vacía la memoria desde cero y soluciona el ochenta por ciento de los fallos al instante. "
+            "Si quieres dominar tu ordenador sin palabras raras, síguenos en TecnoCore Academia."
+        ),
+        "escenas_dinamicas": [
+            {
+                "titulo": "El mito de Apagar el PC",
+                "concepto_visual": "Botón de encendido pulsando con alerta energética",
+                "duracion_relativa": 1.0,
+                "html_escena": f"""
+                <style>
+                  .wrap {{ width:1080px; height:1920px; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:230px 90px 440px; background:radial-gradient(circle at 50% 42%, #102a56 0%, #040916 72%); }}
+                  .orb {{ width:260px; height:260px; border-radius:50%; border:10px solid #fbbf24; display:flex; align-items:center; justify-content:center; font-size:120px; box-shadow:0 0 60px rgba(251,191,36,0.45); animation:pulse 1.8s ease-in-out infinite; margin-bottom:46px; }}
+                  .h1 {{ font-size:66px; font-weight:900; text-align:center; line-height:1.15; color:#fff; margin-bottom:26px; }}
+                  .h1 span {{ color:#fbbf24; }}
+                  .card {{ background:rgba(15,31,61,0.88); border:2px solid rgba(56,189,248,0.4); border-radius:28px; padding:34px 40px; font-size:36px; font-weight:700; text-align:center; color:#bae6fd; }}
+                  @keyframes pulse {{ 0%,100% {{ transform:scale(1); }} 50% {{ transform:scale(1.07); }} }}
+                </style>
+                <div class="wrap">
+                  <div class="orb">⏻</div>
+                  <div class="h1">¿Crees que <span>APAGAR</span> cierra tu PC?</div>
+                  <div class="card">{tema_esc}</div>
+                </div>""",
+            },
+            {
+                "titulo": "Apagar vs Reiniciar",
+                "concepto_visual": "Comparativa visual entre memoria saturada y limpieza total",
+                "duracion_relativa": 1.3,
+                "html_escena": """
+                <style>
+                  .wrap { width:1080px; height:1920px; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:230px 85px 440px; background:linear-gradient(180deg,#050c1d 0%,#091833 100%); gap:34px; }
+                  .tit { font-size:62px; font-weight:900; text-align:center; color:#fff; }
+                  .row { width:100%; display:grid; grid-template-columns:1fr 1fr; gap:26px; }
+                  .box { border-radius:28px; padding:42px 26px; text-align:center; }
+                  .bad { background:rgba(76,20,30,0.9); border:3px solid #ef4444; }
+                  .good { background:rgba(14,66,44,0.92); border:3px solid #22c55e; animation:glow 2s ease-in-out infinite; }
+                  .bt { font-size:44px; font-weight:900; margin-bottom:16px; }
+                  .bad .bt { color:#f87171; } .good .bt { color:#4ade80; }
+                  .bd { font-size:30px; font-weight:600; color:#e2e8f0; line-height:1.3; }
+                  .pill { width:100%; background:linear-gradient(90deg,#d97706,#fbbf24); color:#050b18; font-size:34px; font-weight:900; padding:26px; border-radius:22px; text-align:center; }
+                  @keyframes glow { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-8px); } }
+                </style>
+                <div class="wrap">
+                  <div class="tit">El secreto del <span style="color:#38bdf8">Inicio Rápido</span></div>
+                  <div class="row">
+                    <div class="box bad"><div class="bt">❌ Apagar</div><div class="bd">Guarda procesos y errores en disco</div></div>
+                    <div class="box good"><div class="bt">✅ Reiniciar</div><div class="bd">Vacía la RAM y arranca limpio</div></div>
+                  </div>
+                  <div class="pill">⚡ Soluciona el 80 % de bloqueos al instante</div>
+                </div>""",
+            },
+            {
+                "titulo": "Aprende en TecnoCore Academia",
+                "concepto_visual": "Cierre visual con llamada a la acción",
+                "duracion_relativa": 1.0,
+                "html_escena": """
+                <style>
+                  .wrap { width:1080px; height:1920px; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:230px 90px 440px; background:radial-gradient(circle at 50% 50%, #0e2954 0%, #040916 75%); gap:32px; }
+                  .badge { background:#fbbf24; color:#040916; font-size:26px; font-weight:900; padding:12px 28px; border-radius:999px; letter-spacing:1.5px; }
+                  .h1 { font-size:66px; font-weight:900; text-align:center; color:#fff; line-height:1.15; }
+                  .cta { background:rgba(13,28,56,0.92); border:2.5px solid #38bdf8; border-radius:28px; padding:36px 48px; text-align:center; animation:float 2.2s ease-in-out infinite; }
+                  .cta strong { display:block; font-size:40px; color:#38bdf8; margin-bottom:8px; }
+                  .cta span { font-size:30px; color:#cbd5e1; }
+                  @keyframes float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-10px); } }
+                </style>
+                <div class="wrap">
+                  <div class="badge">TECNOCORE ACADEMIA</div>
+                  <div class="h1">Informática explicada <span style="color:#38bdf8">sin palabras raras</span></div>
+                  <div class="cta"><strong>@tecnocore_academia</strong><span>Guías, cursos y trucos cada día</span></div>
+                </div>""",
+            },
+        ],
+    }
+
 
 def generar_plan_desde_tema(tema: str) -> dict:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
-        return {
-            "tema_elegido": tema,
-            "subetiqueta": "TRUCOS Y CURIOSIDADES · INFORMÁTICA",
-            "voz_estilo": "femenina",
-            "guion_locucion": (
-                "¿Sabías que cuando le das a apagar... tu ordenador en realidad no se cierra del todo? "
-                "Ojo, porque este es el fallo número uno por el que tu equipo va cada día más lento. "
-                "Windows guarda parte de la sesión para encender más rápido, sí... pero arrastrando errores acumulados. "
-                "Así que si notas el ordenador atascado, dale siempre a reiniciar. "
-                "Eso sí vacía la memoria y soluciona el 80 % de los problemas al instante. "
-                "Ahora apúntate dos atajos que te salvan la vida: "
-                "Control, Shift y T para resucitar esa pestaña que cerraste sin querer, "
-                "y Windows más V para abrir tu historial secreto de copiado. "
-                "Si quieres dominar tu ordenador sin palabras raras, síguenos en TecnoCore Academia."
-            ),
-            "secciones": [
-                {
-                    "estilo": "hero_card",
-                    "titular": "¿Sabías que darle a **APAGAR** no cierra tu PC del todo?",
-                    "icono": "⏻",
-                    "texto_card": "Windows guarda parte de la sesión oculta...",
-                },
-                {
-                    "estilo": "comparativa",
-                    "titular": "El fallo nº 1 que vuelve lento tu ordenador 🐢",
-                    "banner_alerta": "⚠️ El Inicio Rápido arrastra errores acumulados día tras día",
-                    "izq": {
-                        "titulo": "❌ Apagar",
-                        "detalle": "Mantiene procesos en memoria",
-                    },
-                    "der": {
-                        "titulo": "✅ Reiniciar",
-                        "detalle": "Vacía la memoria desde cero",
-                    },
-                    "banner_oro": "⚡ Soluciona el 80 % de los problemas al instante",
-                },
-                {
-                    "estilo": "atajos",
-                    "titular": "2 atajos que te salvan la vida ⌨️",
-                    "items": [
-                        {
-                            "teclas": ["Ctrl", "Shift", "T"],
-                            "icono_tecla": "🔄",
-                            "titulo": "Resucita pestañas",
-                            "detalle": "Recupera al instante la pestaña que cerraste por error",
-                        },
-                        {
-                            "teclas": ["Win", "V"],
-                            "icono_tecla": "📋",
-                            "titulo": "Historial secreto de copiado",
-                            "detalle": "Recupera textos o enlaces que copiaste antes",
-                        },
-                    ],
-                },
-                {
-                    "estilo": "cierre",
-                    "titular": "Domina tu PC sin palabras raras 👇",
-                    "oferta": "GUÍAS Y TRUCOS · TECNOCORE ACADEMIA",
-                    "cta": "📩 Escríbenos al DM",
-                    "handle": "@tecnocore_academia",
-                    "enlace": "tecnocoreacademia.github.io/web/",
-                },
-            ],
-        }
+        return _plan_respaldo_generativo(tema)
 
     prompt = f"""
-Eres el creador de contenido de TecnoCore Academia (@tecnocore_academia).
-Crea un guion de unos 55-65 segundos (145-165 palabras en español de España, tono muy cercano, conversacional, cálido y expresivo —como si se lo contaras a un amigo con entusiasmo y claridad—) y una estructura visual por secciones para un Reel/Short sobre: "{tema}".
+Eres Carlos, técnico superior ASIR, pedagogo y director de arte de TecnoCore Academia (academia española de informática).
+Crea un guion de 55 a 60 segundos (135 a 155 palabras en español de España, cercano, ágil, con pausas naturales "..." y listo para locución humana) y diseña LIBREMENTE entre 4 y 6 escenas visuales animadas para el tema: "{tema}".
 
-Usa **doble asterisco** en 1 o 2 palabras clave de cada titular para resaltarlas en dorado/cian.
-Devuelve SOLO un JSON válido con este formato:
-{{
-  "tema_elegido": "{tema}",
-  "subetiqueta": "TRUCOS Y CURIOSIDADES · INFORMÁTICA",
-  "voz_estilo": "femenina",
-  "guion_locucion": "Texto hablado natural, expresivo y cercano en español de España.",
-  "secciones": [
+LEYES DEL PLATÓ PARA "html_escena" (OBLIGATORIAS):
+- Lienzo vertical exacto de 1080px de ancho por 1920px de alto (width:1080px; height:1920px; position:relative; overflow:hidden).
+- ZONA SEGURA: concentra todos los elementos importantes entre top:210px y top:1470px, y entre left:70px y left:940px.
+- ESTÉTICA DE ALTO IMPACTO: fondos oscuros profundos (#040916, #071329, degradados radiales), tarjetas glassmorphism, diagramas SVG animados, transformaciones 3D CSS, animaciones @keyframes suaves y tipografía grande (52px-92px títulos, 30px-42px etiquetas).
+- PROHIBIDO usar <script> o URLs externas (solo HTML, <style>, emojis y <svg> inline).
+
+Devuelve ÚNICAMENTE un JSON válido con:
+- "tema_elegido": string
+- "categoria": string
+- "voz_ia": "Aoede"
+- "guion_locucion": string
+- "escenas_dinamicas": [
     {{
-      "estilo": "hero_card",
-      "titular": "Pregunta gancho con **PALABRA** clave",
-      "icono": "⚡",
-      "texto_card": "Subtítulo corto impactante..."
-    }},
-    {{
-      "estilo": "comparativa",
-      "titular": "Titular del problema 🐢",
-      "banner_alerta": "⚠️ Dato clave que provoca el fallo",
-      "izq": {{"titulo": "❌ Error común", "detalle": "Qué pasa si lo haces mal"}},
-      "der": {{"titulo": "✅ Forma correcta", "detalle": "Qué ocurre al hacerlo bien"}},
-      "banner_oro": "⚡ Beneficio directo del cambio"
-    }},
-    {{
-      "estilo": "pasos",
-      "titular": "Cómo aplicarlo **paso a paso** 👇",
-      "items": [
-        {{"num": "1", "titulo": "Primer paso claro", "detalle": "Explicación corta"}},
-        {{"num": "2", "titulo": "Segundo paso claro", "detalle": "Explicación corta"}},
-        {{"num": "3", "titulo": "Resultado final", "detalle": "Explicación corta"}}
-      ]
-    }},
-    {{
-      "estilo": "cierre",
-      "titular": "Aprende informática **sin palabras raras**",
-      "oferta": "RECURSOS Y GUÍAS · TECNOCORE ACADEMIA",
-      "cta": "📩 Escríbenos al DM",
-      "handle": "@tecnocore_academia",
-      "enlace": "tecnocoreacademia.github.io/web/"
+      "titulo": string,
+      "concepto_visual": string,
+      "duracion_relativa": number,
+      "html_escena": string
     }}
   ]
-}}"""
+- "youtube_shorts": {{ "titulo": string, "descripcion": string }}
+- "tiktok": {{ "descripcion": string }}
+"""
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
     resp = requests.post(
         url,
         json={
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.75, "responseMimeType": "application/json"},
+            "generationConfig": {"temperature": 0.88, "responseMimeType": "application/json"},
         },
-        timeout=60,
+        timeout=75,
     )
     resp.raise_for_status()
     return json.loads(resp.json()["candidates"][0]["content"]["parts"][0]["text"])
@@ -221,10 +226,6 @@ def normalizar_guion_espanol(texto: str) -> str:
 
 
 def preparar_guion_con_expresion(texto_limpio: str) -> str:
-    """
-    Enriquece el guion con marcas de respiración natural, micro-pausas y cambios
-    de intención actoral para modelos de voz expresiva (Gemini 2.5 Native TTS).
-    """
     oraciones = re.split(r"(?<=[.!?…])\s+", texto_limpio.strip())
     resultado = []
     total = len(oraciones)
@@ -238,9 +239,9 @@ def preparar_guion_con_expresion(texto_limpio: str) -> str:
             prefijo = "[respiración corta y tono intrigado, cercano] "
         elif "?" in o or o.startswith("¿"):
             prefijo = "[respiración suave, tono curioso] "
-        elif any(w in o.lower() for w in ("fallo", "cuidado", "ojo", "error", "estafa", "peligro", "atascado", "lento")):
+        elif any(w in o.lower() for w in ("fallo", "cuidado", "ojo", "error", "estafa", "peligro", "atascado", "lento", "borra", "susto")):
             prefijo = "[respiración leve, tono de advertencia cercana] "
-        elif any(w in o.lower() for w in ("escondite", "chino antiguo", "vida propia", "secreto", "curioso", "imagina")):
+        elif any(w in o.lower() for w in ("escondite", "vida propia", "secreto", "curioso", "imagina", "magia")):
             prefijo = "[con una ligera sonrisa en la voz, tono cómplice] "
         elif any(w in o.lower() for w in ("soluciona", "al instante", "te presento", "paso a paso", "fácil")):
             prefijo = "[respiración fresca, tono entusiasta y claro] "
@@ -266,10 +267,6 @@ def _duracion_audio(ruta: Path) -> float:
 
 
 def _generar_respiracion_humana_wav(ruta_wav: Path, duracion_ms: int = 260, intensidad: float = 1.0):
-    """
-    Sintetiza una inhalación vocal realista (aire pasando por tracto vocal filtrado)
-    en lugar de silencio digital muerto, eliminando la sensación de cortes robóticos.
-    """
     sr = 24000
     n_samples = max(1200, int((duracion_ms / 1000.0) * sr))
     rng = random.Random(duracion_ms + int(intensidad * 100))
@@ -320,10 +317,6 @@ def _generar_respiracion_humana_wav(ruta_wav: Path, duracion_ms: int = 260, inte
 
 
 def _analizar_clausulas_expresivas(texto: str) -> list[dict]:
-    """
-    Divide el guion en frases y cláusulas con prosodia adaptativa (velocidad, tono
-    e intensidad de respiración) para lograr una locución viva y cercana.
-    """
     oraciones = re.split(r"(?<=[.!?…])\s+", texto.strip())
     bloques = []
     for idx, orac in enumerate(oraciones):
@@ -333,7 +326,7 @@ def _analizar_clausulas_expresivas(texto: str) -> list[dict]:
 
         if "?" in orac or orac.startswith("¿"):
             rate, pitch, pausa_ms, resp_int = "+5%", "+3Hz", 310, 1.15
-        elif any(w in orac.lower() for w in ("fallo", "cuidado", "ojo", "error", "atascado", "lento")):
+        elif any(w in orac.lower() for w in ("fallo", "cuidado", "ojo", "error", "atascado", "lento", "borra")):
             rate, pitch, pausa_ms, resp_int = "-1%", "-1Hz", 290, 1.05
         elif "!" in orac:
             rate, pitch, pausa_ms, resp_int = "+6%", "+2Hz", 280, 1.10
@@ -352,17 +345,16 @@ def _analizar_clausulas_expresivas(texto: str) -> list[dict]:
     return bloques
 
 
-def _sintetizar_gemini_tts_actoral(texto_limpio: str, ruta_mp3: Path, voz_estilo: str = "femenina") -> bool:
-    """
-    Capa gratuita de Google AI Studio (gemini-2.5-flash-preview-tts) con dirección
-    actoral completa: respiraciones naturales, sonrisa en la voz, cercanía de micro
-    y acento español de España auténtico.
-    """
+def _es_voz_masculina(voz_pref: str) -> bool:
+    return voz_pref.strip().lower() in ("masculina", "puck", "fenrir", "alvaro", "orus")
+
+
+def _sintetizar_gemini_tts_actoral(texto_limpio: str, ruta_mp3: Path, voz_pref: str = "Aoede") -> bool:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         return False
 
-    voz_gemini = "Puck" if voz_estilo.lower() in ("masculina", "puck", "fenrir") else "Aoede"
+    voz_gemini = "Puck" if _es_voz_masculina(voz_pref) else "Aoede"
     guion_dirigido = preparar_guion_con_expresion(texto_limpio)
 
     prompt_actoral = (
@@ -373,10 +365,8 @@ def _sintetizar_gemini_tts_actoral(texto_limpio: str, ruta_mp3: Path, voz_estilo
         "- Habla con calidez, naturalidad, cercanía y ritmo conversacional vivo.\n"
         "- Haz respiraciones suaves y audibles de forma natural antes de ideas importantes, "
         "micro-pausas en los puntos suspensivos y cambios reales de expresión según las "
-        "indicaciones entre corchetes (curiosidad en preguntas, complicidad con ligera sonrisa "
-        "en datos curiosos, énfasis claro en consejos clave).\n"
-        "- NUNCA leas en voz alta los textos entre corchetes [ ... ]; úsalos solo como guía "
-        "de actuación y respiración.\n\n"
+        "indicaciones entre corchetes.\n"
+        "- NUNCA leas en voz alta los textos entre corchetes [ ... ]; úsalos solo como guía.\n\n"
         "GUION A INTERPRETAR:\n" + guion_dirigido
     )
 
@@ -433,17 +423,13 @@ def _sintetizar_gemini_tts_actoral(texto_limpio: str, ruta_mp3: Path, voz_estilo
     return False
 
 
-async def _sintetizar_edge_con_respiracion(texto_limpio: str, ruta_mp3: Path, voz_estilo: str = "femenina") -> list[dict]:
-    """
-    Motor 100% gratuito sin API key (Edge-TTS) con prosodia por cláusulas,
-    inhalaciones humanas sintetizadas entre frases y tono de sala continuo.
-    """
+async def _sintetizar_edge_con_respiracion(texto_limpio: str, ruta_mp3: Path, voz_pref: str = "Aoede") -> list[dict]:
     if edge_tts is None:
         raise RuntimeError("edge-tts no está instalado.")
 
     preferidas = (
         ["es-ES-AlvaroNeural", "es-ES-TristanMultilingualNeural", "es-ES-XimenaNeural"]
-        if voz_estilo.lower() in ("masculina", "puck", "alvaro")
+        if _es_voz_masculina(voz_pref)
         else ["es-ES-XimenaNeural", "es-ES-ArabellaMultilingualNeural", "es-ES-ElviraNeural"]
     )
 
@@ -542,17 +528,14 @@ async def _sintetizar_edge_con_respiracion(texto_limpio: str, ruta_mp3: Path, vo
     return tiempos_totales
 
 
-def _sintetizar_kokoro_offline(texto_limpio: str, ruta_mp3: Path, voz_estilo: str = "femenina") -> bool:
-    """
-    Motor 100% open-source offline en CPU (Kokoro-82M) si está instalado.
-    """
+def _sintetizar_kokoro_offline(texto_limpio: str, ruta_mp3: Path, voz_pref: str = "Aoede") -> bool:
     try:
         from kokoro import KPipeline
         import numpy as np
     except ImportError:
         return False
 
-    voz_k = "em_alex" if voz_estilo.lower() in ("masculina", "puck") else "ef_dora"
+    voz_k = "em_alex" if _es_voz_masculina(voz_pref) else "ef_dora"
     pipeline = KPipeline(lang_code="e")
     chunks = []
     for _, _, audio in pipeline(texto_limpio, voice=voz_k, speed=1.03):
@@ -606,13 +589,6 @@ def _calcular_tiempos_silabicos(texto: str, duracion: float, offset: float = 0.0
 
 
 def _masterizar_voz_estudio(ruta_voz_cruda: Path, ruta_final_mp3: Path):
-    """
-    Aplica acabado de micrófono cercano de estudio:
-    - Calidez vocal (proximity effect en 165 Hz), claridad en 3.2 kHz y control
-      suave de sibilancias en 6.8 kHz.
-    - Tono de sala imperceptible (-54 dB) para continuidad orgánica entre frases.
-    - Colchón ambiental tecnológico muy sutil (0% copyright) por debajo de la voz.
-    """
     dur = _duracion_audio(ruta_voz_cruda)
     ruta_pad = ruta_voz_cruda.with_name("pad_ambiental.wav")
 
@@ -664,7 +640,7 @@ def _masterizar_voz_estudio(ruta_voz_cruda: Path, ruta_final_mp3: Path):
 
 
 async def generar_audio_y_tiempos(
-    texto: str, ruta_mp3: Path, ruta_tiempos: Path, voz_estilo: str = "femenina"
+    texto: str, ruta_mp3: Path, ruta_tiempos: Path, voz_pref: str = "Aoede"
 ) -> tuple[float, list[dict]]:
     texto_limpio = normalizar_guion_espanol(texto)
     motor = os.environ.get("TECNOCORE_TTS_ENGINE", "auto").strip().lower()
@@ -674,23 +650,20 @@ async def generar_audio_y_tiempos(
     if ruta_cruda.exists():
         ruta_cruda.unlink()
 
-    # 1. Prioridad: Gemini 2.5 Native TTS con dirección actoral (si hay GEMINI_API_KEY)
     if motor in ("auto", "gemini"):
         try:
-            _sintetizar_gemini_tts_actoral(texto_limpio, ruta_cruda, voz_estilo)
+            _sintetizar_gemini_tts_actoral(texto_limpio, ruta_cruda, voz_pref)
         except Exception as e:
             print(f"   ⚠️ Aviso Gemini TTS ({e}), usando Edge-TTS con respiraciones...")
 
-    # 2. Motor 100% gratuito sin API key: Edge-TTS por cláusulas + respiraciones humanas
     if (not ruta_cruda.exists() or ruta_cruda.stat().st_size < 1500) and motor in ("auto", "edge"):
         try:
-            tiempos = await _sintetizar_edge_con_respiracion(texto_limpio, ruta_cruda, voz_estilo)
+            tiempos = await _sintetizar_edge_con_respiracion(texto_limpio, ruta_cruda, voz_pref)
         except Exception as e:
             print(f"   ⚠️ Aviso Edge-TTS ({e}), probando motor offline Kokoro...")
 
-    # 3. Respaldo 100% offline en CPU: Kokoro-82M
     if not ruta_cruda.exists() or ruta_cruda.stat().st_size < 1500:
-        if not _sintetizar_kokoro_offline(texto_limpio, ruta_cruda, voz_estilo):
+        if not _sintetizar_kokoro_offline(texto_limpio, ruta_cruda, voz_pref):
             raise RuntimeError("No se pudo generar voz con ninguno de los motores gratuitos.")
 
     duracion = _duracion_audio(ruta_cruda)
@@ -707,67 +680,73 @@ async def generar_audio_y_tiempos(
 
 
 # ==============================================================================
-# ADAPTADOR DE PLANES Y SINCRONIZACIÓN CON LA LOCUCIÓN
+# ADAPTADOR DE ESCENAS GENERATIVAS Y VENTANAS DE TIEMPO
 # ==============================================================================
 
-def normalizar_secciones(plan: dict) -> list[dict]:
-    if isinstance(plan.get("secciones"), list) and len(plan["secciones"]) > 0:
-        return plan["secciones"]
+def _sanitizar_fragmento_escena(html_raw: str) -> str:
+    """Elimina cualquier etiqueta <script> manteniendo intactos HTML, <style> y <svg>."""
+    limpio = re.sub(r"<script[\s\S]*?>[\s\S]*?</script>", "", str(html_raw or ""), flags=re.IGNORECASE)
+    return limpio.strip()
 
+
+def _envolver_documento_iframe(html_escena: str) -> str:
+    limpio = _sanitizar_fragmento_escena(html_escena)
+    return (
+        "<!DOCTYPE html><html lang='es'><head><meta charset='utf-8'>"
+        "<style>"
+        "*,*::before,*::after{box-sizing:border-box;}"
+        "html,body{margin:0;padding:0;width:1080px;height:1920px;overflow:hidden;"
+        "background:transparent;color:#f8fafc;"
+        "font-family:'Poppins','Segoe UI','Noto Color Emoji','DejaVu Sans',sans-serif;"
+        "-webkit-font-smoothing:antialiased;}"
+        "</style></head><body>" + limpio + "</body></html>"
+    )
+
+
+def normalizar_escenas_generativas(plan: dict) -> list[dict]:
+    """
+    Extrae las escenas generativas con 'html_escena' creadas por la IA.
+    Si el JSON no trae 'html_escena', convierte el plan o usa el respaldo generativo.
+    """
     dinamicas = plan.get("escenas_dinamicas")
-    cta = plan.get("cta") or {}
     if isinstance(dinamicas, list) and len(dinamicas) > 0:
-        secs = []
+        escenas_listas = []
         for idx, sc in enumerate(dinamicas):
-            vis = str(sc.get("escena_visual") or "").lower()
-            tit = str(sc.get("titulo") or plan.get("tema_elegido") or "Clave")
-            txt = str(sc.get("texto_pantalla") or "")
-            cmd = str(sc.get("comando_opcional") or "").strip()
-            if vis == "cierre_marca":
-                secs.append({
-                    "estilo": "cierre",
-                    "titular": tit,
-                    "oferta": str(cta.get("oferta") or txt or "TECNOCORE ACADEMIA"),
-                    "cta": "📩 Escríbenos al DM",
-                    "handle": "@tecnocore_academia",
-                    "enlace": "tecnocoreacademia.github.io/web/",
-                })
-            elif cmd:
-                partes = [p.strip() for p in re.split(r"\s*(?:&&|\|)\s*", cmd) if p.strip()][:3]
-                secs.append({
-                    "estilo": "atajos",
-                    "titular": f"**{tit}**",
-                    "items": [
-                        {"teclas": [p], "icono_tecla": "⚡", "titulo": sc.get("etiqueta") or "Comando", "detalle": txt}
-                        for p in partes
-                    ],
+            raw_html = str(sc.get("html_escena") or "").strip()
+            try:
+                peso = float(sc.get("duracion_relativa", 1.0))
+            except (TypeError, ValueError):
+                peso = 1.0
+            peso = max(0.4, min(3.0, peso))
+
+            if raw_html:
+                escenas_listas.append({
+                    "titulo": str(sc.get("titulo") or f"Escena {idx + 1}"),
+                    "duracion_relativa": peso,
+                    "html_escena": raw_html,
                 })
             else:
-                secs.append({
-                    "estilo": "hero_card",
-                    "titular": tit,
-                    "icono": "⚠️" if vis == "alerta_fallo" else "💡",
-                    "texto_card": txt,
+                # Si alguna escena vino sin html_escena, generamos una tarjeta visual limpia
+                tit = html.escape(str(sc.get("titulo") or plan.get("tema_elegido") or f"Acto {idx + 1}"))
+                sub = html.escape(str(sc.get("concepto_visual") or sc.get("texto_pantalla") or ""))
+                escenas_listas.append({
+                    "titulo": tit,
+                    "duracion_relativa": peso,
+                    "html_escena": f"""
+                    <div style="width:1080px;height:1920px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:240px 90px 440px;background:radial-gradient(circle at 50% 40%,#0e2954,#040916)">
+                      <div style="font-size:66px;font-weight:900;text-align:center;color:#fff;margin-bottom:28px">{tit}</div>
+                      <div style="background:rgba(15,31,61,0.9);border:2px solid #38bdf8;border-radius:26px;padding:36px 42px;font-size:36px;color:#cbd5e1;text-align:center">{sub}</div>
+                    </div>""",
                 })
-        return secs
+        if escenas_listas:
+            return escenas_listas
 
-    return generar_plan_desde_tema(str(plan.get("tema_elegido") or "Trucos de informática"))["secciones"]
+    respaldo = _plan_respaldo_generativo(str(plan.get("tema_elegido") or "Trucos de informática"))
+    return respaldo["escenas_dinamicas"]
 
 
-def calcular_ventanas_secciones(secciones: list[dict], duracion: float) -> list[tuple[float, float]]:
-    pesos = []
-    for s in secciones:
-        est = str(s.get("estilo") or "")
-        n_items = len(s.get("items") or [])
-        if est in ("comparativa", "grid_temas"):
-            pesos.append(1.35 + n_items * 0.12)
-        elif est in ("atajos", "pasos", "extras"):
-            pesos.append(1.25 + n_items * 0.15)
-        elif est == "cierre":
-            pesos.append(1.20)
-        else:
-            pesos.append(1.0)
-
+def calcular_ventanas_escenas(escenas: list[dict], duracion: float) -> list[tuple[float, float]]:
+    pesos = [float(s.get("duracion_relativa") or 1.0) for s in escenas]
     total_p = max(0.1, sum(pesos))
     ventanas = []
     cursor = 0.0
@@ -778,15 +757,6 @@ def calcular_ventanas_secciones(secciones: list[dict], duracion: float) -> list[
     if ventanas:
         ventanas[-1] = (ventanas[-1][0], duracion)
     return ventanas
-
-
-# ==============================================================================
-# PLANTILLA HTML5 + CSS3 + SVG DETERMINISTA (1080x1920)
-# ==============================================================================
-
-def _formatear_titular_html(texto: str, color_clase: str = "hl-gold") -> str:
-    escapado = html.escape(str(texto or ""))
-    return re.sub(r"\*\*([^*]+)\*\*", rf'<span class="{color_clase}">\1</span>', escapado)
 
 
 def _logo_data_uri() -> str:
@@ -804,194 +774,69 @@ def _logo_data_uri() -> str:
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
 
 
-def construir_html_reel(plan: dict, secciones: list[dict], ventanas: list[tuple[float, float]], duracion: float) -> str:
-    subetiqueta = html.escape(str(plan.get("subetiqueta") or "TRUCOS Y CURIOSIDADES · INFORMÁTICA").upper())
+def _agrupar_subtitulos_karaoke(tiempos: list[dict], max_palabras: int = 4) -> list[dict]:
+    """Agrupa las palabras sincronizadas en bloques cortos tipo Reels/TikTok."""
+    if not tiempos:
+        return []
+    grupos = []
+    actual = []
+    for item in tiempos:
+        actual.append(item)
+        pal = str(item.get("palabra") or "")
+        cierra_frase = pal.endswith((".", "!", "?", "...", ","))
+        if len(actual) >= max_palabras or cierra_frase:
+            grupos.append({
+                "inicio": actual[0]["inicio"],
+                "fin": actual[-1]["fin"],
+                "palabras": actual,
+            })
+            actual = []
+    if actual:
+        grupos.append({
+            "inicio": actual[0]["inicio"],
+            "fin": actual[-1]["fin"],
+            "palabras": actual,
+        })
+    return grupos
+
+
+def construir_html_reel(
+    plan: dict,
+    escenas: list[dict],
+    ventanas: list[tuple[float, float]],
+    duracion: float,
+    tiempos: list[dict],
+) -> str:
     logo_uri = _logo_data_uri()
+    categoria = str(plan.get("categoria") or "").upper()
+    mapa_etiquetas = {
+        "BASH": "LINUX & BASH · TECNOCORE",
+        "BBDD": "BASES DE DATOS & SQL",
+        "BASICA": "INFORMÁTICA FÁCIL · PC",
+        "NINOS": "PROGRAMACIÓN PARA NIÑOS",
+        "3D": "TECNOLOGÍA EXPLICADA EN 3D",
+        "FP": "FP INFORMÁTICA · SMR & ASIR",
+    }
+    subetiqueta = html.escape(mapa_etiquetas.get(categoria, "TECNOCORE ACADEMIA · 60S"))
 
-    bloques_html = []
-    for idx, (sec, (t0, t1)) in enumerate(zip(secciones, ventanas)):
-        estilo = str(sec.get("estilo") or "hero_card").strip().lower()
-        color_hl = "hl-sky" if estilo in ("libro_3d", "grid_temas", "pasos") else "hl-gold"
-        tit_html = _formatear_titular_html(sec.get("titular") or "", color_hl)
-
-        if estilo == "comparativa":
-            alerta = _formatear_titular_html(sec.get("banner_alerta") or "⚠️ Dato clave", "hl-gold")
-            izq = sec.get("izq") or {}
-            der = sec.get("der") or {}
-            oro = html.escape(str(sec.get("banner_oro") or ""))
-            cuerpo = f"""
-            <div class="alert-banner anim-step" data-step="0.06">{alerta}</div>
-            <div class="comp-grid">
-              <div class="comp-card comp-bad anim-step" data-step="0.22">
-                <div class="comp-title">{html.escape(str(izq.get("titulo") or "❌ Error"))}</div>
-                <div class="comp-desc">{html.escape(str(izq.get("detalle") or ""))}</div>
-              </div>
-              <div class="comp-card comp-good anim-step" data-step="0.44">
-                <div class="comp-title">{html.escape(str(der.get("titulo") or "✅ Solución"))}</div>
-                <div class="comp-desc">{html.escape(str(der.get("detalle") or ""))}</div>
-              </div>
-            </div>
-            {f'<div class="gold-banner anim-step" data-step="0.66">{oro}</div>' if oro else ''}
-            """
-
-        elif estilo == "atajos":
-            items = (sec.get("items") or [])[:3]
-            cards = []
-            for i, it in enumerate(items):
-                step = round(0.10 + i * 0.28, 2)
-                teclas = it.get("teclas") or ["Ctrl", "Shift", "T"]
-                k_parts = []
-                for ki, tk in enumerate(teclas):
-                    k_parts.append(f'<span class="keycap">{html.escape(str(tk))}</span>')
-                    if ki < len(teclas) - 1:
-                        k_parts.append('<span class="key-plus">+</span>')
-                ic_t = html.escape(str(it.get("icono_tecla") or ""))
-                if ic_t:
-                    k_parts.append(f'<span class="key-badge">{ic_t}</span>')
-                cards.append(f"""
-                <div class="shortcut-card anim-step" data-step="{step}">
-                  <div class="keys-row">{"".join(k_parts)}</div>
-                  <div class="shortcut-title">{html.escape(str(it.get("titulo") or ""))}</div>
-                  <div class="shortcut-desc">{html.escape(str(it.get("detalle") or ""))}</div>
-                </div>
-                """)
-            cuerpo = f'<div class="stack-col">{"".join(cards)}</div>'
-
-        elif estilo == "archivo_curiosidad":
-            subt = _formatear_titular_html(sec.get("subtitulo") or "", "hl-gold")
-            tag_arch = html.escape(str(sec.get("tag_archivo") or "[ ARCHIVO · DATO CURIOSO ]"))
-            icono = html.escape(str(sec.get("icono") or "🦋"))
-            texto_arch = _formatear_titular_html(sec.get("texto_card") or "", "hl-sky")
-            cuerpo = f"""
-            {f'<div class="sub-headline">{subt}</div>' if subt else ''}
-            <div class="archive-card anim-step" data-step="0.18">
-              <div class="archive-tag">{tag_arch}</div>
-              <div class="archive-icon">{icono}</div>
-              <div class="archive-text">{texto_arch}</div>
-            </div>
-            """
-
-        elif estilo == "libro_3d":
-            cinta = html.escape(str(sec.get("cinta") or ""))
-            badge_sup = html.escape(str(sec.get("badge_sup") or "EDICIÓN 2026 · DESDE CERO"))
-            titulo_libro = html.escape(str(sec.get("titulo_libro") or "MANUAL DE SUPERVIVENCIA DIGITAL 2026"))
-            sub_libro = html.escape(str(sec.get("subtitulo_libro") or "Informática básica, Internet, ciberseguridad e IA"))
-            chips = sec.get("chips") or ["30 páginas ilustradas", "27 capítulos"]
-            chips_html = "".join(f'<div class="chip-pill">{html.escape(str(c))}</div>' for c in chips[:2])
-            cuerpo = f"""
-            <div class="book-stage anim-step" data-step="0.08">
-              <div class="book-3d">
-                <div class="book-spine"></div>
-                <div class="book-badge">{badge_sup}</div>
-                <img class="book-logo" src="{logo_uri}" alt="TecnoCore"/>
-                <div class="book-brand">TECNOCORE ACADEMIA</div>
-                <div class="book-title">{titulo_libro}</div>
-                <div class="book-sub">{sub_libro}</div>
-                {f'<div class="book-ribbon">{cinta}</div>' if cinta else ''}
-              </div>
-            </div>
-            <div class="chips-row anim-step" data-step="0.45">{chips_html}</div>
-            """
-
-        elif estilo == "grid_temas":
-            items = (sec.get("items") or [])[:8]
-            celdas = []
-            for i, it in enumerate(items):
-                step = round(0.06 + i * 0.10, 2)
-                celdas.append(f"""
-                <div class="grid-item anim-step" data-step="{step}">
-                  <div class="grid-ico">{html.escape(str(it.get("icono") or "💡"))}</div>
-                  <div class="grid-txt">
-                    <div class="grid-tit">{html.escape(str(it.get("titulo") or ""))}</div>
-                    <div class="grid-det">{html.escape(str(it.get("detalle") or ""))}</div>
-                  </div>
-                </div>
-                """)
-            cuerpo = f'<div class="topics-grid">{"".join(celdas)}</div>'
-
-        elif estilo in ("pasos", "extras"):
-            items = (sec.get("items") or [])[:4]
-            filas = []
-            for i, it in enumerate(items):
-                step = round(0.10 + i * 0.22, 2)
-                badge_izq = (
-                    f'<div class="step-num">{html.escape(str(it.get("num")))}</div>'
-                    if it.get("num")
-                    else f'<div class="step-emoji">{html.escape(str(it.get("icono") or "✨"))}</div>'
-                )
-                tit_f = _formatear_titular_html(it.get("titulo") or "", "hl-sky")
-                det_f = html.escape(str(it.get("detalle") or ""))
-                filas.append(f"""
-                <div class="step-card anim-step" data-step="{step}">
-                  {badge_izq}
-                  <div class="step-body">
-                    <div class="step-title">{tit_f}</div>
-                    {f'<div class="step-det">{det_f}</div>' if det_f else ''}
-                  </div>
-                </div>
-                """)
-            cuerpo = f'<div class="stack-col">{"".join(filas)}</div>'
-
-        elif estilo == "precio_card":
-            producto = html.escape(str(sec.get("producto") or "Manual de Supervivencia Digital 2026"))
-            precio = html.escape(str(sec.get("precio") or "4,99 €"))
-            subprecio = html.escape(str(sec.get("subprecio") or "📲 Edición Digital en Amazon Kindle"))
-            pie_precio = _formatear_titular_html(sec.get("pie_precio") or "Disponible ya en **Amazon** 🛒", "hl-sky")
-            cuerpo = f"""
-            <div class="price-box anim-step" data-step="0.10">
-              <div class="price-prod">{producto}</div>
-              <div class="price-val">{precio}</div>
-              <div class="price-sub">{subprecio}</div>
-            </div>
-            <div class="price-footer anim-step" data-step="0.48">{pie_precio}</div>
-            """
-
-        elif estilo == "cierre":
-            oferta = html.escape(str(sec.get("oferta") or "TECNOCORE ACADEMIA · 100% PRÁCTICO"))
-            cta = html.escape(str(sec.get("cta") or "📩 Escríbenos al DM"))
-            handle = html.escape(str(sec.get("handle") or "@tecnocore_academia"))
-            enlace = html.escape(str(sec.get("enlace") or "tecnocoreacademia.github.io/web/"))
-            cuerpo = f"""
-            <div class="close-logo-wrap anim-step" data-step="0.05">
-              <div class="close-ring"></div>
-              <img class="close-logo" src="{logo_uri}" alt="Logo"/>
-            </div>
-            <div class="gold-banner close-offer anim-step" data-step="0.20">{oferta}</div>
-            <div class="dm-card anim-step" data-step="0.38">
-              <div class="dm-top">{cta}</div>
-              <div class="dm-handle">{handle}</div>
-            </div>
-            <div class="close-url anim-step" data-step="0.54">{enlace}</div>
-            <svg class="cursor-svg" viewBox="0 0 48 48">
-              <path d="M10 6 L10 38 L18 30 L25 43 L30 40 L23 27 L34 27 Z"
-                    fill="#ffffff" stroke="#050b16" stroke-width="2.5" stroke-linejoin="round"/>
-            </svg>
-            """
-
-        else:
-            icono = html.escape(str(sec.get("icono") or "⚡"))
-            txt_c = html.escape(str(sec.get("texto_card") or ""))
-            cuerpo = f"""
-            <div class="hero-card anim-step" data-step="0.12">
-              <div class="hero-circle">{icono}</div>
-              <div class="hero-card-text">{txt_c}</div>
-            </div>
-            """
-
-        bloques_html.append(f"""
-        <section class="scene" id="scene-{idx}" data-t0="{t0:.4f}" data-t1="{t1:.4f}">
-          <h1 class="headline">{tit_html}</h1>
-          <div class="scene-content">{cuerpo}</div>
-        </section>
+    iframes_html = []
+    for idx, (sc, (t0, t1)) in enumerate(zip(escenas, ventanas)):
+        doc_escena = _envolver_documento_iframe(sc.get("html_escena") or "")
+        srcdoc_attr = html.escape(doc_escena, quote=True)
+        iframes_html.append(f"""
+        <div class="scene-layer" id="scene-layer-{idx}" data-t0="{t0:.4f}" data-t1="{t1:.4f}">
+          <iframe class="scene-iframe" id="scene-iframe-{idx}" srcdoc="{srcdoc_attr}" sandbox="allow-same-origin" scrolling="no"></iframe>
+        </div>
         """)
+
+    grupos_karaoke = _agrupar_subtitulos_karaoke(tiempos, max_palabras=4)
+    karaoke_json = json.dumps(grupos_karaoke, ensure_ascii=False)
 
     return f"""<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8"/>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Poppins:wght@600;700;800;900&display=swap');
-
   * {{
     box-sizing: border-box;
     margin: 0;
@@ -1003,71 +848,93 @@ def construir_html_reel(plan: dict, secciones: list[dict], ventanas: list[tuple[
     overflow: hidden;
     background: #040914;
     color: #f8fafc;
-    font-family: 'Poppins', 'Segoe UI', 'Noto Color Emoji', sans-serif;
+    font-family: 'Poppins', 'Segoe UI', 'Noto Color Emoji', 'DejaVu Sans', sans-serif;
     -webkit-font-smoothing: antialiased;
   }}
 
-  .bg-layer {{
+  .bg-fallback {{
     position: absolute;
     inset: 0;
     background:
-      radial-gradient(circle at 50% 8%, rgba(30, 88, 168, 0.34), transparent 46%),
-      radial-gradient(circle at 50% 94%, rgba(24, 72, 142, 0.28), transparent 44%),
+      radial-gradient(circle at 50% 10%, rgba(30, 88, 168, 0.32), transparent 48%),
       linear-gradient(180deg, #050b18 0%, #071022 50%, #040914 100%);
-  }}
-  .grid-layer {{
-    position: absolute;
-    inset: 0;
-    background-image:
-      linear-gradient(to right, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
-    background-size: 76px 76px;
-  }}
-  .circuit-svg {{
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
+    z-index: 1;
   }}
 
-  .header {{
+  .scene-layer {{
     position: absolute;
-    top: 46px;
-    left: 60px;
-    right: 60px;
+    inset: 0;
+    width: {ANCHO}px;
+    height: {ALTO}px;
+    z-index: 5;
+    opacity: 0;
+    pointer-events: none;
+    will-change: opacity, transform;
+  }}
+  .scene-iframe {{
+    width: {ANCHO}px;
+    height: {ALTO}px;
+    border: 0;
+    display: block;
+    background: transparent;
+  }}
+
+  /* HUD Superior de Marca TecnoCore (siempre legible sobre cualquier fondo) */
+  .hud-top {{
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 42px 58px 46px;
+    background: linear-gradient(180deg, rgba(4, 9, 20, 0.92) 0%, rgba(4, 9, 20, 0.65) 68%, transparent 100%);
     z-index: 20;
+    pointer-events: none;
   }}
   .brand-row {{
     display: flex;
     align-items: center;
-    gap: 20px;
+    justify-content: space-between;
+  }}
+  .brand-left {{
+    display: flex;
+    align-items: center;
+    gap: 18px;
   }}
   .brand-logo {{
-    width: 82px;
-    height: 82px;
-    border-radius: 20px;
-    box-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
+    width: 74px;
+    height: 74px;
+    border-radius: 18px;
+    box-shadow: 0 0 22px rgba(56, 189, 248, 0.4);
   }}
   .brand-name {{
-    font-size: 36px;
-    font-weight: 800;
-    letter-spacing: -0.5px;
-    line-height: 1.1;
+    font-size: 33px;
+    font-weight: 900;
+    letter-spacing: -0.4px;
     color: #ffffff;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
   }}
   .brand-handle {{
-    font-size: 24px;
+    font-size: 22px;
     font-weight: 600;
-    color: #94a3b8;
-    margin-top: 4px;
+    color: #93c5fd;
+  }}
+  .subtag-pill {{
+    font-family: 'DejaVu Sans Mono', monospace;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+    color: #fbbf24;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1.5px solid rgba(251, 191, 36, 0.45);
+    padding: 8px 16px;
+    border-radius: 999px;
   }}
   .progress-track {{
     width: 100%;
     height: 8px;
     background: rgba(30, 48, 82, 0.85);
     border-radius: 999px;
-    margin-top: 22px;
+    margin-top: 18px;
     overflow: hidden;
   }}
   .progress-fill {{
@@ -1075,582 +942,160 @@ def construir_html_reel(plan: dict, secciones: list[dict], ventanas: list[tuple[
     width: 0%;
     border-radius: 999px;
     background: linear-gradient(90deg, #38bdf8 0%, #60a5fa 60%, #fbbf24 100%);
-    box-shadow: 0 0 14px rgba(56, 189, 248, 0.7);
-  }}
-  .subtag {{
-    text-align: center;
-    margin-top: 18px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 21px;
-    font-weight: 700;
-    letter-spacing: 2.2px;
-    color: #7dd3fc;
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.75);
   }}
 
-  .scene {{
+  /* Subtítulos Karaoke en Zona Segura Inferior */
+  .karaoke-wrap {{
     position: absolute;
-    top: 250px;
-    left: 60px;
-    right: 60px;
-    bottom: 90px;
+    left: 64px;
+    right: 110px;
+    bottom: 165px;
+    z-index: 25;
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    opacity: 0;
+    justify-content: center;
     pointer-events: none;
   }}
-  .headline {{
-    font-size: 62px;
-    font-weight: 900;
-    line-height: 1.16;
-    text-align: center;
-    letter-spacing: -1px;
-    color: #ffffff;
-    text-shadow: 0 6px 26px rgba(0, 0, 0, 0.65);
-    margin-bottom: 34px;
-    max-width: 940px;
-  }}
-  .sub-headline {{
-    font-size: 38px;
-    font-weight: 800;
-    text-align: center;
-    color: #e2e8f0;
-    margin-top: -12px;
-    margin-bottom: 30px;
-  }}
-  .hl-gold {{ color: #fbbf24; }}
-  .hl-sky  {{ color: #38bdf8; }}
-
-  .scene-content {{
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 26px;
-  }}
-
-  .hero-card {{
-    width: 100%;
-    background: linear-gradient(180deg, rgba(14, 29, 56, 0.92), rgba(9, 20, 40, 0.96));
-    border: 2px solid rgba(56, 189, 248, 0.35);
-    border-radius: 32px;
-    padding: 64px 44px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 36px;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 0 36px rgba(56, 189, 248, 0.08);
-  }}
-  .hero-circle {{
-    width: 210px;
-    height: 210px;
-    border-radius: 50%;
-    border: 8px solid #fbbf24;
-    background: radial-gradient(circle, rgba(251, 191, 36, 0.22), rgba(10, 20, 38, 0.95));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 96px;
-    color: #fbbf24;
-    box-shadow: 0 0 46px rgba(251, 191, 36, 0.38);
-  }}
-  .hero-card-text {{
-    font-size: 40px;
-    font-weight: 800;
-    text-align: center;
-    line-height: 1.28;
-    color: #f8fafc;
-  }}
-
-  .alert-banner {{
-    width: 100%;
-    background: linear-gradient(90deg, rgba(66, 48, 12, 0.85), rgba(88, 64, 14, 0.9), rgba(66, 48, 12, 0.85));
-    border: 2px solid rgba(251, 191, 36, 0.65);
-    border-radius: 22px;
-    padding: 26px 32px;
-    font-size: 32px;
-    font-weight: 700;
-    text-align: center;
-    line-height: 1.3;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
-  }}
-  .comp-grid {{
-    width: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 28px;
-  }}
-  .comp-card {{
-    border-radius: 26px;
-    padding: 40px 28px;
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 18px;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-  }}
-  .comp-bad {{
-    background: linear-gradient(180deg, rgba(68, 22, 30, 0.92), rgba(45, 14, 20, 0.96));
-    border: 2.5px solid #ef4444;
-  }}
-  .comp-good {{
-    background: linear-gradient(180deg, rgba(16, 62, 42, 0.92), rgba(11, 42, 28, 0.96));
-    border: 2.5px solid #22c55e;
-  }}
-  .comp-title {{
-    font-size: 40px;
-    font-weight: 900;
-  }}
-  .comp-bad .comp-title {{ color: #f87171; }}
-  .comp-good .comp-title {{ color: #4ade80; }}
-  .comp-desc {{
-    font-size: 28px;
-    font-weight: 600;
-    color: #e2e8f0;
-    line-height: 1.32;
-  }}
-  .gold-banner {{
-    width: 100%;
-    background: linear-gradient(90deg, #b45309 0%, #eab308 50%, #b45309 100%);
-    border-radius: 22px;
-    padding: 28px 32px;
-    font-size: 33px;
-    font-weight: 900;
-    color: #080e1a;
-    text-align: center;
-    box-shadow: 0 14px 36px rgba(234, 179, 8, 0.32);
-  }}
-
-  .stack-col {{
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 26px;
-  }}
-  .shortcut-card {{
-    width: 100%;
-    background: rgba(13, 26, 50, 0.92);
-    border: 2px solid rgba(56, 189, 248, 0.35);
-    border-radius: 26px;
-    padding: 36px 34px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 18px;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-  }}
-  .keys-row {{
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }}
-  .keycap {{
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 34px;
-    font-weight: 800;
-    background: linear-gradient(180deg, #1e293b, #0f172a);
-    border: 2px solid #64748b;
-    border-bottom-width: 6px;
-    border-radius: 14px;
-    padding: 12px 24px;
-    color: #ffffff;
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
-  }}
-  .key-plus {{
-    font-size: 34px;
-    font-weight: 800;
-    color: #94a3b8;
-  }}
-  .key-badge {{
-    font-size: 42px;
-    margin-left: 8px;
-  }}
-  .shortcut-title {{
-    font-size: 38px;
-    font-weight: 900;
-    color: #fbbf24;
-    text-align: center;
-  }}
-  .shortcut-desc {{
-    font-size: 28px;
-    font-weight: 600;
-    color: #e2e8f0;
-    text-align: center;
-    line-height: 1.32;
-  }}
-
-  .archive-card {{
-    width: 100%;
-    background: linear-gradient(180deg, rgba(16, 28, 52, 0.94), rgba(10, 18, 36, 0.98));
-    border: 2.5px solid #fbbf24;
-    border-radius: 30px;
-    padding: 44px 38px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 28px;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 30px rgba(251, 191, 36, 0.14);
-  }}
-  .archive-tag {{
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 22px;
-    font-weight: 800;
-    letter-spacing: 2px;
-    color: #fbbf24;
-  }}
-  .archive-icon {{
-    font-size: 132px;
-    line-height: 1;
-    filter: drop-shadow(0 10px 24px rgba(56, 189, 248, 0.35));
-  }}
-  .archive-text {{
-    font-size: 36px;
-    font-weight: 800;
-    line-height: 1.34;
-    text-align: center;
-    color: #f8fafc;
-  }}
-
-  .book-stage {{
-    perspective: 1400px;
-    margin: 10px 0 18px;
-  }}
-  .book-3d {{
-    position: relative;
-    width: 520px;
-    min-height: 700px;
-    background: linear-gradient(155deg, #0d2144 0%, #071329 65%, #040b18 100%);
-    border: 2.5px solid rgba(56, 189, 248, 0.55);
-    border-radius: 16px 28px 28px 16px;
-    padding: 40px 36px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    text-align: center;
-    transform: rotateY(-12deg) rotateX(3deg);
-    box-shadow:
-      -18px 22px 0 #061024,
-      -22px 26px 50px rgba(0, 0, 0, 0.75),
-      0 0 44px rgba(56, 189, 248, 0.25);
-    overflow: hidden;
-  }}
-  .book-badge {{
-    background: #fbbf24;
-    color: #080e1a;
-    font-size: 18px;
-    font-weight: 900;
-    padding: 8px 20px;
-    border-radius: 999px;
-    letter-spacing: 0.8px;
-  }}
-  .book-logo {{
-    width: 145px;
-    height: 145px;
-    border-radius: 50%;
-    box-shadow: 0 0 30px rgba(56, 189, 248, 0.45);
-  }}
-  .book-brand {{
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 20px;
-    font-weight: 700;
-    color: #7dd3fc;
-    letter-spacing: 2px;
-  }}
-  .book-title {{
-    font-size: 40px;
-    font-weight: 900;
-    line-height: 1.15;
-    color: #ffffff;
-  }}
-  .book-sub {{
-    font-size: 22px;
-    font-weight: 600;
-    color: #cbd5e1;
-    line-height: 1.35;
-  }}
-  .book-ribbon {{
-    position: absolute;
-    top: 52%;
-    left: -12%;
-    right: -12%;
-    background: linear-gradient(90deg, #eab308, #facc15, #eab308);
-    color: #080e1a;
-    font-size: 38px;
-    font-weight: 900;
-    padding: 14px 0;
-    transform: rotate(-10deg);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
-  }}
-  .chips-row {{
-    display: flex;
-    gap: 22px;
-    flex-wrap: wrap;
-    justify-content: center;
-  }}
-  .chip-pill {{
-    background: rgba(15, 30, 58, 0.92);
-    border: 2px solid rgba(56, 189, 248, 0.4);
-    border-radius: 18px;
-    padding: 18px 28px;
-    font-size: 27px;
-    font-weight: 800;
-    color: #e2e8f0;
-  }}
-
-  .topics-grid {{
-    width: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 22px;
-  }}
-  .grid-item {{
-    background: rgba(13, 27, 52, 0.92);
-    border: 2px solid rgba(56, 189, 248, 0.3);
-    border-radius: 22px;
-    padding: 24px 20px;
-    display: flex;
-    align-items: flex-start;
-    gap: 16px;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
-  }}
-  .grid-ico {{
-    font-size: 42px;
-    line-height: 1;
-    flex-shrink: 0;
-  }}
-  .grid-tit {{
-    font-size: 26px;
-    font-weight: 800;
-    color: #38bdf8;
-    line-height: 1.2;
-    margin-bottom: 6px;
-  }}
-  .grid-det {{
-    font-size: 21px;
-    font-weight: 600;
-    color: #cbd5e1;
-    line-height: 1.28;
-  }}
-
-  .step-card {{
-    width: 100%;
-    background: rgba(13, 27, 52, 0.92);
-    border: 2px solid rgba(56, 189, 248, 0.35);
+  .karaoke-box {{
+    background: rgba(5, 11, 24, 0.86);
+    border: 2px solid rgba(56, 189, 248, 0.38);
     border-radius: 24px;
-    padding: 30px 32px;
-    display: flex;
-    align-items: center;
-    gap: 26px;
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
-  }}
-  .step-num {{
-    width: 72px;
-    height: 72px;
-    border-radius: 50%;
-    background: #fbbf24;
-    color: #080e1a;
-    font-size: 36px;
-    font-weight: 900;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }}
-  .step-emoji {{
-    font-size: 54px;
-    flex-shrink: 0;
-  }}
-  .step-title {{
-    font-size: 34px;
-    font-weight: 800;
-    color: #ffffff;
+    padding: 18px 30px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.7);
+    text-align: center;
     line-height: 1.25;
+    max-width: 900px;
   }}
-  .step-det {{
-    font-size: 26px;
-    font-weight: 600;
-    color: #cbd5e1;
-    margin-top: 6px;
-  }}
-
-  .price-box {{
-    width: 100%;
-    background: linear-gradient(180deg, rgba(16, 30, 56, 0.95), rgba(10, 20, 40, 0.98));
-    border: 3px solid #fbbf24;
-    border-radius: 32px;
-    padding: 52px 36px;
-    text-align: center;
-    box-shadow: 0 22px 55px rgba(0, 0, 0, 0.55), 0 0 40px rgba(251, 191, 36, 0.22);
-  }}
-  .price-prod {{
-    font-size: 36px;
-    font-weight: 800;
+  .kw-word {{
+    display: inline-block;
+    font-size: 44px;
+    font-weight: 900;
     color: #f8fafc;
+    margin: 0 7px;
+    text-shadow: 0 3px 10px rgba(0, 0, 0, 0.85);
+    transition: none;
   }}
-  .price-val {{
-    font-size: 132px;
-    font-weight: 900;
+  .kw-word.active {{
     color: #fbbf24;
-    line-height: 1.08;
-    margin: 22px 0;
-    text-shadow: 0 0 36px rgba(251, 191, 36, 0.45);
+    transform: scale(1.10);
+    text-shadow: 0 0 22px rgba(251, 191, 36, 0.65), 0 3px 10px rgba(0, 0, 0, 0.9);
   }}
-  .price-sub {{
-    font-size: 32px;
-    font-weight: 700;
+  .kw-word.spoken {{
     color: #7dd3fc;
-  }}
-  .price-footer {{
-    font-size: 42px;
-    font-weight: 900;
-    margin-top: 18px;
-    text-align: center;
-  }}
-
-  .close-logo-wrap {{
-    position: relative;
-    width: 240px;
-    height: 240px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 10px;
-  }}
-  .close-ring {{
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    border: 4px solid rgba(56, 189, 248, 0.65);
-    box-shadow: 0 0 40px rgba(56, 189, 248, 0.35);
-  }}
-  .close-logo {{
-    width: 206px;
-    height: 206px;
-    border-radius: 50%;
-  }}
-  .dm-card {{
-    background: rgba(13, 27, 52, 0.94);
-    border: 2.5px solid rgba(56, 189, 248, 0.55);
-    border-radius: 26px;
-    padding: 32px 56px;
-    text-align: center;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-  }}
-  .dm-top {{
-    font-size: 36px;
-    font-weight: 800;
-    color: #ffffff;
-  }}
-  .dm-handle {{
-    font-size: 38px;
-    font-weight: 900;
-    color: #38bdf8;
-    margin-top: 8px;
-  }}
-  .close-url {{
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 27px;
-    font-weight: 700;
-    color: #94a3b8;
-    margin-top: 8px;
-  }}
-  .cursor-svg {{
-    position: absolute;
-    width: 58px;
-    height: 58px;
-    left: 360px;
-    bottom: 110px;
-    opacity: 0;
-    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.7));
   }}
 </style>
 </head>
 <body>
-  <div class="bg-layer"></div>
-  <div class="grid-layer"></div>
+  <div class="bg-fallback"></div>
 
-  <svg class="circuit-svg" viewBox="0 0 1080 1920">
-    <g stroke="#1e3a66" stroke-width="3" fill="none" opacity="0.65">
-      <polyline points="0,390 120,390 165,435 280,435"/>
-      <circle cx="280" cy="435" r="5" fill="#38bdf8"/>
-      <polyline points="1080,520 960,520 915,565 810,565"/>
-      <circle cx="810" cy="565" r="5" fill="#38bdf8"/>
-      <polyline points="0,1480 150,1480 195,1435 310,1435"/>
-      <circle cx="310" cy="1435" r="5" fill="#fbbf24"/>
-      <polyline points="1080,1620 930,1620 885,1575 760,1575"/>
-      <circle cx="760" cy="1575" r="5" fill="#38bdf8"/>
-    </g>
-  </svg>
+  {"".join(iframes_html)}
 
-  <header class="header">
+  <header class="hud-top">
     <div class="brand-row">
-      <img class="brand-logo" src="{logo_uri}" alt="TecnoCore"/>
-      <div>
-        <div class="brand-name">TecnoCore Academia</div>
-        <div class="brand-handle">@tecnocore_academia</div>
+      <div class="brand-left">
+        <img class="brand-logo" src="{logo_uri}" alt="TecnoCore"/>
+        <div>
+          <div class="brand-name">TecnoCore Academia</div>
+          <div class="brand-handle">@tecnocore_academia</div>
+        </div>
       </div>
+      <div class="subtag-pill">{subetiqueta}</div>
     </div>
     <div class="progress-track">
       <div class="progress-fill" id="progress-fill"></div>
     </div>
-    <div class="subtag">[ {subetiqueta} ]</div>
   </header>
 
-  {"".join(bloques_html)}
+  <div class="karaoke-wrap" id="karaoke-wrap" style="display:none">
+    <div class="karaoke-box" id="karaoke-box"></div>
+  </div>
 
 <script>
   const DURACION = {duracion:.4f};
-  const scenes = Array.from(document.querySelectorAll('.scene'));
+  const KARAOKE_GRUPOS = {karaoke_json};
+  const layers = Array.from(document.querySelectorAll('.scene-layer'));
   const progressFill = document.getElementById('progress-fill');
+  const karaokeWrap = document.getElementById('karaoke-wrap');
+  const karaokeBox = document.getElementById('karaoke-box');
 
   function easeOutCubic(x) {{
     return 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+  }}
+
+  function escHtml(str) {{
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }}
+
+  function sincronizarAnimacionesIframe(iframe, tiempoLocalSeg) {{
+    try {{
+      const doc = iframe.contentDocument;
+      if (!doc || typeof doc.getAnimations !== 'function') return;
+      const anims = doc.getAnimations({{ subtree: true }});
+      const ms = Math.max(0, tiempoLocalSeg * 1000.0);
+      for (const anim of anims) {{
+        if (anim.playState !== 'paused') {{
+          anim.pause();
+        }}
+        anim.currentTime = ms;
+      }}
+    }} catch (e) {{}}
+  }}
+
+  function actualizarKaraoke(t) {{
+    if (!KARAOKE_GRUPOS.length) {{
+      karaokeWrap.style.display = 'none';
+      return;
+    }}
+    let grupo = null;
+    for (let i = 0; i < KARAOKE_GRUPOS.length; i++) {{
+      const g = KARAOKE_GRUPOS[i];
+      const finExt = (i + 1 < KARAOKE_GRUPOS.length) ? KARAOKE_GRUPOS[i + 1].inicio : (g.fin + 0.45);
+      if (t >= g.inicio - 0.05 && t < finExt) {{
+        grupo = g;
+        break;
+      }}
+    }}
+    if (!grupo) {{
+      karaokeWrap.style.display = 'none';
+      return;
+    }}
+    karaokeWrap.style.display = 'flex';
+    karaokeBox.innerHTML = grupo.palabras.map(w => {{
+      let cls = 'kw-word';
+      if (t >= w.inicio - 0.03 && t <= w.fin + 0.06) cls += ' active';
+      else if (t > w.fin + 0.06) cls += ' spoken';
+      return `<span class="${{cls}}">${{escHtml(w.palabra)}}</span>`;
+    }}).join('');
   }}
 
   window.renderAtTime = function(t) {{
     const pct = Math.min(100, Math.max(0, (t / Math.max(0.1, DURACION)) * 100));
     progressFill.style.width = pct.toFixed(3) + '%';
 
-    scenes.forEach((sc, idx) => {{
-      const t0 = parseFloat(sc.dataset.t0);
-      const t1 = parseFloat(sc.dataset.t1);
-      const isLast = idx === scenes.length - 1;
+    layers.forEach((layer, idx) => {{
+      const t0 = parseFloat(layer.dataset.t0);
+      const t1 = parseFloat(layer.dataset.t1);
+      const isLast = idx === layers.length - 1;
+      const iframe = layer.querySelector('iframe');
 
-      if (t >= t0 && (t < t1 || (isLast && t <= t1 + 0.5))) {{
-        const durSc = Math.max(0.2, t1 - t0);
-        const p = Math.min(1, Math.max(0, (t - t0) / durSc));
-
-        const fadeIn = easeOutCubic(Math.min(1, (t - t0) / 0.32));
-        const fadeOut = isLast ? 1 : Math.min(1, Math.max(0, (t1 - t) / 0.25));
-        sc.style.opacity = (fadeIn * fadeOut).toFixed(4);
-        sc.style.transform = `translateY(${{((1 - fadeIn) * 22).toFixed(2)}}px)`;
-
-        const steps = sc.querySelectorAll('.anim-step');
-        steps.forEach((el) => {{
-          const st = parseFloat(el.dataset.step || '0');
-          const localP = easeOutCubic((p - st) / 0.16);
-          el.style.opacity = localP.toFixed(4);
-          el.style.transform = `translateY(${{((1 - localP) * 26).toFixed(2)}}px) scale(${{(0.95 + 0.05 * localP).toFixed(4)}})`;
-        }});
-
-        const ring = sc.querySelector('.close-ring');
-        if (ring) {{
-          const s = 1 + 0.04 * Math.sin(t * 4.5);
-          ring.style.transform = `scale(${{s.toFixed(4)}})`;
-        }}
-        const cursor = sc.querySelector('.cursor-svg');
-        if (cursor) {{
-          const cp = easeOutCubic((p - 0.58) / 0.25);
-          const clickScale = p > 0.85 ? (1 - 0.14 * Math.sin((p - 0.85) * 40)) : 1;
-          cursor.style.opacity = cp.toFixed(4);
-          cursor.style.transform = `translate(${{(cp * 135).toFixed(1)}}px, ${{(-cp * 95).toFixed(1)}}px) scale(${{clickScale.toFixed(3)}})`;
+      if (t >= t0 - 0.15 && (t < t1 + 0.15 || (isLast && t <= t1 + 0.6))) {{
+        const fadeIn = idx === 0 ? 1 : easeOutCubic(Math.min(1, (t - t0) / 0.28));
+        const fadeOut = isLast ? 1 : Math.min(1, Math.max(0, (t1 - t) / 0.22));
+        const op = Math.max(0, Math.min(1, fadeIn * fadeOut));
+        layer.style.opacity = op.toFixed(4);
+        layer.style.transform = `scale(${{(1.02 - 0.02 * fadeIn).toFixed(4)}})`;
+        if (iframe) {{
+          sincronizarAnimacionesIframe(iframe, Math.max(0, t - t0));
         }}
       }} else {{
-        sc.style.opacity = '0';
+        layer.style.opacity = '0';
       }}
     }});
+
+    actualizarKaraoke(t);
   }};
 
   window.renderAtTime(0);
@@ -1663,21 +1108,23 @@ def construir_html_reel(plan: dict, secciones: list[dict], ventanas: list[tuple[
 # RENDERIZADO DETERMINISTA CON PLAYWRIGHT + FFMPEG
 # ==============================================================================
 
-def renderizar_video_playwright(plan: dict, ruta_mp3: Path, duracion: float, ruta_mp4: Path):
+def renderizar_video_playwright(
+    plan: dict, ruta_mp3: Path, duracion: float, tiempos: list[dict], ruta_mp4: Path
+):
     if sync_playwright is None:
         raise RuntimeError(
             "Playwright no está instalado. Ejecuta: pip install playwright && playwright install chromium"
         )
 
-    secciones = normalizar_secciones(plan)
-    ventanas = calcular_ventanas_secciones(secciones, duracion)
-    contenido_html = construir_html_reel(plan, secciones, ventanas, duracion)
+    escenas = normalizar_escenas_generativas(plan)
+    ventanas = calcular_ventanas_escenas(escenas, duracion)
+    contenido_html = construir_html_reel(plan, escenas, ventanas, duracion, tiempos)
 
     ruta_html = DIR_SALIDA / "escena_render.html"
     ruta_html.write_text(contenido_html, encoding="utf-8")
 
     total_frames = max(int(math.ceil(duracion * FPS)), FPS * 5)
-    print(f"🎬 Renderizando {total_frames} fotogramas en Chromium ({duracion:.1f}s @ {FPS} FPS)...")
+    print(f"🎬 Renderizando {total_frames} fotogramas en Chromium ({len(escenas)} escenas generativas · {duracion:.1f}s @ {FPS} FPS)...")
 
     cmd_ffmpeg = [
         "ffmpeg", "-y",
@@ -1710,8 +1157,16 @@ def renderizar_video_playwright(plan: dict, ruta_mp3: Path, duracion: float, rut
                 device_scale_factor=1,
             )
             page = context.new_page()
-            page.goto(ruta_html.as_uri(), wait_until="networkidle")
-            page.evaluate("document.fonts && document.fonts.ready")
+            page.goto(ruta_html.as_uri(), wait_until="load")
+            page.evaluate("""async () => {
+                if (document.fonts) await document.fonts.ready;
+                const frames = Array.from(document.querySelectorAll('iframe'));
+                await Promise.all(frames.map(f => new Promise(res => {
+                    if (f.contentDocument && f.contentDocument.readyState === 'complete') return res();
+                    f.addEventListener('load', () => res(), { once: true });
+                    setTimeout(res, 1500);
+                })));
+            }""")
 
             cdp = context.new_cdp_session(page)
             for idx in range(total_frames):
@@ -2014,7 +1469,12 @@ def main():
         plan = generar_plan_desde_tema(str(plan.get("tema_elegido") or "Trucos de informática para el día a día"))
         guion = plan["guion_locucion"]
 
-    voz_estilo = str(plan.get("voz_estilo") or os.environ.get("TECNOCORE_VOZ_ESTILO") or "femenina").strip()
+    voz_pref = str(
+        plan.get("voz_ia")
+        or plan.get("voz_estilo")
+        or os.environ.get("TECNOCORE_VOZ_ESTILO")
+        or "Aoede"
+    ).strip()
 
     ruta_mp3 = DIR_SALIDA / "voz_tecnocore.mp3"
     ruta_tiempos = DIR_SALIDA / "tiempos_palabras.json"
@@ -2023,12 +1483,12 @@ def main():
 
     ruta_plan_usado.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print(f"🎙️ Generando locución actoral con respiraciones y cambios de expresión ({voz_estilo})...")
-    duracion, tiempos = asyncio.run(generar_audio_y_tiempos(guion, ruta_mp3, ruta_tiempos, voz_estilo))
+    print(f"🎙️ Generando locución actoral con respiraciones y cambios de expresión ({voz_pref})...")
+    duracion, tiempos = asyncio.run(generar_audio_y_tiempos(guion, ruta_mp3, ruta_tiempos, voz_pref))
     print(f"   ✅ Audio masterizado listo: {duracion:.2f}s ({len(tiempos)} palabras sincronizadas)")
 
-    renderizar_video_playwright(plan, ruta_mp3, duracion, ruta_mp4)
-    print(f"🎉 ¡Vídeo profesional terminado! Guardado en: {ruta_mp4}")
+    renderizar_video_playwright(plan, ruta_mp3, duracion, tiempos, ruta_mp4)
+    print(f"🎉 ¡Vídeo generativo terminado! Guardado en: {ruta_mp4}")
 
     publicar_en_redes(plan, ruta_mp4)
 

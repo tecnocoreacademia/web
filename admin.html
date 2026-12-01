@@ -2005,10 +2005,10 @@
 
     <!-- Configuración privada en localStorage (nunca se sube a GitHub) -->
     <div id="panel-config-ia" style="display:none;background:#071126;border:1px solid rgba(56,189,248,0.25);border-radius:14px;padding:16px;margin-bottom:18px">
-      <h4 style="margin:0 0 8px;color:var(--sky)">🔐 Llaves privadas (se guardan solo en tu navegador)</h4>
+      <h4 style="margin:0 0 8px;color:var(--sky)">🔐 Llaves privadas (se guardan solo en tu navegador y viajan cifradas al render)</h4>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">
         <div>
-          <label style="display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px">Gemini API Key (Obligatoria · Gratis)</label>
+          <label style="display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px">Gemini API Key (Obligatoria · Guion + Voz Aoede/Puck)</label>
           <input type="password" id="ia-gemini-key" class="tc-input" placeholder="AIzaSy..." style="min-height:38px;font-size:13px">
         </div>
         <div>
@@ -2084,11 +2084,11 @@
           <textarea id="res-guion" class="tc-textarea" style="min-height:145px;font-size:13px;line-height:1.5;margin-bottom:8px" oninput="actualizarGuionEditado()"></textarea>
           
           <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-            <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px;min-height:auto" onclick="escucharVozGemini('Puck')">👦 Oír Puck</button>
             <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px;min-height:auto" onclick="escucharVozGemini('Aoede')">👩 Oír Aoede</button>
+            <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px;min-height:auto" onclick="escucharVozGemini('Puck')">👦 Oír Puck</button>
             <select id="res-voz-ia" class="tc-select" style="min-height:30px;padding:2px 8px;font-size:11.5px;width:auto" onchange="cambiarVozIA(this.value)">
-              <option value="Puck">Voz vídeo: Puck (Chico)</option>
-              <option value="Aoede">Voz vídeo: Aoede (Chica)</option>
+              <option value="Aoede" selected>Voz vídeo: Aoede (Chica · Natural)</option>
+              <option value="Puck">Voz vídeo: Puck (Chico · Dinámico)</option>
             </select>
           </div>
           <div id="voz-preview-estado" style="font-size:11.5px;color:#38bdf8;margin-top:6px"></div>
@@ -2107,26 +2107,26 @@
         </div>
       </div>
 
-      <!-- Vista previa del motor de 5 escenas animadas -->
+      <!-- Vista previa del motor de escenas animadas -->
       <div style="background:#071126;border:1px solid rgba(56,189,248,0.28);border-radius:12px;padding:14px;margin-bottom:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
-          <span style="font-size:11.5px;font-weight:800;color:var(--sky)">✨ MOTOR DE ANIMACIÓN INTEGRADO (5 ACTOS · VOZ HUMANA · KARAOKE)</span>
-          <span style="font-family:var(--mono);font-size:11px;color:#fbbf24">1080×1920 · 24 FPS</span>
+          <span style="font-size:11.5px;font-weight:800;color:var(--sky)">✨ MOTOR DE ANIMACIÓN INTEGRADO (ESCENAS HD · VOZ HUMANA · KARAOKE)</span>
+          <span style="font-family:var(--mono);font-size:11px;color:#fbbf24">1080×1920 · CHROMIUM HD + GEMINI TTS</span>
         </div>
-        <div id="ia-estructura-aprobacion" style="background:#071126;border:1.5px solid rgba(251,191,36,0.4);border-radius:14px;padding:16px;margin-bottom:14px">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-          <div>
-            <span style="font-size:11.5px;font-weight:800;color:#fbbf24;letter-spacing:.4px">🧩 PROPUESTA DE ESTRUCTURA</span>
-            <div id="ia-chispa-andaluza" style="font-size:13px;color:#f8fafc;margin-top:3px"></div>
+        <div id="ia-estructura-aprobacion" style="background:#071126;border:1.5px solid rgba(251,191,36,0.4);border-radius:14px;padding:16px;margin-bottom:6px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+            <div>
+              <span style="font-size:11.5px;font-weight:800;color:#fbbf24;letter-spacing:.4px">🧩 PROPUESTA DE ESTRUCTURA</span>
+              <div id="ia-chispa-andaluza" style="font-size:13px;color:#f8fafc;margin-top:3px"></div>
+            </div>
+            <span id="ia-estado-estructura-badge" style="font-family:var(--mono);font-size:11px;padding:4px 10px;border-radius:99px;background:rgba(251,191,36,0.14);color:#fbbf24;font-weight:700">⏳ Pendiente de tu "¡dale!"</span>
           </div>
-          <span id="ia-estado-estructura-badge" style="font-family:var(--mono);font-size:11px;padding:4px 10px;border-radius:99px;background:rgba(251,191,36,0.14);color:#fbbf24;font-weight:700">⏳ Pendiente de tu "¡dale!"</span>
+          <div id="res-escenas-preview" style="font-size:12.5px;color:#cbd5e1;line-height:1.6;margin-bottom:14px"></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" id="btn-aprobar-estructura" class="btn btn-gold" style="padding:9px 16px;font-size:12.5px;font-weight:800;min-height:auto" onclick="aprobarEstructuraIA()">✅ ¡Me convence, dale!</button>
+            <button type="button" id="btn-otra-estructura" class="btn btn-ghost" style="padding:9px 16px;font-size:12.5px;min-height:auto;border:1px solid rgba(56,189,248,0.35)" onclick="pedirOtraEstructuraIA()">🔄 Otra estructura pa' esta idea</button>
+          </div>
         </div>
-        <div id="res-escenas-preview" style="font-size:12.5px;color:#cbd5e1;line-height:1.6;margin-bottom:14px"></div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap">
-          <button type="button" id="btn-aprobar-estructura" class="btn btn-gold" style="padding:9px 16px;font-size:12.5px;font-weight:800;min-height:auto" onclick="aprobarEstructuraIA()">✅ ¡Me convence, dale!</button>
-          <button type="button" id="btn-otra-estructura" class="btn btn-ghost" style="padding:9px 16px;font-size:12.5px;min-height:auto;border:1px solid rgba(56,189,248,0.35)" onclick="pedirOtraEstructuraIA()">🔄 Otra estructura pa' esta idea</button>
-        </div>
-      </div>
       </div>
 
       <!-- Publicación Automática -->
@@ -2159,12 +2159,11 @@
 
         <div id="estado-nube-box" style="display:none;margin-top:12px;padding:12px;border-radius:10px;background:#060d1f;border:1px solid #1e3a5f;font-size:12.5px;color:#e2e8f0;line-height:1.5"></div>
       </div>
-      <div id="ia-action-feedback" style="margin-top:10px;font-size:12.5px;color:var(--sky)"></div> </div> 
-      </div>
 
+      <div id="ia-action-feedback" style="margin-top:10px;font-size:12.5px;color:var(--sky)"></div>
     </div>
 
-</div>
+  </div>
 </div>
 
 <script>
@@ -2503,24 +2502,29 @@ Devuelve SOLO un JSON con esta forma:
     document.getElementById("ia-paso-tendencias").style.display = "none";
     estado.style.display = "block";
     document.getElementById("ia-estado-titulo").textContent = `Montando vídeo de 60s: "${elegida.titulo}"`;
-    document.getElementById("ia-estado-sub").textContent = "Escribiendo guion humano en español de España, 5 escenas animadas y copys SEO...";
+    document.getElementById("ia-estado-sub").textContent = "Escribiendo guion humano en español de España, escenas HD y copys SEO...";
 
-const prompt = `
+    const prompt = `
 Eres Carlos, técnico superior ASIR y creador de TecnoCore Academia (academia española de informática).
 Temática: ${catInfo.nombre}.
-Crea un guion de 55 a 60 segundos (135 a 155 palabras en español de España, ágil, cercano y natural) y una secuencia LIBRE de 3 a 5 escenas adaptadas al tema (NO uses una plantilla fija obligatoria si el tema pide otro enfoque): "${elegida.titulo}" (Gancho: "${elegida.gancho_3s}").
+Crea un guion de 55 a 60 segundos (135 a 155 palabras en español de España, ágil, cercano, con pausas naturales "..." y listo para ser locutado por una voz humana real sin sonar a lata) y una secuencia LIBRE de 4 a 5 escenas adaptadas al tema: "${elegida.titulo}" (Gancho: "${elegida.gancho_3s}").
+
+REGLAS DE LOCUCIÓN:
+- Escribe en español de España natural (tú, vosotros, expresiones cercanas y pedagógicas).
+- Usa puntos suspensivos (...) o comas donde convenga tomar aire y dar énfasis emocional.
+- Evita símbolos raros en el texto hablado (escribe "euros" en lugar de "€" y "por ciento" en lugar de "%").
 
 REGLAS VISUALES:
 - Elige 'escena_visual' según lo que ocurra en cada momento:
-  * "montaje_pc": si habla de montar ordenadores, piezas, RAM, placa base, fuentes o mantenimiento físico (NUNCA pongas consola/terminal aquí).
-  * "cubo_3d": si es explicación espacial o en 3D.
-  * "personaje_bucle": si es informática para niños, lógica, algoritmos o ejemplos cotidianos.
-  * "esquema_red": si habla de redes, IPs, puertos, servidores o tráfico.
-  * "tabla_sql": si habla de bases de datos, tablas o consultas.
-  * "alerta_fallo": para errores típicos, sustos o malas prácticas.
-  * "medalla_claves": para consejos clave o resumen de examen.
-  * "cierre_marca": para el cierre con TecnoCore Academia.
-  * "terminal_bash": SOLO si el vídeo trata de comandos Linux/Bash/scripting.
+  - "montaje_pc": si habla de montar ordenadores, piezas, RAM, placa base, fuentes o mantenimiento físico (NUNCA pongas consola/terminal aquí).
+  - "cubo_3d": si es explicación espacial o en 3D.
+  - "personaje_bucle": si es informática para niños, lógica, algoritmos o ejemplos cotidianos.
+  - "esquema_red": si habla de redes, IPs, puertos, servidores o tráfico.
+  - "tabla_sql": si habla de bases de datos, tablas o consultas.
+  - "alerta_fallo": para errores típicos, sustos o malas prácticas.
+  - "medalla_claves": para consejos clave o resumen de examen.
+  - "cierre_marca": para el cierre con TecnoCore Academia.
+  - "terminal_bash": SOLO si el vídeo trata de comandos Linux/Bash/scripting.
 - Incluye 'comando_opcional' SOLO cuando 'escena_visual' sea "terminal_bash" o "tabla_sql"; en el resto déjalo vacío "".
 
 Devuelve SOLO un JSON válido:
@@ -2530,7 +2534,7 @@ Devuelve SOLO un JSON válido:
   "modo_visual": "${categoriaActual === "3d" ? "3d" : "dinamico"}",
   "gancho_3s": "Frase directa para portada (máx 10 palabras)",
   "hora_optima": "${(elegida.hora_optima || "Hoy a las 20:45 (franja pico)").replace(/"/g, "'")}",
-  "guion_locucion": "Texto hablado continuo de 135 a 155 palabras.",
+  "guion_locucion": "Texto hablado continuo de 135 a 155 palabras listo para locutar con naturalidad.",
   "escenas_dinamicas": [
     {
       "etiqueta": "Etiqueta corta de la escena",
@@ -2556,7 +2560,7 @@ Devuelve SOLO un JSON válido:
 
     try {
       paqueteGenerado = await llamarGeminiJSON(prompt);
-      const vozGuardada = localStorage.getItem("tc_voz_ia") || "Puck";
+      const vozGuardada = localStorage.getItem("tc_voz_ia") || "Aoede";
       paqueteGenerado.voz_ia = vozGuardada;
 
       const guion = String(paqueteGenerado.guion_locucion || "");
@@ -2571,7 +2575,6 @@ Devuelve SOLO un JSON válido:
       document.getElementById("res-yt-desc").textContent = paqueteGenerado.youtube_shorts?.descripcion || "";
       document.getElementById("res-tt-desc").textContent = paqueteGenerado.tiktok?.descripcion || "";
 
-let estructuraAprobada = false;
       const ideaActivaParaEstructura = elegida;
       const frasesSalero = [
         "illo, mira cómo te planteo esto pa' que no te suene a lata ni meta una terminal con calzador:",
@@ -2579,7 +2582,7 @@ let estructuraAprobada = false;
         "miarma, te he montado este recorrido a ver si te entra por el ojo o le damos otro meneo:"
       ];
 
-function pintarEstructuraPropuesta(paquete, nuevaChispa = false) {
+      function pintarEstructuraPropuesta(paquete, nuevaChispa = false) {
         const escenasDin = paquete.escenas_dinamicas || [];
         const chispaEl = document.getElementById("ia-chispa-andaluza");
         if (chispaEl && (nuevaChispa || !chispaEl.textContent)) {
@@ -2595,15 +2598,14 @@ function pintarEstructuraPropuesta(paquete, nuevaChispa = false) {
         document.getElementById("res-escenas-preview").innerHTML = escenasDin.length
           ? escenasDin.map((sc, i) => `<div style="padding:6px 10px;border-radius:8px;background:rgba(15,23,42,0.75);border-left:3px solid #38bdf8;margin-bottom:6px"><strong>Escena ${i + 1} [${sc.escena_visual || "dinamico"}]:</strong> ${sc.titulo || ""} — <em>${sc.texto_pantalla || ""}</em>${sc.comando_opcional ? ` · <code>${sc.comando_opcional}</code>` : ""}</div>`).join("")
           : `<div>Escenas generadas dinámicamente según el tema.</div>`;
-        estructuraAprobada = false;
         document.getElementById("ia-bloque-publicacion-final").style.display = "none";
         const badge = document.getElementById("ia-estado-estructura-badge");
         badge.textContent = "⏳ Pendiente de tu '¡dale!'";
         badge.style.background = "rgba(251,191,36,0.14)";
         badge.style.color = "#fbbf24";
       }
+
       window.aprobarEstructuraIA = function () {
-        estructuraAprobada = true;
         document.getElementById("ia-bloque-publicacion-final").style.display = "block";
         const badge = document.getElementById("ia-estado-estructura-badge");
         badge.textContent = "✅ Aprobada — ¡a por ello, pisha!";
@@ -2616,13 +2618,14 @@ function pintarEstructuraPropuesta(paquete, nuevaChispa = false) {
         if (!ideaActivaParaEstructura) return;
         const btnOtra = document.getElementById("btn-otra-estructura");
         const btnSi = document.getElementById("btn-aprobar-estructura");
-        btnOtra.disabled = true; btnSi.disabled = true;
+        btnOtra.disabled = true;
+        btnSi.disabled = true;
         btnOtra.textContent = "⏳ Pensando otra vuelta...";
         const prevEscenas = JSON.stringify(paqueteGenerado?.escenas_dinamicas || []);
-      const promptAlternativo = `Eres Carlos, técnico superior ASIR de TecnoCore Academia, con gracia andaluza natural, salero y cercanía (sin forzar). Mantén esta idea: "${ideaActivaParaEstructura.titulo}" (Gancho: "${ideaActivaParaEstructura.gancho_3s}"). Dame una estructura de escenas DISTINTA a esta: ${prevEscenas}, con guion de 135-155 palabras en español de España y un comentario corto con gracia andaluza en "comentario_andalu" presentando este nuevo enfoque. REGLAS: "montaje_pc" si es hardware/PC (nunca terminal ahí), "cubo_3d" si es 3D, "personaje_bucle" si es niños/lógica, "esquema_red" si es redes, "tabla_sql" si es SQL, "alerta_fallo" para fallos, "medalla_claves" para claves, "cierre_marca" para el cierre, "terminal_bash" solo en Linux/Bash. 'comando_opcional' solo en "terminal_bash" o "tabla_sql", si no "". Devuelve SOLO JSON válido con: comentario_andalu, tema_elegido, categoria, modo_visual, gancho_3s, hora_optima, guion_locucion, escenas_dinamicas ([{etiqueta,escena_visual,titulo,texto_pantalla,comando_opcional}]), cta ({titulo,subtitulo,oferta}), youtube_shorts ({titulo,descripcion}), tiktok ({descripcion}).`;
+        const promptAlternativo = `Eres Carlos, técnico superior ASIR de TecnoCore Academia, con gracia andaluza natural, salero y cercanía (sin forzar). Mantén esta idea: "${ideaActivaParaEstructura.titulo}" (Gancho: "${ideaActivaParaEstructura.gancho_3s}"). Dame una estructura de escenas DISTINTA a esta: ${prevEscenas}, con guion hablado de 135-155 palabras en español de España (con pausas naturales "..." y sin símbolos raros) y un comentario corto con gracia andaluza en "comentario_andalu" presentando este nuevo enfoque. REGLAS: "montaje_pc" si es hardware/PC (nunca terminal ahí), "cubo_3d" si es 3D, "personaje_bucle" si es niños/lógica, "esquema_red" si es redes, "tabla_sql" si es SQL, "alerta_fallo" para fallos, "medalla_claves" para claves, "cierre_marca" para el cierre, "terminal_bash" solo en Linux/Bash. 'comando_opcional' solo en "terminal_bash" o "tabla_sql", si no "". Devuelve SOLO JSON válido con: comentario_andalu, tema_elegido, categoria, modo_visual, gancho_3s, hora_optima, guion_locucion, escenas_dinamicas ([{etiqueta,escena_visual,titulo,texto_pantalla,comando_opcional}]), cta ({titulo,subtitulo,oferta}), youtube_shorts ({titulo,descripcion}), tiktok ({descripcion}).`;
         try {
           const nuevo = await llamarGeminiJSON(promptAlternativo);
-          nuevo.voz_ia = document.getElementById("res-voz-ia")?.value || localStorage.getItem("tc_voz_ia") || "Puck";
+          nuevo.voz_ia = document.getElementById("res-voz-ia")?.value || localStorage.getItem("tc_voz_ia") || "Aoede";
           paqueteGenerado = nuevo;
           document.getElementById("res-guion").value = String(nuevo.guion_locucion || "");
           actualizarGuionEditado();
@@ -2633,12 +2636,13 @@ function pintarEstructuraPropuesta(paquete, nuevaChispa = false) {
         } catch (err) {
           document.getElementById("ia-action-feedback").textContent = "❌ " + err.message;
         } finally {
-          btnOtra.disabled = false; btnSi.disabled = false;
+          btnOtra.disabled = false;
+          btnSi.disabled = false;
           btnOtra.textContent = "🔄 Otra estructura pa' esta idea";
         }
       };
 
-pintarEstructuraPropuesta(paqueteGenerado, true);
+      pintarEstructuraPropuesta(paqueteGenerado, true);
       document.getElementById("voz-preview-estado").textContent = "";
       document.getElementById("ia-action-feedback").textContent = "";
     } catch (err) {
@@ -2681,7 +2685,8 @@ pintarEstructuraPropuesta(paqueteGenerado, true);
     writeStr(0, "RIFF");
     view.setUint32(4, 36 + pcmLen, true);
     writeStr(8, "WAVE");
-    writeStr(12, "fmt ");
+    view.setUint16(12, 0x666d, false);
+    view.setUint16(14, 0x7420, false);
     view.setUint32(16, 16, true);
     view.setUint16(20, 1, true);
     view.setUint16(22, 1, true);
@@ -2714,10 +2719,10 @@ pintarEstructuraPropuesta(paqueteGenerado, true);
     cambiarVozIA(nombreVoz);
 
     const frases = guionActual.split(/(?<=[.!?])\s+/);
-    const muestra = frases.slice(0, 3).join(" ").slice(0, 260);
+    const muestra = frases.slice(0, 3).join(" ").slice(0, 280);
     const textoLimpio = muestra.replace(/€/g, " euros").replace(/%/g, " por ciento");
 
-    estado.textContent = `⏳ Generando muestra real con ${nombreVoz}...`;
+    estado.textContent = `⏳ Generando muestra actoral con ${nombreVoz}...`;
 
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(key)}`;
@@ -2727,7 +2732,7 @@ pintarEstructuraPropuesta(paqueteGenerado, true);
         body: JSON.stringify({
           contents: [{
             parts: [{
-              text: "Locuta en español de España (acento castellano natural), con ritmo ágil y cercano de TikTok:\n\n" + textoLimpio
+              text: "Actúa como un creador educativo español joven, cercano y entusiasta grabando un Reel en su estudio. Habla en español de España (acento castellano natural), con respiraciones sutiles en las pausas, sonriendo al hablar y sin sonar robótico:\n\n" + textoLimpio
             }]
           }],
           generationConfig: {
@@ -2770,6 +2775,7 @@ pintarEstructuraPropuesta(paqueteGenerado, true);
   };
 
   window.lanzarPublicacionTotalNube = async function () {
+    const geminiKey = (localStorage.getItem("tc_gemini_key") || "").trim();
     const ghToken = (localStorage.getItem("tc_gh_token") || "").trim();
     let ghRepo = (localStorage.getItem("tc_gh_repo") || "tecnocoreacademia/web").trim();
     if (ghRepo.includes("github.io")) {
@@ -2777,6 +2783,11 @@ pintarEstructuraPropuesta(paqueteGenerado, true);
       localStorage.setItem("tc_gh_repo", ghRepo);
     }
 
+    if (!geminiKey) {
+      toggleConfigIA();
+      alert("Pega primero tu Gemini API Key en ⚙️ API Keys para que el robot use la voz natural de Aoede/Puck.");
+      return;
+    }
     if (!ghToken) {
       toggleConfigIA();
       alert("Pega primero tu GitHub Token en ⚙️ API Keys para activar el robot en la nube.");
@@ -2788,7 +2799,7 @@ pintarEstructuraPropuesta(paqueteGenerado, true);
     }
 
     actualizarGuionEditado();
-    paqueteGenerado.voz_ia = document.getElementById("res-voz-ia")?.value || localStorage.getItem("tc_voz_ia") || "Puck";
+    paqueteGenerado.voz_ia = document.getElementById("res-voz-ia")?.value || localStorage.getItem("tc_voz_ia") || "Aoede";
 
     const seleccionadas = [];
     if (document.getElementById("chk-net-youtube")?.checked) seleccionadas.push("youtube");
@@ -2799,7 +2810,7 @@ pintarEstructuraPropuesta(paqueteGenerado, true);
     const btn = document.getElementById("btn-publicar-nube");
     const box = document.getElementById("estado-nube-box");
     btn.disabled = true;
-    btn.textContent = "⏳ Enviando orden a la nube...";
+    btn.textContent = "⏳ Enviando orden y API Key a la nube...";
     box.style.display = "block";
     box.innerHTML = "📡 Conectando con GitHub Actions...";
 
@@ -2815,23 +2826,24 @@ pintarEstructuraPropuesta(paqueteGenerado, true);
           ref: "main",
           inputs: {
             plan_json: JSON.stringify(paqueteGenerado),
-            plataformas: seleccionadas.join(",")
+            plataformas: seleccionadas.join(","),
+            gemini_api_key: geminiKey
           }
         })
       });
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || `Error GitHub (${res.status}). Revisa repo y token.`);
+        throw new Error(err.message || `Error GitHub (${res.status}). Revisa repo, token y que autopilot.yml esté subido en main.`);
       }
 
-      box.innerHTML = `✅ <b>¡Orden enviada!</b> El robot está animando el vídeo de 60s con voz de <b>${paqueteGenerado.voz_ia}</b> y subiéndolo a: <b>${seleccionadas.join(", ") || "solo descarga"}</b>.<br>⏳ Esperando progreso en tiempo real...`;
-      btn.textContent = "⚙️ Animando vídeo 60s en la nube (~75s)...";
+      box.innerHTML = `✅ <b>¡Orden enviada con tu Gemini API Key!</b> El robot está animando el vídeo HD de 60s con voz de <b>${paqueteGenerado.voz_ia}</b> y subiéndolo a: <b>${seleccionadas.join(", ") || "solo descarga"}</b>.<br>⏳ Esperando progreso en tiempo real...`;
+      btn.textContent = "⚙️ Renderizando vídeo HD en la nube (~90-120s)...";
 
       let intentos = 0;
       const timer = setInterval(async () => {
         intentos++;
-        if (intentos > 40) {
+        if (intentos > 60) {
           clearInterval(timer);
           btn.disabled = false;
           btn.textContent = "🚀 Crear Vídeo Animado (60s) y Subir a Redes (100% Automático)";
@@ -2850,12 +2862,12 @@ pintarEstructuraPropuesta(paqueteGenerado, true);
           btn.disabled = false;
           btn.textContent = "🚀 Crear Vídeo Animado (60s) y Subir a Redes (100% Automático)";
           if (ultimo.conclusion === "success") {
-            box.innerHTML = `🎉 <b>¡VÍDEO DE 60s TERMINADO Y PUBLICADO!</b><br>👉 <a href="${ultimo.html_url}" target="_blank" style="color:#38bdf8;font-weight:700">Ver resumen y descargar copia del MP4 aquí</a>`;
+            box.innerHTML = `🎉 <b>¡VÍDEO DE 60s TERMINADO Y PUBLICADO!</b><br>👉 <a href="${ultimo.html_url}" target="_blank" style="color:#38bdf8;font-weight:700">Ver resumen, logs y descargar copia del MP4 aquí</a>`;
           } else {
-            box.innerHTML = `⚠️ El proceso terminó con aviso (<b>${ultimo.conclusion}</b>). <a href="${ultimo.html_url}" target="_blank" style="color:#fbbf24">Ver detalle</a>`;
+            box.innerHTML = `⚠️ El proceso terminó con aviso (<b>${ultimo.conclusion}</b>). <a href="${ultimo.html_url}" target="_blank" style="color:#fbbf24">Ver detalle en GitHub Actions</a>`;
           }
         } else {
-          box.innerHTML = `⚙️ <b>Estado en nube:</b> ${ultimo.status === "in_progress" ? "Renderizando animaciones de 60s y subiendo a redes..." : "En cola de inicio..."} (${intentos * 5}s)`;
+          box.innerHTML = `⚙️ <b>Estado en nube:</b> ${ultimo.status === "in_progress" ? "Generando voz actoral, renderizando escenas HD y subiendo a redes..." : "Preparando entorno en GitHub Actions..."} (${intentos * 5}s)`;
         }
       }, 5000);
 

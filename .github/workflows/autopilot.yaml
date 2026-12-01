@@ -1,0 +1,73 @@
+name: TecnoCore Autopilot Redes
+
+on:
+  workflow_dispatch:
+    inputs:
+      plan_json:
+        description: "JSON completo generado en admin.html"
+        required: true
+        type: string
+      plataformas:
+        description: "Redes separadas por coma (youtube,tiktok,instagram,facebook)"
+        required: false
+        default: "youtube,tiktok,instagram,facebook"
+        type: string
+      gemini_api_key:
+        description: "API Key de Gemini enviada desde admin.html"
+        required: false
+        type: string
+
+jobs:
+  crear-y-publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio (con logo.png)
+        uses: actions/checkout@v4
+
+      - name: Instalar FFmpeg y emojis en color
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-color-emoji
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar librerías y Chromium
+        run: |
+          pip install edge-tts requests pillow playwright
+          playwright install --with-deps chromium
+
+      - name: Renderizar MP4 y publicar en redes seleccionadas
+        env:
+          GEMINI_API_KEY: ${{ github.event.inputs.gemini_api_key || secrets.GEMINI_API_KEY }}
+          PLAN_JSON_INPUT: ${{ github.event.inputs.plan_json }}
+          PLATAFORMAS_DESTINO: ${{ github.event.inputs.plataformas }}
+          # YouTube Shorts (cambia "public" por "unlisted" si quieres hacer el primer test oculto)
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_PRIVACY: "public"
+          # TikTok (con auto-renovación automática usando TIKTOK_REFRESH_TOKEN)
+          TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_MODE: "inbox"
+          # Instagram Reels y Facebook Reels (usa tu Supabase de TecnoCore como puente HTTPS)
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_REELS_BUCKET: "reels-public"
+        run: |
+          if [ -n "$GEMINI_API_KEY" ]; then
+            echo "::add-mask::$GEMINI_API_KEY"
+          fi
+          python autopilot/generar_reel.py
+
+      - name: Guardar copia del vídeo y copys en GitHub
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-tecnocore-${{ github.run_number }}
+          path: autopilot/salida_reels/

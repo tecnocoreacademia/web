@@ -1,146 +1,54 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-TecnoCore Autopilot · Motor de Vídeo Vertical Animado (60s · 1080x1920 · 24 FPS)
-- Voz generativa humana: ElevenLabs -> Gemini 2.5 Native TTS (Puck / Aoede, español de España) -> Edge-TTS
-- Escenas dinámicas libres (3 a 5 escenas adaptadas al tema con escena_visual y comando_opcional)
-  + compatibilidad total con planes heredados (escenas_terminal / 5 actos)
-- Dibujos específicos para cada escena_visual:
-  * montaje_pc: placa base, RAM, CPU y ventilador sin terminal
-  * cubo_3d: cubo tridimensional rotando en perspectiva
-  * personaje_bucle: mascota CoreBot con bloques lógicos para niños/algoritmos
-  * esquema_red: nodos de red e IPs con paquetes animados
-  * tabla_sql: tabla relacional con filas y columnas animadas
-  * alerta_fallo: servidor echando humo y parpadeo de alerta
-  * medalla_claves: medalla dorada con puntos clave
-  * cierre_marca: logo de TecnoCore Academia y oferta/CTA dinámico
-  * terminal_bash: consola viva con comando opcional
-- Subtítulos dinámicos tipo TikTok Karaoke en zona segura.
-- Publicación automática en YouTube Shorts, TikTok, Instagram Reels y Facebook Reels.
+TecnoCore Autopilot · Motor de Vídeo Vertical Profesional (1080x1920 · 30 FPS)
+Renderizado web determinista con HTML5 + CSS3 + SVG + Playwright (Chromium) + FFmpeg
+y Locución Ultra-Natural con Respiraciones, Pausas Orgánicas y Cambios de Expresión.
 """
 
 import asyncio
 import base64
+import html
 import json
 import math
 import os
+import random
 import re
+import struct
 import subprocess
 import sys
+import tempfile
 import wave
 from pathlib import Path
 
 import requests
-from PIL import Image, ImageDraw, ImageFont
 
 try:
     import edge_tts
 except ImportError:
     edge_tts = None
 
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
+
+
 # ==============================================================================
-# CONFIGURACIÓN GLOBAL DE VÍDEO Y RUTAS
+# CONFIGURACIÓN GLOBAL
 # ==============================================================================
 ANCHO = 1080
 ALTO = 1920
-FPS = 24
+FPS = 30
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RUTA_LOGO = REPO_ROOT / "logo.png"
 DIR_SALIDA = REPO_ROOT / "autopilot" / "salida_reels"
 DIR_SALIDA.mkdir(parents=True, exist_ok=True)
 
-# Paleta TecnoCore Academia
-C_FONDO = (5, 11, 24)
-C_TARJETA = (11, 22, 44)
-C_TARJETA_OSCURA = (7, 14, 30)
-C_BORDE = (30, 58, 95)
-C_SKY = (56, 189, 248)
-C_SKY_CLARO = (125, 211, 252)
-C_GOLD = (251, 191, 36)
-C_GOLD_OSCURO = (180, 120, 10)
-C_ROJO = (239, 68, 68)
-C_VERDE = (34, 197, 94)
-C_MORADO = (168, 85, 247)
-C_BLANCO = (248, 250, 252)
-C_GRIS = (148, 163, 184)
-C_NEGRO_TEXTO = (8, 15, 30)
-
 
 # ==============================================================================
-# UTILIDADES DE TIPOGRAFÍA Y GEOMETRÍA SEGURA
-# ==============================================================================
-
-def cargar_fuente(tamano: int, mono: bool = False, bold: bool = True):
-    rutas_mono = [
-        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf",
-        "C:/Windows/Fonts/consolab.ttf",
-        "C:/Windows/Fonts/consola.ttf",
-    ]
-    rutas_sans = [
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-        "C:/Windows/Fonts/segoeuib.ttf" if bold else "C:/Windows/Fonts/segoeui.ttf",
-        "C:/Windows/Fonts/arialbd.ttf" if bold else "C:/Windows/Fonts/arial.ttf",
-    ]
-    for ruta in (rutas_mono if mono else rutas_sans):
-        if os.path.exists(ruta):
-            try:
-                return ImageFont.truetype(ruta, tamano)
-            except Exception:
-                pass
-    return ImageFont.load_default()
-
-
-FONT_BADGE = cargar_fuente(24, bold=True)
-FONT_TITULO_ACTO = cargar_fuente(30, bold=True)
-FONT_GANCHO = cargar_fuente(52, bold=True)
-FONT_SUBTITULO = cargar_fuente(34, bold=True)
-FONT_CUERPO = cargar_fuente(30, bold=False)
-FONT_CUERPO_BOLD = cargar_fuente(31, bold=True)
-FONT_MONO = cargar_fuente(27, mono=True, bold=True)
-FONT_MONO_SM = cargar_fuente(23, mono=True, bold=True)
-FONT_KARAOKE = cargar_fuente(48, bold=True)
-FONT_PRECIO = cargar_fuente(56, bold=True)
-
-
-def safe_rect(x0, y0, x1, y1):
-    xa, xb = min(x0, x1), max(x0, x1)
-    ya, yb = min(y0, y1), max(y0, y1)
-    if xb <= xa:
-        xb = xa + 1
-    if yb <= ya:
-        yb = ya + 1
-    return [int(xa), int(ya), int(xb), int(yb)]
-
-
-def safe_ellipse(cx, cy, rx, ry):
-    rx = max(1, abs(rx))
-    ry = max(1, abs(ry))
-    return [int(cx - rx), int(cy - ry), int(cx + rx), int(cy + ry)]
-
-
-def envolver_texto(draw: ImageDraw.ImageDraw, texto: str, fuente, max_ancho: int) -> list[str]:
-    palabras = str(texto or "").split()
-    if not palabras:
-        return []
-    lineas = []
-    actual = palabras[0]
-    for p in palabras[1:]:
-        prueba = f"{actual} {p}"
-        bbox = draw.textbbox((0, 0), prueba, font=fuente)
-        if (bbox[2] - bbox[0]) <= max_ancho:
-            actual = prueba
-        else:
-            lineas.append(actual)
-            actual = p
-    lineas.append(actual)
-    return lineas
-
-
-# ==============================================================================
-# PLANIFICACIÓN CON IA (SI SE EJECUTA POR CONSOLA SIN JSON PREVIO)
+# PLANIFICACIÓN DE CONTENIDO CON IA (SI NO SE PASA JSON EXTERNO)
 # ==============================================================================
 
 def generar_plan_desde_tema(tema: str) -> dict:
@@ -148,81 +56,113 @@ def generar_plan_desde_tema(tema: str) -> dict:
     if not api_key:
         return {
             "tema_elegido": tema,
-            "categoria": "bash",
-            "modo_visual": "dinamico",
-            "voz_ia": os.environ.get("TECNOCORE_GEMINI_VOZ", "Puck"),
-            "gancho_3s": f"¡Cuidado con esto en {tema}!",
+            "subetiqueta": "TRUCOS Y CURIOSIDADES · INFORMÁTICA",
+            "voz_estilo": "femenina",
             "guion_locucion": (
-                f"Si cometes este fallo trabajando con {tema}, puedes perder horas de trabajo o suspender tu examen práctico. "
-                "Mira lo que pasa cuando ejecutas las cosas con prisas sin comprobar el entorno ni validar los parámetros antes de lanzar la orden. "
-                "En un segundo bloqueas el sistema o borras datos importantes. "
-                "La forma profesional de hacerlo es verificar primero en modo seguro, automatizar la comprobación y mantener tus comandos limpios y documentados. "
-                "Este concepto cae muchísimo en las pruebas prácticas de FP y en entrevistas técnicas reales. "
-                "Si quieres dominar la informática, Linux y la programación paso a paso desde cero con ejercicios guiados reales, "
-                "entra ahora en TecnoCore Academia y empieza hoy mismo con nuestra oferta especial de lanzamiento."
+                "¿Sabías que cuando le das a apagar... tu ordenador en realidad no se cierra del todo? "
+                "Ojo, porque este es el fallo número uno por el que tu equipo va cada día más lento. "
+                "Windows guarda parte de la sesión para encender más rápido, sí... pero arrastrando errores acumulados. "
+                "Así que si notas el ordenador atascado, dale siempre a reiniciar. "
+                "Eso sí vacía la memoria y soluciona el 80 % de los problemas al instante. "
+                "Ahora apúntate dos atajos que te salvan la vida: "
+                "Control, Shift y T para resucitar esa pestaña que cerraste sin querer, "
+                "y Windows más V para abrir tu historial secreto de copiado. "
+                "Si quieres dominar tu ordenador sin palabras raras, síguenos en TecnoCore Academia."
             ),
-            "escenas_dinamicas": [
+            "secciones": [
                 {
-                    "etiqueta": "GANCHO",
-                    "escena_visual": "alerta_fallo",
-                    "titulo": "EL FALLO QUE TE CUESTA CARO",
-                    "texto_pantalla": "Ejecutar sin validar el entorno provoca sustos graves",
-                    "comando_opcional": "",
+                    "estilo": "hero_card",
+                    "titular": "¿Sabías que darle a **APAGAR** no cierra tu PC del todo?",
+                    "icono": "⏻",
+                    "texto_card": "Windows guarda parte de la sesión oculta...",
                 },
                 {
-                    "etiqueta": "PRÁCTICA",
-                    "escena_visual": "terminal_bash",
-                    "titulo": "COMPRUEBA ANTES DE EJECUTAR",
-                    "texto_pantalla": "Simula o revisa el contexto antes de confirmar",
-                    "comando_opcional": "$ ls -la && echo 'Entorno verificado'",
+                    "estilo": "comparativa",
+                    "titular": "El fallo nº 1 que vuelve lento tu ordenador 🐢",
+                    "banner_alerta": "⚠️ El Inicio Rápido arrastra errores acumulados día tras día",
+                    "izq": {
+                        "titulo": "❌ Apagar",
+                        "detalle": "Mantiene procesos en memoria",
+                    },
+                    "der": {
+                        "titulo": "✅ Reiniciar",
+                        "detalle": "Vacía la memoria desde cero",
+                    },
+                    "banner_oro": "⚡ Soluciona el 80 % de los problemas al instante",
                 },
                 {
-                    "etiqueta": "RESUMEN",
-                    "escena_visual": "medalla_claves",
-                    "titulo": "CLAVE DE EXAMEN Y PRODUCCIÓN",
-                    "texto_pantalla": "Constancia, método paso a paso y validación previa",
-                    "comando_opcional": "",
+                    "estilo": "atajos",
+                    "titular": "2 atajos que te salvan la vida ⌨️",
+                    "items": [
+                        {
+                            "teclas": ["Ctrl", "Shift", "T"],
+                            "icono_tecla": "🔄",
+                            "titulo": "Resucita pestañas",
+                            "detalle": "Recupera al instante la pestaña que cerraste por error",
+                        },
+                        {
+                            "teclas": ["Win", "V"],
+                            "icono_tecla": "📋",
+                            "titulo": "Historial secreto de copiado",
+                            "detalle": "Recupera textos o enlaces que copiaste antes",
+                        },
+                    ],
+                },
+                {
+                    "estilo": "cierre",
+                    "titular": "Domina tu PC sin palabras raras 👇",
+                    "oferta": "GUÍAS Y TRUCOS · TECNOCORE ACADEMIA",
+                    "cta": "📩 Escríbenos al DM",
+                    "handle": "@tecnocore_academia",
+                    "enlace": "tecnocoreacademia.github.io/web/",
                 },
             ],
-            "cta": {
-                "titulo": "Aprende Informática Paso a Paso",
-                "subtitulo": "Cursos guiados · Ejercicios reales · Diploma oficial",
-                "oferta": "Desde 99 € · Plazas abiertas",
-            },
         }
 
     prompt = f"""
-Eres Carlos, técnico superior ASIR y fundador de TecnoCore Academia (academia española de informática, Linux, Bash, Bases de Datos, Informática Básica, Niños y Tecnología 3D).
-Genera un guion completo de 55 a 60 segundos (entre 135 y 155 palabras exactas) y una secuencia LIBRE de 3 a 5 escenas adaptadas al tema: "{tema}".
+Eres el creador de contenido de TecnoCore Academia (@tecnocore_academia).
+Crea un guion de unos 55-65 segundos (145-165 palabras en español de España, tono muy cercano, conversacional, cálido y expresivo —como si se lo contaras a un amigo con entusiasmo y claridad—) y una estructura visual por secciones para un Reel/Short sobre: "{tema}".
 
-REGLAS VISUALES:
-- 'escena_visual' debe ser uno de: "montaje_pc", "cubo_3d", "personaje_bucle", "esquema_red", "tabla_sql", "alerta_fallo", "medalla_claves", "cierre_marca", "terminal_bash".
-- Usa "montaje_pc" si trata de hardware/PC (nunca terminal ahí).
-- Usa "terminal_bash" SOLO si el vídeo trata de comandos Linux/Bash/scripting.
-- Incluye 'comando_opcional' SOLO cuando 'escena_visual' sea "terminal_bash" o "tabla_sql"; en el resto déjalo vacío "".
-
-Devuelve SOLO un JSON válido con esta estructura:
+Usa **doble asterisco** en 1 o 2 palabras clave de cada titular para resaltarlas en dorado/cian.
+Devuelve SOLO un JSON válido con este formato:
 {{
   "tema_elegido": "{tema}",
-  "categoria": "bash",
-  "modo_visual": "dinamico",
-  "voz_ia": "Puck",
-  "gancho_3s": "Frase impactante de portada (máx 10 palabras)",
-  "guion_locucion": "Texto hablado continuo de 135 a 155 palabras en español de España, ágil, cercano y muy claro.",
-  "escenas_dinamicas": [
+  "subetiqueta": "TRUCOS Y CURIOSIDADES · INFORMÁTICA",
+  "voz_estilo": "femenina",
+  "guion_locucion": "Texto hablado natural, expresivo y cercano en español de España.",
+  "secciones": [
     {{
-      "etiqueta": "Etiqueta corta",
-      "escena_visual": "alerta_fallo",
-      "titulo": "Título claro en pantalla",
-      "texto_pantalla": "Idea o paso clave visible en pantalla",
-      "comando_opcional": ""
+      "estilo": "hero_card",
+      "titular": "Pregunta gancho con **PALABRA** clave",
+      "icono": "⚡",
+      "texto_card": "Subtítulo corto impactante..."
+    }},
+    {{
+      "estilo": "comparativa",
+      "titular": "Titular del problema 🐢",
+      "banner_alerta": "⚠️ Dato clave que provoca el fallo",
+      "izq": {{"titulo": "❌ Error común", "detalle": "Qué pasa si lo haces mal"}},
+      "der": {{"titulo": "✅ Forma correcta", "detalle": "Qué ocurre al hacerlo bien"}},
+      "banner_oro": "⚡ Beneficio directo del cambio"
+    }},
+    {{
+      "estilo": "pasos",
+      "titular": "Cómo aplicarlo **paso a paso** 👇",
+      "items": [
+        {{"num": "1", "titulo": "Primer paso claro", "detalle": "Explicación corta"}},
+        {{"num": "2", "titulo": "Segundo paso claro", "detalle": "Explicación corta"}},
+        {{"num": "3", "titulo": "Resultado final", "detalle": "Explicación corta"}}
+      ]
+    }},
+    {{
+      "estilo": "cierre",
+      "titular": "Aprende informática **sin palabras raras**",
+      "oferta": "RECURSOS Y GUÍAS · TECNOCORE ACADEMIA",
+      "cta": "📩 Escríbenos al DM",
+      "handle": "@tecnocore_academia",
+      "enlace": "tecnocoreacademia.github.io/web/"
     }}
-  ],
-  "cta": {{
-    "titulo": "Título del curso o formación en TecnoCore Academia",
-    "subtitulo": "Beneficio principal (ej. 6 bloques · 20 temas · 200 ejercicios)",
-    "oferta": "Oferta destacada (ej. Oferta 99 € · Antes 144 €)"
-  }}
+  ]
 }}"""
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
@@ -239,140 +179,225 @@ Devuelve SOLO un JSON válido con esta estructura:
 
 
 # ==============================================================================
-# SÍNTESIS DE VOZ ULTRA-NATURAL (ELEVENLABS -> GEMINI 2.5 NATIVE TTS -> EDGE)
+# NORMALIZACIÓN FONÉTICA, DIRECCIÓN ACTORAL Y RESPIRACIONES HUMANAS
 # ==============================================================================
 
-def limpiar_texto_para_voz(texto: str) -> str:
+def normalizar_guion_espanol(texto: str) -> str:
+    """
+    Convierte símbolos, siglas técnicas y precios en su forma hablada natural
+    en español de España para evitar lecturas robóticas.
+    """
     t = str(texto or "").strip()
-    t = t.replace("€", " euros").replace("%", " por ciento")
-    t = t.replace("&&", " y ").replace("||", " o ")
-    t = t.replace("rm -rf /", "r m menos r f barra")
-    t = re.sub(r"\s+", " ", t)
+    t = t.replace("**", "")
+    t = re.sub(r"(\d+)[,.](\d{2})\s*€", r"\1 con \2 euros", t)
+    t = re.sub(r"(\d+)\s*€", r"\1 euros", t)
+    t = re.sub(r"(\d+)\s*%", r"\1 por ciento", t)
+
+    reemplazos = [
+        (r"\bCtrl\b", "Control"),
+        (r"\bWin\b", "Windows"),
+        (r"\bPC\b", "ordenador"),
+        (r"\bWi-?Fi\b", "guifi"),
+        (r"\bSMS\b", "ese eme ese"),
+        (r"\bPDFs?\b", "pe de efe"),
+        (r"\b2FA\b", "doble factor"),
+        (r"\bDM\b", "mensaje directo"),
+        (r"\bIA\b", "inteligencia artificial"),
+        (r"\bURL\b", "enlace"),
+        (r"\bUSB\b", "u ese be"),
+        (r"\bSSD\b", "ese ese de"),
+        (r"\bRAM\b", "memoria ram"),
+        (r"\bCl@ve\b", "Clave"),
+        (r"@tecnocore_academia", "arroba tecnocore academia"),
+        (r"tecnocoreacademia\.github\.io/web/?", "tecnocore academia punto github punto io barra web"),
+        (r"&&", " y "),
+        (r"\|\|", " o "),
+    ]
+    for patron, sust in reemplazos:
+        t = re.sub(patron, sust, t, flags=re.IGNORECASE)
+
+    t = re.sub(r"\s+", " ", t).strip()
     return t
 
 
-def calcular_tiempos_silabicos(texto: str, duracion: float) -> list[dict]:
-    palabras = texto.split()
-    if not palabras:
-        return []
+def preparar_guion_con_expresion(texto_limpio: str) -> str:
+    """
+    Enriquece el guion con marcas de respiración natural, micro-pausas y cambios
+    de intención actoral para modelos de voz expresiva (Gemini 2.5 Native TTS).
+    """
+    oraciones = re.split(r"(?<=[.!?…])\s+", texto_limpio.strip())
+    resultado = []
+    total = len(oraciones)
 
-    pesos = []
-    for p in palabras:
-        silabas = len(re.findall(r"[aeiouáéíóúü]+", p.lower()))
-        peso = max(1.5, float(silabas))
-        if p.endswith(("...", ".", "!", "?")):
-            peso += 3.2
-        elif p.endswith((",", ";", ":")):
-            peso += 1.6
-        pesos.append(peso)
+    for idx, oracion in enumerate(oraciones):
+        o = oracion.strip()
+        if not o:
+            continue
 
-    total_peso = max(1.0, sum(pesos))
-    tiempos = []
-    cursor = 0.0
-    for p, w in zip(palabras, pesos):
-        seg = (w / total_peso) * duracion
-        tiempos.append({
-            "palabra": p,
-            "inicio": round(cursor, 3),
-            "fin": round(cursor + seg, 3),
-        })
-        cursor += seg
-    return tiempos
-
-
-def sintetizar_elevenlabs(texto: str, ruta_mp3: Path, voz_preferida: str = "") -> list[dict] | None:
-    api_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
-    if not api_key:
-        return None
-
-    default_voice = "EXAVITQu4vr4xnSDxMaL" if voz_preferida.lower() == "aoede" else "pNInz6obpgDQGcFmaJgB"
-    voice_id = os.environ.get("ELEVENLABS_VOICE_ID", default_voice).strip()
-    url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/with-timestamps"
-
-    resp = requests.post(
-        url,
-        headers={"xi-api-key": api_key, "Content-Type": "application/json"},
-        json={
-            "text": texto,
-            "model_id": "eleven_multilingual_v2",
-            "voice_settings": {
-                "stability": 0.42,
-                "similarity_boost": 0.78,
-                "style": 0.35,
-                "use_speaker_boost": True,
-            },
-        },
-        timeout=90,
-    )
-    if not resp.ok:
-        raise RuntimeError(f"ElevenLabs ({resp.status_code}): {resp.text[:180]}")
-
-    data = resp.json()
-    audio_b64 = data.get("audio_base64")
-    if not audio_b64:
-        raise RuntimeError("ElevenLabs no devolvió audio_base64.")
-
-    ruta_mp3.write_bytes(base64.b64decode(audio_b64))
-
-    align = data.get("alignment") or {}
-    chars = align.get("characters") or []
-    starts = align.get("character_start_times_seconds") or []
-    ends = align.get("character_end_times_seconds") or []
-
-    tiempos = []
-    palabra_actual = ""
-    t_ini = None
-    t_fin = 0.0
-    for ch, s, e in zip(chars, starts, ends):
-        if ch.isspace():
-            if palabra_actual:
-                tiempos.append({"palabra": palabra_actual, "inicio": round(t_ini, 3), "fin": round(t_fin, 3)})
-                palabra_actual = ""
-                t_ini = None
+        if idx == 0 and ("?" in o or o.startswith("¿")):
+            prefijo = "[respiración corta y tono intrigado, cercano] "
+        elif "?" in o or o.startswith("¿"):
+            prefijo = "[respiración suave, tono curioso] "
+        elif any(w in o.lower() for w in ("fallo", "cuidado", "ojo", "error", "estafa", "peligro", "atascado", "lento")):
+            prefijo = "[respiración leve, tono de advertencia cercana] "
+        elif any(w in o.lower() for w in ("escondite", "chino antiguo", "vida propia", "secreto", "curioso", "imagina")):
+            prefijo = "[con una ligera sonrisa en la voz, tono cómplice] "
+        elif any(w in o.lower() for w in ("soluciona", "al instante", "te presento", "paso a paso", "fácil")):
+            prefijo = "[respiración fresca, tono entusiasta y claro] "
+        elif idx == total - 1:
+            prefijo = "[respiración cálida, invitación cercana y amable] "
+        elif idx % 2 == 1:
+            prefijo = "[respiración suave] "
         else:
-            if t_ini is None:
-                t_ini = s
-            palabra_actual += ch
-            t_fin = e
-    if palabra_actual and t_ini is not None:
-        tiempos.append({"palabra": palabra_actual, "inicio": round(t_ini, 3), "fin": round(t_fin, 3)})
+            prefijo = ""
 
-    return tiempos
+        o = re.sub(r",\s*(pero|aunque|así que|porque|y aquí)\b", r"... \1", o, flags=re.IGNORECASE)
+        resultado.append(f"{prefijo}{o}")
+
+    return " ".join(resultado)
 
 
-def sintetizar_gemini_nativo(texto: str, ruta_mp3: Path, voz_preferida: str = "") -> bool:
+def _duracion_audio(ruta: Path) -> float:
+    cmd = [
+        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1", str(ruta),
+    ]
+    return float(subprocess.check_output(cmd).decode().strip())
+
+
+def _generar_respiracion_humana_wav(ruta_wav: Path, duracion_ms: int = 260, intensidad: float = 1.0):
+    """
+    Sintetiza una inhalación vocal realista (aire pasando por tracto vocal filtrado)
+    en lugar de silencio digital muerto, eliminando la sensación de cortes robóticos.
+    """
+    sr = 24000
+    n_samples = max(1200, int((duracion_ms / 1000.0) * sr))
+    rng = random.Random(duracion_ms + int(intensidad * 100))
+
+    b0 = b1 = b2 = b3 = b4 = b5 = b6 = 0.0
+    crudo = []
+    for i in range(n_samples):
+        white = rng.uniform(-1.0, 1.0)
+        b0 = 0.99886 * b0 + white * 0.0555179
+        b1 = 0.99332 * b1 + white * 0.0750759
+        b2 = 0.96900 * b2 + white * 0.1538520
+        b3 = 0.86650 * b3 + white * 0.3104856
+        b4 = 0.55000 * b4 + white * 0.5329522
+        b5 = -0.7616 * b5 - white * 0.0168980
+        pink = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362
+        b6 = white * 0.115926
+
+        p = i / n_samples
+        if p < 0.12:
+            env = 0.05
+        elif p < 0.62:
+            env = math.sin(((p - 0.12) / 0.50) * (math.pi / 2.0)) ** 1.4
+        else:
+            env = math.cos(((p - 0.62) / 0.38) * (math.pi / 2.0)) ** 1.8
+
+        muestra = int(max(-32767, min(32767, pink * env * 340 * intensidad)))
+        crudo.append(muestra)
+
+    ruta_tmp = ruta_wav.with_name(ruta_wav.stem + "_raw.wav")
+    with wave.open(str(ruta_tmp), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(struct.pack(f"<{len(crudo)}h", *crudo))
+
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-i", str(ruta_tmp),
+            "-af", "highpass=f=320,lowpass=f=2400,equalizer=f=950:width_type=o:width=1.5:g=3.5",
+            str(ruta_wav),
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if ruta_tmp.exists():
+        ruta_tmp.unlink()
+
+
+def _analizar_clausulas_expresivas(texto: str) -> list[dict]:
+    """
+    Divide el guion en frases y cláusulas con prosodia adaptativa (velocidad, tono
+    e intensidad de respiración) para lograr una locución viva y cercana.
+    """
+    oraciones = re.split(r"(?<=[.!?…])\s+", texto.strip())
+    bloques = []
+    for idx, orac in enumerate(oraciones):
+        orac = orac.strip()
+        if not orac:
+            continue
+
+        if "?" in orac or orac.startswith("¿"):
+            rate, pitch, pausa_ms, resp_int = "+5%", "+3Hz", 310, 1.15
+        elif any(w in orac.lower() for w in ("fallo", "cuidado", "ojo", "error", "atascado", "lento")):
+            rate, pitch, pausa_ms, resp_int = "-1%", "-1Hz", 290, 1.05
+        elif "!" in orac:
+            rate, pitch, pausa_ms, resp_int = "+6%", "+2Hz", 280, 1.10
+        elif idx == len(oraciones) - 1:
+            rate, pitch, pausa_ms, resp_int = "+2%", "+1Hz", 340, 0.90
+        else:
+            rate, pitch, pausa_ms, resp_int = "+3%", "+1Hz", 250, 0.85
+
+        bloques.append({
+            "texto": orac,
+            "rate": rate,
+            "pitch": pitch,
+            "pausa_ms": pausa_ms,
+            "resp_int": resp_int,
+        })
+    return bloques
+
+
+def _sintetizar_gemini_tts_actoral(texto_limpio: str, ruta_mp3: Path, voz_estilo: str = "femenina") -> bool:
+    """
+    Capa gratuita de Google AI Studio (gemini-2.5-flash-preview-tts) con dirección
+    actoral completa: respiraciones naturales, sonrisa en la voz, cercanía de micro
+    y acento español de España auténtico.
+    """
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         return False
 
-    voz_gemini = (voz_preferida or os.environ.get("TECNOCORE_GEMINI_VOZ") or "Puck").strip()
-    if voz_gemini not in ("Puck", "Aoede", "Fenrir", "Kore", "Charon"):
-        voz_gemini = "Puck"
+    voz_gemini = "Puck" if voz_estilo.lower() in ("masculina", "puck", "fenrir") else "Aoede"
+    guion_dirigido = preparar_guion_con_expresion(texto_limpio)
 
-    modelos_tts = ["models/gemini-2.5-flash-preview-tts", "models/gemini-2.5-pro-preview-tts"]
-    prompt_locucion = (
-        "Locuta el siguiente guion en español de España (acento castellano natural), "
-        "con ritmo ágil, cercano, juvenil y expresivo de creador de TikTok:\n\n" + texto
+    prompt_actoral = (
+        "Eres una persona real de España (acento castellano natural) grabando con un micrófono "
+        "cercano en tu estudio un vídeo corto muy cercano y ameno para redes sociales. "
+        "INSTRUCCIONES DE INTERPRETACIÓN:\n"
+        "- Prohibido sonar como un locutor de telediario, contestador o voz robótica.\n"
+        "- Habla con calidez, naturalidad, cercanía y ritmo conversacional vivo.\n"
+        "- Haz respiraciones suaves y audibles de forma natural antes de ideas importantes, "
+        "micro-pausas en los puntos suspensivos y cambios reales de expresión según las "
+        "indicaciones entre corchetes (curiosidad en preguntas, complicidad con ligera sonrisa "
+        "en datos curiosos, énfasis claro en consejos clave).\n"
+        "- NUNCA leas en voz alta los textos entre corchetes [ ... ]; úsalos solo como guía "
+        "de actuación y respiración.\n\n"
+        "GUION A INTERPRETAR:\n" + guion_dirigido
     )
 
-    for modelo in modelos_tts:
+    modelos = ["models/gemini-2.5-flash-preview-tts", "models/gemini-2.5-pro-preview-tts"]
+    for modelo in modelos:
         url = f"https://generativelanguage.googleapis.com/v1beta/{modelo}:generateContent?key={api_key}"
         payload = {
-            "contents": [{"parts": [{"text": prompt_locucion}]}],
+            "contents": [{"parts": [{"text": prompt_actoral}]}],
             "generationConfig": {
                 "responseModalities": ["AUDIO"],
                 "speechConfig": {
-                    "voiceConfig": {
-                        "prebuiltVoiceConfig": {
-                            "voiceName": voz_gemini
-                        }
-                    }
+                    "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voz_gemini}}
                 },
             },
         }
-        resp = requests.post(url, json=payload, timeout=90)
+        try:
+            resp = requests.post(url, json=payload, timeout=90)
+        except Exception:
+            continue
+
         if not resp.ok:
-            print(f"   ⚠️ {modelo} no disponible ({resp.status_code}), probando alternativa...")
             continue
 
         parts = resp.json().get("candidates", [{}])[0].get("content", {}).get("parts", [])
@@ -383,16 +408,15 @@ def sintetizar_gemini_nativo(texto: str, ruta_mp3: Path, voz_preferida: str = ""
         audio_bytes = base64.b64decode(inline["data"])
         mime = inline.get("mimeType", "")
         ruta_wav = ruta_mp3.with_suffix(".wav")
-
         if audio_bytes[:4] == b"RIFF":
             ruta_wav.write_bytes(audio_bytes)
         else:
             m_rate = re.search(r"rate=(\d+)", mime)
-            sample_rate = int(m_rate.group(1)) if m_rate else 24000
+            sr = int(m_rate.group(1)) if m_rate else 24000
             with wave.open(str(ruta_wav), "wb") as wf:
                 wf.setnchannels(1)
                 wf.setsampwidth(2)
-                wf.setframerate(sample_rate)
+                wf.setframerate(sr)
                 wf.writeframes(audio_bytes)
 
         subprocess.run(
@@ -403,560 +427,1270 @@ def sintetizar_gemini_nativo(texto: str, ruta_mp3: Path, voz_preferida: str = ""
         )
         if ruta_wav.exists():
             ruta_wav.unlink()
-        print(f"   ✨ Voz generativa humana lista con {modelo} (voz: {voz_gemini})")
+        print(f"   ✨ Voz actoral ultra-natural lista con {modelo} (voz: {voz_gemini})")
         return True
 
     return False
 
 
-async def _sintetizar_edge_respaldo(texto: str, ruta_mp3: Path, voz_preferida: str = ""):
+async def _sintetizar_edge_con_respiracion(texto_limpio: str, ruta_mp3: Path, voz_estilo: str = "femenina") -> list[dict]:
+    """
+    Motor 100% gratuito sin API key (Edge-TTS) con prosodia por cláusulas,
+    inhalaciones humanas sintetizadas entre frases y tono de sala continuo.
+    """
     if edge_tts is None:
-        raise RuntimeError("No hay motor de voz disponible (falló Gemini TTS y edge-tts no está instalado).")
-    voz_edge = "es-ES-XimenaNeural" if voz_preferida.lower() == "aoede" else "es-ES-AlvaroNeural"
-    comunicador = edge_tts.Communicate(texto, voz_edge)
-    with open(ruta_mp3, "wb") as f_audio:
-        async for chunk in comunicador.stream():
-            if chunk["type"] == "audio":
-                f_audio.write(chunk["data"])
+        raise RuntimeError("edge-tts no está instalado.")
+
+    preferidas = (
+        ["es-ES-AlvaroNeural", "es-ES-TristanMultilingualNeural", "es-ES-XimenaNeural"]
+        if voz_estilo.lower() in ("masculina", "puck", "alvaro")
+        else ["es-ES-XimenaNeural", "es-ES-ArabellaMultilingualNeural", "es-ES-ElviraNeural"]
+    )
+
+    voz_elegida = preferidas[0]
+    try:
+        voces = await edge_tts.list_voices()
+        disponibles = {v.get("ShortName") for v in voces}
+        for cand in preferidas:
+            if cand in disponibles:
+                voz_elegida = cand
+                break
+    except Exception:
+        pass
+
+    bloques = _analizar_clausulas_expresivas(texto_limpio)
+    if not bloques:
+        bloques = [{"texto": texto_limpio, "rate": "+3%", "pitch": "+1Hz", "pausa_ms": 260, "resp_int": 1.0}]
+
+    tiempos_totales: list[dict] = []
+    cursor_tiempo = 0.0
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp = Path(tmp_dir)
+        lista_concat = tmp / "concat.txt"
+        lineas_concat = []
+
+        resp_ini = tmp / "resp_ini.wav"
+        _generar_respiracion_humana_wav(resp_ini, duracion_ms=240, intensidad=1.05)
+        lineas_concat.append(f"file '{resp_ini.as_posix()}'")
+        cursor_tiempo += _duracion_audio(resp_ini)
+
+        for idx, bl in enumerate(bloques):
+            f_wav = tmp / f"frase_{idx:03d}.wav"
+            f_mp3 = tmp / f"frase_{idx:03d}.mp3"
+
+            com = edge_tts.Communicate(
+                bl["texto"],
+                voz_elegida,
+                rate=bl["rate"],
+                pitch=bl["pitch"],
+            )
+            boundaries = []
+            with open(f_mp3, "wb") as f_out:
+                async for chunk in com.stream():
+                    if chunk["type"] == "audio":
+                        f_out.write(chunk["data"])
+                    elif chunk["type"] == "WordBoundary":
+                        ini = (chunk["offset"] / 10_000_000.0) + cursor_tiempo
+                        dur = chunk["duration"] / 10_000_000.0
+                        boundaries.append({
+                            "palabra": chunk["text"],
+                            "inicio": round(ini, 3),
+                            "fin": round(ini + dur, 3),
+                        })
+
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", str(f_mp3), "-ar", "24000", "-ac", "1", str(f_wav)],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+
+            dur_frase = _duracion_audio(f_wav)
+            if boundaries:
+                tiempos_totales.extend(boundaries)
+            else:
+                tiempos_totales.extend(
+                    _calcular_tiempos_silabicos(bl["texto"], dur_frase, offset=cursor_tiempo)
+                )
+
+            lineas_concat.append(f"file '{f_wav.as_posix()}'")
+            cursor_tiempo += dur_frase
+
+            if idx < len(bloques) - 1:
+                r_wav = tmp / f"resp_{idx:03d}.wav"
+                _generar_respiracion_humana_wav(
+                    r_wav,
+                    duracion_ms=bl["pausa_ms"],
+                    intensidad=bl["resp_int"],
+                )
+                lineas_concat.append(f"file '{r_wav.as_posix()}'")
+                cursor_tiempo += _duracion_audio(r_wav)
+
+        lista_concat.write_text("\n".join(lineas_concat), encoding="utf-8")
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-f", "concat", "-safe", "0",
+                "-i", str(lista_concat), "-c:a", "libmp3lame", "-q:a", "2", str(ruta_mp3),
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+    print(f"   🎙️ Voz cercana con respiraciones generada en Edge-TTS ({voz_elegida})")
+    return tiempos_totales
+
+
+def _sintetizar_kokoro_offline(texto_limpio: str, ruta_mp3: Path, voz_estilo: str = "femenina") -> bool:
+    """
+    Motor 100% open-source offline en CPU (Kokoro-82M) si está instalado.
+    """
+    try:
+        from kokoro import KPipeline
+        import numpy as np
+    except ImportError:
+        return False
+
+    voz_k = "em_alex" if voz_estilo.lower() in ("masculina", "puck") else "ef_dora"
+    pipeline = KPipeline(lang_code="e")
+    chunks = []
+    for _, _, audio in pipeline(texto_limpio, voice=voz_k, speed=1.03):
+        if audio is not None:
+            chunks.append(audio)
+    if not chunks:
+        return False
+
+    completo = np.concatenate(chunks)
+    pcm16 = np.clip(completo * 32767.0, -32768, 32767).astype(np.int16)
+    ruta_wav = ruta_mp3.with_suffix(".wav")
+    with wave.open(str(ruta_wav), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(24000)
+        wf.writeframes(pcm16.tobytes())
+
+    subprocess.run(
+        ["ffmpeg", "-y", "-i", str(ruta_wav), "-codec:a", "libmp3lame", "-q:a", "2", str(ruta_mp3)],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if ruta_wav.exists():
+        ruta_wav.unlink()
+    print(f"   🔊 Voz 100% offline generada con Kokoro-82M ({voz_k})")
+    return True
+
+
+def _calcular_tiempos_silabicos(texto: str, duracion: float, offset: float = 0.0) -> list[dict]:
+    palabras = texto.split()
+    if not palabras:
+        return []
+    pesos = []
+    for p in palabras:
+        sil = len(re.findall(r"[aeiouáéíóúü]+", p.lower()))
+        w = max(1.5, float(sil))
+        if p.endswith(("...", ".", "!", "?")):
+            w += 3.0
+        elif p.endswith((",", ";", ":")):
+            w += 1.5
+        pesos.append(w)
+    tot = max(1.0, sum(pesos))
+    res = []
+    cur = offset
+    for p, w in zip(palabras, pesos):
+        seg = (w / tot) * duracion
+        res.append({"palabra": p, "inicio": round(cur, 3), "fin": round(cur + seg, 3)})
+        cur += seg
+    return res
+
+
+def _masterizar_voz_estudio(ruta_voz_cruda: Path, ruta_final_mp3: Path):
+    """
+    Aplica acabado de micrófono cercano de estudio:
+    - Calidez vocal (proximity effect en 165 Hz), claridad en 3.2 kHz y control
+      suave de sibilancias en 6.8 kHz.
+    - Tono de sala imperceptible (-54 dB) para continuidad orgánica entre frases.
+    - Colchón ambiental tecnológico muy sutil (0% copyright) por debajo de la voz.
+    """
+    dur = _duracion_audio(ruta_voz_cruda)
+    ruta_pad = ruta_voz_cruda.with_name("pad_ambiental.wav")
+
+    sr = 24000
+    n_samples = int((dur + 0.6) * sr)
+    freqs = [110.0, 164.81, 196.0, 246.94, 329.63]
+    rng = random.Random(42)
+    with wave.open(str(ruta_pad), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        buf = bytearray()
+        for i in range(n_samples):
+            t = i / sr
+            env = 0.5 + 0.5 * math.sin(2 * math.pi * 0.16 * t)
+            acorde = sum(math.sin(2 * math.pi * f * t) for f in freqs) / len(freqs)
+            room_tone = rng.uniform(-1.0, 1.0) * 18.0
+            muestra = int(max(-32767, min(32767, acorde * env * 1450 + room_tone)))
+            buf.extend(struct.pack("<h", muestra))
+        wf.writeframes(bytes(buf))
+
+    fade_out_ini = max(0.5, dur - 1.5)
+    filtro = (
+        "[0:a]highpass=f=78,"
+        "equalizer=f=165:width_type=o:width=1.1:g=2.5,"
+        "equalizer=f=3200:width_type=o:width=1.4:g=2.0,"
+        "equalizer=f=6800:width_type=o:width=0.9:g=-2.2,"
+        "acompressor=threshold=-19dB:ratio=2.6:attack=18:release=210[voz];"
+        f"[1:a]lowpass=f=480,volume=0.055,afade=t=in:st=0:d=1.2,afade=t=out:st={fade_out_ini:.2f}:d=1.5[pad];"
+        "[voz][pad]amix=inputs=2:duration=first:dropout_transition=2,loudnorm=I=-14:TP=-1.5:LRA=10[out]"
+    )
+
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-i", str(ruta_voz_cruda),
+            "-i", str(ruta_pad),
+            "-filter_complex", filtro,
+            "-map", "[out]",
+            "-c:a", "libmp3lame", "-q:a", "2",
+            str(ruta_final_mp3),
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if ruta_pad.exists():
+        ruta_pad.unlink()
 
 
 async def generar_audio_y_tiempos(
-    texto: str, ruta_mp3: Path, ruta_tiempos: Path, voz_preferida: str = "Puck"
+    texto: str, ruta_mp3: Path, ruta_tiempos: Path, voz_estilo: str = "femenina"
 ) -> tuple[float, list[dict]]:
-    texto_voz = limpiar_texto_para_voz(texto)
+    texto_limpio = normalizar_guion_espanol(texto)
+    motor = os.environ.get("TECNOCORE_TTS_ENGINE", "auto").strip().lower()
+    ruta_cruda = ruta_mp3.with_name("voz_cruda.mp3")
     tiempos = []
 
-    if ruta_mp3.exists():
-        ruta_mp3.unlink()
+    if ruta_cruda.exists():
+        ruta_cruda.unlink()
 
-    try:
-        res_el = sintetizar_elevenlabs(texto_voz, ruta_mp3, voz_preferida)
-        if res_el is not None:
-            tiempos = res_el
-            print("   🎙️ Voz de estudio generada con ElevenLabs.")
-    except Exception as e:
-        print(f"   ⚠️ Aviso ElevenLabs ({e}), pasando a Gemini 2.5 Voz Nativa...")
-
-    if not ruta_mp3.exists() or ruta_mp3.stat().st_size < 1500:
+    # 1. Prioridad: Gemini 2.5 Native TTS con dirección actoral (si hay GEMINI_API_KEY)
+    if motor in ("auto", "gemini"):
         try:
-            sintetizar_gemini_nativo(texto_voz, ruta_mp3, voz_preferida)
+            _sintetizar_gemini_tts_actoral(texto_limpio, ruta_cruda, voz_estilo)
         except Exception as e:
-            print(f"   ⚠️ Aviso Gemini TTS ({e}), usando respaldo Edge-TTS...")
+            print(f"   ⚠️ Aviso Gemini TTS ({e}), usando Edge-TTS con respiraciones...")
 
-    if not ruta_mp3.exists() or ruta_mp3.stat().st_size < 1500:
-        await _sintetizar_edge_respaldo(texto_voz, ruta_mp3, voz_preferida)
+    # 2. Motor 100% gratuito sin API key: Edge-TTS por cláusulas + respiraciones humanas
+    if (not ruta_cruda.exists() or ruta_cruda.stat().st_size < 1500) and motor in ("auto", "edge"):
+        try:
+            tiempos = await _sintetizar_edge_con_respiracion(texto_limpio, ruta_cruda, voz_estilo)
+        except Exception as e:
+            print(f"   ⚠️ Aviso Edge-TTS ({e}), probando motor offline Kokoro...")
 
-    cmd = [
-        "ffprobe", "-v", "error", "-show_entries", "format=duration",
-        "-of", "default=noprint_wrappers=1:nokey=1", str(ruta_mp3)
-    ]
-    duracion = float(subprocess.check_output(cmd).decode().strip())
+    # 3. Respaldo 100% offline en CPU: Kokoro-82M
+    if not ruta_cruda.exists() or ruta_cruda.stat().st_size < 1500:
+        if not _sintetizar_kokoro_offline(texto_limpio, ruta_cruda, voz_estilo):
+            raise RuntimeError("No se pudo generar voz con ninguno de los motores gratuitos.")
 
+    duracion = _duracion_audio(ruta_cruda)
     if not tiempos:
-        tiempos = calcular_tiempos_silabicos(texto_voz, duracion)
+        tiempos = _calcular_tiempos_silabicos(texto_limpio, duracion)
 
-    with open(ruta_tiempos, "w", encoding="utf-8") as f_json:
-        json.dump(tiempos, f_json, ensure_ascii=False, indent=2)
+    _masterizar_voz_estudio(ruta_cruda, ruta_mp3)
+    if ruta_cruda.exists():
+        ruta_cruda.unlink()
 
-    return duracion, tiempos
-
-
-# ==============================================================================
-# DIBUJITOS VECTORIALES Y ESCENAS VISUALES DINÁMICAS (PILLOW)
-# ==============================================================================
-
-def dibujar_fondo_dinamico(draw: ImageDraw.ImageDraw, t: float, duracion: float, color_acento: tuple):
-    offset_y = int((t * 36) % 80)
-    for x in range(0, ANCHO + 80, 80):
-        draw.line([(x, 0), (x, ALTO)], fill=(12, 24, 48), width=1)
-    for y in range(-80 + offset_y, ALTO + 80, 80):
-        draw.line([(0, y), (ANCHO, y)], fill=(12, 24, 48), width=1)
-
-    for i in range(18):
-        px = int((i * 197 + math.sin(t * 0.9 + i) * 45) % ANCHO)
-        py = int((ALTO - ((t * (45 + (i % 4) * 18) + i * 130) % ALTO)))
-        r = 3 + (i % 4)
-        col = color_acento if i % 3 == 0 else (30, 64, 115)
-        draw.ellipse(safe_ellipse(px, py, r, r), fill=col)
-
-    progreso = min(1.0, max(0.0, t / max(0.1, duracion)))
-    draw.rectangle(safe_rect(0, 0, ANCHO, 10), fill=(15, 23, 42))
-    draw.rectangle(safe_rect(0, 0, int(ANCHO * progreso), 10), fill=color_acento)
-
-
-def dibujar_cabecera_marca(img: Image.Image, draw: ImageDraw.ImageDraw, logo_img: Image.Image | None, etiqueta_acto: str, color_acento: tuple):
-    draw.rounded_rectangle(safe_rect(54, 48, 520, 114), radius=32, fill=C_TARJETA, outline=C_BORDE, width=2)
-    if logo_img is not None:
-        img.paste(logo_img, (66, 56), logo_img)
-        draw.text((132, 67), "TECNOCORE ACADEMIA", fill=C_BLANCO, font=FONT_BADGE)
-    else:
-        draw.ellipse(safe_ellipse(92, 81, 18, 18), fill=C_SKY)
-        draw.text((124, 67), "TECNOCORE ACADEMIA", fill=C_BLANCO, font=FONT_BADGE)
-
-    tag_limpia = str(etiqueta_acto or "TECNOCORE")[:28].upper()
-    bbox = draw.textbbox((0, 0), tag_limpia, font=FONT_BADGE)
-    w_tag = (bbox[2] - bbox[0]) + 44
-    x_ini = max(540, ANCHO - 54 - w_tag)
-    draw.rounded_rectangle(safe_rect(x_ini, 48, ANCHO - 54, 114), radius=32, fill=C_TARJETA, outline=color_acento, width=2)
-    draw.text((x_ini + 22, 67), tag_limpia, fill=color_acento, font=FONT_BADGE)
-
-
-def dibujar_corebot(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float, expresion: str = "feliz"):
-    bob = int(math.sin(t * 5.0) * 14)
-    y = cy + bob
-
-    pulso = int(math.sin(t * 4.0) * 12)
-    draw.ellipse(safe_ellipse(cx, y, 165 + pulso, 165 + pulso), outline=(22, 52, 96), width=3)
-    draw.ellipse(safe_ellipse(cx, y, 138, 138), fill=(10, 24, 52), outline=C_SKY, width=3)
-
-    draw.line([(cx, y - 92), (cx, y - 134)], fill=C_SKY, width=6)
-    color_antena = C_GOLD if int(t * 4) % 2 == 0 else C_SKY
-    draw.ellipse(safe_ellipse(cx, y - 142, 13, 13), fill=color_antena)
-
-    draw.rounded_rectangle(safe_rect(cx - 118, y - 34, cx - 94, y + 34), radius=10, fill=C_GOLD)
-    draw.rounded_rectangle(safe_rect(cx + 94, y - 34, cx + 118, y + 34), radius=10, fill=C_GOLD)
-
-    draw.rounded_rectangle(safe_rect(cx - 96, y - 92, cx + 96, y + 84), radius=36, fill=C_TARJETA, outline=C_SKY_CLARO, width=4)
-    draw.rounded_rectangle(safe_rect(cx - 74, y - 62, cx + 74, y + 48), radius=22, fill=(5, 12, 28), outline=C_BORDE, width=2)
-
-    parpadeo = (t % 3.2) < 0.14
-    color_ojos = C_ROJO if expresion == "alerta" else C_SKY
-    if parpadeo:
-        draw.line([(cx - 52, y - 14), (cx - 20, y - 14)], fill=color_ojos, width=6)
-        draw.line([(cx + 20, y - 14), (cx + 52, y - 14)], fill=color_ojos, width=6)
-    else:
-        draw.ellipse(safe_ellipse(cx - 36, y - 16, 16, 18), fill=color_ojos)
-        draw.ellipse(safe_ellipse(cx + 36, y - 16, 16, 18), fill=color_ojos)
-        draw.ellipse(safe_ellipse(cx - 31, y - 21, 5, 5), fill=C_BLANCO)
-        draw.ellipse(safe_ellipse(cx + 41, y - 21, 5, 5), fill=C_BLANCO)
-
-    apertura = int(abs(math.sin(t * 14.0)) * 12) + 4
-    draw.rounded_rectangle(safe_rect(cx - 26, y + 18, cx + 26, y + 18 + apertura), radius=8, fill=C_GOLD)
-
-
-def dibujar_escena_3d(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float, escala: float = 135.0):
-    ax = t * 1.15
-    ay = t * 1.55
-    az = t * 0.65
-
-    vertices = [
-        (-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
-        (-1, -1,  1), (1, -1,  1), (1, 1,  1), (-1, 1,  1),
-    ]
-    aristas = [
-        (0, 1), (1, 2), (2, 3), (3, 0),
-        (4, 5), (5, 6), (6, 7), (7, 4),
-        (0, 4), (1, 5), (2, 6), (3, 7),
-    ]
-
-    proyectados = []
-    for x, y, z in vertices:
-        y1 = y * math.cos(ax) - z * math.sin(ax)
-        z1 = y * math.sin(ax) + z * math.cos(ax)
-        x2 = x * math.cos(ay) + z1 * math.sin(ay)
-        z2 = -x * math.sin(ay) + z1 * math.cos(ay)
-        x3 = x2 * math.cos(az) - y1 * math.sin(az)
-        y3 = x2 * math.sin(az) + y1 * math.cos(az)
-
-        factor = 3.4 / (3.4 + z2)
-        px = int(cx + x3 * escala * factor)
-        py = int(cy + y3 * escala * factor)
-        proyectados.append((px, py, z2))
-
-    draw.ellipse(safe_ellipse(cx, cy, int(escala * 1.55), int(escala * 0.55)), outline=(30, 64, 115), width=2)
-
-    for i, j in aristas:
-        p1, p2 = proyectados[i], proyectados[j]
-        color_linea = C_SKY if (p1[2] + p2[2]) < 0 else (28, 95, 145)
-        draw.line([(p1[0], p1[1]), (p2[0], p2[1])], fill=color_linea, width=4)
-
-        ix1, iy1 = int(cx + (p1[0] - cx) * 0.48), int(cy + (p1[1] - cy) * 0.48)
-        ix2, iy2 = int(cx + (p2[0] - cx) * 0.48), int(cy + (p2[1] - cy) * 0.48)
-        draw.line([(ix1, iy1), (ix2, iy2)], fill=C_MORADO, width=2)
-
-    for i, (px, py, z_val) in enumerate(proyectados):
-        radio = 9 if z_val < 0 else 6
-        col_nodo = C_GOLD if i % 2 == 0 else C_SKY_CLARO
-        draw.ellipse(safe_ellipse(px, py, radio, radio), fill=col_nodo)
-
-
-def dibujar_servidor_humo(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float):
-    shake_x = int(math.sin(t * 38.0) * 7)
-    x = cx + shake_x
-
-    for i in range(7):
-        fase = (t * 1.4 + i * 0.35) % 2.0
-        hy = int(cy - 110 - fase * 95)
-        hx = int(x - 35 + i * 14 + math.sin(t * 4 + i) * 18)
-        radio = int(16 + fase * 22)
-        tono = max(45, int(135 - fase * 45))
-        draw.ellipse(safe_ellipse(hx, hy, radio, radio), fill=(tono, tono + 8, tono + 22))
-
-    draw.rounded_rectangle(safe_rect(x - 105, cy - 110, x + 105, cy + 110), radius=18, fill=C_TARJETA, outline=C_ROJO, width=4)
-    for idx, ry in enumerate([cy - 75, cy - 18, cy + 39]):
-        draw.rounded_rectangle(safe_rect(x - 84, ry, x + 84, ry + 42), radius=8, fill=(15, 23, 42), outline=C_BORDE, width=2)
-        led_on = int(t * 8 + idx) % 2 == 0
-        draw.ellipse(safe_ellipse(x - 62, ry + 21, 8, 8), fill=C_ROJO if led_on else (90, 20, 20))
-        draw.ellipse(safe_ellipse(x - 38, ry + 21, 8, 8), fill=C_GOLD if not led_on else (100, 75, 10))
-        for slot in range(4):
-            sx = x + 4 + slot * 18
-            draw.line([(sx, ry + 10), (sx, ry + 32)], fill=C_GRIS, width=3)
-
-
-def dibujar_montaje_pc(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float):
-    # Placa base, CPU, módulos RAM y ventilador rotatorio (sin terminal ni consola)
-    draw.rounded_rectangle(safe_rect(cx - 175, cy - 115, cx + 175, cy + 115), radius=20, fill=(12, 32, 54), outline=C_SKY, width=4)
-    # Zócalo CPU
-    draw.rounded_rectangle(safe_rect(cx - 125, cy - 68, cx - 15, cy + 42), radius=12, fill=C_TARJETA_OSCURA, outline=C_GOLD, width=3)
-    draw.text((cx - 96, cy - 28), "CPU", fill=C_GOLD, font=FONT_CUERPO_BOLD)
-    # Dos ranuras RAM con pulso activo
-    for idx, rx in enumerate([cx + 18, cx + 68]):
-        activo = int(t * 4 + idx) % 2 == 0
-        draw.rounded_rectangle(safe_rect(rx, cy - 78, rx + 34, cy + 52), radius=6, fill=(16, 42, 72), outline=C_VERDE if activo else C_SKY_CLARO, width=3)
-    # Ventilador giratorio en esquina inferior derecha
-    vx, vy = cx + 125, cy + 58
-    vr = 34
-    draw.ellipse(safe_ellipse(vx, vy, vr, vr), fill=C_TARJETA_OSCURA, outline=C_SKY_CLARO, width=3)
-    for k in range(4):
-        ang = t * 7.0 + k * (math.pi / 2)
-        x2 = int(vx + math.cos(ang) * (vr - 6))
-        y2 = int(vy + math.sin(ang) * (vr - 6))
-        draw.line([(vx, vy), (x2, y2)], fill=C_SKY, width=4)
-    draw.text((cx - 125, cy + 68), "HARDWARE · PC", fill=C_SKY_CLARO, font=FONT_BADGE)
-
-
-def dibujar_esquema_red(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float):
-    nodos = [(cx - 150, cy - 55, "LAN"), (cx, cy + 55, "GW"), (cx + 150, cy - 55, "WAN")]
-    pares = [(0, 1), (1, 2)]
-    for a, b in pares:
-        x1, y1, _ = nodos[a]
-        x2, y2, _ = nodos[b]
-        draw.line([(x1, y1), (x2, y2)], fill=C_SKY, width=4)
-        fase = (t * 0.85) % 1.0
-        px = int(x1 + (x2 - x1) * fase)
-        py = int(y1 + (y2 - y1) * fase)
-        draw.ellipse(safe_ellipse(px, py, 9, 9), fill=C_GOLD)
-
-    for nx, ny, lbl in nodos:
-        draw.ellipse(safe_ellipse(nx, ny, 44, 44), fill=C_TARJETA, outline=C_SKY_CLARO, width=3)
-        bbox = draw.textbbox((0, 0), lbl, font=FONT_BADGE)
-        tw = bbox[2] - bbox[0]
-        draw.text((nx - tw // 2, ny - 14), lbl, fill=C_BLANCO, font=FONT_BADGE)
-
-
-def dibujar_tabla_sql(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float):
-    x0, y0 = cx - 185, cy - 95
-    x1, y1 = cx + 185, cy + 95
-    draw.rounded_rectangle(safe_rect(x0, y0, x1, y1), radius=16, fill=C_TARJETA_OSCURA, outline=C_MORADO, width=3)
-    draw.rounded_rectangle(safe_rect(x0, y0, x1, y0 + 44), radius=16, fill=(59, 24, 98))
-    draw.text((x0 + 22, y0 + 10), "ID   | CLAVE      | ESTADO", fill=C_BLANCO, font=FONT_MONO_SM)
-
-    filas = [
-        "01   | usuarios   | OK",
-        "02   | pedidos    | OK",
-        "03   | filtro_sql | INDEX",
-    ]
-    resaltada = int(t * 2.5) % len(filas)
-    for idx, fila in enumerate(filas):
-        fy = y0 + 54 + idx * 42
-        if idx == resaltada:
-            draw.rounded_rectangle(safe_rect(x0 + 10, fy - 4, x1 - 10, fy + 34), radius=8, fill=(28, 48, 86))
-        draw.text((x0 + 22, fy), fila, fill=C_GOLD if idx == resaltada else C_SKY_CLARO, font=FONT_MONO_SM)
-
-
-def dibujar_medalla_10(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float):
-    for i in range(12):
-        ang = t * 0.8 + i * (math.pi / 6)
-        x2 = int(cx + math.cos(ang) * 145)
-        y2 = int(cy + math.sin(ang) * 145)
-        draw.line([(cx, cy), (x2, y2)], fill=(55, 45, 18), width=4)
-
-    draw.polygon([(cx - 48, cy - 125), (cx - 12, cy - 125), (cx - 24, cy - 55), (cx - 58, cy - 65)], fill=C_SKY)
-    draw.polygon([(cx + 12, cy - 125), (cx + 48, cy - 125), (cx + 58, cy - 65), (cx + 24, cy - 55)], fill=C_ROJO)
-
-    pulso = int(math.sin(t * 5.0) * 5)
-    draw.ellipse(safe_ellipse(cx, cy, 88 + pulso, 88 + pulso), fill=C_GOLD, outline=C_BLANCO, width=4)
-    draw.ellipse(safe_ellipse(cx, cy, 70, 70), fill=C_GOLD_OSCURO, outline=C_GOLD, width=3)
-    draw.text((cx - 36, cy - 30), "10", fill=C_BLANCO, font=FONT_PRECIO)
-
-
-def dibujar_tarjeta_escena(
-    draw: ImageDraw.ImageDraw,
-    x0: int,
-    y0: int,
-    x1: int,
-    y1: int,
-    etiqueta: str,
-    titulo: str,
-    texto_pantalla: str,
-    comando_opcional: str,
-    progreso_acto: float,
-    t: float,
-    color_acento: tuple,
-    es_terminal: bool = False,
-):
-    draw.rounded_rectangle(safe_rect(x0, y0, x1, y1), radius=26, fill=C_TARJETA_OSCURA, outline=color_acento, width=3)
-
-    draw.rounded_rectangle(safe_rect(x0, y0, x1, y0 + 54), radius=26, fill=(15, 27, 52))
-    draw.rectangle(safe_rect(x0, y0 + 28, x1, y0 + 54), fill=(15, 27, 52))
-    draw.ellipse(safe_ellipse(x0 + 28, y0 + 27, 8, 8), fill=C_ROJO)
-    draw.ellipse(safe_ellipse(x0 + 54, y0 + 27, 8, 8), fill=C_GOLD)
-    draw.ellipse(safe_ellipse(x0 + 80, y0 + 27, 8, 8), fill=C_VERDE)
-    draw.text((x0 + 112, y0 + 14), str(etiqueta or "ESCENA")[:34].upper(), fill=color_acento, font=FONT_BADGE)
-
-    y_cursor = y0 + 78
-    for lin in envolver_texto(draw, str(titulo or ""), FONT_SUBTITULO, (x1 - x0) - 56)[:2]:
-        draw.text((x0 + 28, y_cursor), lin, fill=C_BLANCO, font=FONT_SUBTITULO)
-        y_cursor += 44
-
-    y_cursor += 10
-    for lin in envolver_texto(draw, str(texto_pantalla or ""), FONT_CUERPO, (x1 - x0) - 56)[:3]:
-        draw.text((x0 + 28, y_cursor), lin, fill=C_GRIS, font=FONT_CUERPO)
-        y_cursor += 40
-
-    cmd_txt = str(comando_opcional or "").strip()
-    if cmd_txt:
-        ratio_cmd = min(1.0, max(0.05, progreso_acto / 0.55))
-        n_chars = max(1, int(len(cmd_txt) * ratio_cmd))
-        cursor = "█" if int(t * 4) % 2 == 0 else ""
-        caja_y0 = max(y_cursor + 16, y0 + 295)
-        caja_y1 = min(y1 - 24, caja_y0 + 175)
-        if caja_y1 > caja_y0 + 50:
-            draw.rounded_rectangle(safe_rect(x0 + 24, caja_y0, x1 - 24, caja_y1), radius=16, fill=(4, 10, 22), outline=C_BORDE, width=2)
-            yc_cmd = caja_y0 + 20
-            for lin in envolver_texto(draw, f"{cmd_txt[:n_chars]}{cursor}", FONT_MONO if es_terminal else FONT_MONO_SM, (x1 - x0) - 92)[:3]:
-                draw.text((x0 + 44, yc_cmd), lin, fill=C_VERDE if es_terminal else C_SKY_CLARO, font=FONT_MONO if es_terminal else FONT_MONO_SM)
-                yc_cmd += 38
-
-
-def dibujar_subtitulos_karaoke(draw: ImageDraw.ImageDraw, tiempos: list[dict], t: float):
-    if not tiempos:
-        return
-
-    idx_activa = 0
-    for i, item in enumerate(tiempos):
-        if item["inicio"] <= t <= item["fin"]:
-            idx_activa = i
-            break
-        if t > item["fin"]:
-            idx_activa = i
-
-    grupo_tam = 4
-    inicio_grupo = (idx_activa // grupo_tam) * grupo_tam
-    grupo = tiempos[inicio_grupo: inicio_grupo + grupo_tam]
-    if not grupo:
-        return
-
-    mitad = 2 if len(grupo) > 2 else len(grupo)
-    filas = [grupo[:mitad], grupo[mitad:]] if len(grupo) > 2 else [grupo]
-
-    y_base = 1465
-    for fila in filas:
-        if not fila:
-            continue
-        anchos = []
-        espacio = 18
-        for item in fila:
-            pal = item["palabra"].upper()
-            bbox = draw.textbbox((0, 0), pal, font=FONT_KARAOKE)
-            anchos.append((bbox[2] - bbox[0]) + 26)
-
-        ancho_total = sum(anchos) + espacio * (len(fila) - 1)
-        x_actual = (ANCHO - ancho_total) // 2
-
-        for item, w_box in zip(fila, anchos):
-            pal = item["palabra"].upper()
-            activa = (item["inicio"] <= t <= item["fin"]) or (
-                item is tiempos[idx_activa] and t >= item["inicio"]
-            )
-            if activa:
-                draw.rounded_rectangle(
-                    safe_rect(x_actual, y_base - 8, x_actual + w_box, y_base + 58),
-                    radius=16,
-                    fill=C_GOLD,
-                )
-                draw.text((x_actual + 13, y_base), pal, fill=C_NEGRO_TEXTO, font=FONT_KARAOKE)
-            else:
-                draw.rounded_rectangle(
-                    safe_rect(x_actual, y_base - 8, x_actual + w_box, y_base + 58),
-                    radius=16,
-                    fill=(8, 16, 34),
-                )
-                draw.text((x_actual + 13, y_base), pal, fill=C_BLANCO, font=FONT_KARAOKE)
-            x_actual += w_box + espacio
-        y_base += 78
+    duracion_final = _duracion_audio(ruta_mp3)
+    ruta_tiempos.write_text(json.dumps(tiempos, ensure_ascii=False, indent=2), encoding="utf-8")
+    return duracion_final, tiempos
 
 
 # ==============================================================================
-# RESOLUCIÓN DE ESCENAS (DINÁMICAS O HEREDADAS) Y RENDERIZADO FFmpeg
+# ADAPTADOR DE PLANES Y SINCRONIZACIÓN CON LA LOCUCIÓN
 # ==============================================================================
 
-ESTILOS_VISUALES = {
-    "montaje_pc": (C_SKY, "🔧 HARDWARE PC"),
-    "cubo_3d": (C_MORADO, "🧊 VISTA 3D"),
-    "personaje_bucle": (C_SKY_CLARO, "🧒 LÓGICA Y BUCLES"),
-    "esquema_red": (C_SKY, "🌐 REDES E IP"),
-    "tabla_sql": (C_MORADO, "🗄️ BASE DE DATOS"),
-    "alerta_fallo": (C_ROJO, "⚠️ ALERTA"),
-    "medalla_claves": (C_GOLD, "🎯 CLAVE"),
-    "cierre_marca": (C_GOLD, "🎓 ACADEMIA"),
-    "terminal_bash": (C_VERDE, "💻 TERMINAL"),
-}
-
-
-def construir_escenas_plan(plan: dict) -> list[dict]:
-    cta = plan.get("cta") or {
-        "titulo": "Fórmate en TecnoCore Academia",
-        "subtitulo": "Clases guiadas · Ejercicios prácticos · Diploma",
-        "oferta": "Oferta Lanzamiento · Plazas Abiertas",
-    }
+def normalizar_secciones(plan: dict) -> list[dict]:
+    if isinstance(plan.get("secciones"), list) and len(plan["secciones"]) > 0:
+        return plan["secciones"]
 
     dinamicas = plan.get("escenas_dinamicas")
+    cta = plan.get("cta") or {}
     if isinstance(dinamicas, list) and len(dinamicas) > 0:
-        escenas = []
-        for idx, sc in enumerate(dinamicas[:5]):
-            visual = str(sc.get("escena_visual") or "").strip().lower()
-            if visual not in ESTILOS_VISUALES:
-                visual = "terminal_bash" if sc.get("comando_opcional") else "medalla_claves"
-            acento, tag_def = ESTILOS_VISUALES[visual]
-            escenas.append({
-                "etiqueta": str(sc.get("etiqueta") or f"{tag_def} · {idx + 1}"),
-                "escena_visual": visual,
-                "titulo": str(sc.get("titulo") or plan.get("tema_elegido") or "Paso clave"),
-                "texto_pantalla": str(sc.get("texto_pantalla") or ""),
-                "comando_opcional": str(sc.get("comando_opcional") or "").strip(),
-                "acento": acento,
-            })
+        secs = []
+        for idx, sc in enumerate(dinamicas):
+            vis = str(sc.get("escena_visual") or "").lower()
+            tit = str(sc.get("titulo") or plan.get("tema_elegido") or "Clave")
+            txt = str(sc.get("texto_pantalla") or "")
+            cmd = str(sc.get("comando_opcional") or "").strip()
+            if vis == "cierre_marca":
+                secs.append({
+                    "estilo": "cierre",
+                    "titular": tit,
+                    "oferta": str(cta.get("oferta") or txt or "TECNOCORE ACADEMIA"),
+                    "cta": "📩 Escríbenos al DM",
+                    "handle": "@tecnocore_academia",
+                    "enlace": "tecnocoreacademia.github.io/web/",
+                })
+            elif cmd:
+                partes = [p.strip() for p in re.split(r"\s*(?:&&|\|)\s*", cmd) if p.strip()][:3]
+                secs.append({
+                    "estilo": "atajos",
+                    "titular": f"**{tit}**",
+                    "items": [
+                        {"teclas": [p], "icono_tecla": "⚡", "titulo": sc.get("etiqueta") or "Comando", "detalle": txt}
+                        for p in partes
+                    ],
+                })
+            else:
+                secs.append({
+                    "estilo": "hero_card",
+                    "titular": tit,
+                    "icono": "⚠️" if vis == "alerta_fallo" else "💡",
+                    "texto_card": txt,
+                })
+        return secs
 
-        tiene_cierre = any(e["escena_visual"] == "cierre_marca" for e in escenas)
-        if not tiene_cierre:
-            escenas.append({
-                "etiqueta": "CIERRE · TECNOCORE",
-                "escena_visual": "cierre_marca",
-                "titulo": str(cta.get("titulo") or "Fórmate en TecnoCore Academia"),
-                "texto_pantalla": str(cta.get("subtitulo") or "Clases guiadas · Ejercicios prácticos · Diploma"),
-                "comando_opcional": "",
-                "acento": C_GOLD,
-                "oferta": str(cta.get("oferta") or "Oferta Lanzamiento · Plazas Abiertas"),
-            })
+    return generar_plan_desde_tema(str(plan.get("tema_elegido") or "Trucos de informática"))["secciones"]
+
+
+def calcular_ventanas_secciones(secciones: list[dict], duracion: float) -> list[tuple[float, float]]:
+    pesos = []
+    for s in secciones:
+        est = str(s.get("estilo") or "")
+        n_items = len(s.get("items") or [])
+        if est in ("comparativa", "grid_temas"):
+            pesos.append(1.35 + n_items * 0.12)
+        elif est in ("atajos", "pasos", "extras"):
+            pesos.append(1.25 + n_items * 0.15)
+        elif est == "cierre":
+            pesos.append(1.20)
         else:
-            for e in escenas:
-                if e["escena_visual"] == "cierre_marca":
-                    e["oferta"] = str(cta.get("oferta") or "Oferta Lanzamiento · Plazas Abiertas")
-        return escenas
+            pesos.append(1.0)
 
-    # Respaldo para planes con escenas_terminal
-    gancho = str(plan.get("gancho_3s") or plan.get("tema_elegido") or "Domina la Informática").strip()
-    tema = str(plan.get("tema_elegido") or "TecnoCore Academia").strip()
-    modo_visual = str(plan.get("modo_visual") or "").lower()
-    categoria = str(plan.get("categoria") or "").lower()
-    usar_3d = ("3d" in modo_visual) or ("3d" in categoria) or ("3d" in tema.lower())
-    es_linux = categoria in ("bash", "linux") or ("bash" in tema.lower()) or ("linux" in tema.lower())
-
-    term = plan.get("escenas_terminal") or []
-    e0 = term[0] if len(term) > 0 else {}
-    e1 = term[1] if len(term) > 1 else {}
-    claves = plan.get("claves_examen") or [
-        "Comprende el porqué antes de ejecutar",
-        "Valida datos y rutas en entorno seguro",
-        "Practica con ejercicios reales paso a paso",
-    ]
-
-    return [
-        {
-            "etiqueta": "GANCHO",
-            "escena_visual": "cubo_3d" if usar_3d else "personaje_bucle",
-            "titulo": gancho,
-            "texto_pantalla": f"Tema: {tema}",
-            "comando_opcional": "",
-            "acento": C_SKY,
-        },
-        {
-            "etiqueta": str(e0.get("etiqueta_consola") or "ERROR TÍPICO"),
-            "escena_visual": "terminal_bash" if (es_linux and e0.get("comando")) else "alerta_fallo",
-            "titulo": str(e0.get("titulo_bloque") or "EL ERROR QUE TE SUSPENDE"),
-            "texto_pantalla": f"{e0.get('nota') or ''} · {e0.get('salida') or ''}".strip(" ·"),
-            "comando_opcional": str(e0.get("comando") or "") if es_linux else "",
-            "acento": C_ROJO,
-        },
-        {
-            "etiqueta": str(e1.get("etiqueta_consola") or "SOLUCIÓN PRO"),
-            "escena_visual": "cubo_3d" if usar_3d else ("terminal_bash" if (es_linux and e1.get("comando")) else "medalla_claves"),
-            "titulo": str(e1.get("titulo_bloque") or "LA FORMA PROFESIONAL"),
-            "texto_pantalla": f"{e1.get('nota') or ''} · {e1.get('salida') or ''}".strip(" ·"),
-            "comando_opcional": str(e1.get("comando") or "") if es_linux else "",
-            "acento": C_VERDE,
-        },
-        {
-            "etiqueta": "CLAVES",
-            "escena_visual": "medalla_claves",
-            "titulo": "APUNTA ESTO PARA CLASE Y EXAMEN",
-            "texto_pantalla": " · ".join(str(c) for c in claves[:3]),
-            "comando_opcional": "",
-            "acento": C_GOLD,
-        },
-        {
-            "etiqueta": "CIERRE · TECNOCORE",
-            "escena_visual": "cierre_marca",
-            "titulo": str(cta.get("titulo") or "Fórmate en TecnoCore Academia"),
-            "texto_pantalla": str(cta.get("subtitulo") or "Clases guiadas · Ejercicios prácticos · Diploma"),
-            "comando_opcional": "",
-            "acento": C_GOLD,
-            "oferta": str(cta.get("oferta") or "Oferta Lanzamiento · Plazas Abiertas"),
-        },
-    ]
+    total_p = max(0.1, sum(pesos))
+    ventanas = []
+    cursor = 0.0
+    for w in pesos:
+        seg = (w / total_p) * duracion
+        ventanas.append((cursor, cursor + seg))
+        cursor += seg
+    if ventanas:
+        ventanas[-1] = (ventanas[-1][0], duracion)
+    return ventanas
 
 
-def dibujar_ilustracion_escena(draw: ImageDraw.ImageDraw, visual: str, cx: int, cy: int, t: float):
-    if visual == "montaje_pc":
-        dibujar_montaje_pc(draw, cx, cy, t)
-    elif visual == "cubo_3d":
-        dibujar_escena_3d(draw, cx, cy, t, escala=140.0)
-    elif visual == "personaje_bucle":
-        dibujar_corebot(draw, cx, cy, t, expresion="feliz")
-    elif visual == "esquema_red":
-        dibujar_esquema_red(draw, cx, cy, t)
-    elif visual == "tabla_sql":
-        dibujar_tabla_sql(draw, cx, cy, t)
-    elif visual == "alerta_fallo":
-        dibujar_servidor_humo(draw, cx, cy, t)
-    elif visual == "medalla_claves":
-        dibujar_medalla_10(draw, cx, cy, t)
-    elif visual == "terminal_bash":
-        dibujar_corebot(draw, cx, cy, t, expresion="feliz")
-    else:
-        dibujar_escena_3d(draw, cx, cy, t, escala=130.0)
+# ==============================================================================
+# PLANTILLA HTML5 + CSS3 + SVG DETERMINISTA (1080x1920)
+# ==============================================================================
+
+def _formatear_titular_html(texto: str, color_clase: str = "hl-gold") -> str:
+    escapado = html.escape(str(texto or ""))
+    return re.sub(r"\*\*([^*]+)\*\*", rf'<span class="{color_clase}">\1</span>', escapado)
 
 
-def renderizar_video_animado(plan: dict, ruta_mp3: Path, tiempos: list[dict], duracion: float, ruta_mp4: Path):
-    logo_badge = None
-    logo_grande = None
+def _logo_data_uri() -> str:
     if RUTA_LOGO.exists():
-        try:
-            raw_logo = Image.open(RUTA_LOGO).convert("RGBA")
-            logo_badge = raw_logo.resize((48, 48), Image.Resampling.LANCZOS)
-            logo_grande = raw_logo.resize((210, 210), Image.Resampling.LANCZOS)
-        except Exception as e:
-            print(f"   ⚠️ No se pudo cargar logo.png: {e}")
+        b64 = base64.b64encode(RUTA_LOGO.read_bytes()).decode("ascii")
+        return f"data:image/png;base64,{b64}"
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">'
+        '<circle cx="60" cy="60" r="54" fill="#0b192e" stroke="#38bdf8" stroke-width="5"/>'
+        '<path d="M28 42 Q60 32 60 48 Q60 32 92 42 V82 Q60 72 60 86 Q60 72 28 82 Z" '
+        'fill="#1d4ed8" stroke="#7dd3fc" stroke-width="3"/>'
+        '<text x="60" y="67" text-anchor="middle" fill="#fbbf24" font-family="monospace" '
+        'font-weight="bold" font-size="22">&gt;_</text></svg>'
+    )
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
 
-    escenas = construir_escenas_plan(plan)
-    num_escenas = len(escenas)
+
+def construir_html_reel(plan: dict, secciones: list[dict], ventanas: list[tuple[float, float]], duracion: float) -> str:
+    subetiqueta = html.escape(str(plan.get("subetiqueta") or "TRUCOS Y CURIOSIDADES · INFORMÁTICA").upper())
+    logo_uri = _logo_data_uri()
+
+    bloques_html = []
+    for idx, (sec, (t0, t1)) in enumerate(zip(secciones, ventanas)):
+        estilo = str(sec.get("estilo") or "hero_card").strip().lower()
+        color_hl = "hl-sky" if estilo in ("libro_3d", "grid_temas", "pasos") else "hl-gold"
+        tit_html = _formatear_titular_html(sec.get("titular") or "", color_hl)
+
+        if estilo == "comparativa":
+            alerta = _formatear_titular_html(sec.get("banner_alerta") or "⚠️ Dato clave", "hl-gold")
+            izq = sec.get("izq") or {}
+            der = sec.get("der") or {}
+            oro = html.escape(str(sec.get("banner_oro") or ""))
+            cuerpo = f"""
+            <div class="alert-banner anim-step" data-step="0.06">{alerta}</div>
+            <div class="comp-grid">
+              <div class="comp-card comp-bad anim-step" data-step="0.22">
+                <div class="comp-title">{html.escape(str(izq.get("titulo") or "❌ Error"))}</div>
+                <div class="comp-desc">{html.escape(str(izq.get("detalle") or ""))}</div>
+              </div>
+              <div class="comp-card comp-good anim-step" data-step="0.44">
+                <div class="comp-title">{html.escape(str(der.get("titulo") or "✅ Solución"))}</div>
+                <div class="comp-desc">{html.escape(str(der.get("detalle") or ""))}</div>
+              </div>
+            </div>
+            {f'<div class="gold-banner anim-step" data-step="0.66">{oro}</div>' if oro else ''}
+            """
+
+        elif estilo == "atajos":
+            items = (sec.get("items") or [])[:3]
+            cards = []
+            for i, it in enumerate(items):
+                step = round(0.10 + i * 0.28, 2)
+                teclas = it.get("teclas") or ["Ctrl", "Shift", "T"]
+                k_parts = []
+                for ki, tk in enumerate(teclas):
+                    k_parts.append(f'<span class="keycap">{html.escape(str(tk))}</span>')
+                    if ki < len(teclas) - 1:
+                        k_parts.append('<span class="key-plus">+</span>')
+                ic_t = html.escape(str(it.get("icono_tecla") or ""))
+                if ic_t:
+                    k_parts.append(f'<span class="key-badge">{ic_t}</span>')
+                cards.append(f"""
+                <div class="shortcut-card anim-step" data-step="{step}">
+                  <div class="keys-row">{"".join(k_parts)}</div>
+                  <div class="shortcut-title">{html.escape(str(it.get("titulo") or ""))}</div>
+                  <div class="shortcut-desc">{html.escape(str(it.get("detalle") or ""))}</div>
+                </div>
+                """)
+            cuerpo = f'<div class="stack-col">{"".join(cards)}</div>'
+
+        elif estilo == "archivo_curiosidad":
+            subt = _formatear_titular_html(sec.get("subtitulo") or "", "hl-gold")
+            tag_arch = html.escape(str(sec.get("tag_archivo") or "[ ARCHIVO · DATO CURIOSO ]"))
+            icono = html.escape(str(sec.get("icono") or "🦋"))
+            texto_arch = _formatear_titular_html(sec.get("texto_card") or "", "hl-sky")
+            cuerpo = f"""
+            {f'<div class="sub-headline">{subt}</div>' if subt else ''}
+            <div class="archive-card anim-step" data-step="0.18">
+              <div class="archive-tag">{tag_arch}</div>
+              <div class="archive-icon">{icono}</div>
+              <div class="archive-text">{texto_arch}</div>
+            </div>
+            """
+
+        elif estilo == "libro_3d":
+            cinta = html.escape(str(sec.get("cinta") or ""))
+            badge_sup = html.escape(str(sec.get("badge_sup") or "EDICIÓN 2026 · DESDE CERO"))
+            titulo_libro = html.escape(str(sec.get("titulo_libro") or "MANUAL DE SUPERVIVENCIA DIGITAL 2026"))
+            sub_libro = html.escape(str(sec.get("subtitulo_libro") or "Informática básica, Internet, ciberseguridad e IA"))
+            chips = sec.get("chips") or ["30 páginas ilustradas", "27 capítulos"]
+            chips_html = "".join(f'<div class="chip-pill">{html.escape(str(c))}</div>' for c in chips[:2])
+            cuerpo = f"""
+            <div class="book-stage anim-step" data-step="0.08">
+              <div class="book-3d">
+                <div class="book-spine"></div>
+                <div class="book-badge">{badge_sup}</div>
+                <img class="book-logo" src="{logo_uri}" alt="TecnoCore"/>
+                <div class="book-brand">TECNOCORE ACADEMIA</div>
+                <div class="book-title">{titulo_libro}</div>
+                <div class="book-sub">{sub_libro}</div>
+                {f'<div class="book-ribbon">{cinta}</div>' if cinta else ''}
+              </div>
+            </div>
+            <div class="chips-row anim-step" data-step="0.45">{chips_html}</div>
+            """
+
+        elif estilo == "grid_temas":
+            items = (sec.get("items") or [])[:8]
+            celdas = []
+            for i, it in enumerate(items):
+                step = round(0.06 + i * 0.10, 2)
+                celdas.append(f"""
+                <div class="grid-item anim-step" data-step="{step}">
+                  <div class="grid-ico">{html.escape(str(it.get("icono") or "💡"))}</div>
+                  <div class="grid-txt">
+                    <div class="grid-tit">{html.escape(str(it.get("titulo") or ""))}</div>
+                    <div class="grid-det">{html.escape(str(it.get("detalle") or ""))}</div>
+                  </div>
+                </div>
+                """)
+            cuerpo = f'<div class="topics-grid">{"".join(celdas)}</div>'
+
+        elif estilo in ("pasos", "extras"):
+            items = (sec.get("items") or [])[:4]
+            filas = []
+            for i, it in enumerate(items):
+                step = round(0.10 + i * 0.22, 2)
+                badge_izq = (
+                    f'<div class="step-num">{html.escape(str(it.get("num")))}</div>'
+                    if it.get("num")
+                    else f'<div class="step-emoji">{html.escape(str(it.get("icono") or "✨"))}</div>'
+                )
+                tit_f = _formatear_titular_html(it.get("titulo") or "", "hl-sky")
+                det_f = html.escape(str(it.get("detalle") or ""))
+                filas.append(f"""
+                <div class="step-card anim-step" data-step="{step}">
+                  {badge_izq}
+                  <div class="step-body">
+                    <div class="step-title">{tit_f}</div>
+                    {f'<div class="step-det">{det_f}</div>' if det_f else ''}
+                  </div>
+                </div>
+                """)
+            cuerpo = f'<div class="stack-col">{"".join(filas)}</div>'
+
+        elif estilo == "precio_card":
+            producto = html.escape(str(sec.get("producto") or "Manual de Supervivencia Digital 2026"))
+            precio = html.escape(str(sec.get("precio") or "4,99 €"))
+            subprecio = html.escape(str(sec.get("subprecio") or "📲 Edición Digital en Amazon Kindle"))
+            pie_precio = _formatear_titular_html(sec.get("pie_precio") or "Disponible ya en **Amazon** 🛒", "hl-sky")
+            cuerpo = f"""
+            <div class="price-box anim-step" data-step="0.10">
+              <div class="price-prod">{producto}</div>
+              <div class="price-val">{precio}</div>
+              <div class="price-sub">{subprecio}</div>
+            </div>
+            <div class="price-footer anim-step" data-step="0.48">{pie_precio}</div>
+            """
+
+        elif estilo == "cierre":
+            oferta = html.escape(str(sec.get("oferta") or "TECNOCORE ACADEMIA · 100% PRÁCTICO"))
+            cta = html.escape(str(sec.get("cta") or "📩 Escríbenos al DM"))
+            handle = html.escape(str(sec.get("handle") or "@tecnocore_academia"))
+            enlace = html.escape(str(sec.get("enlace") or "tecnocoreacademia.github.io/web/"))
+            cuerpo = f"""
+            <div class="close-logo-wrap anim-step" data-step="0.05">
+              <div class="close-ring"></div>
+              <img class="close-logo" src="{logo_uri}" alt="Logo"/>
+            </div>
+            <div class="gold-banner close-offer anim-step" data-step="0.20">{oferta}</div>
+            <div class="dm-card anim-step" data-step="0.38">
+              <div class="dm-top">{cta}</div>
+              <div class="dm-handle">{handle}</div>
+            </div>
+            <div class="close-url anim-step" data-step="0.54">{enlace}</div>
+            <svg class="cursor-svg" viewBox="0 0 48 48">
+              <path d="M10 6 L10 38 L18 30 L25 43 L30 40 L23 27 L34 27 Z"
+                    fill="#ffffff" stroke="#050b16" stroke-width="2.5" stroke-linejoin="round"/>
+            </svg>
+            """
+
+        else:
+            icono = html.escape(str(sec.get("icono") or "⚡"))
+            txt_c = html.escape(str(sec.get("texto_card") or ""))
+            cuerpo = f"""
+            <div class="hero-card anim-step" data-step="0.12">
+              <div class="hero-circle">{icono}</div>
+              <div class="hero-card-text">{txt_c}</div>
+            </div>
+            """
+
+        bloques_html.append(f"""
+        <section class="scene" id="scene-{idx}" data-t0="{t0:.4f}" data-t1="{t1:.4f}">
+          <h1 class="headline">{tit_html}</h1>
+          <div class="scene-content">{cuerpo}</div>
+        </section>
+        """)
+
+    return f"""<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Poppins:wght@600;700;800;900&display=swap');
+
+  * {{
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }}
+  html, body {{
+    width: {ANCHO}px;
+    height: {ALTO}px;
+    overflow: hidden;
+    background: #040914;
+    color: #f8fafc;
+    font-family: 'Poppins', 'Segoe UI', 'Noto Color Emoji', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }}
+
+  .bg-layer {{
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 50% 8%, rgba(30, 88, 168, 0.34), transparent 46%),
+      radial-gradient(circle at 50% 94%, rgba(24, 72, 142, 0.28), transparent 44%),
+      linear-gradient(180deg, #050b18 0%, #071022 50%, #040914 100%);
+  }}
+  .grid-layer {{
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+    background-size: 76px 76px;
+  }}
+  .circuit-svg {{
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }}
+
+  .header {{
+    position: absolute;
+    top: 46px;
+    left: 60px;
+    right: 60px;
+    z-index: 20;
+  }}
+  .brand-row {{
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }}
+  .brand-logo {{
+    width: 82px;
+    height: 82px;
+    border-radius: 20px;
+    box-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
+  }}
+  .brand-name {{
+    font-size: 36px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+    color: #ffffff;
+  }}
+  .brand-handle {{
+    font-size: 24px;
+    font-weight: 600;
+    color: #94a3b8;
+    margin-top: 4px;
+  }}
+  .progress-track {{
+    width: 100%;
+    height: 8px;
+    background: rgba(30, 48, 82, 0.85);
+    border-radius: 999px;
+    margin-top: 22px;
+    overflow: hidden;
+  }}
+  .progress-fill {{
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #38bdf8 0%, #60a5fa 60%, #fbbf24 100%);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.7);
+  }}
+  .subtag {{
+    text-align: center;
+    margin-top: 18px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: 2.2px;
+    color: #7dd3fc;
+  }}
+
+  .scene {{
+    position: absolute;
+    top: 250px;
+    left: 60px;
+    right: 60px;
+    bottom: 90px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    opacity: 0;
+    pointer-events: none;
+  }}
+  .headline {{
+    font-size: 62px;
+    font-weight: 900;
+    line-height: 1.16;
+    text-align: center;
+    letter-spacing: -1px;
+    color: #ffffff;
+    text-shadow: 0 6px 26px rgba(0, 0, 0, 0.65);
+    margin-bottom: 34px;
+    max-width: 940px;
+  }}
+  .sub-headline {{
+    font-size: 38px;
+    font-weight: 800;
+    text-align: center;
+    color: #e2e8f0;
+    margin-top: -12px;
+    margin-bottom: 30px;
+  }}
+  .hl-gold {{ color: #fbbf24; }}
+  .hl-sky  {{ color: #38bdf8; }}
+
+  .scene-content {{
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 26px;
+  }}
+
+  .hero-card {{
+    width: 100%;
+    background: linear-gradient(180deg, rgba(14, 29, 56, 0.92), rgba(9, 20, 40, 0.96));
+    border: 2px solid rgba(56, 189, 248, 0.35);
+    border-radius: 32px;
+    padding: 64px 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 36px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 0 36px rgba(56, 189, 248, 0.08);
+  }}
+  .hero-circle {{
+    width: 210px;
+    height: 210px;
+    border-radius: 50%;
+    border: 8px solid #fbbf24;
+    background: radial-gradient(circle, rgba(251, 191, 36, 0.22), rgba(10, 20, 38, 0.95));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 96px;
+    color: #fbbf24;
+    box-shadow: 0 0 46px rgba(251, 191, 36, 0.38);
+  }}
+  .hero-card-text {{
+    font-size: 40px;
+    font-weight: 800;
+    text-align: center;
+    line-height: 1.28;
+    color: #f8fafc;
+  }}
+
+  .alert-banner {{
+    width: 100%;
+    background: linear-gradient(90deg, rgba(66, 48, 12, 0.85), rgba(88, 64, 14, 0.9), rgba(66, 48, 12, 0.85));
+    border: 2px solid rgba(251, 191, 36, 0.65);
+    border-radius: 22px;
+    padding: 26px 32px;
+    font-size: 32px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.3;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+  }}
+  .comp-grid {{
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+  }}
+  .comp-card {{
+    border-radius: 26px;
+    padding: 40px 28px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 18px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  }}
+  .comp-bad {{
+    background: linear-gradient(180deg, rgba(68, 22, 30, 0.92), rgba(45, 14, 20, 0.96));
+    border: 2.5px solid #ef4444;
+  }}
+  .comp-good {{
+    background: linear-gradient(180deg, rgba(16, 62, 42, 0.92), rgba(11, 42, 28, 0.96));
+    border: 2.5px solid #22c55e;
+  }}
+  .comp-title {{
+    font-size: 40px;
+    font-weight: 900;
+  }}
+  .comp-bad .comp-title {{ color: #f87171; }}
+  .comp-good .comp-title {{ color: #4ade80; }}
+  .comp-desc {{
+    font-size: 28px;
+    font-weight: 600;
+    color: #e2e8f0;
+    line-height: 1.32;
+  }}
+  .gold-banner {{
+    width: 100%;
+    background: linear-gradient(90deg, #b45309 0%, #eab308 50%, #b45309 100%);
+    border-radius: 22px;
+    padding: 28px 32px;
+    font-size: 33px;
+    font-weight: 900;
+    color: #080e1a;
+    text-align: center;
+    box-shadow: 0 14px 36px rgba(234, 179, 8, 0.32);
+  }}
+
+  .stack-col {{
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }}
+  .shortcut-card {{
+    width: 100%;
+    background: rgba(13, 26, 50, 0.92);
+    border: 2px solid rgba(56, 189, 248, 0.35);
+    border-radius: 26px;
+    padding: 36px 34px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  }}
+  .keys-row {{
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }}
+  .keycap {{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 34px;
+    font-weight: 800;
+    background: linear-gradient(180deg, #1e293b, #0f172a);
+    border: 2px solid #64748b;
+    border-bottom-width: 6px;
+    border-radius: 14px;
+    padding: 12px 24px;
+    color: #ffffff;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+  }}
+  .key-plus {{
+    font-size: 34px;
+    font-weight: 800;
+    color: #94a3b8;
+  }}
+  .key-badge {{
+    font-size: 42px;
+    margin-left: 8px;
+  }}
+  .shortcut-title {{
+    font-size: 38px;
+    font-weight: 900;
+    color: #fbbf24;
+    text-align: center;
+  }}
+  .shortcut-desc {{
+    font-size: 28px;
+    font-weight: 600;
+    color: #e2e8f0;
+    text-align: center;
+    line-height: 1.32;
+  }}
+
+  .archive-card {{
+    width: 100%;
+    background: linear-gradient(180deg, rgba(16, 28, 52, 0.94), rgba(10, 18, 36, 0.98));
+    border: 2.5px solid #fbbf24;
+    border-radius: 30px;
+    padding: 44px 38px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 30px rgba(251, 191, 36, 0.14);
+  }}
+  .archive-tag {{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #fbbf24;
+  }}
+  .archive-icon {{
+    font-size: 132px;
+    line-height: 1;
+    filter: drop-shadow(0 10px 24px rgba(56, 189, 248, 0.35));
+  }}
+  .archive-text {{
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1.34;
+    text-align: center;
+    color: #f8fafc;
+  }}
+
+  .book-stage {{
+    perspective: 1400px;
+    margin: 10px 0 18px;
+  }}
+  .book-3d {{
+    position: relative;
+    width: 520px;
+    min-height: 700px;
+    background: linear-gradient(155deg, #0d2144 0%, #071329 65%, #040b18 100%);
+    border: 2.5px solid rgba(56, 189, 248, 0.55);
+    border-radius: 16px 28px 28px 16px;
+    padding: 40px 36px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    text-align: center;
+    transform: rotateY(-12deg) rotateX(3deg);
+    box-shadow:
+      -18px 22px 0 #061024,
+      -22px 26px 50px rgba(0, 0, 0, 0.75),
+      0 0 44px rgba(56, 189, 248, 0.25);
+    overflow: hidden;
+  }}
+  .book-badge {{
+    background: #fbbf24;
+    color: #080e1a;
+    font-size: 18px;
+    font-weight: 900;
+    padding: 8px 20px;
+    border-radius: 999px;
+    letter-spacing: 0.8px;
+  }}
+  .book-logo {{
+    width: 145px;
+    height: 145px;
+    border-radius: 50%;
+    box-shadow: 0 0 30px rgba(56, 189, 248, 0.45);
+  }}
+  .book-brand {{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 20px;
+    font-weight: 700;
+    color: #7dd3fc;
+    letter-spacing: 2px;
+  }}
+  .book-title {{
+    font-size: 40px;
+    font-weight: 900;
+    line-height: 1.15;
+    color: #ffffff;
+  }}
+  .book-sub {{
+    font-size: 22px;
+    font-weight: 600;
+    color: #cbd5e1;
+    line-height: 1.35;
+  }}
+  .book-ribbon {{
+    position: absolute;
+    top: 52%;
+    left: -12%;
+    right: -12%;
+    background: linear-gradient(90deg, #eab308, #facc15, #eab308);
+    color: #080e1a;
+    font-size: 38px;
+    font-weight: 900;
+    padding: 14px 0;
+    transform: rotate(-10deg);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+  }}
+  .chips-row {{
+    display: flex;
+    gap: 22px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }}
+  .chip-pill {{
+    background: rgba(15, 30, 58, 0.92);
+    border: 2px solid rgba(56, 189, 248, 0.4);
+    border-radius: 18px;
+    padding: 18px 28px;
+    font-size: 27px;
+    font-weight: 800;
+    color: #e2e8f0;
+  }}
+
+  .topics-grid {{
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+  }}
+  .grid-item {{
+    background: rgba(13, 27, 52, 0.92);
+    border: 2px solid rgba(56, 189, 248, 0.3);
+    border-radius: 22px;
+    padding: 24px 20px;
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+  }}
+  .grid-ico {{
+    font-size: 42px;
+    line-height: 1;
+    flex-shrink: 0;
+  }}
+  .grid-tit {{
+    font-size: 26px;
+    font-weight: 800;
+    color: #38bdf8;
+    line-height: 1.2;
+    margin-bottom: 6px;
+  }}
+  .grid-det {{
+    font-size: 21px;
+    font-weight: 600;
+    color: #cbd5e1;
+    line-height: 1.28;
+  }}
+
+  .step-card {{
+    width: 100%;
+    background: rgba(13, 27, 52, 0.92);
+    border: 2px solid rgba(56, 189, 248, 0.35);
+    border-radius: 24px;
+    padding: 30px 32px;
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
+  }}
+  .step-num {{
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: #fbbf24;
+    color: #080e1a;
+    font-size: 36px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }}
+  .step-emoji {{
+    font-size: 54px;
+    flex-shrink: 0;
+  }}
+  .step-title {{
+    font-size: 34px;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.25;
+  }}
+  .step-det {{
+    font-size: 26px;
+    font-weight: 600;
+    color: #cbd5e1;
+    margin-top: 6px;
+  }}
+
+  .price-box {{
+    width: 100%;
+    background: linear-gradient(180deg, rgba(16, 30, 56, 0.95), rgba(10, 20, 40, 0.98));
+    border: 3px solid #fbbf24;
+    border-radius: 32px;
+    padding: 52px 36px;
+    text-align: center;
+    box-shadow: 0 22px 55px rgba(0, 0, 0, 0.55), 0 0 40px rgba(251, 191, 36, 0.22);
+  }}
+  .price-prod {{
+    font-size: 36px;
+    font-weight: 800;
+    color: #f8fafc;
+  }}
+  .price-val {{
+    font-size: 132px;
+    font-weight: 900;
+    color: #fbbf24;
+    line-height: 1.08;
+    margin: 22px 0;
+    text-shadow: 0 0 36px rgba(251, 191, 36, 0.45);
+  }}
+  .price-sub {{
+    font-size: 32px;
+    font-weight: 700;
+    color: #7dd3fc;
+  }}
+  .price-footer {{
+    font-size: 42px;
+    font-weight: 900;
+    margin-top: 18px;
+    text-align: center;
+  }}
+
+  .close-logo-wrap {{
+    position: relative;
+    width: 240px;
+    height: 240px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 10px;
+  }}
+  .close-ring {{
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 4px solid rgba(56, 189, 248, 0.65);
+    box-shadow: 0 0 40px rgba(56, 189, 248, 0.35);
+  }}
+  .close-logo {{
+    width: 206px;
+    height: 206px;
+    border-radius: 50%;
+  }}
+  .dm-card {{
+    background: rgba(13, 27, 52, 0.94);
+    border: 2.5px solid rgba(56, 189, 248, 0.55);
+    border-radius: 26px;
+    padding: 32px 56px;
+    text-align: center;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  }}
+  .dm-top {{
+    font-size: 36px;
+    font-weight: 800;
+    color: #ffffff;
+  }}
+  .dm-handle {{
+    font-size: 38px;
+    font-weight: 900;
+    color: #38bdf8;
+    margin-top: 8px;
+  }}
+  .close-url {{
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 27px;
+    font-weight: 700;
+    color: #94a3b8;
+    margin-top: 8px;
+  }}
+  .cursor-svg {{
+    position: absolute;
+    width: 58px;
+    height: 58px;
+    left: 360px;
+    bottom: 110px;
+    opacity: 0;
+    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.7));
+  }}
+</style>
+</head>
+<body>
+  <div class="bg-layer"></div>
+  <div class="grid-layer"></div>
+
+  <svg class="circuit-svg" viewBox="0 0 1080 1920">
+    <g stroke="#1e3a66" stroke-width="3" fill="none" opacity="0.65">
+      <polyline points="0,390 120,390 165,435 280,435"/>
+      <circle cx="280" cy="435" r="5" fill="#38bdf8"/>
+      <polyline points="1080,520 960,520 915,565 810,565"/>
+      <circle cx="810" cy="565" r="5" fill="#38bdf8"/>
+      <polyline points="0,1480 150,1480 195,1435 310,1435"/>
+      <circle cx="310" cy="1435" r="5" fill="#fbbf24"/>
+      <polyline points="1080,1620 930,1620 885,1575 760,1575"/>
+      <circle cx="760" cy="1575" r="5" fill="#38bdf8"/>
+    </g>
+  </svg>
+
+  <header class="header">
+    <div class="brand-row">
+      <img class="brand-logo" src="{logo_uri}" alt="TecnoCore"/>
+      <div>
+        <div class="brand-name">TecnoCore Academia</div>
+        <div class="brand-handle">@tecnocore_academia</div>
+      </div>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+    <div class="subtag">[ {subetiqueta} ]</div>
+  </header>
+
+  {"".join(bloques_html)}
+
+<script>
+  const DURACION = {duracion:.4f};
+  const scenes = Array.from(document.querySelectorAll('.scene'));
+  const progressFill = document.getElementById('progress-fill');
+
+  function easeOutCubic(x) {{
+    return 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+  }}
+
+  window.renderAtTime = function(t) {{
+    const pct = Math.min(100, Math.max(0, (t / Math.max(0.1, DURACION)) * 100));
+    progressFill.style.width = pct.toFixed(3) + '%';
+
+    scenes.forEach((sc, idx) => {{
+      const t0 = parseFloat(sc.dataset.t0);
+      const t1 = parseFloat(sc.dataset.t1);
+      const isLast = idx === scenes.length - 1;
+
+      if (t >= t0 && (t < t1 || (isLast && t <= t1 + 0.5))) {{
+        const durSc = Math.max(0.2, t1 - t0);
+        const p = Math.min(1, Math.max(0, (t - t0) / durSc));
+
+        const fadeIn = easeOutCubic(Math.min(1, (t - t0) / 0.32));
+        const fadeOut = isLast ? 1 : Math.min(1, Math.max(0, (t1 - t) / 0.25));
+        sc.style.opacity = (fadeIn * fadeOut).toFixed(4);
+        sc.style.transform = `translateY(${{((1 - fadeIn) * 22).toFixed(2)}}px)`;
+
+        const steps = sc.querySelectorAll('.anim-step');
+        steps.forEach((el) => {{
+          const st = parseFloat(el.dataset.step || '0');
+          const localP = easeOutCubic((p - st) / 0.16);
+          el.style.opacity = localP.toFixed(4);
+          el.style.transform = `translateY(${{((1 - localP) * 26).toFixed(2)}}px) scale(${{(0.95 + 0.05 * localP).toFixed(4)}})`;
+        }});
+
+        const ring = sc.querySelector('.close-ring');
+        if (ring) {{
+          const s = 1 + 0.04 * Math.sin(t * 4.5);
+          ring.style.transform = `scale(${{s.toFixed(4)}})`;
+        }}
+        const cursor = sc.querySelector('.cursor-svg');
+        if (cursor) {{
+          const cp = easeOutCubic((p - 0.58) / 0.25);
+          const clickScale = p > 0.85 ? (1 - 0.14 * Math.sin((p - 0.85) * 40)) : 1;
+          cursor.style.opacity = cp.toFixed(4);
+          cursor.style.transform = `translate(${{(cp * 135).toFixed(1)}}px, ${{(-cp * 95).toFixed(1)}}px) scale(${{clickScale.toFixed(3)}})`;
+        }}
+      }} else {{
+        sc.style.opacity = '0';
+      }}
+    }});
+  }};
+
+  window.renderAtTime(0);
+</script>
+</body>
+</html>"""
+
+
+# ==============================================================================
+# RENDERIZADO DETERMINISTA CON PLAYWRIGHT + FFMPEG
+# ==============================================================================
+
+def renderizar_video_playwright(plan: dict, ruta_mp3: Path, duracion: float, ruta_mp4: Path):
+    if sync_playwright is None:
+        raise RuntimeError(
+            "Playwright no está instalado. Ejecuta: pip install playwright && playwright install chromium"
+        )
+
+    secciones = normalizar_secciones(plan)
+    ventanas = calcular_ventanas_secciones(secciones, duracion)
+    contenido_html = construir_html_reel(plan, secciones, ventanas, duracion)
+
+    ruta_html = DIR_SALIDA / "escena_render.html"
+    ruta_html.write_text(contenido_html, encoding="utf-8")
+
     total_frames = max(int(math.ceil(duracion * FPS)), FPS * 5)
-    print(f"🎬 Renderizando {total_frames} fotogramas ({duracion:.1f}s · {num_escenas} escenas a {FPS} FPS)...")
+    print(f"🎬 Renderizando {total_frames} fotogramas en Chromium ({duracion:.1f}s @ {FPS} FPS)...")
 
     cmd_ffmpeg = [
         "ffmpeg", "-y",
-        "-f", "rawvideo",
-        "-vcodec", "rawvideo",
-        "-pix_fmt", "rgb24",
-        "-s", f"{ANCHO}x{ALTO}",
+        "-f", "image2pipe",
+        "-vcodec", "mjpeg",
         "-r", str(FPS),
         "-i", "-",
         "-i", str(ruta_mp3),
         "-c:v", "libx264",
-        "-preset", "fast",
-        "-crf", "21",
+        "-preset", "slow",
+        "-crf", "18",
         "-pix_fmt", "yuv420p",
+        "-movflags", "+faststart",
         "-c:a", "aac",
         "-b:a", "192k",
         "-shortest",
@@ -966,81 +1700,33 @@ def renderizar_video_animado(plan: dict, ruta_mp3: Path, tiempos: list[dict], du
     proc = subprocess.Popen(cmd_ffmpeg, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
 
     try:
-        for frame_idx in range(total_frames):
-            t = frame_idx / FPS
-            p = min(0.9999, max(0.0, t / max(0.1, duracion)))
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(
+                headless=True,
+                args=["--no-sandbox", "--disable-dev-shm-usage", "--font-render-hinting=none"],
+            )
+            context = browser.new_context(
+                viewport={"width": ANCHO, "height": ALTO},
+                device_scale_factor=1,
+            )
+            page = context.new_page()
+            page.goto(ruta_html.as_uri(), wait_until="networkidle")
+            page.evaluate("document.fonts && document.fonts.ready")
 
-            idx_esc = min(num_escenas - 1, int(p * num_escenas))
-            tramo = 1.0 / num_escenas
-            p_esc = min(1.0, max(0.0, (p - idx_esc * tramo) / tramo))
-            esc = escenas[idx_esc]
+            cdp = context.new_cdp_session(page)
+            for idx in range(total_frames):
+                t = idx / FPS
+                page.evaluate(f"window.renderAtTime({t:.4f})")
+                shot = cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": 95})
+                proc.stdin.write(base64.b64decode(shot["data"]))
 
-            visual = esc["escena_visual"]
-            acento = esc.get("acento") or C_SKY
-            tag_esc = f"{idx_esc + 1}/{num_escenas} · {esc['etiqueta']}"
-
-            img = Image.new("RGB", (ANCHO, ALTO), C_FONDO)
-            draw = ImageDraw.Draw(img)
-
-            dibujar_fondo_dinamico(draw, t, duracion, acento)
-            dibujar_cabecera_marca(img, draw, logo_badge, tag_esc, acento)
-
-            if visual == "cierre_marca":
-                pulso_anillo = int(math.sin(t * 5.0) * 14)
-                draw.ellipse(safe_ellipse(ANCHO // 2, 360, 155 + pulso_anillo, 155 + pulso_anillo), outline=C_SKY, width=4)
-                draw.ellipse(safe_ellipse(ANCHO // 2, 360, 128, 128), fill=C_TARJETA, outline=C_GOLD, width=3)
-                if logo_grande is not None:
-                    img.paste(logo_grande, (ANCHO // 2 - 105, 255), logo_grande)
-
-                draw.rounded_rectangle(safe_rect(64, 560, ANCHO - 64, 1300), radius=32, fill=C_TARJETA, outline=C_GOLD, width=4)
-                draw.rounded_rectangle(safe_rect(96, 596, 520, 648), radius=16, fill=(14, 39, 77))
-                draw.text((118, 608), "🎓 TECNOCORE ACADEMIA", fill=C_SKY, font=FONT_BADGE)
-
-                tit_cta = envolver_texto(draw, esc["titulo"], FONT_GANCHO, ANCHO - 190)[:2]
-                y_cta = 682
-                for lt in tit_cta:
-                    draw.text((96, y_cta), lt, fill=C_BLANCO, font=FONT_GANCHO)
-                    y_cta += 68
-
-                sub_cta = envolver_texto(draw, esc["texto_pantalla"], FONT_CUERPO, ANCHO - 190)[:2]
-                y_cta += 18
-                for ls in sub_cta:
-                    draw.text((96, y_cta), ls, fill=C_GRIS, font=FONT_CUERPO)
-                    y_cta += 44
-
-                draw.rounded_rectangle(safe_rect(96, 985, ANCHO - 96, 1125), radius=22, fill=C_GOLD)
-                oferta_txt = str(esc.get("oferta") or "Oferta Lanzamiento · Plazas Abiertas")
-                bbox_of = draw.textbbox((0, 0), oferta_txt, font=FONT_SUBTITULO)
-                w_of = bbox_of[2] - bbox_of[0]
-                draw.text(((ANCHO - w_of) // 2, 1034), oferta_txt, fill=C_NEGRO_TEXTO, font=FONT_SUBTITULO)
-
-                draw.text((96, 1185), "👉 Enlace en la bio · @tecnocoreacademia", fill=C_SKY_CLARO, font=FONT_CUERPO_BOLD)
-            else:
-                dibujar_ilustracion_escena(draw, visual, ANCHO // 2, 375, t)
-                dibujar_tarjeta_escena(
-                    draw,
-                    64,
-                    575,
-                    ANCHO - 64,
-                    1290,
-                    etiqueta=esc["etiqueta"],
-                    titulo=esc["titulo"],
-                    texto_pantalla=esc["texto_pantalla"],
-                    comando_opcional=esc["comando_opcional"],
-                    progreso_acto=p_esc,
-                    t=t,
-                    color_acento=acento,
-                    es_terminal=(visual == "terminal_bash"),
-                )
-
-            dibujar_subtitulos_karaoke(draw, tiempos, t)
-            proc.stdin.write(img.tobytes())
+            browser.close()
 
         proc.stdin.close()
         stderr_out = proc.stderr.read().decode(errors="ignore")
         ret = proc.wait()
         if ret != 0:
-            raise RuntimeError(f"FFmpeg falló al renderizar vídeo ({ret}): {stderr_out[-400:]}")
+            raise RuntimeError(f"FFmpeg falló al codificar ({ret}): {stderr_out[-400:]}")
     finally:
         if proc.stdin and not proc.stdin.closed:
             proc.stdin.close()
@@ -1109,11 +1795,7 @@ def _publicar_youtube(plan: dict, ruta_mp4: Path):
     descripcion = str(yt_info.get("descripcion") or plan.get("guion_locucion") or "")[:4900]
 
     metadata = {
-        "snippet": {
-            "title": titulo,
-            "description": descripcion,
-            "categoryId": "27",
-        },
+        "snippet": {"title": titulo, "description": descripcion, "categoryId": "27"},
         "status": {"privacyStatus": privacidad, "selfDeclaredMadeForKids": False},
     }
 
@@ -1173,11 +1855,7 @@ def _publicar_tiktok(plan: dict, ruta_mp4: Path):
     caption = str(tt_info.get("descripcion") or plan.get("tema_elegido") or "")[:2200]
     tamano = ruta_mp4.stat().st_size
 
-    endpoint = (
-        "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
-        if modo == "inbox"
-        else "https://open.tiktokapis.com/v2/post/publish/video/init/"
-    )
+    endpoint = "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
     payload = {
         "source_info": {
             "source": "FILE_UPLOAD",
@@ -1209,10 +1887,7 @@ def _publicar_tiktok(plan: dict, ruta_mp4: Path):
 
     put_resp = requests.put(
         upload_url,
-        headers={
-            "Content-Range": f"bytes 0-{tamano - 1}/{tamano}",
-            "Content-Type": "video/mp4",
-        },
+        headers={"Content-Range": f"bytes 0-{tamano - 1}/{tamano}", "Content-Type": "video/mp4"},
         data=ruta_mp4.read_bytes(),
         timeout=180,
     )
@@ -1236,12 +1911,7 @@ def _publicar_meta_reels(plan: dict, url_publica_mp4: str, plataformas: list[str
         else:
             c_resp = requests.post(
                 f"https://graph.facebook.com/v21.0/{ig_user_id}/media",
-                data={
-                    "media_type": "REELS",
-                    "video_url": url_publica_mp4,
-                    "caption": caption,
-                    "access_token": token,
-                },
+                data={"media_type": "REELS", "video_url": url_publica_mp4, "caption": caption, "access_token": token},
                 timeout=60,
             )
             c_resp.raise_for_status()
@@ -1260,10 +1930,7 @@ def _publicar_meta_reels(plan: dict, url_publica_mp4: str, plataformas: list[str
         else:
             fb_resp = requests.post(
                 f"https://graph.facebook.com/v21.0/{fb_page_id}/video_reels",
-                data={
-                    "upload_phase": "start",
-                    "access_token": token,
-                },
+                data={"upload_phase": "start", "access_token": token},
                 timeout=30,
             )
             fb_resp.raise_for_status()
@@ -1315,7 +1982,7 @@ def publicar_en_redes(plan: dict, ruta_mp4: Path):
 
 
 # ==============================================================================
-# PUNTO DE ENTRADA (SOPORTA CLI, PLAN_JSON_INPUT / PLAN_JSON EN ENV O ARCHIVO)
+# ENTRADA PRINCIPAL
 # ==============================================================================
 
 def cargar_plan_entrada() -> dict:
@@ -1337,17 +2004,17 @@ def cargar_plan_entrada() -> dict:
         if candidato.exists():
             return json.loads(candidato.read_text(encoding="utf-8"))
 
-    return generar_plan_desde_tema("El error de Bash con rm -rf que suspende en ASIR")
+    return generar_plan_desde_tema("Por qué darle a Apagar en Windows no cierra el PC del todo")
 
 
 def main():
     plan = cargar_plan_entrada()
     guion = str(plan.get("guion_locucion") or "").strip()
     if not guion:
-        plan = generar_plan_desde_tema(str(plan.get("tema_elegido") or "Trucos de Linux y Bash"))
+        plan = generar_plan_desde_tema(str(plan.get("tema_elegido") or "Trucos de informática para el día a día"))
         guion = plan["guion_locucion"]
 
-    voz_elegida = str(plan.get("voz_ia") or os.environ.get("TECNOCORE_GEMINI_VOZ") or "Puck").strip()
+    voz_estilo = str(plan.get("voz_estilo") or os.environ.get("TECNOCORE_VOZ_ESTILO") or "femenina").strip()
 
     ruta_mp3 = DIR_SALIDA / "voz_tecnocore.mp3"
     ruta_tiempos = DIR_SALIDA / "tiempos_palabras.json"
@@ -1356,12 +2023,12 @@ def main():
 
     ruta_plan_usado.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print(f"🎙️ Generando locución humana ({voz_elegida})...")
-    duracion, tiempos = asyncio.run(generar_audio_y_tiempos(guion, ruta_mp3, ruta_tiempos, voz_elegida))
-    print(f"   ✅ Audio listo: {duracion:.2f}s ({len(tiempos)} palabras sincronizadas)")
+    print(f"🎙️ Generando locución actoral con respiraciones y cambios de expresión ({voz_estilo})...")
+    duracion, tiempos = asyncio.run(generar_audio_y_tiempos(guion, ruta_mp3, ruta_tiempos, voz_estilo))
+    print(f"   ✅ Audio masterizado listo: {duracion:.2f}s ({len(tiempos)} palabras sincronizadas)")
 
-    renderizar_video_animado(plan, ruta_mp3, tiempos, duracion, ruta_mp4)
-    print(f"🎉 ¡Vídeo terminado! Guardado en: {ruta_mp4}")
+    renderizar_video_playwright(plan, ruta_mp3, duracion, ruta_mp4)
+    print(f"🎉 ¡Vídeo profesional terminado! Guardado en: {ruta_mp4}")
 
     publicar_en_redes(plan, ruta_mp4)
 

@@ -3189,7 +3189,40 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
       }
       throw new Error("Configura primero tu Gemini API Key en ⚙️ API Keys.");
     }
-    const modelos = ["models/gemini-2.5-flash", "models/gemini-2.5-flash-lite", "models/gemini-2.0-flash"];
+
+    let modelos = ["models/gemini-3.8-flash", "models/gemini-flash-latest", "models/gemini-2.5-flash"];
+    try {
+      const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+      if (listRes.ok) {
+        const listData = await listRes.json();
+        const excluidos = ["omni", "live", "image", "audio", "tts", "embedding", "vision", "2.0"];
+        const activos = (listData.models || [])
+          .filter(m =>
+            Array.isArray(m.supportedGenerationMethods) &&
+            m.supportedGenerationMethods.includes("generateContent") &&
+            m.name.toLowerCase().includes("flash") &&
+            !excluidos.some(ex => m.name.toLowerCase().includes(ex))
+          )
+          .map(m => m.name);
+
+        const prioridad = [
+          "models/gemini-3.8-flash",
+          "models/gemini-flash-latest",
+          "models/gemini-2.5-flash",
+          "models/gemini-2.5-flash-lite"
+        ];
+        activos.sort((a, b) => {
+          const ia = prioridad.indexOf(a);
+          const ib = prioridad.indexOf(b);
+          if (ia !== -1 && ib !== -1) return ia - ib;
+          if (ia !== -1) return -1;
+          if (ib !== -1) return 1;
+          return b.localeCompare(a);
+        });
+        if (activos.length > 0) modelos = activos;
+      }
+    } catch (_) {}
+
     let ultimoErr = "Error de conexión con Gemini.";
     for (const m of modelos) {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${m}:generateContent?key=${encodeURIComponent(key)}`, {
@@ -3205,11 +3238,10 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
         return JSON.parse(data.candidates[0].content.parts[0].text);
       }
       ultimoErr = data?.error?.message || `Error ${res.status}`;
-      if (![429, 404, 500, 503].includes(res.status)) break;
+      if (![400, 404, 429, 500, 503].includes(res.status)) break;
     }
     throw new Error(ultimoErr);
   }
-
   window.sugerirIdeasCursosIA = async function () {
     const grid = document.getElementById("cur-grid-ideas");
     grid.innerHTML = `<div class="card" style="grid-column:1/-1;color:var(--sky)">✨ Pensando ideas de cursos básicos con mucha demanda...</div>`;

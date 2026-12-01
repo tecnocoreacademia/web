@@ -1984,18 +1984,18 @@
       document.getElementById("filtro-lead-estado").addEventListener("change", cargarLeads);
     });
   </script>
- <!-- ============================================================
+<!-- ============================================================
      MÓDULO TECNOCORE AUTOPILOT · CREADOR DE CONTENIDO IA (60s)
      ============================================================ -->
 <div id="modal-ia-contenido" style="display:none;position:fixed;inset:0;background:rgba(3,8,20,0.86);backdrop-filter:blur(6px);z-index:9999;overflow-y:auto;padding:24px 14px">
-  <div class="card" style="max-width:960px;margin:0 auto;border:1.5px solid rgba(56,189,248,0.35);box-shadow:0 25px 70px rgba(0,0,0,0.75)">
+  <div class="card" style="max-width:1020px;margin:0 auto;border:1.5px solid rgba(56,189,248,0.35);box-shadow:0 25px 70px rgba(0,0,0,0.75)">
     
     <!-- Cabecera del Modal -->
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:14px;margin-bottom:18px">
       <div>
         <div class="pill gold" style="margin-bottom:6px"><span class="dot"></span> TECNOCORE AUTOPILOT IA · 60S ANIMADO</div>
-        <h2 style="margin:0;font-size:22px">🎬 Generador de Vídeos en Tendencia</h2>
-        <p style="margin:4px 0 0;font-size:13px;color:var(--muted)">Elige una de las 3 tendencias y la IA monta guion de 60s, voz de Ximena, dibujitos animados, subtítulos karaoke y copys.</p>
+        <h2 style="margin:0;font-size:22px">🎬 Estudio de Vídeos Virales con IA</h2>
+        <p style="margin:4px 0 0;font-size:13px;color:var(--muted)">Elige temática, selecciona una idea o escribe la tuya, escucha la voz real y publícalo en 1 clic.</p>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
         <button type="button" class="btn btn-ghost" style="padding:7px 12px;font-size:12px;min-height:auto" onclick="toggleConfigIA()">⚙️ API Keys</button>
@@ -2012,7 +2012,7 @@
           <input type="password" id="ia-gemini-key" class="tc-input" placeholder="AIzaSy..." style="min-height:38px;font-size:13px">
         </div>
         <div>
-          <label style="display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px">GitHub Token (Opcional · Para renderizar MP4 en la nube)</label>
+          <label style="display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px">GitHub Token (Para renderizar MP4 en la nube)</label>
           <input type="password" id="ia-github-token" class="tc-input" placeholder="github_pat_..." style="min-height:38px;font-size:13px">
         </div>
         <div>
@@ -2021,22 +2021,48 @@
         </div>
       </div>
       <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px">
-        <button type="button" class="btn btn-primary" style="padding:7px 16px;font-size:12.5px;min-height:auto" onclick="guardarConfigIA()">💾 Guardar y buscar 3 tendencias</button>
+        <button type="button" class="btn btn-primary" style="padding:7px 16px;font-size:12.5px;min-height:auto" onclick="guardarConfigIA()">💾 Guardar y explorar ideas</button>
       </div>
     </div>
 
     <!-- Estado / Cargando -->
     <div id="ia-estado-box" style="display:none;text-align:center;padding:32px 16px;background:#071126;border-radius:14px;margin-bottom:16px">
       <div style="font-size:28px;margin-bottom:8px">🧠</div>
-      <strong id="ia-estado-titulo" style="display:block;font-size:16px;color:#fff">Analizando tendencias de Bash, Linux y FP...</strong>
-      <span id="ia-estado-sub" style="font-size:13px;color:var(--muted)">Buscando los 3 temas con mayor retención para SMR y ASIR ahora mismo</span>
+      <strong id="ia-estado-titulo" style="display:block;font-size:16px;color:#fff">Analizando ideas con mayor retención...</strong>
+      <span id="ia-estado-sub" style="font-size:13px;color:var(--muted)">Preparando propuestas listas para grabar en 60 segundos</span>
     </div>
 
-    <!-- Paso 1: 3 Opciones en Tendencia -->
+    <!-- Paso 1: Selector de Temática + Banco de Ideas + 6 Opciones IA -->
     <div id="ia-paso-tendencias">
+      
+      <!-- Pestañas de Categorías -->
+      <div style="margin-bottom:12px">
+        <div style="font-size:12px;font-weight:800;color:var(--sky);margin-bottom:8px">1️⃣ ELIGE UNA TEMÁTICA DEL CANAL:</div>
+        <div id="ia-categorias-bar" style="display:flex;flex-wrap:wrap;gap:6px">
+          <button type="button" class="btn btn-primary ia-cat-btn" data-cat="mix" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="seleccionarCategoriaIA('mix')">🌟 Mix Viral</button>
+          <button type="button" class="btn btn-ghost ia-cat-btn" data-cat="bash" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="seleccionarCategoriaIA('bash')">🐧 Linux y Bash</button>
+          <button type="button" class="btn btn-ghost ia-cat-btn" data-cat="bbdd" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="seleccionarCategoriaIA('bbdd')">🗄️ Bases de Datos</button>
+          <button type="button" class="btn btn-ghost ia-cat-btn" data-cat="basica" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="seleccionarCategoriaIA('basica')">💻 Informática Básica</button>
+          <button type="button" class="btn btn-ghost ia-cat-btn" data-cat="ninos" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="seleccionarCategoriaIA('ninos')">🧒 Para Niños</button>
+          <button type="button" class="btn btn-ghost ia-cat-btn" data-cat="3d" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="seleccionarCategoriaIA('3d')">🧊 Explicado en 3D</button>
+          <button type="button" class="btn btn-ghost ia-cat-btn" data-cat="fp" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="seleccionarCategoriaIA('fp')">🎓 Exámenes FP</button>
+        </div>
+      </div>
+
+      <!-- Ideas Rápidas Instantáneas de la Categoría + Tema Libre -->
+      <div style="background:#071126;border:1px solid rgba(56,189,248,0.2);border-radius:12px;padding:12px;margin-bottom:14px">
+        <div style="font-size:11.5px;font-weight:700;color:var(--gold-light);margin-bottom:8px">⚡ Ideas rápidas listas para 1 clic (o escribe la tuya propia):</div>
+        <div id="ia-chips-rapidos" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input type="text" id="ia-tema-personalizado" class="tc-input" placeholder="✍️ Escribe cualquier idea concreta (ej: Cómo funciona una IP por dentro en 3D)..." style="flex:1;min-width:240px;min-height:38px;font-size:13px">
+          <button type="button" class="btn btn-gold" style="padding:7px 14px;font-size:12.5px;min-height:auto;white-space:nowrap" onclick="usarTemaPersonalizado()">✨ Crear con este tema</button>
+        </div>
+      </div>
+
+      <!-- Cabecera de las 6 opciones generadas por IA -->
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
-        <span style="font-size:13px;font-weight:700;color:var(--sky)">🔥 3 Opciones en tendencia detectadas para hoy:</span>
-        <button type="button" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="cargarTresTendencias()">🔄 Generar otras 3 ideas</button>
+        <span style="font-size:13px;font-weight:700;color:var(--sky)">🔥 6 Propuestas generadas por IA para esta temática:</span>
+        <button type="button" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="cargarSeisTendencias()">🔄 Generar otras 6 ideas nuevas</button>
       </div>
       <div id="ia-grid-tendencias" class="grid-3" style="gap:14px"></div>
     </div>
@@ -2044,25 +2070,39 @@
     <!-- Paso 2: Resultado Completo Generado -->
     <div id="ia-paso-resultado" style="display:none">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
-        <button type="button" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="volverATendencias()">← Volver a las 3 opciones</button>
+        <button type="button" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="volverATendencias()">← Volver a las ideas</button>
         <span id="ia-badge-hora" class="pill gold"></span>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-bottom:16px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:16px">
+        <!-- Guion Editable + Audición de Voz Real -->
         <div style="background:#071126;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:14px">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px">
-            <span style="font-size:11.5px;font-weight:800;color:var(--sky)">🎙️ GUION PARA VOZ IA (55-60s)</span>
+            <span style="font-size:11.5px;font-weight:800;color:var(--sky)">🎙️ GUION EDITABLE (55-60s)</span>
             <span id="res-guion-stats" style="font-family:var(--mono);font-size:11px;color:#4ade80"></span>
           </div>
-          <p id="res-guion" style="font-size:13.5px;line-height:1.55;color:#e2e8f0;margin:0 0 10px"></p>
-          <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px;min-height:auto" onclick="escucharPreviewVoz()">🔊 Escuchar prueba de voz</button>
+          <textarea id="res-guion" class="tc-textarea" style="min-height:145px;font-size:13px;line-height:1.5;margin-bottom:8px" oninput="actualizarGuionEditado()"></textarea>
+          
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+            <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px;min-height:auto" onclick="escucharVozGemini('Puck')">👦 Oír Puck</button>
+            <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px;min-height:auto" onclick="escucharVozGemini('Aoede')">👩 Oír Aoede</button>
+            <select id="res-voz-ia" class="tc-select" style="min-height:30px;padding:2px 8px;font-size:11.5px;width:auto" onchange="cambiarVozIA(this.value)">
+              <option value="Puck">Voz vídeo: Puck (Chico)</option>
+              <option value="Aoede">Voz vídeo: Aoede (Chica)</option>
+            </select>
+          </div>
+          <div id="voz-preview-estado" style="font-size:11.5px;color:#38bdf8;margin-top:6px"></div>
         </div>
 
+        <!-- Copys YouTube & TikTok -->
         <div style="background:#071126;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:14px">
-          <div style="font-size:11.5px;font-weight:800;color:var(--gold-light);margin-bottom:6px">📱 COPY TIKTOK & YOUTUBE SHORTS</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span style="font-size:11.5px;font-weight:800;color:var(--gold-light)">📱 COPY TIKTOK & YOUTUBE SHORTS</span>
+            <button type="button" class="btn btn-ghost" style="padding:3px 8px;font-size:11px;min-height:auto" onclick="copiarTextoElemento('res-tt-desc')">📋 Copiar TikTok</button>
+          </div>
           <div style="font-size:12px;color:var(--muted);margin-bottom:4px"><strong>YouTube:</strong> <span id="res-yt-titulo" style="color:#fff"></span></div>
-          <p id="res-yt-desc" style="font-size:12px;color:#cbd5e1;margin:0 0 8px;white-space:pre-line"></p>
-          <div style="font-size:12px;color:var(--muted);margin-bottom:4px"><strong>TikTok:</strong></div>
+          <p id="res-yt-desc" style="font-size:12px;color:#cbd5e1;margin:0 0 10px;white-space:pre-line"></p>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px"><strong>TikTok / Reels:</strong></div>
           <p id="res-tt-desc" style="font-size:12px;color:#cbd5e1;margin:0"></p>
         </div>
       </div>
@@ -2070,12 +2110,13 @@
       <!-- Vista previa del motor de 5 escenas animadas -->
       <div style="background:#071126;border:1px solid rgba(56,189,248,0.28);border-radius:12px;padding:14px;margin-bottom:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
-          <span style="font-size:11.5px;font-weight:800;color:var(--sky)">✨ MOTOR DE ANIMACIÓN INTEGRADO (5 ACTOS · VOZ XIMENA · SUBTÍTULOS KARAOKE)</span>
+          <span style="font-size:11.5px;font-weight:800;color:var(--sky)">✨ MOTOR DE ANIMACIÓN INTEGRADO (5 ACTOS · VOZ HUMANA · KARAOKE)</span>
           <span style="font-family:var(--mono);font-size:11px;color:#fbbf24">1080×1920 · 24 FPS</span>
         </div>
         <div id="res-escenas-preview" style="font-size:12.5px;color:#cbd5e1;line-height:1.55"></div>
       </div>
 
+      <!-- Publicación Automática -->
       <div style="margin-top:16px;padding:14px;border-radius:14px;background:rgba(15,23,42,.85);border:1px solid rgba(56,189,248,.28)">
         <div style="font-size:12.5px;font-weight:700;color:#38bdf8;margin-bottom:10px">
           📲 Marca dónde quieres publicarlo automáticamente:
@@ -2115,6 +2156,86 @@
 (function () {
   let opcionesActuales = [];
   let paqueteGenerado = null;
+  let categoriaActual = "mix";
+
+  const CATALOGO_CATEGORIAS = {
+    mix: {
+      nombre: "Mix Viral (Todas las áreas de TecnoCore Academia)",
+      instruccion: "Mezcla temas variados de Linux/Bash, Bases de Datos SQL, Informática Básica, Programación para Niños y Tecnología explicada en 3D.",
+      rapidas: [
+        "El comando de Bash que borra el servidor por un espacio",
+        "DELETE sin WHERE en SQL: el susto de todo programador",
+        "Cómo funciona una dirección IP explicado en 3D",
+        "3 atajos de Windows que te ahorran 1 hora al día",
+        "Cómo enseñar lógica de programación a niños sin pantallas"
+      ]
+    },
+    bash: {
+      nombre: "Linux y Scripting en Bash (SMR y ASIR)",
+      instruccion: "Vídeos sobre comandos de Linux, scripts en Bash, permisos chmod, tuberías grep/awk, automatización y errores de examen de FP. Conecta el cierre con el 'Curso Cero de Bash' de TecnoCore Academia (6 bloques, 20 temas, 200 ejercicios, oferta 99 € vs 144 €).",
+      rapidas: [
+        "El peligro oculto de rm -rf / por un espacio en Bash",
+        "chmod 777: por qué jamás debes usarlo en producción",
+        "Domina grep y tuberías en 30 segundos para tu examen",
+        "Cómo crear un script de copias de seguridad automáticas",
+        "Diferencia real entre > y >> que siempre cae en ASIR"
+      ]
+    },
+    bbdd: {
+      nombre: "Bases de Datos y SQL (MySQL / Diseño Relacional)",
+      instruccion: "Vídeos sobre consultas SQL, errores típicos como UPDATE o DELETE sin WHERE, claves primarias y foráneas, índices, normalización e inyección SQL. Conecta el cierre con las clases y cursos prácticos de Bases de Datos en TecnoCore Academia.",
+      rapidas: [
+        "Hacer un DELETE sin WHERE en MySQL y sudar frío",
+        "INNER JOIN vs LEFT JOIN explicado fácil de una vez",
+        "Por qué tu consulta tarda 10 segundos: falta un índice",
+        "3 errores de diseño relacional que suspenden en 1º ASIR",
+        "Qué es la inyección SQL y cómo evitarla fácil"
+      ]
+    },
+    basica: {
+      nombre: "Informática Básica, Windows y Trucos de PC",
+      instruccion: "Vídeos súper claros y útiles para cualquier persona que quiera perder el miedo al ordenador: atajos de teclado, liberar espacio sin programas raros, detectar correos falsos (phishing), diferencias entre RAM y SSD y organización de carpetas.",
+      rapidas: [
+        "Diferencia entre memoria RAM y disco SSD explicada fácil",
+        "5 atajos de teclado de Windows que parecen magia",
+        "Cómo saber en 5 segundos si un enlace es una estafa",
+        "Por qué tu ordenador va lento al encender y cómo arreglarlo",
+        "Qué significa realmente guardar archivos en la nube"
+      ]
+    },
+    ninos: {
+      nombre: "Informática y Programación para Niños",
+      instruccion: "Vídeos educativos, divertidos y visuales pensados para niños, familias y docentes: qué es un algoritmo con ejemplos cotidianos, bucles y condicionales estilo Scratch, ciberseguridad básica para peques y cómo piensan los ordenadores.",
+      rapidas: [
+        "Qué es un algoritmo explicado con un bocadillo",
+        "Bucles en programación para niños: repetir sin cansarse",
+        "Cómo crear tu primer videojuego con bloques desde cero",
+        "3 reglas de oro de seguridad en internet para niños",
+        "¿Cómo entiende un ordenador solo con ceros y unos?"
+      ]
+    },
+    "3d": {
+      nombre: "Tecnología y Redes Explicadas en 3D",
+      instruccion: "Vídeos con enfoque visual y espacial en 3D sobre cómo viajan los paquetes por internet, arquitectura cliente-servidor, capas de red, funcionamiento interno de una CPU y virtualización con contenedores.",
+      rapidas: [
+        "Viaje en 3D de un mensaje de WhatsApp por internet",
+        "Cómo funciona un servidor por dentro visualizado en 3D",
+        "Virtualización vs Docker explicado con bloques en 3D",
+        "Qué pasa dentro de la CPU en un nanosegundo (3D)",
+        "Así viaja tu web desde GitHub hasta el móvil en 3D"
+      ]
+    },
+    fp: {
+      nombre: "Consejos FP (SMR / ASIR), Exámenes y Estudio",
+      instruccion: "Vídeos de orientación, técnicas de estudio con resúmenes visuales, preparación de exámenes prácticos de FP Informática y salidas profesionales.",
+      rapidas: [
+        "Cómo resumir un tema de 40 páginas en 1 hoja para sacar 10",
+        "Qué estudiar después de SMR o ASIR: todas las opciones",
+        "Cómo aprobar los exámenes prácticos de redes sin bloquearte",
+        "Por qué la constancia diaria gana siempre a estudiar el último día"
+      ]
+    }
+  };
 
   function inyectarBotonContenidoIA() {
     const btnActualizar = Array.from(document.querySelectorAll("#admin-app button, #prof-app button"))
@@ -2133,6 +2254,48 @@
   inyectarBotonContenidoIA();
   document.addEventListener("DOMContentLoaded", inyectarBotonContenidoIA);
 
+  function renderChipsRapidos() {
+    const cont = document.getElementById("ia-chips-rapidos");
+    if (!cont) return;
+    const lista = CATALOGO_CATEGORIAS[categoriaActual]?.rapidas || [];
+    cont.innerHTML = lista.map(txt => `
+      <button type="button" class="btn btn-ghost"
+        style="padding:5px 10px;font-size:11.5px;min-height:auto;border:1px solid rgba(56,189,248,0.28);text-align:left"
+        onclick='elegirIdeaDirecta(${JSON.stringify(txt)})'>
+        ➕ ${txt}
+      </button>
+    `).join("");
+  }
+
+  window.seleccionarCategoriaIA = function (cat) {
+    categoriaActual = cat;
+    document.querySelectorAll(".ia-cat-btn").forEach(btn => {
+      const activa = btn.dataset.cat === cat;
+      btn.classList.toggle("btn-primary", activa);
+      btn.classList.toggle("btn-ghost", !activa);
+    });
+    renderChipsRapidos();
+    if (localStorage.getItem("tc_gemini_key")) {
+      cargarSeisTendencias();
+    }
+  };
+
+  window.elegirIdeaDirecta = function (titulo) {
+    generarPaqueteDesdeIdea({
+      etiqueta: CATALOGO_CATEGORIAS[categoriaActual]?.nombre.split("(")[0].trim().toUpperCase() || "IDEA SELECCIONADA",
+      titulo: titulo,
+      gancho_3s: titulo,
+      hora_optima: "Hoy a las 20:45 (franja pico)"
+    });
+  };
+
+  window.usarTemaPersonalizado = function () {
+    const inp = document.getElementById("ia-tema-personalizado");
+    const val = (inp?.value || "").trim();
+    if (!val) return alert("Escribe primero el tema del vídeo en el cuadro de texto.");
+    elegirIdeaDirecta(val);
+  };
+
   window.abrirModalContenidoIA = function () {
     document.getElementById("modal-ia-contenido").style.display = "block";
     document.getElementById("ia-gemini-key").value = localStorage.getItem("tc_gemini_key") || "";
@@ -2144,11 +2307,12 @@
       localStorage.setItem("tc_gh_repo", repoGuardado);
     }
     document.getElementById("ia-github-repo").value = repoGuardado;
+    renderChipsRapidos();
 
     if (!localStorage.getItem("tc_gemini_key")) {
       document.getElementById("panel-config-ia").style.display = "block";
     } else if (opcionesActuales.length === 0) {
-      cargarTresTendencias();
+      cargarSeisTendencias();
     }
   };
 
@@ -2172,7 +2336,7 @@
     localStorage.setItem("tc_gh_repo", ghr);
     document.getElementById("ia-github-repo").value = ghr;
     document.getElementById("panel-config-ia").style.display = "none";
-    cargarTresTendencias();
+    cargarSeisTendencias();
   };
 
   let modeloGeminiCache = null;
@@ -2235,7 +2399,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.75, responseMimeType: "application/json" }
+            generationConfig: { temperature: 0.82, responseMimeType: "application/json" }
           })
         });
         const data = await res.json();
@@ -2256,30 +2420,34 @@
     throw new Error(ultimoError);
   }
 
-  window.cargarTresTendencias = async function () {
+  window.cargarSeisTendencias = async function () {
     const estado = document.getElementById("ia-estado-box");
     const grid = document.getElementById("ia-grid-tendencias");
+    const catInfo = CATALOGO_CATEGORIAS[categoriaActual] || CATALOGO_CATEGORIAS.mix;
+
     document.getElementById("ia-paso-resultado").style.display = "none";
     document.getElementById("ia-paso-tendencias").style.display = "block";
     estado.style.display = "block";
-    document.getElementById("ia-estado-titulo").textContent = "Analizando tendencias de Bash, Linux y FP...";
-    document.getElementById("ia-estado-sub").textContent = "Seleccionando los 3 temas con más gancho para TikTok, Reels y YouTube Shorts";
+    document.getElementById("ia-estado-titulo").textContent = `Generando 6 ideas de: ${catInfo.nombre}...`;
+    document.getElementById("ia-estado-sub").textContent = "Seleccionando los ganchos con mayor retención en TikTok, Reels y YouTube Shorts";
     grid.innerHTML = "";
 
     const prompt = `
-Eres el estratega de contenidos de TecnoCore Academia (academia española de informática, Linux, Bash y FP SMR/ASIR).
-Curso estrella: 'Curso Cero de Bash' (6 bloques, 20 temas, 200 ejercicios guiados, oferta 99 € frente a 144 € normal).
-Propón exactamente 3 ideas de vídeos cortos (Reels/TikTok/Shorts) en tendencia ahora mismo para estudiantes de informática y FP en España.
+Eres el estratega de contenidos de TecnoCore Academia (academia española de informática, Linux, Bash, Bases de Datos, Informática Básica, Niños y Tecnología 3D).
+Temática seleccionada: ${catInfo.nombre}.
+Enfoque: ${catInfo.instruccion}
+
+Propón exactamente 6 ideas muy concretas, variadas y atractivas de vídeos cortos (Reels/TikTok/Shorts) para España.
 Devuelve SOLO un JSON con esta forma:
 {
   "opciones": [
     {
       "id": 1,
-      "etiqueta": "EJ: COMANDO VIRAL / ERROR DE EXAMEN / AUTOMATIZACIÓN",
-      "titulo": "Título atractivo del vídeo",
+      "etiqueta": "ETIQUETA CORTA (EJ: BASES DE DATOS / NIÑOS / 3D / BASH / PC BÁSICO)",
+      "titulo": "Título concreto del vídeo",
       "gancho_3s": "Frase exacta de los 3 primeros segundos para frenar el scroll",
-      "por_que_tendencia": "Por qué funciona hoy y cómo conecta con el Curso Cero de Bash",
-      "hora_optima": "Hoy a las 20:45 (franja pico estudiantes FP)"
+      "por_que_tendencia": "Por qué engancha y qué aprende el espectador",
+      "hora_optima": "Hoy a las 20:45 (franja pico)"
     }
   ]
 }`;
@@ -2289,16 +2457,16 @@ Devuelve SOLO un JSON con esta forma:
       opcionesActuales = data.opciones || [];
       estado.style.display = "none";
       grid.innerHTML = opcionesActuales.map((op, idx) => `
-        <div class="card" style="background:#081226;border:1px solid rgba(56,189,248,0.22);display:flex;flex-direction:column;justify-content:space-between;padding:16px">
+        <div class="card" style="background:#081226;border:1px solid rgba(56,189,248,0.22);display:flex;flex-direction:column;justify-content:space-between;padding:15px">
           <div>
-            <span style="display:inline-block;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:6px;background:#0e274d;color:var(--sky);margin-bottom:8px">${op.etiqueta}</span>
-            <h3 style="font-size:16px;margin:0 0 8px;color:#fff">${op.titulo}</h3>
-            <p style="font-size:12.5px;color:#fbbf24;margin:0 0 8px"><strong>🎣 Gancho:</strong> "${op.gancho_3s}"</p>
-            <p style="font-size:12px;color:var(--muted);margin:0 0 10px">${op.por_que_tendencia}</p>
+            <span style="display:inline-block;font-size:10px;font-weight:800;padding:3px 8px;border-radius:6px;background:#0e274d;color:var(--sky);margin-bottom:8px">${op.etiqueta}</span>
+            <h3 style="font-size:15px;margin:0 0 8px;color:#fff">${op.titulo}</h3>
+            <p style="font-size:12px;color:#fbbf24;margin:0 0 8px"><strong>🎣 Gancho:</strong> "${op.gancho_3s}"</p>
+            <p style="font-size:11.5px;color:var(--muted);margin:0 0 10px">${op.por_que_tendencia}</p>
           </div>
           <div>
-            <div style="font-size:11.5px;color:#38bdf8;margin-bottom:10px">⏰ ${op.hora_optima}</div>
-            <button type="button" class="btn btn-primary" style="width:100%;font-size:12.5px;padding:9px 12px" onclick="seleccionarTendencia(${idx})">🚀 Elegir esta y crearlo todo</button>
+            <div style="font-size:11px;color:#38bdf8;margin-bottom:8px">⏰ ${op.hora_optima}</div>
+            <button type="button" class="btn btn-primary" style="width:100%;font-size:12px;padding:8px 10px" onclick="seleccionarTendencia(${idx})">🚀 Elegir esta idea</button>
           </div>
         </div>
       `).join("");
@@ -2308,52 +2476,66 @@ Devuelve SOLO un JSON con esta forma:
     }
   };
 
-  window.seleccionarTendencia = async function (idx) {
+  window.seleccionarTendencia = function (idx) {
     const elegida = opcionesActuales[idx];
-    if (!elegida) return;
+    if (elegida) generarPaqueteDesdeIdea(elegida);
+  };
 
+  async function generarPaqueteDesdeIdea(elegida) {
     const estado = document.getElementById("ia-estado-box");
+    const catInfo = CATALOGO_CATEGORIAS[categoriaActual] || CATALOGO_CATEGORIAS.mix;
+
     document.getElementById("ia-paso-tendencias").style.display = "none";
     estado.style.display = "block";
-    document.getElementById("ia-estado-titulo").textContent = `Creando paquete animado de 60s: "${elegida.titulo}"`;
-    document.getElementById("ia-estado-sub").textContent = "Generando guion completo, 5 escenas animadas, claves de examen y copys SEO...";
+    document.getElementById("ia-estado-titulo").textContent = `Montando vídeo de 60s: "${elegida.titulo}"`;
+    document.getElementById("ia-estado-sub").textContent = "Escribiendo guion humano en español de España, 5 escenas animadas y copys SEO...";
 
     const prompt = `
-Eres Carlos, técnico superior ASIR y creador de TecnoCore Academia (academia española de Linux, Bash y FP SMR/ASIR).
-Crea el guion y escenas para un vídeo vertical de TikTok / Reels / YouTube Shorts de 55 a 60 segundos sobre la tendencia: "${elegida.titulo}" (Gancho sugerido: "${elegida.gancho_3s}").
+Eres Carlos, técnico superior ASIR y creador de TecnoCore Academia (academia española de informática).
+Temática: ${catInfo.nombre}.
+Crea el guion y escenas para un vídeo vertical de TikTok / Reels / YouTube Shorts de 55 a 60 segundos sobre: "${elegida.titulo}" (Gancho sugerido: "${elegida.gancho_3s}").
 
 REGLAS CLAVE:
-- 'guion_locucion' debe tener entre 135 y 155 palabras para durar 55-60 segundos con ritmo ágil, cercano, juvenil y súper claro.
-- Estructura: 1) Gancho impactante en 3s, 2) El error típico que te suspende o rompe el servidor, 3) El comando truco paso a paso, 4) Por qué cae en exámenes de ASIR/SMR, 5) Llamada a la acción al 'Curso Cero de Bash' de TecnoCore Academia (6 bloques, 20 temas, 200 ejercicios guiados, oferta lanzamiento 99 euros frente a 144 habituales).
+- 'guion_locucion' debe tener entre 135 y 155 palabras para durar 55-60 segundos en español de España, con ritmo ágil, cercano, juvenil y súper claro.
+- Estructura: 1) Gancho impactante en 3s, 2) El error o duda típica que frena a la gente, 3) La explicación o truco paso a paso con ejemplos claros, 4) Claves prácticas para recordar, 5) Llamada a la acción a TecnoCore Academia (si trata de Linux/Bash destaca el 'Curso Cero de Bash' con 6 bloques, 20 temas y oferta de 99 € frente a 144 €; si trata de Bases de Datos, Informática Básica, Niños o 3D destaca las clases y cursos prácticos desde cero de TecnoCore Academia).
 
 Devuelve SOLO un JSON válido con esta estructura exacta:
 {
   "tema_elegido": "${elegida.titulo.replace(/"/g, "'")}",
-  "gancho_3s": "Frase directa e impactante para portada (máx 11 palabras)",
-  "hora_optima": "${(elegida.hora_optima || "Hoy a las 20:45 (franja pico estudiantes FP)").replace(/"/g, "'")}",
+  "categoria": "${categoriaActual}",
+  "modo_visual": "${categoriaActual === "3d" ? "3d" : "estandar"}",
+  "gancho_3s": "Frase directa e impactante para portada (máx 10 palabras)",
+  "hora_optima": "${(elegida.hora_optima || "Hoy a las 20:45 (franja pico)").replace(/"/g, "'")}",
   "guion_locucion": "Texto hablado continuo de 135 a 155 palabras, natural y con mucha energía.",
   "escenas_terminal": [
     {
-      "titulo_bloque": "EL ERROR TÍPICO EN LINUX",
-      "comando": "$ comando_erroneo",
-      "salida": "salida con fallo o peligro",
-      "nota": "Por qué este fallo te cuesta el examen o el servidor"
+      "etiqueta_consola": "Título ventana 1 (ej. TERMINAL LINUX, CONSOLA SQL, SIMULADOR 3D, TALLER PC)",
+      "titulo_bloque": "EL ERROR O PROBLEMA TÍPICO",
+      "comando": "$ ejemplo_error_o_consulta",
+      "salida": "salida con fallo o problema",
+      "nota": "Por qué ocurre este fallo"
     },
     {
-      "titulo_bloque": "EL TRUCO PRO EN BASH",
-      "comando": "$ comando_pro",
+      "etiqueta_consola": "Título ventana 2 PRO",
+      "titulo_bloque": "LA SOLUCIÓN PASO A PASO",
+      "comando": "$ ejemplo_solucion_pro",
       "salida": "resultado limpio al instante",
-      "nota": "Así lo resuelves en una sola línea"
+      "nota": "Así lo resuelves fácil"
     }
   ],
   "claves_examen": [
-    "Dato clave 1 adaptado a este comando",
-    "Dato clave 2 para exámenes de ASIR y SMR",
-    "Dato clave 3 de buenas prácticas en Linux"
+    "Dato clave 1 adaptado al tema",
+    "Dato clave 2 práctico y fácil de recordar",
+    "Dato clave 3 de buenas prácticas"
   ],
+  "cta": {
+    "titulo": "Título atractivo del curso/academia según este tema",
+    "subtitulo": "Beneficio principal (ej. Clases guiadas · Ejercicios prácticos · Diploma)",
+    "oferta": "Oferta destacada (ej. Curso Bash 99 € · Plazas abiertas)"
+  },
   "youtube_shorts": {
     "titulo": "Título SEO < 65 chars #Shorts",
-    "descripcion": "Descripción completa con temario del Curso Cero de Bash en TecnoCore (99€ oferta vs 144€) y hashtags."
+    "descripcion": "Descripción completa con llamada a TecnoCore Academia y hashtags."
   },
   "tiktok": {
     "descripcion": "Copy corto con gancho + CTA a TecnoCore Academia + 5 hashtags"
@@ -2362,15 +2544,17 @@ Devuelve SOLO un JSON válido con esta estructura exacta:
 
     try {
       paqueteGenerado = await llamarGeminiJSON(prompt);
-      const guion = String(paqueteGenerado.guion_locucion || "");
-      const numPalabras = guion.trim().split(/\s+/).filter(Boolean).length;
-      const segEstimados = Math.round(numPalabras * 0.40);
+      const vozGuardada = localStorage.getItem("tc_voz_ia") || "Puck";
+      paqueteGenerado.voz_ia = vozGuardada;
 
+      const guion = String(paqueteGenerado.guion_locucion || "");
       estado.style.display = "none";
       document.getElementById("ia-paso-resultado").style.display = "block";
       document.getElementById("ia-badge-hora").textContent = `⏰ Subir: ${paqueteGenerado.hora_optima || elegida.hora_optima}`;
-      document.getElementById("res-guion").textContent = guion;
-      document.getElementById("res-guion-stats").textContent = `${numPalabras} palabras · ~${segEstimados}s`;
+      document.getElementById("res-guion").value = guion;
+      if (document.getElementById("res-voz-ia")) document.getElementById("res-voz-ia").value = vozGuardada;
+      actualizarGuionEditado();
+
       document.getElementById("res-yt-titulo").textContent = paqueteGenerado.youtube_shorts?.titulo || "";
       document.getElementById("res-yt-desc").textContent = paqueteGenerado.youtube_shorts?.descripcion || "";
       document.getElementById("res-tt-desc").textContent = paqueteGenerado.tiktok?.descripcion || "";
@@ -2378,70 +2562,143 @@ Devuelve SOLO un JSON válido con esta estructura exacta:
       const esc0 = paqueteGenerado.escenas_terminal?.[0] || {};
       const esc1 = paqueteGenerado.escenas_terminal?.[1] || {};
       const claves = (paqueteGenerado.claves_examen || []).join(" · ");
+      const iconoActo1 = paqueteGenerado.modo_visual === "3d" ? "🧊 Proyección 3D animada" : "🤖 CoreBot animado";
+
       document.getElementById("res-escenas-preview").innerHTML = `
-        <div>🤖 <strong>Acto 1 (Gancho):</strong> CoreBot animado + <em>"${paqueteGenerado.gancho_3s || ""}"</em></div>
-        <div>🔥 <strong>Acto 2 (Error):</strong> Servidor echando humo + <code>${esc0.comando || ""}</code></div>
-        <div>🚀 <strong>Acto 3 (Truco PRO):</strong> Cohete despegando + <code>${esc1.comando || ""}</code></div>
-        <div>🏅 <strong>Acto 4 (Examen FP):</strong> Medalla 10 + ${claves}</div>
-        <div>🎓 <strong>Acto 5 (Cierre):</strong> Logo animado + Oferta Curso Cero de Bash (99 €)</div>
+        <div><strong>Acto 1 (Gancho):</strong> ${iconoActo1} + <em>"${paqueteGenerado.gancho_3s || ""}"</em></div>
+        <div>🔥 <strong>Acto 2 (Problema):</strong> Servidor echando humo + <code>${esc0.comando || ""}</code></div>
+        <div>🚀 <strong>Acto 3 (Solución):</strong> Cohete / 3D + <code>${esc1.comando || ""}</code></div>
+        <div>🏅 <strong>Acto 4 (Claves):</strong> Medalla 10 + ${claves}</div>
+        <div>🎓 <strong>Acto 5 (Cierre):</strong> Logo animado + ${paqueteGenerado.cta?.titulo || "TecnoCore Academia"} (${paqueteGenerado.cta?.oferta || ""})</div>
       `;
+      document.getElementById("voz-preview-estado").textContent = "";
       document.getElementById("ia-action-feedback").textContent = "";
     } catch (err) {
       estado.style.display = "none";
       document.getElementById("ia-paso-tendencias").style.display = "block";
       alert(err.message);
     }
+  }
+
+  window.actualizarGuionEditado = function () {
+    const txt = document.getElementById("res-guion")?.value || "";
+    if (paqueteGenerado) paqueteGenerado.guion_locucion = txt;
+    const numPalabras = txt.trim().split(/\s+/).filter(Boolean).length;
+    const segEstimados = Math.round(numPalabras * 0.40);
+    const tag = document.getElementById("res-guion-stats");
+    if (tag) tag.textContent = `${numPalabras} palabras · ~${segEstimados}s`;
   };
 
   window.volverATendencias = function () {
+    if (window._tcAudioPreview) {
+      window._tcAudioPreview.pause();
+      window._tcAudioPreview = null;
+    }
     document.getElementById("ia-paso-resultado").style.display = "none";
     document.getElementById("ia-paso-tendencias").style.display = "block";
   };
 
-  window.escucharPreviewVoz = function () {
-    if (!paqueteGenerado) return;
-    window.speechSynthesis.cancel();
-    const textoLimpio = String(paqueteGenerado.guion_locucion || "")
-      .replace(/€/g, " euros")
-      .replace(/%/g, " por ciento")
-      .replace(/rm -rf \//g, "r m menos r f barra");
+  window.cambiarVozIA = function (voz) {
+    localStorage.setItem("tc_voz_ia", voz);
+    if (paqueteGenerado) paqueteGenerado.voz_ia = voz;
+  };
 
-    const u = new SpeechSynthesisUtterance(textoLimpio);
-    u.lang = "es-ES";
-    u.rate = 1.07;
-    u.pitch = 1.03;
+  function pcmBase64ToWavBlob(base64, sampleRate = 24000) {
+    const bin = atob(base64);
+    const pcmLen = bin.length;
+    const buffer = new ArrayBuffer(44 + pcmLen);
+    const view = new DataView(buffer);
+    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
 
-    const voces = window.speechSynthesis.getVoices();
-    const vozNatural = voces.find(v =>
-      v.lang.startsWith("es") &&
-      (v.name.includes("Ximena") || v.name.includes("Natural") || v.name.includes("Online") || v.name.includes("Google"))
-    );
-    if (vozNatural) u.voice = vozNatural;
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + pcmLen, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, "data");
+    view.setUint32(40, pcmLen, true);
 
-    window.speechSynthesis.speak(u);
+    const bytes = new Uint8Array(buffer, 44);
+    for (let i = 0; i < pcmLen; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([buffer], { type: "audio/wav" });
+  }
+
+  window.escucharVozGemini = async function (nombreVoz) {
+    const key = (localStorage.getItem("tc_gemini_key") || "").trim();
+    if (!key) return alert("Configura primero tu Gemini API Key en ⚙️ API Keys.");
+    const guionActual = document.getElementById("res-guion")?.value || paqueteGenerado?.guion_locucion || "";
+    if (!guionActual.trim()) return;
+
+    if (window._tcAudioPreview) {
+      window._tcAudioPreview.pause();
+      window._tcAudioPreview = null;
+    }
+
+    const estado = document.getElementById("voz-preview-estado");
+    const sel = document.getElementById("res-voz-ia");
+    if (sel) sel.value = nombreVoz;
+    cambiarVozIA(nombreVoz);
+
+    const frases = guionActual.split(/(?<=[.!?])\s+/);
+    const muestra = frases.slice(0, 3).join(" ").slice(0, 260);
+    const textoLimpio = muestra.replace(/€/g, " euros").replace(/%/g, " por ciento");
+
+    estado.textContent = `⏳ Generando muestra real con ${nombreVoz}...`;
+
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(key)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: "Locuta en español de España (acento castellano natural), con ritmo ágil y cercano de TikTok:\n\n" + textoLimpio
+            }]
+          }],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: nombreVoz } }
+            }
+          }
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message || `Error ${res.status}`);
+
+      const inline = data.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData;
+      if (!inline?.data) throw new Error("Gemini no devolvió audio.");
+
+      const mime = inline.mimeType || "";
+      const rateMatch = mime.match(/rate=(\d+)/);
+      const blob = mime.includes("wav") || mime.includes("mp3")
+        ? new Blob([Uint8Array.from(atob(inline.data), c => c.charCodeAt(0))], { type: mime })
+        : pcmBase64ToWavBlob(inline.data, rateMatch ? parseInt(rateMatch[1], 10) : 24000);
+
+      const audioUrl = URL.createObjectURL(blob);
+      const audio = new Audio(audioUrl);
+      window._tcAudioPreview = audio;
+      estado.textContent = `▶️ Reproduciendo voz real de ${nombreVoz}...`;
+      audio.onended = () => {
+        estado.textContent = `✅ Muestra de ${nombreVoz} terminada (seleccionada para el vídeo).`;
+      };
+      await audio.play();
+    } catch (err) {
+      estado.textContent = `❌ ${err.message}`;
+    }
   };
 
   window.copiarTextoElemento = function (id) {
     navigator.clipboard.writeText(document.getElementById(id).textContent);
     document.getElementById("ia-action-feedback").textContent = "✅ Texto copiado al portapapeles.";
-  };
-
-  window.descargarPaqueteJSON = function () {
-    if (!paqueteGenerado) return;
-    const blob = new Blob([JSON.stringify(paqueteGenerado, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "plan_y_copys_tecnocore.json";
-    a.click();
-  };
-
-  window.copiarComandoPC = function () {
-    if (!paqueteGenerado) return;
-    const temaLimpio = paqueteGenerado.tema_elegido.replace(/"/g, "");
-    const cmd = `python autopilot/generar_reel.py "${temaLimpio}"`;
-    navigator.clipboard.writeText(cmd);
-    document.getElementById("ia-action-feedback").innerHTML =
-      `✅ Comando copiado: <code>${cmd}</code> — Pégalo en PowerShell y en ~1 min tendrás el <strong>.mp4</strong> animado de 60s.`;
   };
 
   window.lanzarPublicacionTotalNube = async function () {
@@ -2458,9 +2715,12 @@ Devuelve SOLO un JSON válido con esta estructura exacta:
       return;
     }
     if (!paqueteGenerado) {
-      alert("Elige primero una de las 3 ideas de arriba.");
+      alert("Elige primero una idea de arriba.");
       return;
     }
+
+    actualizarGuionEditado();
+    paqueteGenerado.voz_ia = document.getElementById("res-voz-ia")?.value || localStorage.getItem("tc_voz_ia") || "Puck";
 
     const seleccionadas = [];
     if (document.getElementById("chk-net-youtube")?.checked) seleccionadas.push("youtube");
@@ -2497,7 +2757,7 @@ Devuelve SOLO un JSON válido con esta estructura exacta:
         throw new Error(err.message || `Error GitHub (${res.status}). Revisa repo y token.`);
       }
 
-      box.innerHTML = `✅ <b>¡Orden enviada!</b> El robot está animando el vídeo de 60s con voz de Ximena y subiéndolo a: <b>${seleccionadas.join(", ") || "solo descarga"}</b>.<br>⏳ Esperando progreso en tiempo real...`;
+      box.innerHTML = `✅ <b>¡Orden enviada!</b> El robot está animando el vídeo de 60s con voz de <b>${paqueteGenerado.voz_ia}</b> y subiéndolo a: <b>${seleccionadas.join(", ") || "solo descarga"}</b>.<br>⏳ Esperando progreso en tiempo real...`;
       btn.textContent = "⚙️ Animando vídeo 60s en la nube (~75s)...";
 
       let intentos = 0;

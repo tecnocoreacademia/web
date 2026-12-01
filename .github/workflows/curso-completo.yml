@@ -1,4 +1,4 @@
-name: Generar Curso Completo con IA
+name: TecnoCore Curso Completo IA
 
 on:
   workflow_dispatch:
@@ -11,30 +11,53 @@ on:
         description: "JSON completo del curso generado con IA"
         required: true
         type: string
+      bucket_apuntes:
+        description: "Bucket de Supabase Storage para apuntes y Mapa del Tesoro"
+        required: false
+        default: "apuntes"
+        type: string
+      bucket_boletines:
+        description: "Bucket de Supabase Storage para boletines y ejercicios"
+        required: false
+        default: "boletines"
+        type: string
       gemini_api_key:
         description: "API Key de Gemini (opcional si ya está en secrets)"
         required: false
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   generar-curso:
+    name: Generar PDFs, Vídeos 16:9 y Publicar Curso
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+
     steps:
       - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Instalar FFmpeg y Python
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar FFmpeg, dependencias y Playwright Chromium
         run: |
           sudo apt-get update -y
           sudo apt-get install -y ffmpeg
           python -m pip install --upgrade pip
           pip install requests playwright
-          playwright install chromium
+          playwright install --with-deps chromium
 
-      - name: Ejecutar generador de curso IA
+      - name: Ejecutar generador de curso completo con IA
         env:
           CURSO_ID: ${{ inputs.curso_id }}
           CURSO_JSON: ${{ inputs.curso_json }}
+          BUCKET_APUNTES: ${{ inputs.bucket_apuntes || 'apuntes' }}
+          BUCKET_BOLETINES: ${{ inputs.bucket_boletines || 'boletines' }}
           GEMINI_API_KEY: ${{ inputs.gemini_api_key || secrets.GEMINI_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

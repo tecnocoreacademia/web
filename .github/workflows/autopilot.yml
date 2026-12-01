@@ -36,13 +36,16 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PLAN_JSON_INPUT: ${{ github.event.inputs.plan_json }}
           PLATAFORMAS_DESTINO: ${{ github.event.inputs.plataformas }}
-          # YouTube Shorts
+          # YouTube Shorts (cambia "public" por "unlisted" si quieres hacer el primer test oculto)
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           YOUTUBE_PRIVACY: "public"
-          # TikTok (inbox = te llega notificación al móvil lista para publicar en 1 toque; direct = publicación directa si tienes app auditada)
+          # TikTok (con auto-renovación automática usando TIKTOK_REFRESH_TOKEN)
           TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TIKTOK_MODE: "inbox"
           # Instagram Reels y Facebook Reels (usa tu Supabase de TecnoCore como puente HTTPS)
           META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}

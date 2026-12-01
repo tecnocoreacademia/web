@@ -1,3 +1,4 @@
+
 import asyncio
 import json
 import os
@@ -466,10 +467,41 @@ def publicar_youtube_shorts(ruta_mp4: Path, plan: dict) -> str:
     return f"✅ YouTube Shorts publicado: https://youtube.com/shorts/{vid_id}"
 
 
-def publicar_tiktok(ruta_mp4: Path, plan: dict) -> str:
+def obtener_token_tiktok_valido() -> str:
+    """Renueva automáticamente el access_token de TikTok usando el refresh_token anual."""
     access_token = os.environ.get("TIKTOK_ACCESS_TOKEN", "").strip()
+    refresh_token = os.environ.get("TIKTOK_REFRESH_TOKEN", "").strip()
+    client_key = os.environ.get("TIKTOK_CLIENT_KEY", "").strip()
+    client_secret = os.environ.get("TIKTOK_CLIENT_SECRET", "").strip()
+
+    if refresh_token and client_key and client_secret:
+        try:
+            res = requests.post(
+                "https://open.tiktokapis.com/v2/oauth/token/",
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+                data={
+                    "client_key": client_key,
+                    "client_secret": client_secret,
+                    "grant_type": "refresh_token",
+                    "refresh_token": refresh_token,
+                },
+                timeout=30,
+            )
+            data = res.json()
+            if res.ok and data.get("access_token"):
+                print("   🔄 Token de TikTok renovado automáticamente con TIKTOK_REFRESH_TOKEN.")
+                return data["access_token"]
+            print(f"   ⚠️ Aviso al renovar token TikTok ({res.status_code}), usando TIKTOK_ACCESS_TOKEN guardado.")
+        except Exception as e:
+            print(f"   ⚠️ Error de red renovando token TikTok ({e}), usando TIKTOK_ACCESS_TOKEN guardado.")
+
+    return access_token
+
+
+def publicar_tiktok(ruta_mp4: Path, plan: dict) -> str:
+    access_token = obtener_token_tiktok_valido()
     if not access_token:
-        return "⏭️ TikTok omitido (falta secret TIKTOK_ACCESS_TOKEN)."
+        return "⏭️ TikTok omitido (faltan secrets TIKTOK_ACCESS_TOKEN / TIKTOK_REFRESH_TOKEN)."
 
     copy_tt = (plan.get("tiktok", {}).get("descripcion") or plan.get("tema_elegido") or "Truco Bash Linux")[:2200]
     tamano = ruta_mp4.stat().st_size
@@ -516,7 +548,12 @@ def publicar_tiktok(ruta_mp4: Path, plan: dict) -> str:
     if not init_res.ok:
         return f"❌ Error iniciando subida a TikTok ({init_res.status_code}): {init_res.text}"
 
-    upload_url = init_res.json().get("data", {}).get("upload_url")
+    init_data = init_res.json()
+    err_code = init_data.get("error", {}).get("code")
+    if err_code and err_code != "ok":
+        return f"❌ TikTok rechazó la inicialización ({err_code}): {init_res.text}"
+
+    upload_url = init_data.get("data", {}).get("upload_url")
     if not upload_url:
         return f"❌ TikTok no devolvió upload_url: {init_res.text}"
 
@@ -534,7 +571,7 @@ def publicar_tiktok(ruta_mp4: Path, plan: dict) -> str:
     if not up_res.ok:
         return f"❌ Error subiendo binario a TikTok ({up_res.status_code}): {up_res.text}"
 
-    return "✅ TikTok enviado correctamente (revisa tu perfil o notificación en el móvil)."
+    return "✅ TikTok enviado correctamente (revisa tu bandeja/notificación en la app de TikTok)."
 
 
 def publicar_instagram_reels(video_public_url: str | None, plan: dict) -> str:

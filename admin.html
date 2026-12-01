@@ -2367,7 +2367,7 @@
     if (!res.ok) {
       throw new Error(data?.error?.message || `Error al validar API Key (${res.status})`);
     }
-    const excluidos = ["omni", "live", "image", "audio", "tts", "embedding", "vision"];
+    const excluidos = ["omni", "live", "image", "audio", "tts", "embedding", "vision", "2.0"];
     const validos = (data.models || [])
       .filter(m =>
         Array.isArray(m.supportedGenerationMethods) &&
@@ -2377,13 +2377,11 @@
       )
       .map(m => m.name);
 
-    const prioridad = [
-      "models/gemini-2.5-flash",
-      "models/gemini-2.5-flash-lite",
-      "models/gemini-2.0-flash",
-      "models/gemini-2.0-flash-lite",
+const prioridad = [
+      "models/gemini-3.8-flash",
       "models/gemini-flash-latest",
-      "models/gemini-1.5-flash"
+      "models/gemini-2.5-flash",
+      "models/gemini-2.5-flash-lite"
     ];
 
     validos.sort((a, b) => {

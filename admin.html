@@ -1984,8 +1984,8 @@
       document.getElementById("filtro-lead-estado").addEventListener("change", cargarLeads);
     });
   </script>
-  <!-- ============================================================
-     MÓDULO TECNOCORE AUTOPILOT · CREADOR DE CONTENIDO IA
+ <!-- ============================================================
+     MÓDULO TECNOCORE AUTOPILOT · CREADOR DE CONTENIDO IA (60s)
      ============================================================ -->
 <div id="modal-ia-contenido" style="display:none;position:fixed;inset:0;background:rgba(3,8,20,0.86);backdrop-filter:blur(6px);z-index:9999;overflow-y:auto;padding:24px 14px">
   <div class="card" style="max-width:960px;margin:0 auto;border:1.5px solid rgba(56,189,248,0.35);box-shadow:0 25px 70px rgba(0,0,0,0.75)">
@@ -1993,9 +1993,9 @@
     <!-- Cabecera del Modal -->
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:14px;margin-bottom:18px">
       <div>
-        <div class="pill gold" style="margin-bottom:6px"><span class="dot"></span> TECNOCORE AUTOPILOT IA</div>
+        <div class="pill gold" style="margin-bottom:6px"><span class="dot"></span> TECNOCORE AUTOPILOT IA · 60S ANIMADO</div>
         <h2 style="margin:0;font-size:22px">🎬 Generador de Vídeos en Tendencia</h2>
-        <p style="margin:4px 0 0;font-size:13px;color:var(--muted)">Elige una de las 3 tendencias detectadas y la IA monta guion, voz, tiempos por palabra, copys y vídeo.</p>
+        <p style="margin:4px 0 0;font-size:13px;color:var(--muted)">Elige una de las 3 tendencias y la IA monta guion de 60s, voz de Ximena, dibujitos animados, subtítulos karaoke y copys.</p>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
         <button type="button" class="btn btn-ghost" style="padding:7px 12px;font-size:12px;min-height:auto" onclick="toggleConfigIA()">⚙️ API Keys</button>
@@ -2017,7 +2017,7 @@
         </div>
         <div>
           <label style="display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px">Repo GitHub (usuario/repo)</label>
-          <input type="text" id="ia-github-repo" class="tc-input" placeholder="tecnocoreacademia/tecnocoreacademia.github.io" style="min-height:38px;font-size:13px">
+          <input type="text" id="ia-github-repo" class="tc-input" placeholder="tecnocoreacademia/web" style="min-height:38px;font-size:13px">
         </div>
       </div>
       <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px">
@@ -2050,7 +2050,10 @@
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-bottom:16px">
         <div style="background:#071126;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:14px">
-          <div style="font-size:11.5px;font-weight:800;color:var(--sky);margin-bottom:6px">🎙️ GUION PARA VOZ IA (30-40s)</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px">
+            <span style="font-size:11.5px;font-weight:800;color:var(--sky)">🎙️ GUION PARA VOZ IA (55-60s)</span>
+            <span id="res-guion-stats" style="font-family:var(--mono);font-size:11px;color:#4ade80"></span>
+          </div>
           <p id="res-guion" style="font-size:13.5px;line-height:1.55;color:#e2e8f0;margin:0 0 10px"></p>
           <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px;min-height:auto" onclick="escucharPreviewVoz()">🔊 Escuchar prueba de voz</button>
         </div>
@@ -2064,44 +2067,44 @@
         </div>
       </div>
 
-      <!-- Prompt para Claude + Acciones de Render MP4 -->
-      <div style="background:#071126;border:1px solid rgba(56,189,248,0.25);border-radius:12px;padding:14px;margin-bottom:14px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-          <span style="font-size:11.5px;font-weight:800;color:var(--sky)">🤖 PROMPT LISTO PARA CLAUDE (Animación extra opcional)</span>
-          <button type="button" class="btn btn-ghost" style="padding:4px 10px;font-size:11px;min-height:auto" onclick="copiarTextoElemento('res-claude-prompt')">📋 Copiar Prompt</button>
+      <!-- Vista previa del motor de 5 escenas animadas -->
+      <div style="background:#071126;border:1px solid rgba(56,189,248,0.28);border-radius:12px;padding:14px;margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+          <span style="font-size:11.5px;font-weight:800;color:var(--sky)">✨ MOTOR DE ANIMACIÓN INTEGRADO (5 ACTOS · VOZ XIMENA · SUBTÍTULOS KARAOKE)</span>
+          <span style="font-family:var(--mono);font-size:11px;color:#fbbf24">1080×1920 · 24 FPS</span>
         </div>
-        <pre id="res-claude-prompt" style="margin:0;font-size:11.5px;color:#94a3b8;white-space:pre-wrap;font-family:var(--mono)"></pre>
+        <div id="res-escenas-preview" style="font-size:12.5px;color:#cbd5e1;line-height:1.55"></div>
       </div>
 
-<div style="margin-top:16px;padding:14px;border-radius:14px;background:rgba(15,23,42,.85);border:1px solid rgba(56,189,248,.28)">
-  <div style="font-size:12.5px;font-weight:700;color:#38bdf8;margin-bottom:10px">
-    📲 Marca dónde quieres publicarlo automáticamente:
-  </div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-bottom:14px">
-    <label style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:#0b1326;border:1px solid #1e293b;cursor:pointer;font-size:13px;color:#f8fafc">
-      <input type="checkbox" id="chk-net-youtube" checked style="width:17px;height:17px;accent-color:#ef4444">
-      <span>▶️ YT Shorts</span>
-    </label>
-    <label style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:#0b1326;border:1px solid #1e293b;cursor:pointer;font-size:13px;color:#f8fafc">
-      <input type="checkbox" id="chk-net-tiktok" checked style="width:17px;height:17px;accent-color:#38bdf8">
-      <span>🎵 TikTok</span>
-    </label>
-    <label style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:#0b1326;border:1px solid #1e293b;cursor:pointer;font-size:13px;color:#f8fafc">
-      <input type="checkbox" id="chk-net-instagram" checked style="width:17px;height:17px;accent-color:#ec4899">
-      <span>📸 IG Reels</span>
-    </label>
-    <label style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:#0b1326;border:1px solid #1e293b;cursor:pointer;font-size:13px;color:#f8fafc">
-      <input type="checkbox" id="chk-net-facebook" checked style="width:17px;height:17px;accent-color:#3b82f6">
-      <span>📘 FB Reels</span>
-    </label>
-  </div>
+      <div style="margin-top:16px;padding:14px;border-radius:14px;background:rgba(15,23,42,.85);border:1px solid rgba(56,189,248,.28)">
+        <div style="font-size:12.5px;font-weight:700;color:#38bdf8;margin-bottom:10px">
+          📲 Marca dónde quieres publicarlo automáticamente:
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-bottom:14px">
+          <label style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:#0b1326;border:1px solid #1e293b;cursor:pointer;font-size:13px;color:#f8fafc">
+            <input type="checkbox" id="chk-net-youtube" checked style="width:17px;height:17px;accent-color:#ef4444">
+            <span>▶️ YT Shorts</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:#0b1326;border:1px solid #1e293b;cursor:pointer;font-size:13px;color:#f8fafc">
+            <input type="checkbox" id="chk-net-tiktok" checked style="width:17px;height:17px;accent-color:#38bdf8">
+            <span>🎵 TikTok</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:#0b1326;border:1px solid #1e293b;cursor:pointer;font-size:13px;color:#f8fafc">
+            <input type="checkbox" id="chk-net-instagram" checked style="width:17px;height:17px;accent-color:#ec4899">
+            <span>📸 IG Reels</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:#0b1326;border:1px solid #1e293b;cursor:pointer;font-size:13px;color:#f8fafc">
+            <input type="checkbox" id="chk-net-facebook" checked style="width:17px;height:17px;accent-color:#3b82f6">
+            <span>📘 FB Reels</span>
+          </label>
+        </div>
 
-  <button type="button" id="btn-publicar-nube" class="btn btn-gold" style="width:100%;padding:14px;font-size:14.5px;font-weight:800;border-radius:12px" onclick="lanzarPublicacionTotalNube()">
-    🚀 Crear Vídeo y Subir a Redes (100% Automático)
-  </button>
+        <button type="button" id="btn-publicar-nube" class="btn btn-gold" style="width:100%;padding:14px;font-size:14.5px;font-weight:800;border-radius:12px" onclick="lanzarPublicacionTotalNube()">
+          🚀 Crear Vídeo Animado (60s) y Subir a Redes (100% Automático)
+        </button>
 
-  <div id="estado-nube-box" style="display:none;margin-top:12px;padding:12px;border-radius:10px;background:#060d1f;border:1px solid #1e3a5f;font-size:12.5px;color:#e2e8f0;line-height:1.5"></div>
-</div>
+        <div id="estado-nube-box" style="display:none;margin-top:12px;padding:12px;border-radius:10px;background:#060d1f;border:1px solid #1e3a5f;font-size:12.5px;color:#e2e8f0;line-height:1.5"></div>
+      </div>
       <div id="ia-action-feedback" style="margin-top:10px;font-size:12.5px;color:var(--sky)"></div>
     </div>
 
@@ -2113,7 +2116,6 @@
   let opcionesActuales = [];
   let paqueteGenerado = null;
 
-// 1. Inyectar el botón "🎬 Crear Contenido IA" junto a "🔄 Actualizar" en admin.html
   function inyectarBotonContenidoIA() {
     const btnActualizar = Array.from(document.querySelectorAll("#admin-app button, #prof-app button"))
       .find(b => b.textContent.includes("Actualizar"));
@@ -2130,11 +2132,18 @@
   }
   inyectarBotonContenidoIA();
   document.addEventListener("DOMContentLoaded", inyectarBotonContenidoIA);
+
   window.abrirModalContenidoIA = function () {
     document.getElementById("modal-ia-contenido").style.display = "block";
     document.getElementById("ia-gemini-key").value = localStorage.getItem("tc_gemini_key") || "";
     document.getElementById("ia-github-token").value = localStorage.getItem("tc_gh_token") || "";
-    document.getElementById("ia-github-repo").value = localStorage.getItem("tc_gh_repo") || "tecnocoreacademia/tecnocoreacademia.github.io";
+
+    let repoGuardado = (localStorage.getItem("tc_gh_repo") || "tecnocoreacademia/web").trim();
+    if (repoGuardado.includes("github.io")) {
+      repoGuardado = "tecnocoreacademia/web";
+      localStorage.setItem("tc_gh_repo", repoGuardado);
+    }
+    document.getElementById("ia-github-repo").value = repoGuardado;
 
     if (!localStorage.getItem("tc_gemini_key")) {
       document.getElementById("panel-config-ia").style.display = "block";
@@ -2155,16 +2164,18 @@
   window.guardarConfigIA = function () {
     const gk = document.getElementById("ia-gemini-key").value.trim();
     const ght = document.getElementById("ia-github-token").value.trim();
-    const ghr = document.getElementById("ia-github-repo").value.trim();
+    let ghr = document.getElementById("ia-github-repo").value.trim() || "tecnocoreacademia/web";
+    if (ghr.includes("github.io")) ghr = "tecnocoreacademia/web";
     if (!gk) return alert("Introduce tu Gemini API Key gratuita.");
     localStorage.setItem("tc_gemini_key", gk);
     if (ght) localStorage.setItem("tc_gh_token", ght);
-    if (ghr) localStorage.setItem("tc_gh_repo", ghr);
+    localStorage.setItem("tc_gh_repo", ghr);
+    document.getElementById("ia-github-repo").value = ghr;
     document.getElementById("panel-config-ia").style.display = "none";
     cargarTresTendencias();
   };
 
-let modeloGeminiCache = null;
+  let modeloGeminiCache = null;
 
   async function obtenerModelosGeminiActivos(key) {
     if (modeloGeminiCache) return [modeloGeminiCache];
@@ -2244,6 +2255,7 @@ let modeloGeminiCache = null;
     modeloGeminiCache = null;
     throw new Error(ultimoError);
   }
+
   window.cargarTresTendencias = async function () {
     const estado = document.getElementById("ia-estado-box");
     const grid = document.getElementById("ia-grid-tendencias");
@@ -2303,48 +2315,76 @@ Devuelve SOLO un JSON con esta forma:
     const estado = document.getElementById("ia-estado-box");
     document.getElementById("ia-paso-tendencias").style.display = "none";
     estado.style.display = "block";
-    document.getElementById("ia-estado-titulo").textContent = `Creando paquete completo: "${elegida.titulo}"`;
-    document.getElementById("ia-estado-sub").textContent = "Generando guion, escenas de terminal, copys SEO de YouTube/TikTok y prompt para Claude...";
+    document.getElementById("ia-estado-titulo").textContent = `Creando paquete animado de 60s: "${elegida.titulo}"`;
+    document.getElementById("ia-estado-sub").textContent = "Generando guion completo, 5 escenas animadas, claves de examen y copys SEO...";
 
     const prompt = `
-Eres el director de contenidos de TecnoCore Academia (Carlos, técnico superior ASIR y docente).
-Desarrolla el paquete completo de producción para este vídeo elegido:
-- Título: ${elegida.titulo}
-- Gancho inicial: ${elegida.gancho_3s}
-- Hora óptima: ${elegida.hora_optima}
+Eres Carlos, técnico superior ASIR y creador de TecnoCore Academia (academia española de Linux, Bash y FP SMR/ASIR).
+Crea el guion y escenas para un vídeo vertical de TikTok / Reels / YouTube Shorts de 55 a 60 segundos sobre la tendencia: "${elegida.titulo}" (Gancho sugerido: "${elegida.gancho_3s}").
 
-Recuerda mencionar de forma natural al final el 'Curso Cero de Bash' de TecnoCore (6 bloques, 20 temas, oferta lanzamiento 99 € frente a 144 € habitual).
-Devuelve EXCLUSIVAMENTE un JSON válido:
+REGLAS CLAVE:
+- 'guion_locucion' debe tener entre 135 y 155 palabras para durar 55-60 segundos con ritmo ágil, cercano, juvenil y súper claro.
+- Estructura: 1) Gancho impactante en 3s, 2) El error típico que te suspende o rompe el servidor, 3) El comando truco paso a paso, 4) Por qué cae en exámenes de ASIR/SMR, 5) Llamada a la acción al 'Curso Cero de Bash' de TecnoCore Academia (6 bloques, 20 temas, 200 ejercicios guiados, oferta lanzamiento 99 euros frente a 144 habituales).
+
+Devuelve SOLO un JSON válido con esta estructura exacta:
 {
-  "tema_elegido": "${elegida.titulo.replace(/"/g, '\\"')}",
-  "hora_optima": "${elegida.hora_optima.replace(/"/g, '\\"')}",
-  "motivo_hora": "${elegida.por_que_tendencia.replace(/"/g, '\\"')}",
-  "guion_locucion": "Texto continuo de 65 a 85 palabras (32-38 segundos hablado), empezando con el gancho, explicando un ejemplo práctico de terminal y cerrando con llamada a la acción al Curso Cero de Bash (99 € oferta, antes 144 €).",
+  "tema_elegido": "${elegida.titulo.replace(/"/g, "'")}",
+  "gancho_3s": "Frase directa e impactante para portada (máx 11 palabras)",
+  "hora_optima": "${(elegida.hora_optima || "Hoy a las 20:45 (franja pico estudiantes FP)").replace(/"/g, "'")}",
+  "guion_locucion": "Texto hablado continuo de 135 a 155 palabras, natural y con mucha energía.",
   "escenas_terminal": [
-    { "titulo_bloque": "PROBLEMA / BASE", "comando": "$ comando ejemplo", "salida": "salida realista", "nota": "explicación rápida" },
-    { "titulo_bloque": "SOLUCIÓN PRO", "comando": "$ comando avanzado", "salida": "salida limpia", "nota": "truco clave de examen/trabajo" }
+    {
+      "titulo_bloque": "EL ERROR TÍPICO EN LINUX",
+      "comando": "$ comando_erroneo",
+      "salida": "salida con fallo o peligro",
+      "nota": "Por qué este fallo te cuesta el examen o el servidor"
+    },
+    {
+      "titulo_bloque": "EL TRUCO PRO EN BASH",
+      "comando": "$ comando_pro",
+      "salida": "resultado limpio al instante",
+      "nota": "Así lo resuelves en una sola línea"
+    }
+  ],
+  "claves_examen": [
+    "Dato clave 1 adaptado a este comando",
+    "Dato clave 2 para exámenes de ASIR y SMR",
+    "Dato clave 3 de buenas prácticas en Linux"
   ],
   "youtube_shorts": {
-    "titulo": "Título SEO < 65 chars + #Shorts",
-    "descripcion": "Descripción completa con resumen, oferta 99€ del Curso Cero de Bash en TecnoCore y hashtags.",
-    "etiquetas": ["linux", "bash", "asir", "smr", "terminal"]
+    "titulo": "Título SEO < 65 chars #Shorts",
+    "descripcion": "Descripción completa con temario del Curso Cero de Bash en TecnoCore (99€ oferta vs 144€) y hashtags."
   },
   "tiktok": {
-    "descripcion": "Copy corto con gancho + CTA + 5 hashtags"
-  },
-  "prompt_para_claude": "Prompt detallado para que Claude genere un componente visual interactivo sobre este tema si se desea."
+    "descripcion": "Copy corto con gancho + CTA a TecnoCore Academia + 5 hashtags"
+  }
 }`;
 
     try {
       paqueteGenerado = await llamarGeminiJSON(prompt);
+      const guion = String(paqueteGenerado.guion_locucion || "");
+      const numPalabras = guion.trim().split(/\s+/).filter(Boolean).length;
+      const segEstimados = Math.round(numPalabras * 0.40);
+
       estado.style.display = "none";
       document.getElementById("ia-paso-resultado").style.display = "block";
-      document.getElementById("ia-badge-hora").textContent = `⏰ Subir: ${paqueteGenerado.hora_optima}`;
-      document.getElementById("res-guion").textContent = paqueteGenerado.guion_locucion;
-      document.getElementById("res-yt-titulo").textContent = paqueteGenerado.youtube_shorts.titulo;
-      document.getElementById("res-yt-desc").textContent = paqueteGenerado.youtube_shorts.descripcion;
-      document.getElementById("res-tt-desc").textContent = paqueteGenerado.tiktok.descripcion;
-      document.getElementById("res-claude-prompt").textContent = paqueteGenerado.prompt_para_claude;
+      document.getElementById("ia-badge-hora").textContent = `⏰ Subir: ${paqueteGenerado.hora_optima || elegida.hora_optima}`;
+      document.getElementById("res-guion").textContent = guion;
+      document.getElementById("res-guion-stats").textContent = `${numPalabras} palabras · ~${segEstimados}s`;
+      document.getElementById("res-yt-titulo").textContent = paqueteGenerado.youtube_shorts?.titulo || "";
+      document.getElementById("res-yt-desc").textContent = paqueteGenerado.youtube_shorts?.descripcion || "";
+      document.getElementById("res-tt-desc").textContent = paqueteGenerado.tiktok?.descripcion || "";
+
+      const esc0 = paqueteGenerado.escenas_terminal?.[0] || {};
+      const esc1 = paqueteGenerado.escenas_terminal?.[1] || {};
+      const claves = (paqueteGenerado.claves_examen || []).join(" · ");
+      document.getElementById("res-escenas-preview").innerHTML = `
+        <div>🤖 <strong>Acto 1 (Gancho):</strong> CoreBot animado + <em>"${paqueteGenerado.gancho_3s || ""}"</em></div>
+        <div>🔥 <strong>Acto 2 (Error):</strong> Servidor echando humo + <code>${esc0.comando || ""}</code></div>
+        <div>🚀 <strong>Acto 3 (Truco PRO):</strong> Cohete despegando + <code>${esc1.comando || ""}</code></div>
+        <div>🏅 <strong>Acto 4 (Examen FP):</strong> Medalla 10 + ${claves}</div>
+        <div>🎓 <strong>Acto 5 (Cierre):</strong> Logo animado + Oferta Curso Cero de Bash (99 €)</div>
+      `;
       document.getElementById("ia-action-feedback").textContent = "";
     } catch (err) {
       estado.style.display = "none";
@@ -2361,15 +2401,29 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
   window.escucharPreviewVoz = function () {
     if (!paqueteGenerado) return;
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(paqueteGenerado.guion_locucion);
+    const textoLimpio = String(paqueteGenerado.guion_locucion || "")
+      .replace(/€/g, " euros")
+      .replace(/%/g, " por ciento")
+      .replace(/rm -rf \//g, "r m menos r f barra");
+
+    const u = new SpeechSynthesisUtterance(textoLimpio);
     u.lang = "es-ES";
-    u.rate = 1.08;
+    u.rate = 1.07;
+    u.pitch = 1.03;
+
+    const voces = window.speechSynthesis.getVoices();
+    const vozNatural = voces.find(v =>
+      v.lang.startsWith("es") &&
+      (v.name.includes("Ximena") || v.name.includes("Natural") || v.name.includes("Online") || v.name.includes("Google"))
+    );
+    if (vozNatural) u.voice = vozNatural;
+
     window.speechSynthesis.speak(u);
   };
 
   window.copiarTextoElemento = function (id) {
     navigator.clipboard.writeText(document.getElementById(id).textContent);
-    document.getElementById("ia-action-feedback").textContent = "✅ Prompt para Claude copiado al portapapeles.";
+    document.getElementById("ia-action-feedback").textContent = "✅ Texto copiado al portapapeles.";
   };
 
   window.descargarPaqueteJSON = function () {
@@ -2387,12 +2441,17 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
     const cmd = `python autopilot/generar_reel.py "${temaLimpio}"`;
     navigator.clipboard.writeText(cmd);
     document.getElementById("ia-action-feedback").innerHTML =
-      `✅ Comando copiado: <code>${cmd}</code> — Pégalo en PowerShell y en 40s tendrás el <strong>.mp4</strong> y <strong>tiempos_palabras.json</strong>.`;
+      `✅ Comando copiado: <code>${cmd}</code> — Pégalo en PowerShell y en ~1 min tendrás el <strong>.mp4</strong> animado de 60s.`;
   };
 
-window.lanzarPublicacionTotalNube = async function () {
-    const ghToken = localStorage.getItem("tc_gh_token");
-    const ghRepo = localStorage.getItem("tc_gh_repo") || "tecnocoreacademia/tecnocoreacademia.github.io";
+  window.lanzarPublicacionTotalNube = async function () {
+    const ghToken = (localStorage.getItem("tc_gh_token") || "").trim();
+    let ghRepo = (localStorage.getItem("tc_gh_repo") || "tecnocoreacademia/web").trim();
+    if (ghRepo.includes("github.io")) {
+      ghRepo = "tecnocoreacademia/web";
+      localStorage.setItem("tc_gh_repo", ghRepo);
+    }
+
     if (!ghToken) {
       toggleConfigIA();
       alert("Pega primero tu GitHub Token en ⚙️ API Keys para activar el robot en la nube.");
@@ -2438,16 +2497,16 @@ window.lanzarPublicacionTotalNube = async function () {
         throw new Error(err.message || `Error GitHub (${res.status}). Revisa repo y token.`);
       }
 
-      box.innerHTML = `✅ <b>¡Orden enviada!</b> El robot está montando el vídeo con <code>logo.png</code> y subiéndolo a: <b>${seleccionadas.join(", ") || "solo descarga"}</b>.<br>⏳ Esperando progreso en tiempo real...`;
-      btn.textContent = "⚙️ Trabajando en la nube (~45s)...";
+      box.innerHTML = `✅ <b>¡Orden enviada!</b> El robot está animando el vídeo de 60s con voz de Ximena y subiéndolo a: <b>${seleccionadas.join(", ") || "solo descarga"}</b>.<br>⏳ Esperando progreso en tiempo real...`;
+      btn.textContent = "⚙️ Animando vídeo 60s en la nube (~75s)...";
 
       let intentos = 0;
       const timer = setInterval(async () => {
         intentos++;
-        if (intentos > 24) {
+        if (intentos > 40) {
           clearInterval(timer);
           btn.disabled = false;
-          btn.textContent = "🚀 Crear Vídeo y Subir a Redes (100% Automático)";
+          btn.textContent = "🚀 Crear Vídeo Animado (60s) y Subir a Redes (100% Automático)";
           return;
         }
         const runsRes = await fetch(`https://api.github.com/repos/${ghRepo}/actions/workflows/autopilot.yml/runs?per_page=1`, {
@@ -2461,21 +2520,21 @@ window.lanzarPublicacionTotalNube = async function () {
         if (ultimo.status === "completed") {
           clearInterval(timer);
           btn.disabled = false;
-          btn.textContent = "🚀 Crear Vídeo y Subir a Redes (100% Automático)";
+          btn.textContent = "🚀 Crear Vídeo Animado (60s) y Subir a Redes (100% Automático)";
           if (ultimo.conclusion === "success") {
-            box.innerHTML = `🎉 <b>¡TODO TERMINADO Y PUBLICADO!</b><br>👉 <a href="${ultimo.html_url}" target="_blank" style="color:#38bdf8;font-weight:700">Ver resumen y descargar copia del MP4 aquí</a>`;
+            box.innerHTML = `🎉 <b>¡VÍDEO DE 60s TERMINADO Y PUBLICADO!</b><br>👉 <a href="${ultimo.html_url}" target="_blank" style="color:#38bdf8;font-weight:700">Ver resumen y descargar copia del MP4 aquí</a>`;
           } else {
             box.innerHTML = `⚠️ El proceso terminó con aviso (<b>${ultimo.conclusion}</b>). <a href="${ultimo.html_url}" target="_blank" style="color:#fbbf24">Ver detalle</a>`;
           }
         } else {
-          box.innerHTML = `⚙️ <b>Estado en nube:</b> ${ultimo.status === "in_progress" ? "Renderizando vídeo y subiendo a redes..." : "En cola de inicio..."} (${intentos * 5}s)`;
+          box.innerHTML = `⚙️ <b>Estado en nube:</b> ${ultimo.status === "in_progress" ? "Renderizando animaciones de 60s y subiendo a redes..." : "En cola de inicio..."} (${intentos * 5}s)`;
         }
       }, 5000);
 
     } catch (e) {
       box.innerHTML = `❌ ${e.message}`;
       btn.disabled = false;
-      btn.textContent = "🚀 Crear Vídeo y Subir a Redes (100% Automático)";
+      btn.textContent = "🚀 Crear Vídeo Animado (60s) y Subir a Redes (100% Automático)";
     }
   };
 })();

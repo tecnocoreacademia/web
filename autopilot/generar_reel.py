@@ -3,12 +3,18 @@
 """
 TecnoCore Autopilot · Motor de Vídeo Vertical Animado (60s · 1080x1920 · 24 FPS)
 - Voz generativa humana: ElevenLabs -> Gemini 2.5 Native TTS (Puck / Aoede, español de España) -> Edge-TTS
-- 5 actos visuales animados con Pillow + FFmpeg:
-  1) Gancho con mascota CoreBot o proyección 3D real
-  2) El error típico (servidor echando humo / alerta + consola escribiendo en vivo)
-  3) La solución PRO (cohete despegando + consola escribiendo en vivo)
-  4) Claves de examen / puntos clave (medalla dorada animada)
-  5) Cierre con logo oficial de TecnoCore Academia y oferta/CTA dinámico
+- Escenas dinámicas libres (3 a 5 escenas adaptadas al tema con escena_visual y comando_opcional)
+  + compatibilidad total con planes heredados (escenas_terminal / 5 actos)
+- Dibujos específicos para cada escena_visual:
+  * montaje_pc: placa base, RAM, CPU y ventilador sin terminal
+  * cubo_3d: cubo tridimensional rotando en perspectiva
+  * personaje_bucle: mascota CoreBot con bloques lógicos para niños/algoritmos
+  * esquema_red: nodos de red e IPs con paquetes animados
+  * tabla_sql: tabla relacional con filas y columnas animadas
+  * alerta_fallo: servidor echando humo y parpadeo de alerta
+  * medalla_claves: medalla dorada con puntos clave
+  * cierre_marca: logo de TecnoCore Academia y oferta/CTA dinámico
+  * terminal_bash: consola viva con comando opcional
 - Subtítulos dinámicos tipo TikTok Karaoke en zona segura.
 - Publicación automática en YouTube Shorts, TikTok, Instagram Reels y Facebook Reels.
 """
@@ -143,7 +149,7 @@ def generar_plan_desde_tema(tema: str) -> dict:
         return {
             "tema_elegido": tema,
             "categoria": "bash",
-            "modo_visual": "estandar",
+            "modo_visual": "dinamico",
             "voz_ia": os.environ.get("TECNOCORE_GEMINI_VOZ", "Puck"),
             "gancho_3s": f"¡Cuidado con esto en {tema}!",
             "guion_locucion": (
@@ -155,66 +161,62 @@ def generar_plan_desde_tema(tema: str) -> dict:
                 "Si quieres dominar la informática, Linux y la programación paso a paso desde cero con ejercicios guiados reales, "
                 "entra ahora en TecnoCore Academia y empieza hoy mismo con nuestra oferta especial de lanzamiento."
             ),
-            "escenas_terminal": [
+            "escenas_dinamicas": [
                 {
-                    "etiqueta_consola": "CONSOLA · ERROR TÍPICO",
-                    "titulo_bloque": "EL FALLO QUE TE CUESTA CARO",
-                    "comando": "$ ejecutar --sin-comprobar *",
-                    "salida": "ERROR CRÍTICO: Operación irreversible",
-                    "nota": "Nunca lances acciones destructivas sin verificar antes"
+                    "etiqueta": "GANCHO",
+                    "escena_visual": "alerta_fallo",
+                    "titulo": "EL FALLO QUE TE CUESTA CARO",
+                    "texto_pantalla": "Ejecutar sin validar el entorno provoca sustos graves",
+                    "comando_opcional": "",
                 },
                 {
-                    "etiqueta_consola": "CONSOLA · MÉTODO PRO",
-                    "titulo_bloque": "ASÍ SE HACE COMO UN PROFESIONAL",
-                    "comando": "$ verificar --dry-run && ejecutar --seguro",
-                    "salida": "[OK] Proceso validado y completado al 100%",
-                    "nota": "Comprueba primero, automatiza después"
-                }
-            ],
-            "claves_examen": [
-                "Verifica siempre el contexto antes de ejecutar",
-                "Usa modos de simulación o copias de seguridad",
-                "Domina la lógica paso a paso sin memorizar a ciegas"
+                    "etiqueta": "PRÁCTICA",
+                    "escena_visual": "terminal_bash",
+                    "titulo": "COMPRUEBA ANTES DE EJECUTAR",
+                    "texto_pantalla": "Simula o revisa el contexto antes de confirmar",
+                    "comando_opcional": "$ ls -la && echo 'Entorno verificado'",
+                },
+                {
+                    "etiqueta": "RESUMEN",
+                    "escena_visual": "medalla_claves",
+                    "titulo": "CLAVE DE EXAMEN Y PRODUCCIÓN",
+                    "texto_pantalla": "Constancia, método paso a paso y validación previa",
+                    "comando_opcional": "",
+                },
             ],
             "cta": {
                 "titulo": "Aprende Informática Paso a Paso",
                 "subtitulo": "Cursos guiados · Ejercicios reales · Diploma oficial",
-                "oferta": "Desde 99 € · Plazas abiertas"
-            }
+                "oferta": "Desde 99 € · Plazas abiertas",
+            },
         }
 
     prompt = f"""
 Eres Carlos, técnico superior ASIR y fundador de TecnoCore Academia (academia española de informática, Linux, Bash, Bases de Datos, Informática Básica, Niños y Tecnología 3D).
-Genera un guion completo de 55 a 60 segundos (entre 135 y 155 palabras exactas) para un Reel/TikTok/Short sobre: "{tema}".
+Genera un guion completo de 55 a 60 segundos (entre 135 y 155 palabras exactas) y una secuencia LIBRE de 3 a 5 escenas adaptadas al tema: "{tema}".
+
+REGLAS VISUALES:
+- 'escena_visual' debe ser uno de: "montaje_pc", "cubo_3d", "personaje_bucle", "esquema_red", "tabla_sql", "alerta_fallo", "medalla_claves", "cierre_marca", "terminal_bash".
+- Usa "montaje_pc" si trata de hardware/PC (nunca terminal ahí).
+- Usa "terminal_bash" SOLO si el vídeo trata de comandos Linux/Bash/scripting.
+- Incluye 'comando_opcional' SOLO cuando 'escena_visual' sea "terminal_bash" o "tabla_sql"; en el resto déjalo vacío "".
 
 Devuelve SOLO un JSON válido con esta estructura:
 {{
   "tema_elegido": "{tema}",
-  "categoria": "bash | bbdd | basica | ninos | 3d | fp",
-  "modo_visual": "3d si el tema trata de 3D o visualización espacial, si no estandar",
+  "categoria": "bash",
+  "modo_visual": "dinamico",
   "voz_ia": "Puck",
   "gancho_3s": "Frase impactante de portada (máx 10 palabras)",
   "guion_locucion": "Texto hablado continuo de 135 a 155 palabras en español de España, ágil, cercano y muy claro.",
-  "escenas_terminal": [
+  "escenas_dinamicas": [
     {{
-      "etiqueta_consola": "Nombre de la ventana (ej. TERMINAL LINUX, CONSOLA SQL, SIMULADOR 3D, TALLER PC)",
-      "titulo_bloque": "EL ERROR O PROBLEMA TÍPICO",
-      "comando": "$ ejemplo_error_o_problema",
-      "salida": "Resultado del fallo",
-      "nota": "Explicación corta del peligro"
-    }},
-    {{
-      "etiqueta_consola": "Nombre de la ventana PRO",
-      "titulo_bloque": "LA SOLUCIÓN PASO A PASO",
-      "comando": "$ ejemplo_solucion_pro",
-      "salida": "Resultado limpio y correcto",
-      "nota": "Por qué funciona así"
+      "etiqueta": "Etiqueta corta",
+      "escena_visual": "alerta_fallo",
+      "titulo": "Título claro en pantalla",
+      "texto_pantalla": "Idea o paso clave visible en pantalla",
+      "comando_opcional": ""
     }}
-  ],
-  "claves_examen": [
-    "Clave práctica 1",
-    "Clave práctica 2",
-    "Clave práctica 3"
   ],
   "cta": {{
     "titulo": "Título del curso o formación en TecnoCore Academia",
@@ -427,7 +429,6 @@ async def generar_audio_y_tiempos(
     if ruta_mp3.exists():
         ruta_mp3.unlink()
 
-    # 1. Prioridad máxima: ElevenLabs (si existe ELEVENLABS_API_KEY)
     try:
         res_el = sintetizar_elevenlabs(texto_voz, ruta_mp3, voz_preferida)
         if res_el is not None:
@@ -436,14 +437,12 @@ async def generar_audio_y_tiempos(
     except Exception as e:
         print(f"   ⚠️ Aviso ElevenLabs ({e}), pasando a Gemini 2.5 Voz Nativa...")
 
-    # 2. Segunda prioridad (0 €): Gemini 2.5 Flash Native Audio
     if not ruta_mp3.exists() or ruta_mp3.stat().st_size < 1500:
         try:
             sintetizar_gemini_nativo(texto_voz, ruta_mp3, voz_preferida)
         except Exception as e:
             print(f"   ⚠️ Aviso Gemini TTS ({e}), usando respaldo Edge-TTS...")
 
-    # 3. Respaldo de emergencia
     if not ruta_mp3.exists() or ruta_mp3.stat().st_size < 1500:
         await _sintetizar_edge_respaldo(texto_voz, ruta_mp3, voz_preferida)
 
@@ -463,7 +462,7 @@ async def generar_audio_y_tiempos(
 
 
 # ==============================================================================
-# DIBUJITOS VECTORIALES Y RENDERIZADOR 3D ANIMADO (PILLOW)
+# DIBUJITOS VECTORIALES Y ESCENAS VISUALES DINÁMICAS (PILLOW)
 # ==============================================================================
 
 def dibujar_fondo_dinamico(draw: ImageDraw.ImageDraw, t: float, duracion: float, color_acento: tuple):
@@ -494,11 +493,12 @@ def dibujar_cabecera_marca(img: Image.Image, draw: ImageDraw.ImageDraw, logo_img
         draw.ellipse(safe_ellipse(92, 81, 18, 18), fill=C_SKY)
         draw.text((124, 67), "TECNOCORE ACADEMIA", fill=C_BLANCO, font=FONT_BADGE)
 
-    bbox = draw.textbbox((0, 0), etiqueta_acto, font=FONT_BADGE)
+    tag_limpia = str(etiqueta_acto or "TECNOCORE")[:28].upper()
+    bbox = draw.textbbox((0, 0), tag_limpia, font=FONT_BADGE)
     w_tag = (bbox[2] - bbox[0]) + 44
-    x_ini = ANCHO - 54 - w_tag
+    x_ini = max(540, ANCHO - 54 - w_tag)
     draw.rounded_rectangle(safe_rect(x_ini, 48, ANCHO - 54, 114), radius=32, fill=C_TARJETA, outline=color_acento, width=2)
-    draw.text((x_ini + 22, 67), etiqueta_acto, fill=color_acento, font=FONT_BADGE)
+    draw.text((x_ini + 22, 67), tag_limpia, fill=color_acento, font=FONT_BADGE)
 
 
 def dibujar_corebot(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float, expresion: str = "feliz"):
@@ -603,27 +603,65 @@ def dibujar_servidor_humo(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float)
             draw.line([(sx, ry + 10), (sx, ry + 32)], fill=C_GRIS, width=3)
 
 
-def dibujar_cohete_pro(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float):
-    flotacion = int(math.sin(t * 6.0) * 12)
-    y = cy + flotacion
+def dibujar_montaje_pc(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float):
+    # Placa base, CPU, módulos RAM y ventilador rotatorio (sin terminal ni consola)
+    draw.rounded_rectangle(safe_rect(cx - 175, cy - 115, cx + 175, cy + 115), radius=20, fill=(12, 32, 54), outline=C_SKY, width=4)
+    # Zócalo CPU
+    draw.rounded_rectangle(safe_rect(cx - 125, cy - 68, cx - 15, cy + 42), radius=12, fill=C_TARJETA_OSCURA, outline=C_GOLD, width=3)
+    draw.text((cx - 96, cy - 28), "CPU", fill=C_GOLD, font=FONT_CUERPO_BOLD)
+    # Dos ranuras RAM con pulso activo
+    for idx, rx in enumerate([cx + 18, cx + 68]):
+        activo = int(t * 4 + idx) % 2 == 0
+        draw.rounded_rectangle(safe_rect(rx, cy - 78, rx + 34, cy + 52), radius=6, fill=(16, 42, 72), outline=C_VERDE if activo else C_SKY_CLARO, width=3)
+    # Ventilador giratorio en esquina inferior derecha
+    vx, vy = cx + 125, cy + 58
+    vr = 34
+    draw.ellipse(safe_ellipse(vx, vy, vr, vr), fill=C_TARJETA_OSCURA, outline=C_SKY_CLARO, width=3)
+    for k in range(4):
+        ang = t * 7.0 + k * (math.pi / 2)
+        x2 = int(vx + math.cos(ang) * (vr - 6))
+        y2 = int(vy + math.sin(ang) * (vr - 6))
+        draw.line([(vx, vy), (x2, y2)], fill=C_SKY, width=4)
+    draw.text((cx - 125, cy + 68), "HARDWARE · PC", fill=C_SKY_CLARO, font=FONT_BADGE)
 
-    for i in range(6):
-        sy = int(((t * 360 + i * 70) % 260) + (y - 110))
-        sx = cx - 130 + i * 52
-        draw.line([(sx, sy), (sx, sy + 26)], fill=C_SKY, width=3)
 
-    llama_largo = 65 + int(abs(math.sin(t * 22.0)) * 35)
-    draw.polygon([(cx - 26, y + 72), (cx + 26, y + 72), (cx, y + 72 + llama_largo)], fill=C_ROJO)
-    draw.polygon([(cx - 15, y + 72), (cx + 15, y + 72), (cx, y + 72 + int(llama_largo * 0.65))], fill=C_GOLD)
+def dibujar_esquema_red(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float):
+    nodos = [(cx - 150, cy - 55, "LAN"), (cx, cy + 55, "GW"), (cx + 150, cy - 55, "WAN")]
+    pares = [(0, 1), (1, 2)]
+    for a, b in pares:
+        x1, y1, _ = nodos[a]
+        x2, y2, _ = nodos[b]
+        draw.line([(x1, y1), (x2, y2)], fill=C_SKY, width=4)
+        fase = (t * 0.85) % 1.0
+        px = int(x1 + (x2 - x1) * fase)
+        py = int(y1 + (y2 - y1) * fase)
+        draw.ellipse(safe_ellipse(px, py, 9, 9), fill=C_GOLD)
 
-    draw.polygon([(cx - 42, y + 25), (cx - 78, y + 78), (cx - 34, y + 68)], fill=C_SKY)
-    draw.polygon([(cx + 42, y + 25), (cx + 78, y + 78), (cx + 34, y + 68)], fill=C_SKY)
+    for nx, ny, lbl in nodos:
+        draw.ellipse(safe_ellipse(nx, ny, 44, 44), fill=C_TARJETA, outline=C_SKY_CLARO, width=3)
+        bbox = draw.textbbox((0, 0), lbl, font=FONT_BADGE)
+        tw = bbox[2] - bbox[0]
+        draw.text((nx - tw // 2, ny - 14), lbl, fill=C_BLANCO, font=FONT_BADGE)
 
-    draw.ellipse(safe_ellipse(cx, y - 10, 46, 95), fill=C_BLANCO, outline=C_SKY_CLARO, width=3)
-    draw.polygon([(cx - 34, y - 62), (cx + 34, y - 62), (cx, y - 122)], fill=C_GOLD)
 
-    draw.ellipse(safe_ellipse(cx, y - 22, 22, 22), fill=C_TARJETA, outline=C_SKY, width=4)
-    draw.ellipse(safe_ellipse(cx - 5, y - 27, 6, 6), fill=C_BLANCO)
+def dibujar_tabla_sql(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float):
+    x0, y0 = cx - 185, cy - 95
+    x1, y1 = cx + 185, cy + 95
+    draw.rounded_rectangle(safe_rect(x0, y0, x1, y1), radius=16, fill=C_TARJETA_OSCURA, outline=C_MORADO, width=3)
+    draw.rounded_rectangle(safe_rect(x0, y0, x1, y0 + 44), radius=16, fill=(59, 24, 98))
+    draw.text((x0 + 22, y0 + 10), "ID   | CLAVE      | ESTADO", fill=C_BLANCO, font=FONT_MONO_SM)
+
+    filas = [
+        "01   | usuarios   | OK",
+        "02   | pedidos    | OK",
+        "03   | filtro_sql | INDEX",
+    ]
+    resaltada = int(t * 2.5) % len(filas)
+    for idx, fila in enumerate(filas):
+        fy = y0 + 54 + idx * 42
+        if idx == resaltada:
+            draw.rounded_rectangle(safe_rect(x0 + 10, fy - 4, x1 - 10, fy + 34), radius=8, fill=(28, 48, 86))
+        draw.text((x0 + 22, fy), fila, fill=C_GOLD if idx == resaltada else C_SKY_CLARO, font=FONT_MONO_SM)
 
 
 def dibujar_medalla_10(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float):
@@ -642,51 +680,53 @@ def dibujar_medalla_10(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float):
     draw.text((cx - 36, cy - 30), "10", fill=C_BLANCO, font=FONT_PRECIO)
 
 
-def dibujar_consola_viva(
+def dibujar_tarjeta_escena(
     draw: ImageDraw.ImageDraw,
     x0: int,
     y0: int,
     x1: int,
     y1: int,
     etiqueta: str,
-    comando: str,
-    salida: str,
-    nota: str,
+    titulo: str,
+    texto_pantalla: str,
+    comando_opcional: str,
     progreso_acto: float,
     t: float,
-    es_error: bool = False,
+    color_acento: tuple,
+    es_terminal: bool = False,
 ):
-    color_marco = C_ROJO if es_error else C_VERDE
-    draw.rounded_rectangle(safe_rect(x0, y0, x1, y1), radius=24, fill=C_TARJETA_OSCURA, outline=color_marco, width=3)
+    draw.rounded_rectangle(safe_rect(x0, y0, x1, y1), radius=26, fill=C_TARJETA_OSCURA, outline=color_acento, width=3)
 
-    draw.rounded_rectangle(safe_rect(x0, y0, x1, y0 + 52), radius=24, fill=(15, 27, 52))
-    draw.rectangle(safe_rect(x0, y0 + 28, x1, y0 + 52), fill=(15, 27, 52))
-    draw.ellipse(safe_ellipse(x0 + 28, y0 + 26, 8, 8), fill=C_ROJO)
-    draw.ellipse(safe_ellipse(x0 + 54, y0 + 26, 8, 8), fill=C_GOLD)
-    draw.ellipse(safe_ellipse(x0 + 80, y0 + 26, 8, 8), fill=C_VERDE)
-    draw.text((x0 + 112, y0 + 13), etiqueta[:34], fill=C_GRIS, font=FONT_BADGE)
+    draw.rounded_rectangle(safe_rect(x0, y0, x1, y0 + 54), radius=26, fill=(15, 27, 52))
+    draw.rectangle(safe_rect(x0, y0 + 28, x1, y0 + 54), fill=(15, 27, 52))
+    draw.ellipse(safe_ellipse(x0 + 28, y0 + 27, 8, 8), fill=C_ROJO)
+    draw.ellipse(safe_ellipse(x0 + 54, y0 + 27, 8, 8), fill=C_GOLD)
+    draw.ellipse(safe_ellipse(x0 + 80, y0 + 27, 8, 8), fill=C_VERDE)
+    draw.text((x0 + 112, y0 + 14), str(etiqueta or "ESCENA")[:34].upper(), fill=color_acento, font=FONT_BADGE)
 
-    ratio_cmd = min(1.0, progreso_acto / 0.45)
-    n_chars = max(1, int(len(comando) * ratio_cmd))
-    cmd_visible = comando[:n_chars]
-    cursor = "█" if int(t * 4) % 2 == 0 else ""
+    y_cursor = y0 + 78
+    for lin in envolver_texto(draw, str(titulo or ""), FONT_SUBTITULO, (x1 - x0) - 56)[:2]:
+        draw.text((x0 + 28, y_cursor), lin, fill=C_BLANCO, font=FONT_SUBTITULO)
+        y_cursor += 44
 
-    y_cursor = y0 + 76
-    for lin in envolver_texto(draw, f"{cmd_visible}{cursor}", FONT_MONO, (x1 - x0) - 56)[:3]:
-        draw.text((x0 + 28, y_cursor), lin, fill=C_SKY_CLARO if not es_error else C_GOLD, font=FONT_MONO)
-        y_cursor += 38
+    y_cursor += 10
+    for lin in envolver_texto(draw, str(texto_pantalla or ""), FONT_CUERPO, (x1 - x0) - 56)[:3]:
+        draw.text((x0 + 28, y_cursor), lin, fill=C_GRIS, font=FONT_CUERPO)
+        y_cursor += 40
 
-    if progreso_acto > 0.42:
-        y_cursor += 12
-        for lin in envolver_texto(draw, salida, FONT_MONO_SM, (x1 - x0) - 56)[:3]:
-            draw.text((x0 + 28, y_cursor), lin, fill=C_ROJO if es_error else C_VERDE, font=FONT_MONO_SM)
-            y_cursor += 32
-
-    if nota:
-        draw.line([(x0 + 24, y1 - 74), (x1 - 24, y1 - 74)], fill=C_BORDE, width=2)
-        nota_corta = envolver_texto(draw, f"💡 {nota}", FONT_BADGE, (x1 - x0) - 48)
-        if nota_corta:
-            draw.text((x0 + 24, y1 - 54), nota_corta[0], fill=C_BLANCO, font=FONT_BADGE)
+    cmd_txt = str(comando_opcional or "").strip()
+    if cmd_txt:
+        ratio_cmd = min(1.0, max(0.05, progreso_acto / 0.55))
+        n_chars = max(1, int(len(cmd_txt) * ratio_cmd))
+        cursor = "█" if int(t * 4) % 2 == 0 else ""
+        caja_y0 = max(y_cursor + 16, y0 + 295)
+        caja_y1 = min(y1 - 24, caja_y0 + 175)
+        if caja_y1 > caja_y0 + 50:
+            draw.rounded_rectangle(safe_rect(x0 + 24, caja_y0, x1 - 24, caja_y1), radius=16, fill=(4, 10, 22), outline=C_BORDE, width=2)
+            yc_cmd = caja_y0 + 20
+            for lin in envolver_texto(draw, f"{cmd_txt[:n_chars]}{cursor}", FONT_MONO if es_terminal else FONT_MONO_SM, (x1 - x0) - 92)[:3]:
+                draw.text((x0 + 44, yc_cmd), lin, fill=C_VERDE if es_terminal else C_SKY_CLARO, font=FONT_MONO if es_terminal else FONT_MONO_SM)
+                yc_cmd += 38
 
 
 def dibujar_subtitulos_karaoke(draw: ImageDraw.ImageDraw, tiempos: list[dict], t: float):
@@ -748,8 +788,145 @@ def dibujar_subtitulos_karaoke(draw: ImageDraw.ImageDraw, tiempos: list[dict], t
 
 
 # ==============================================================================
-# RENDERIZADO PRINCIPAL DE FOTOGRAMAS Y ENSAMBLAJE FFmpeg
+# RESOLUCIÓN DE ESCENAS (DINÁMICAS O HEREDADAS) Y RENDERIZADO FFmpeg
 # ==============================================================================
+
+ESTILOS_VISUALES = {
+    "montaje_pc": (C_SKY, "🔧 HARDWARE PC"),
+    "cubo_3d": (C_MORADO, "🧊 VISTA 3D"),
+    "personaje_bucle": (C_SKY_CLARO, "🧒 LÓGICA Y BUCLES"),
+    "esquema_red": (C_SKY, "🌐 REDES E IP"),
+    "tabla_sql": (C_MORADO, "🗄️ BASE DE DATOS"),
+    "alerta_fallo": (C_ROJO, "⚠️ ALERTA"),
+    "medalla_claves": (C_GOLD, "🎯 CLAVE"),
+    "cierre_marca": (C_GOLD, "🎓 ACADEMIA"),
+    "terminal_bash": (C_VERDE, "💻 TERMINAL"),
+}
+
+
+def construir_escenas_plan(plan: dict) -> list[dict]:
+    cta = plan.get("cta") or {
+        "titulo": "Fórmate en TecnoCore Academia",
+        "subtitulo": "Clases guiadas · Ejercicios prácticos · Diploma",
+        "oferta": "Oferta Lanzamiento · Plazas Abiertas",
+    }
+
+    dinamicas = plan.get("escenas_dinamicas")
+    if isinstance(dinamicas, list) and len(dinamicas) > 0:
+        escenas = []
+        for idx, sc in enumerate(dinamicas[:5]):
+            visual = str(sc.get("escena_visual") or "").strip().lower()
+            if visual not in ESTILOS_VISUALES:
+                visual = "terminal_bash" if sc.get("comando_opcional") else "medalla_claves"
+            acento, tag_def = ESTILOS_VISUALES[visual]
+            escenas.append({
+                "etiqueta": str(sc.get("etiqueta") or f"{tag_def} · {idx + 1}"),
+                "escena_visual": visual,
+                "titulo": str(sc.get("titulo") or plan.get("tema_elegido") or "Paso clave"),
+                "texto_pantalla": str(sc.get("texto_pantalla") or ""),
+                "comando_opcional": str(sc.get("comando_opcional") or "").strip(),
+                "acento": acento,
+            })
+
+        tiene_cierre = any(e["escena_visual"] == "cierre_marca" for e in escenas)
+        if not tiene_cierre:
+            escenas.append({
+                "etiqueta": "CIERRE · TECNOCORE",
+                "escena_visual": "cierre_marca",
+                "titulo": str(cta.get("titulo") or "Fórmate en TecnoCore Academia"),
+                "texto_pantalla": str(cta.get("subtitulo") or "Clases guiadas · Ejercicios prácticos · Diploma"),
+                "comando_opcional": "",
+                "acento": C_GOLD,
+                "oferta": str(cta.get("oferta") or "Oferta Lanzamiento · Plazas Abiertas"),
+            })
+        else:
+            for e in escenas:
+                if e["escena_visual"] == "cierre_marca":
+                    e["oferta"] = str(cta.get("oferta") or "Oferta Lanzamiento · Plazas Abiertas")
+        return escenas
+
+    # Respaldo para planes con escenas_terminal
+    gancho = str(plan.get("gancho_3s") or plan.get("tema_elegido") or "Domina la Informática").strip()
+    tema = str(plan.get("tema_elegido") or "TecnoCore Academia").strip()
+    modo_visual = str(plan.get("modo_visual") or "").lower()
+    categoria = str(plan.get("categoria") or "").lower()
+    usar_3d = ("3d" in modo_visual) or ("3d" in categoria) or ("3d" in tema.lower())
+    es_linux = categoria in ("bash", "linux") or ("bash" in tema.lower()) or ("linux" in tema.lower())
+
+    term = plan.get("escenas_terminal") or []
+    e0 = term[0] if len(term) > 0 else {}
+    e1 = term[1] if len(term) > 1 else {}
+    claves = plan.get("claves_examen") or [
+        "Comprende el porqué antes de ejecutar",
+        "Valida datos y rutas en entorno seguro",
+        "Practica con ejercicios reales paso a paso",
+    ]
+
+    return [
+        {
+            "etiqueta": "GANCHO",
+            "escena_visual": "cubo_3d" if usar_3d else "personaje_bucle",
+            "titulo": gancho,
+            "texto_pantalla": f"Tema: {tema}",
+            "comando_opcional": "",
+            "acento": C_SKY,
+        },
+        {
+            "etiqueta": str(e0.get("etiqueta_consola") or "ERROR TÍPICO"),
+            "escena_visual": "terminal_bash" if (es_linux and e0.get("comando")) else "alerta_fallo",
+            "titulo": str(e0.get("titulo_bloque") or "EL ERROR QUE TE SUSPENDE"),
+            "texto_pantalla": f"{e0.get('nota') or ''} · {e0.get('salida') or ''}".strip(" ·"),
+            "comando_opcional": str(e0.get("comando") or "") if es_linux else "",
+            "acento": C_ROJO,
+        },
+        {
+            "etiqueta": str(e1.get("etiqueta_consola") or "SOLUCIÓN PRO"),
+            "escena_visual": "cubo_3d" if usar_3d else ("terminal_bash" if (es_linux and e1.get("comando")) else "medalla_claves"),
+            "titulo": str(e1.get("titulo_bloque") or "LA FORMA PROFESIONAL"),
+            "texto_pantalla": f"{e1.get('nota') or ''} · {e1.get('salida') or ''}".strip(" ·"),
+            "comando_opcional": str(e1.get("comando") or "") if es_linux else "",
+            "acento": C_VERDE,
+        },
+        {
+            "etiqueta": "CLAVES",
+            "escena_visual": "medalla_claves",
+            "titulo": "APUNTA ESTO PARA CLASE Y EXAMEN",
+            "texto_pantalla": " · ".join(str(c) for c in claves[:3]),
+            "comando_opcional": "",
+            "acento": C_GOLD,
+        },
+        {
+            "etiqueta": "CIERRE · TECNOCORE",
+            "escena_visual": "cierre_marca",
+            "titulo": str(cta.get("titulo") or "Fórmate en TecnoCore Academia"),
+            "texto_pantalla": str(cta.get("subtitulo") or "Clases guiadas · Ejercicios prácticos · Diploma"),
+            "comando_opcional": "",
+            "acento": C_GOLD,
+            "oferta": str(cta.get("oferta") or "Oferta Lanzamiento · Plazas Abiertas"),
+        },
+    ]
+
+
+def dibujar_ilustracion_escena(draw: ImageDraw.ImageDraw, visual: str, cx: int, cy: int, t: float):
+    if visual == "montaje_pc":
+        dibujar_montaje_pc(draw, cx, cy, t)
+    elif visual == "cubo_3d":
+        dibujar_escena_3d(draw, cx, cy, t, escala=140.0)
+    elif visual == "personaje_bucle":
+        dibujar_corebot(draw, cx, cy, t, expresion="feliz")
+    elif visual == "esquema_red":
+        dibujar_esquema_red(draw, cx, cy, t)
+    elif visual == "tabla_sql":
+        dibujar_tabla_sql(draw, cx, cy, t)
+    elif visual == "alerta_fallo":
+        dibujar_servidor_humo(draw, cx, cy, t)
+    elif visual == "medalla_claves":
+        dibujar_medalla_10(draw, cx, cy, t)
+    elif visual == "terminal_bash":
+        dibujar_corebot(draw, cx, cy, t, expresion="feliz")
+    else:
+        dibujar_escena_3d(draw, cx, cy, t, escala=130.0)
+
 
 def renderizar_video_animado(plan: dict, ruta_mp3: Path, tiempos: list[dict], duracion: float, ruta_mp4: Path):
     logo_badge = None
@@ -762,41 +939,10 @@ def renderizar_video_animado(plan: dict, ruta_mp3: Path, tiempos: list[dict], du
         except Exception as e:
             print(f"   ⚠️ No se pudo cargar logo.png: {e}")
 
-    gancho = str(plan.get("gancho_3s") or plan.get("tema_elegido") or "Domina la Informática").strip()
-    tema = str(plan.get("tema_elegido") or "TecnoCore Academia").strip()
-    modo_visual = str(plan.get("modo_visual") or "").lower()
-    categoria = str(plan.get("categoria") or "").lower()
-    usar_3d = ("3d" in modo_visual) or ("3d" in categoria) or ("3d" in tema.lower())
-
-    escenas = plan.get("escenas_terminal") or []
-    esc_error = escenas[0] if len(escenas) > 0 else {
-        "etiqueta_consola": "CONSOLA · ERROR TÍPICO",
-        "titulo_bloque": "EL ERROR MÁS COMÚN",
-        "comando": "$ comando --sin-revisar",
-        "salida": "ERROR: Fallo de ejecución",
-        "nota": "Revisa siempre antes de confirmar"
-    }
-    esc_pro = escenas[1] if len(escenas) > 1 else {
-        "etiqueta_consola": "CONSOLA · SOLUCIÓN PRO",
-        "titulo_bloque": "LA FORMA PROFESIONAL",
-        "comando": "$ comando --seguro --ok",
-        "salida": "[OK] Ejecutado correctamente",
-        "nota": "Así lo haces limpio y sin sustos"
-    }
-
-    claves = plan.get("claves_examen") or [
-        "Comprende el porqué antes de ejecutar",
-        "Valida datos y rutas en entorno seguro",
-        "Practica con ejercicios reales paso a paso"
-    ]
-    cta = plan.get("cta") or {
-        "titulo": "Curso Cero de Bash · TecnoCore",
-        "subtitulo": "6 bloques · 20 temas · 200 ejercicios guiados",
-        "oferta": "Oferta 99 € (antes 144 €)"
-    }
-
+    escenas = construir_escenas_plan(plan)
+    num_escenas = len(escenas)
     total_frames = max(int(math.ceil(duracion * FPS)), FPS * 5)
-    print(f"🎬 Renderizando {total_frames} fotogramas animados ({duracion:.1f}s a {FPS} FPS)...")
+    print(f"🎬 Renderizando {total_frames} fotogramas ({duracion:.1f}s · {num_escenas} escenas a {FPS} FPS)...")
 
     cmd_ffmpeg = [
         "ffmpeg", "-y",
@@ -822,119 +968,24 @@ def renderizar_video_animado(plan: dict, ruta_mp3: Path, tiempos: list[dict], du
     try:
         for frame_idx in range(total_frames):
             t = frame_idx / FPS
-            p = t / max(0.1, duracion)
+            p = min(0.9999, max(0.0, t / max(0.1, duracion)))
 
-            if p < 0.14:
-                acto = 1
-                p_acto = p / 0.14
-                acento = C_SKY
-                tag_acto = "ACTO 1/5 · GANCHO"
-            elif p < 0.41:
-                acto = 2
-                p_acto = (p - 0.14) / 0.27
-                acento = C_ROJO
-                tag_acto = "ACTO 2/5 · EL ERROR"
-            elif p < 0.69:
-                acto = 3
-                p_acto = (p - 0.41) / 0.28
-                acento = C_VERDE
-                tag_acto = "ACTO 3/5 · TRUCO PRO"
-            elif p < 0.86:
-                acto = 4
-                p_acto = (p - 0.69) / 0.17
-                acento = C_GOLD
-                tag_acto = "ACTO 4/5 · CLAVES"
-            else:
-                acto = 5
-                p_acto = (p - 0.86) / 0.14
-                acento = C_SKY
-                tag_acto = "ACTO 5/5 · ACADEMIA"
+            idx_esc = min(num_escenas - 1, int(p * num_escenas))
+            tramo = 1.0 / num_escenas
+            p_esc = min(1.0, max(0.0, (p - idx_esc * tramo) / tramo))
+            esc = escenas[idx_esc]
+
+            visual = esc["escena_visual"]
+            acento = esc.get("acento") or C_SKY
+            tag_esc = f"{idx_esc + 1}/{num_escenas} · {esc['etiqueta']}"
 
             img = Image.new("RGB", (ANCHO, ALTO), C_FONDO)
             draw = ImageDraw.Draw(img)
 
             dibujar_fondo_dinamico(draw, t, duracion, acento)
-            dibujar_cabecera_marca(img, draw, logo_badge, tag_acto, acento)
+            dibujar_cabecera_marca(img, draw, logo_badge, tag_esc, acento)
 
-            if acto == 1:
-                if usar_3d:
-                    dibujar_escena_3d(draw, ANCHO // 2, 410, t, escala=145.0)
-                else:
-                    dibujar_corebot(draw, ANCHO // 2, 410, t, expresion="feliz")
-
-                draw.rounded_rectangle(safe_rect(64, 640, ANCHO - 64, 1260), radius=30, fill=C_TARJETA, outline=C_SKY, width=3)
-                draw.rounded_rectangle(safe_rect(96, 676, 460, 728), radius=16, fill=(14, 39, 77))
-                draw.text((118, 688), "⚡ ¿SABÍAS ESTO?", fill=C_GOLD, font=FONT_BADGE)
-
-                lineas_g = envolver_texto(draw, gancho, FONT_GANCHO, ANCHO - 190)[:5]
-                yg = 768
-                for lg in lineas_g:
-                    draw.text((96, yg), lg, fill=C_BLANCO, font=FONT_GANCHO)
-                    yg += 72
-
-                tema_corto = envolver_texto(draw, f"Tema: {tema}", FONT_CUERPO, ANCHO - 190)
-                if tema_corto:
-                    draw.text((96, 1185), tema_corto[0], fill=C_SKY_CLARO, font=FONT_CUERPO)
-
-            elif acto == 2:
-                dibujar_servidor_humo(draw, ANCHO // 2, 370, t)
-                tit_err = str(esc_error.get("titulo_bloque") or "EL ERROR QUE TE SUSPENDE").upper()
-                draw.text((74, 540), f"⚠️ {tit_err[:36]}", fill=C_ROJO, font=FONT_TITULO_ACTO)
-                dibujar_consola_viva(
-                    draw, 64, 595, ANCHO - 64, 1290,
-                    etiqueta=str(esc_error.get("etiqueta_consola") or "CONSOLA · ERROR"),
-                    comando=str(esc_error.get("comando") or "$ error"),
-                    salida=str(esc_error.get("salida") or "FALLO CRÍTICO"),
-                    nota=str(esc_error.get("nota") or ""),
-                    progreso_acto=p_acto,
-                    t=t,
-                    es_error=True,
-                )
-
-            elif acto == 3:
-                if usar_3d:
-                    dibujar_escena_3d(draw, ANCHO // 2, 370, t * 1.4, escala=125.0)
-                else:
-                    dibujar_cohete_pro(draw, ANCHO // 2, 370, t)
-                tit_pro = str(esc_pro.get("titulo_bloque") or "LA SOLUCIÓN PASO A PASO").upper()
-                draw.text((74, 540), f"✅ {tit_pro[:36]}", fill=C_VERDE, font=FONT_TITULO_ACTO)
-                dibujar_consola_viva(
-                    draw, 64, 595, ANCHO - 64, 1290,
-                    etiqueta=str(esc_pro.get("etiqueta_consola") or "CONSOLA · PRO"),
-                    comando=str(esc_pro.get("comando") or "$ solucion --ok"),
-                    salida=str(esc_pro.get("salida") or "[OK] Completado"),
-                    nota=str(esc_pro.get("nota") or ""),
-                    progreso_acto=p_acto,
-                    t=t,
-                    es_error=False,
-                )
-
-            elif acto == 4:
-                dibujar_medalla_10(draw, ANCHO // 2, 355, t)
-                draw.text((74, 535), "🎯 APUNTA ESTO PARA CLASE Y EXAMEN", fill=C_GOLD, font=FONT_TITULO_ACTO)
-
-                y_card = 595
-                for idx, clave in enumerate(claves[:3]):
-                    umbral = idx * 0.25
-                    if p_acto >= umbral:
-                        draw.rounded_rectangle(
-                            safe_rect(64, y_card, ANCHO - 64, y_card + 205),
-                            radius=24,
-                            fill=C_TARJETA,
-                            outline=C_GOLD if idx == 0 else C_BORDE,
-                            width=3,
-                        )
-                        draw.ellipse(safe_ellipse(122, y_card + 102, 30, 30), fill=C_VERDE)
-                        draw.text((110, y_card + 84), "✓", fill=C_NEGRO_TEXTO, font=FONT_SUBTITULO)
-
-                        lineas_c = envolver_texto(draw, str(clave), FONT_CUERPO_BOLD, ANCHO - 240)[:3]
-                        yc_txt = y_card + 44 if len(lineas_c) > 1 else y_card + 82
-                        for lc in lineas_c:
-                            draw.text((176, yc_txt), lc, fill=C_BLANCO, font=FONT_CUERPO_BOLD)
-                            yc_txt += 44
-                    y_card += 232
-
-            else:
+            if visual == "cierre_marca":
                 pulso_anillo = int(math.sin(t * 5.0) * 14)
                 draw.ellipse(safe_ellipse(ANCHO // 2, 360, 155 + pulso_anillo, 155 + pulso_anillo), outline=C_SKY, width=4)
                 draw.ellipse(safe_ellipse(ANCHO // 2, 360, 128, 128), fill=C_TARJETA, outline=C_GOLD, width=3)
@@ -945,28 +996,44 @@ def renderizar_video_animado(plan: dict, ruta_mp3: Path, tiempos: list[dict], du
                 draw.rounded_rectangle(safe_rect(96, 596, 520, 648), radius=16, fill=(14, 39, 77))
                 draw.text((118, 608), "🎓 TECNOCORE ACADEMIA", fill=C_SKY, font=FONT_BADGE)
 
-                tit_cta = envolver_texto(draw, str(cta.get("titulo") or "Fórmate en TecnoCore Academia"), FONT_GANCHO, ANCHO - 190)[:2]
+                tit_cta = envolver_texto(draw, esc["titulo"], FONT_GANCHO, ANCHO - 190)[:2]
                 y_cta = 682
                 for lt in tit_cta:
                     draw.text((96, y_cta), lt, fill=C_BLANCO, font=FONT_GANCHO)
                     y_cta += 68
 
-                sub_cta = envolver_texto(draw, str(cta.get("subtitulo") or "Clases guiadas · Ejercicios prácticos · Diploma"), FONT_CUERPO, ANCHO - 190)[:2]
+                sub_cta = envolver_texto(draw, esc["texto_pantalla"], FONT_CUERPO, ANCHO - 190)[:2]
                 y_cta += 18
                 for ls in sub_cta:
                     draw.text((96, y_cta), ls, fill=C_GRIS, font=FONT_CUERPO)
                     y_cta += 44
 
                 draw.rounded_rectangle(safe_rect(96, 985, ANCHO - 96, 1125), radius=22, fill=C_GOLD)
-                oferta_txt = str(cta.get("oferta") or "Oferta Lanzamiento · Plazas Abiertas")
+                oferta_txt = str(esc.get("oferta") or "Oferta Lanzamiento · Plazas Abiertas")
                 bbox_of = draw.textbbox((0, 0), oferta_txt, font=FONT_SUBTITULO)
                 w_of = bbox_of[2] - bbox_of[0]
                 draw.text(((ANCHO - w_of) // 2, 1034), oferta_txt, fill=C_NEGRO_TEXTO, font=FONT_SUBTITULO)
 
                 draw.text((96, 1185), "👉 Enlace en la bio · @tecnocoreacademia", fill=C_SKY_CLARO, font=FONT_CUERPO_BOLD)
+            else:
+                dibujar_ilustracion_escena(draw, visual, ANCHO // 2, 375, t)
+                dibujar_tarjeta_escena(
+                    draw,
+                    64,
+                    575,
+                    ANCHO - 64,
+                    1290,
+                    etiqueta=esc["etiqueta"],
+                    titulo=esc["titulo"],
+                    texto_pantalla=esc["texto_pantalla"],
+                    comando_opcional=esc["comando_opcional"],
+                    progreso_acto=p_esc,
+                    t=t,
+                    color_acento=acento,
+                    es_terminal=(visual == "terminal_bash"),
+                )
 
             dibujar_subtitulos_karaoke(draw, tiempos, t)
-
             proc.stdin.write(img.tobytes())
 
         proc.stdin.close()

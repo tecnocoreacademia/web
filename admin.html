@@ -2113,11 +2113,24 @@
           <span style="font-size:11.5px;font-weight:800;color:var(--sky)">✨ MOTOR DE ANIMACIÓN INTEGRADO (5 ACTOS · VOZ HUMANA · KARAOKE)</span>
           <span style="font-family:var(--mono);font-size:11px;color:#fbbf24">1080×1920 · 24 FPS</span>
         </div>
-        <div id="res-escenas-preview" style="font-size:12.5px;color:#cbd5e1;line-height:1.55"></div>
+        <div id="ia-estructura-aprobacion" style="background:#071126;border:1.5px solid rgba(251,191,36,0.4);border-radius:14px;padding:16px;margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <div>
+            <span style="font-size:11.5px;font-weight:800;color:#fbbf24;letter-spacing:.4px">🧩 PROPUESTA DE ESTRUCTURA</span>
+            <div id="ia-chispa-andaluza" style="font-size:13px;color:#f8fafc;margin-top:3px"></div>
+          </div>
+          <span id="ia-estado-estructura-badge" style="font-family:var(--mono);font-size:11px;padding:4px 10px;border-radius:99px;background:rgba(251,191,36,0.14);color:#fbbf24;font-weight:700">⏳ Pendiente de tu "¡dale!"</span>
+        </div>
+        <div id="res-escenas-preview" style="font-size:12.5px;color:#cbd5e1;line-height:1.6;margin-bottom:14px"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button type="button" id="btn-aprobar-estructura" class="btn btn-gold" style="padding:9px 16px;font-size:12.5px;font-weight:800;min-height:auto" onclick="aprobarEstructuraIA()">✅ ¡Me convence, dale!</button>
+          <button type="button" id="btn-otra-estructura" class="btn btn-ghost" style="padding:9px 16px;font-size:12.5px;min-height:auto;border:1px solid rgba(56,189,248,0.35)" onclick="pedirOtraEstructuraIA()">🔄 Otra estructura pa' esta idea</button>
+        </div>
+      </div>
       </div>
 
       <!-- Publicación Automática -->
-      <div style="margin-top:16px;padding:14px;border-radius:14px;background:rgba(15,23,42,.85);border:1px solid rgba(56,189,248,.28)">
+      <div id="ia-bloque-publicacion-final" style="display:none;margin-top:16px;padding:14px;border-radius:14px;background:rgba(15,23,42,.85);border:1px solid rgba(56,189,248,.28)">
         <div style="font-size:12.5px;font-weight:700;color:#38bdf8;margin-bottom:10px">
           📲 Marca dónde quieres publicarlo automáticamente:
         </div>
@@ -2146,10 +2159,12 @@
 
         <div id="estado-nube-box" style="display:none;margin-top:12px;padding:12px;border-radius:10px;background:#060d1f;border:1px solid #1e3a5f;font-size:12.5px;color:#e2e8f0;line-height:1.5"></div>
       </div>
-      <div id="ia-action-feedback" style="margin-top:10px;font-size:12.5px;color:var(--sky)"></div>
+      <div id="ia-action-feedback" style="margin-top:10px;font-size:12.5px;color:var(--sky)"></div> </div> 
+      </div>
+
     </div>
 
-  </div>
+</div>
 </div>
 
 <script>
@@ -2490,48 +2505,45 @@ Devuelve SOLO un JSON con esta forma:
     document.getElementById("ia-estado-titulo").textContent = `Montando vídeo de 60s: "${elegida.titulo}"`;
     document.getElementById("ia-estado-sub").textContent = "Escribiendo guion humano en español de España, 5 escenas animadas y copys SEO...";
 
-    const prompt = `
+const prompt = `
 Eres Carlos, técnico superior ASIR y creador de TecnoCore Academia (academia española de informática).
 Temática: ${catInfo.nombre}.
-Crea el guion y escenas para un vídeo vertical de TikTok / Reels / YouTube Shorts de 55 a 60 segundos sobre: "${elegida.titulo}" (Gancho sugerido: "${elegida.gancho_3s}").
+Crea un guion de 55 a 60 segundos (135 a 155 palabras en español de España, ágil, cercano y natural) y una secuencia LIBRE de 3 a 5 escenas adaptadas al tema (NO uses una plantilla fija obligatoria si el tema pide otro enfoque): "${elegida.titulo}" (Gancho: "${elegida.gancho_3s}").
 
-REGLAS CLAVE:
-- 'guion_locucion' debe tener entre 135 y 155 palabras para durar 55-60 segundos en español de España, con ritmo ágil, cercano, juvenil y súper claro.
-- Estructura: 1) Gancho impactante en 3s, 2) El error o duda típica que frena a la gente, 3) La explicación o truco paso a paso con ejemplos claros, 4) Claves prácticas para recordar, 5) Llamada a la acción a TecnoCore Academia (si trata de Linux/Bash destaca el 'Curso Cero de Bash' con 6 bloques, 20 temas y oferta de 99 € frente a 144 €; si trata de Bases de Datos, Informática Básica, Niños o 3D destaca las clases y cursos prácticos desde cero de TecnoCore Academia).
+REGLAS VISUALES:
+- Elige 'escena_visual' según lo que ocurra en cada momento:
+  * "montaje_pc": si habla de montar ordenadores, piezas, RAM, placa base, fuentes o mantenimiento físico (NUNCA pongas consola/terminal aquí).
+  * "cubo_3d": si es explicación espacial o en 3D.
+  * "personaje_bucle": si es informática para niños, lógica, algoritmos o ejemplos cotidianos.
+  * "esquema_red": si habla de redes, IPs, puertos, servidores o tráfico.
+  * "tabla_sql": si habla de bases de datos, tablas o consultas.
+  * "alerta_fallo": para errores típicos, sustos o malas prácticas.
+  * "medalla_claves": para consejos clave o resumen de examen.
+  * "cierre_marca": para el cierre con TecnoCore Academia.
+  * "terminal_bash": SOLO si el vídeo trata de comandos Linux/Bash/scripting.
+- Incluye 'comando_opcional' SOLO cuando 'escena_visual' sea "terminal_bash" o "tabla_sql"; en el resto déjalo vacío "".
 
-Devuelve SOLO un JSON válido con esta estructura exacta:
+Devuelve SOLO un JSON válido:
 {
   "tema_elegido": "${elegida.titulo.replace(/"/g, "'")}",
   "categoria": "${categoriaActual}",
-  "modo_visual": "${categoriaActual === "3d" ? "3d" : "estandar"}",
-  "gancho_3s": "Frase directa e impactante para portada (máx 10 palabras)",
+  "modo_visual": "${categoriaActual === "3d" ? "3d" : "dinamico"}",
+  "gancho_3s": "Frase directa para portada (máx 10 palabras)",
   "hora_optima": "${(elegida.hora_optima || "Hoy a las 20:45 (franja pico)").replace(/"/g, "'")}",
-  "guion_locucion": "Texto hablado continuo de 135 a 155 palabras, natural y con mucha energía.",
-  "escenas_terminal": [
+  "guion_locucion": "Texto hablado continuo de 135 a 155 palabras.",
+  "escenas_dinamicas": [
     {
-      "etiqueta_consola": "Título ventana 1 (ej. TERMINAL LINUX, CONSOLA SQL, SIMULADOR 3D, TALLER PC)",
-      "titulo_bloque": "EL ERROR O PROBLEMA TÍPICO",
-      "comando": "$ ejemplo_error_o_consulta",
-      "salida": "salida con fallo o problema",
-      "nota": "Por qué ocurre este fallo"
-    },
-    {
-      "etiqueta_consola": "Título ventana 2 PRO",
-      "titulo_bloque": "LA SOLUCIÓN PASO A PASO",
-      "comando": "$ ejemplo_solucion_pro",
-      "salida": "resultado limpio al instante",
-      "nota": "Así lo resuelves fácil"
+      "etiqueta": "Etiqueta corta de la escena",
+      "escena_visual": "montaje_pc",
+      "titulo": "Título claro en pantalla",
+      "texto_pantalla": "Idea o paso clave visible en pantalla",
+      "comando_opcional": ""
     }
   ],
-  "claves_examen": [
-    "Dato clave 1 adaptado al tema",
-    "Dato clave 2 práctico y fácil de recordar",
-    "Dato clave 3 de buenas prácticas"
-  ],
   "cta": {
-    "titulo": "Título atractivo del curso/academia según este tema",
-    "subtitulo": "Beneficio principal (ej. Clases guiadas · Ejercicios prácticos · Diploma)",
-    "oferta": "Oferta destacada (ej. Curso Bash 99 € · Plazas abiertas)"
+    "titulo": "Cierre adaptado al tema en TecnoCore Academia",
+    "subtitulo": "Beneficio principal del curso o clase",
+    "oferta": "Oferta o llamada a la acción"
   },
   "youtube_shorts": {
     "titulo": "Título SEO < 65 chars #Shorts",
@@ -2559,18 +2571,74 @@ Devuelve SOLO un JSON válido con esta estructura exacta:
       document.getElementById("res-yt-desc").textContent = paqueteGenerado.youtube_shorts?.descripcion || "";
       document.getElementById("res-tt-desc").textContent = paqueteGenerado.tiktok?.descripcion || "";
 
-      const esc0 = paqueteGenerado.escenas_terminal?.[0] || {};
-      const esc1 = paqueteGenerado.escenas_terminal?.[1] || {};
-      const claves = (paqueteGenerado.claves_examen || []).join(" · ");
-      const iconoActo1 = paqueteGenerado.modo_visual === "3d" ? "🧊 Proyección 3D animada" : "🤖 CoreBot animado";
+let estructuraAprobada = false;
+      const ideaActivaParaEstructura = elegida;
+      const frasesSalero = [
+        "illo, mira cómo te planteo esto pa' que no te suene a lata ni meta una terminal con calzador:",
+        "quillo, échale un ojo a este planteamiento: directo al grano, visual y sin dar vueltas tontas:",
+        "miarma, te he montado este recorrido a ver si te entra por el ojo o le damos otro meneo:"
+      ];
 
-      document.getElementById("res-escenas-preview").innerHTML = `
-        <div><strong>Acto 1 (Gancho):</strong> ${iconoActo1} + <em>"${paqueteGenerado.gancho_3s || ""}"</em></div>
-        <div>🔥 <strong>Acto 2 (Problema):</strong> Servidor echando humo + <code>${esc0.comando || ""}</code></div>
-        <div>🚀 <strong>Acto 3 (Solución):</strong> Cohete / 3D + <code>${esc1.comando || ""}</code></div>
-        <div>🏅 <strong>Acto 4 (Claves):</strong> Medalla 10 + ${claves}</div>
-        <div>🎓 <strong>Acto 5 (Cierre):</strong> Logo animado + ${paqueteGenerado.cta?.titulo || "TecnoCore Academia"} (${paqueteGenerado.cta?.oferta || ""})</div>
-      `;
+function pintarEstructuraPropuesta(paquete, nuevaChispa = false) {
+        const escenasDin = paquete.escenas_dinamicas || [];
+        const chispaEl = document.getElementById("ia-chispa-andaluza");
+        if (chispaEl && (nuevaChispa || !chispaEl.textContent)) {
+          if (paquete.comentario_andalu) {
+            chispaEl.textContent = paquete.comentario_andalu;
+          } else {
+            const anterior = chispaEl.textContent;
+            const opcionesSinRepetir = frasesSalero.filter(f => f !== anterior);
+            const pool = opcionesSinRepetir.length ? opcionesSinRepetir : frasesSalero;
+            chispaEl.textContent = pool[Math.floor(Math.random() * pool.length)];
+          }
+        }
+        document.getElementById("res-escenas-preview").innerHTML = escenasDin.length
+          ? escenasDin.map((sc, i) => `<div style="padding:6px 10px;border-radius:8px;background:rgba(15,23,42,0.75);border-left:3px solid #38bdf8;margin-bottom:6px"><strong>Escena ${i + 1} [${sc.escena_visual || "dinamico"}]:</strong> ${sc.titulo || ""} — <em>${sc.texto_pantalla || ""}</em>${sc.comando_opcional ? ` · <code>${sc.comando_opcional}</code>` : ""}</div>`).join("")
+          : `<div>Escenas generadas dinámicamente según el tema.</div>`;
+        estructuraAprobada = false;
+        document.getElementById("ia-bloque-publicacion-final").style.display = "none";
+        const badge = document.getElementById("ia-estado-estructura-badge");
+        badge.textContent = "⏳ Pendiente de tu '¡dale!'";
+        badge.style.background = "rgba(251,191,36,0.14)";
+        badge.style.color = "#fbbf24";
+      }
+      window.aprobarEstructuraIA = function () {
+        estructuraAprobada = true;
+        document.getElementById("ia-bloque-publicacion-final").style.display = "block";
+        const badge = document.getElementById("ia-estado-estructura-badge");
+        badge.textContent = "✅ Aprobada — ¡a por ello, pisha!";
+        badge.style.background = "rgba(34,197,94,0.16)";
+        badge.style.color = "#4ade80";
+        document.getElementById("ia-action-feedback").textContent = "🔥 Estructura aprobada. Ya puedes oír la voz, tocar el guion o mandar el vídeo a la nube.";
+      };
+
+      window.pedirOtraEstructuraIA = async function () {
+        if (!ideaActivaParaEstructura) return;
+        const btnOtra = document.getElementById("btn-otra-estructura");
+        const btnSi = document.getElementById("btn-aprobar-estructura");
+        btnOtra.disabled = true; btnSi.disabled = true;
+        btnOtra.textContent = "⏳ Pensando otra vuelta...";
+        const prevEscenas = JSON.stringify(paqueteGenerado?.escenas_dinamicas || []);
+      const promptAlternativo = `Eres Carlos, técnico superior ASIR de TecnoCore Academia, con gracia andaluza natural, salero y cercanía (sin forzar). Mantén esta idea: "${ideaActivaParaEstructura.titulo}" (Gancho: "${ideaActivaParaEstructura.gancho_3s}"). Dame una estructura de escenas DISTINTA a esta: ${prevEscenas}, con guion de 135-155 palabras en español de España y un comentario corto con gracia andaluza en "comentario_andalu" presentando este nuevo enfoque. REGLAS: "montaje_pc" si es hardware/PC (nunca terminal ahí), "cubo_3d" si es 3D, "personaje_bucle" si es niños/lógica, "esquema_red" si es redes, "tabla_sql" si es SQL, "alerta_fallo" para fallos, "medalla_claves" para claves, "cierre_marca" para el cierre, "terminal_bash" solo en Linux/Bash. 'comando_opcional' solo en "terminal_bash" o "tabla_sql", si no "". Devuelve SOLO JSON válido con: comentario_andalu, tema_elegido, categoria, modo_visual, gancho_3s, hora_optima, guion_locucion, escenas_dinamicas ([{etiqueta,escena_visual,titulo,texto_pantalla,comando_opcional}]), cta ({titulo,subtitulo,oferta}), youtube_shorts ({titulo,descripcion}), tiktok ({descripcion}).`;
+        try {
+          const nuevo = await llamarGeminiJSON(promptAlternativo);
+          nuevo.voz_ia = document.getElementById("res-voz-ia")?.value || localStorage.getItem("tc_voz_ia") || "Puck";
+          paqueteGenerado = nuevo;
+          document.getElementById("res-guion").value = String(nuevo.guion_locucion || "");
+          actualizarGuionEditado();
+          document.getElementById("res-yt-titulo").textContent = nuevo.youtube_shorts?.titulo || "";
+          document.getElementById("res-yt-desc").textContent = nuevo.youtube_shorts?.descripcion || "";
+          document.getElementById("res-tt-desc").textContent = nuevo.tiktok?.descripcion || "";
+          pintarEstructuraPropuesta(nuevo, true);
+        } catch (err) {
+          document.getElementById("ia-action-feedback").textContent = "❌ " + err.message;
+        } finally {
+          btnOtra.disabled = false; btnSi.disabled = false;
+          btnOtra.textContent = "🔄 Otra estructura pa' esta idea";
+        }
+      };
+
+pintarEstructuraPropuesta(paqueteGenerado, true);
       document.getElementById("voz-preview-estado").textContent = "";
       document.getElementById("ia-action-feedback").textContent = "";
     } catch (err) {

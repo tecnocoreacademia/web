@@ -1,6 +1,6 @@
-
 import asyncio
 import json
+import math
 import os
 import re
 import subprocess
@@ -22,7 +22,12 @@ SALIDA_DIR.mkdir(parents=True, exist_ok=True)
 LOGO_PATH = ROOT_DIR / "logo.png" if (ROOT_DIR / "logo.png").exists() else BASE_DIR / "logo.png"
 
 WIDTH, HEIGHT = 1080, 1920
-VOZ_IA = os.environ.get("TECNOCORE_VOZ_IA", "es-ES-AlvaroNeural")
+FPS = 25
+# Voces recomendadas de Edge-TTS (España):
+# - "es-ES-XimenaNeural" (femenina, súper natural y dinámica — recomendada)
+# - "es-ES-ElviraNeural" (femenina, muy clara)
+# - "es-ES-AlvaroNeural" (masculina, estilo locutor clásico)
+VOZ_IA = os.environ.get("TECNOCORE_VOZ_IA", "es-ES-XimenaNeural")
 
 
 def cargar_fuente(tamano: int, mono: bool = False, negrita: bool = True):
@@ -190,11 +195,20 @@ Devuelve SOLO un JSON válido con esta estructura exacta:
     raise RuntimeError(f"Ningún modelo Flash pudo responder ahora mismo.\nDetalle: {ultimo_error}")
 
 
-async def generar_audio_y_tiempos(texto: str, ruta_mp3: Path, ruta_tiempos: Path) -> float:
+def limpiar_texto_para_voz(texto: str) -> str:
+    """Suaviza símbolos para que la voz neuronal suene natural en español."""
+    t = str(texto or "").strip()
+    t = t.replace("€", " euros").replace("%", " por ciento")
+    t = t.replace("&&", " y ").replace("|", " barra ")
+    t = re.sub(r"\s+", " ", t)
+    return t
+
+
+async def _sintetizar_edge(texto: str, voz: str, ruta_mp3: Path) -> list[dict]:
     try:
-        comunicador = edge_tts.Communicate(texto, VOZ_IA, rate="+6%", boundary="WordBoundary")
+        comunicador = edge_tts.Communicate(texto, voz, rate="+8%", pitch="+1Hz", boundary="WordBoundary")
     except TypeError:
-        comunicador = edge_tts.Communicate(texto, VOZ_IA, rate="+6%")
+        comunicador = edge_tts.Communicate(texto, voz, rate="+8%")
 
     tiempos = []
     with open(ruta_mp3, "wb") as f_audio:
@@ -209,6 +223,23 @@ async def generar_audio_y_tiempos(texto: str, ruta_mp3: Path, ruta_tiempos: Path
                     "inicio": inicio,
                     "fin": round(inicio + dur, 3),
                 })
+    return tiempos
+
+
+async def generar_audio_y_tiempos(texto: str, ruta_mp3: Path, ruta_tiempos: Path) -> tuple[float, list[dict]]:
+    texto_voz = limpiar_texto_para_voz(texto)
+    voces_a_probar = [VOZ_IA, "es-ES-XimenaNeural", "es-ES-ElviraNeural", "es-ES-AlvaroNeural"]
+    voces_ordenadas = list(dict.fromkeys(voces_a_probar))
+
+    tiempos = []
+    for voz in voces_ordenadas:
+        try:
+            print(f"   🎙️ Sintetizando voz con {voz}...")
+            tiempos = await _sintetizar_edge(texto_voz, voz, ruta_mp3)
+            if ruta_mp3.exists() and ruta_mp3.stat().st_size > 1000:
+                break
+        except Exception as e:
+            print(f"   ⚠️ Fallo con {voz} ({e}), probando voz alternativa...")
 
     cmd = [
         "ffprobe", "-v", "error", "-show_entries", "format=duration",
@@ -216,155 +247,363 @@ async def generar_audio_y_tiempos(texto: str, ruta_mp3: Path, ruta_tiempos: Path
     ]
     duracion = float(subprocess.check_output(cmd).decode().strip())
 
+    # Si Edge-TTS no devolvió marcas por palabra, repartimos proporcionalmente a la longitud de cada palabra
     if not tiempos:
-        palabras = texto.split()
-        paso = duracion / max(1, len(palabras))
-        for i, p in enumerate(palabras):
+        palabras = texto_voz.split()
+        pesos = [max(2, len(p)) + (3 if p.endswith((",", ".", "!", "?")) else 0) for p in palabras]
+        total_peso = max(1, sum(pesos))
+        cursor = 0.0
+        for p, w in zip(palabras, pesos):
+            seg = (w / total_peso) * duracion
             tiempos.append({
                 "palabra": p,
-                "inicio": round(i * paso, 3),
-                "fin": round((i + 1) * paso, 3),
+                "inicio": round(cursor, 3),
+                "fin": round(cursor + seg, 3),
             })
+            cursor += seg
 
     with open(ruta_tiempos, "w", encoding="utf-8") as f_json:
         json.dump(tiempos, f_json, ensure_ascii=False, indent=2)
 
-    return duracion
+    return duracion, tiempos
 
+
+# ==============================================================================
+# RENDERIZADO VISUAL ANIMADO (Terminal Typing + Subtítulos Karaoke + Transiciones)
+# ==============================================================================
 
 def crear_base_tecnocore(subtitulo_superior: str) -> tuple[Image.Image, ImageDraw.ImageDraw]:
-    img = Image.new("RGB", (WIDTH, HEIGHT), "#050b18")
+    img = Image.new("RGB", (WIDTH, HEIGHT), "#040814")
     draw = ImageDraw.Draw(img)
 
-    draw.rounded_rectangle([36, 36, WIDTH - 36, HEIGHT - 36], radius=42, outline="#16325c", width=3, fill="#071022")
+    # Rejilla tech sutil de fondo
+    for gx in range(36, WIDTH - 36, 60):
+        draw.line([(gx, 36), (gx, HEIGHT - 36)], fill="#091326", width=1)
+    for gy in range(36, HEIGHT - 36, 60):
+        draw.line([(36, gy), (WIDTH - 36, gy)], fill="#091326", width=1)
 
-    pegar_logo(img, 76, 74, 86)
+    # Tarjeta principal con doble borde neón
+    draw.rounded_rectangle([34, 34, WIDTH - 34, HEIGHT - 34], radius=44, outline="#0ea5e9", width=2)
+    draw.rounded_rectangle([40, 40, WIDTH - 40, HEIGHT - 40], radius=40, outline="#16325c", width=3)
+
+    # Cabecera
+    pegar_logo(img, 76, 72, 88)
     f_marca = cargar_fuente(34, mono=False, negrita=True)
     f_sub = cargar_fuente(22, mono=True, negrita=True)
-    draw.text((180, 78), "TECNOCORE ACADEMIA", fill="#ffffff", font=f_marca)
-    draw.text((180, 122), subtitulo_superior, fill="#38bdf8", font=f_sub)
+    draw.text((180, 76), "TECNOCORE ACADEMIA", fill="#ffffff", font=f_marca)
+    draw.text((180, 120), subtitulo_superior, fill="#38bdf8", font=f_sub)
+
+    # Pill LIVE / BASH arriba a la derecha
+    draw.rounded_rectangle([WIDTH - 245, 82, WIDTH - 76, 134], radius=16, fill="#0c2444", outline="#38bdf8", width=2)
+    draw.ellipse([WIDTH - 225, 100, WIDTH - 209, 116], fill="#4ade80")
+    draw.text((WIDTH - 198, 94), "BASH PRO", fill="#e2e8f0", font=f_sub)
 
     draw.line([(76, 184), (WIDTH - 76, 184)], fill="#16325c", width=2)
 
-    f_pie = cargar_fuente(23, mono=True, negrita=False)
-    draw.text((76, HEIGHT - 105), "tecnocoreacademia.github.io  ·  Linux & Bash FP", fill="#64748b", font=f_pie)
+    # Pie de tarjeta
+    f_pie = cargar_fuente(22, mono=True, negrita=False)
+    draw.text((76, HEIGHT - 104), "tecnocoreacademia.github.io  ·  Linux & Bash FP", fill="#64748b", font=f_pie)
     return img, draw
 
 
-def renderizar_escenas(plan: dict) -> list[Path]:
-    rutas = []
-    f_titulo = cargar_fuente(62, mono=False, negrita=True)
-    f_tag = cargar_fuente(28, mono=True, negrita=True)
-    f_cmd = cargar_fuente(34, mono=True, negrita=True)
-    f_out = cargar_fuente(29, mono=True, negrita=False)
-    f_nota = cargar_fuente(34, mono=False, negrita=False)
+def construir_fondos_escenas(plan: dict) -> list[dict]:
+    """Pre-renderiza la capa base de cada escena y guarda sus datos de animación."""
+    escenas_data = []
+    f_titulo = cargar_fuente(60, mono=False, negrita=True)
+    f_tag = cargar_fuente(27, mono=True, negrita=True)
+    f_nota = cargar_fuente(33, mono=False, negrita=False)
 
     # ESCENA 1: Portada / Gancho 3s
     img1, d1 = crear_base_tecnocore("LINUX · BASH · SMR & ASIR")
-    d1.rounded_rectangle([76, 260, 500, 322], radius=16, fill="#0e274d")
-    d1.text((100, 275), "⚡ TRUCO DE TERMINAL", fill="#38bdf8", font=f_tag)
+    d1.rounded_rectangle([76, 235, 515, 298], radius=16, fill="#0e274d", outline="#38bdf8", width=2)
+    d1.text((100, 250), "⚡ TRUCO DE TERMINAL", fill="#38bdf8", font=f_tag)
 
-    y = 380
+    y = 345
     gancho = plan.get("gancho_3s") or plan.get("tema_elegido", "Domina Bash en Linux")
     for linea in dividir_lineas(d1, gancho, f_titulo, WIDTH - 160):
         d1.text((76, y), linea, fill="#ffffff", font=f_titulo)
-        y += 82
+        y += 78
 
-    d1.rounded_rectangle([76, y + 50, WIDTH - 76, y + 340], radius=26, fill="#030712", outline="#38bdf8", width=2)
-    d1.ellipse([108, y + 76, 126, y + 94], fill="#ef4444")
-    d1.ellipse([138, y + 76, 156, y + 94], fill="#f59e0b")
-    d1.ellipse([168, y + 76, 186, y + 94], fill="#22c55e")
-    d1.text((108, y + 135), "carlos@tecnocore:~$ ./automatizar.sh", fill="#4ade80", font=f_cmd)
-    d1.text((108, y + 205), "[OK] Lo que antes tardabas 20 min, ahora 1 seg.", fill="#94a3b8", font=f_out)
+    term_y = max(650, y + 45)
+    d1.rounded_rectangle([76, term_y, WIDTH - 76, term_y + 320], radius=26, fill="#020617", outline="#38bdf8", width=3)
+    d1.ellipse([108, term_y + 26, 126, term_y + 44], fill="#ef4444")
+    d1.ellipse([138, term_y + 26, 156, term_y + 44], fill="#f59e0b")
+    d1.ellipse([168, term_y + 26, 186, term_y + 44], fill="#22c55e")
+    d1.text((215, term_y + 22), "tecnocore@linux:~", fill="#64748b", font=f_tag)
 
-    p1 = SALIDA_DIR / "escena_1.png"
-    img1.save(p1)
-    rutas.append(p1)
+    escenas_data.append({
+        "tipo": "hook",
+        "base": img1,
+        "term_y": term_y,
+        "comando": "carlos@tecnocore:~$ ./automatizar.sh",
+        "salida": "[OK] Lo que antes tardabas 20 min, ahora 1 seg.",
+    })
 
-    # ESCENAS 2 y 3: Terminal práctica
+    # ESCENAS 2 y 3: Terminal práctica animada
     for idx, esc in enumerate(plan.get("escenas_terminal", [])[:2], start=2):
         img, d = crear_base_tecnocore(f"PASO {idx - 1} · PRÁCTICA REAL")
-        d.rounded_rectangle([76, 240, WIDTH - 76, 310], radius=16, fill="#0e274d")
-        d.text((100, 258), esc.get("titulo_bloque", "EJEMPLO BASH").upper(), fill="#fbbf24", font=f_tag)
+        d.rounded_rectangle([76, 225, WIDTH - 76, 294], radius=16, fill="#0e274d", outline="#fbbf24", width=2)
+        d.text((100, 243), esc.get("titulo_bloque", "EJEMPLO BASH").upper(), fill="#fbbf24", font=f_tag)
 
-        d.rounded_rectangle([76, 350, WIDTH - 76, 1080], radius=28, fill="#020617", outline="#1e3a5f", width=3)
-        d.ellipse([110, 380, 128, 398], fill="#ef4444")
-        d.ellipse([140, 380, 158, 398], fill="#f59e0b")
-        d.ellipse([170, 380, 188, 398], fill="#22c55e")
-        d.text((220, 376), "bash — 80x24", fill="#64748b", font=f_tag)
+        # Ventana de terminal (el texto se escribe animado frame a frame)
+        d.rounded_rectangle([76, 325, WIDTH - 76, 975], radius=28, fill="#020617", outline="#1e3a5f", width=3)
+        d.ellipse([110, 355, 128, 373], fill="#ef4444")
+        d.ellipse([140, 355, 158, 373], fill="#f59e0b")
+        d.ellipse([170, 355, 188, 373], fill="#22c55e")
+        d.text((220, 351), "bash — 80x24", fill="#64748b", font=f_tag)
 
-        ty = 450
-        for l_cmd in dividir_lineas(d, esc.get("comando", "$ ls -la"), f_cmd, WIDTH - 220):
-            d.text((110, ty), l_cmd, fill="#4ade80", font=f_cmd)
-            ty += 50
-
-        ty += 30
-        for l_out in dividir_lineas(d, esc.get("salida", ""), f_out, WIDTH - 220):
-            d.text((110, ty), l_out, fill="#e2e8f0", font=f_out)
-            ty += 44
-
-        d.rounded_rectangle([76, 1130, WIDTH - 76, 1430], radius=24, fill="#0b1933", outline="#38bdf8", width=2)
-        d.text((106, 1160), "💡 CLAVE DE PROFE:", fill="#38bdf8", font=f_tag)
-        ny = 1215
-        for l_nota in dividir_lineas(d, esc.get("nota", ""), f_nota, WIDTH - 220):
+        # Tarjeta Clave de Profe (encima de la zona de subtítulos)
+        d.rounded_rectangle([76, 1005, WIDTH - 76, 1285], radius=24, fill="#0b1933", outline="#38bdf8", width=2)
+        d.text((106, 1030), "💡 CLAVE DE PROFE:", fill="#38bdf8", font=f_tag)
+        ny = 1080
+        for l_nota in dividir_lineas(d, esc.get("nota", ""), f_nota, WIDTH - 220)[:3]:
             d.text((106, ny), l_nota, fill="#f8fafc", font=f_nota)
-            ny += 48
+            ny += 46
 
-        p_esc = SALIDA_DIR / f"escena_{idx}.png"
-        img.save(p_esc)
-        rutas.append(p_esc)
+        escenas_data.append({
+            "tipo": "terminal",
+            "base": img,
+            "comando": esc.get("comando", "$ ls -la"),
+            "salida": esc.get("salida", ""),
+        })
 
     # ESCENA FINAL: Cierre con Logo Grande + Oferta Curso Cero de Bash
     img_end, d_end = crear_base_tecnocore("FORMACIÓN OFICIAL TECNOCORE")
-    pegar_logo(img_end, (WIDTH - 220) // 2, 260, 220)
+    pegar_logo(img_end, (WIDTH - 210) // 2, 225, 210)
 
-    f_cta_tit = cargar_fuente(58, mono=False, negrita=True)
-    f_cta_sub = cargar_fuente(34, mono=False, negrita=False)
+    f_cta_tit = cargar_fuente(56, mono=False, negrita=True)
+    f_cta_sub = cargar_fuente(32, mono=False, negrita=False)
     f_precio = cargar_fuente(66, mono=False, negrita=True)
-    f_boton = cargar_fuente(38, mono=False, negrita=True)
 
-    d_end.text((155, 530), "CURSO CERO DE BASH", fill="#ffffff", font=f_cta_tit)
-    d_end.text((145, 620), "6 Bloques · 20 Temas · 200 Ejercicios", fill="#38bdf8", font=f_cta_sub)
+    d_end.text((170, 470), "CURSO CERO DE BASH", fill="#ffffff", font=f_cta_tit)
+    d_end.text((165, 550), "6 Bloques · 20 Temas · 200 Ejercicios", fill="#38bdf8", font=f_cta_sub)
 
-    d_end.rounded_rectangle([110, 730, WIDTH - 110, 1080], radius=30, fill="#0d1f3d", outline="#fbbf24", width=4)
-    d_end.text((255, 765), "🔥 OFERTA LANZAMIENTO", fill="#fbbf24", font=f_tag)
-    d_end.text((220, 835), "99 €", fill="#4ade80", font=f_precio)
-    d_end.text((435, 858), "(Antes 144 €)", fill="#94a3b8", font=f_cta_sub)
-    d_end.text((195, 955), "Diploma oficial verificable incluido", fill="#e2e8f0", font=f_cta_sub)
+    d_end.rounded_rectangle([110, 635, WIDTH - 110, 965], radius=30, fill="#0d1f3d", outline="#fbbf24", width=4)
+    d_end.text((260, 668), "🔥 OFERTA LANZAMIENTO", fill="#fbbf24", font=f_tag)
+    d_end.text((220, 735), "99 €", fill="#4ade80", font=f_precio)
+    d_end.text((435, 758), "(Antes 144 €)", fill="#94a3b8", font=f_cta_sub)
+    d_end.text((195, 855), "Diploma oficial verificable incluido", fill="#e2e8f0", font=f_cta_sub)
 
-    d_end.rounded_rectangle([140, 1160, WIDTH - 140, 1270], radius=24, fill="#38bdf8")
-    d_end.text((225, 1192), "👉 Empieza hoy en TecnoCore", fill="#050b18", font=f_boton)
+    escenas_data.append({
+        "tipo": "cta",
+        "base": img_end,
+    })
 
-    p_end = SALIDA_DIR / "escena_final.png"
-    img_end.save(p_end)
-    rutas.append(p_end)
-    return rutas
+    return escenas_data
 
 
-def montar_video_ffmpeg(escenas: list[Path], ruta_mp3: Path, duracion_total: float, ruta_mp4: Path):
-    pesos = [0.18, 0.32, 0.32, 0.18][: len(escenas)]
+def dibujar_subtitulos_karaoke(
+    draw: ImageDraw.ImageDraw,
+    tiempos: list[dict],
+    t_actual: float,
+    f_sub: ImageFont.FreeTypeFont,
+):
+    """Pinta subtítulos dinámicos de 4 palabras resaltando la palabra activa en amarillo."""
+    if not tiempos:
+        return
+
+    # Buscar índice de la palabra que suena en t_actual
+    idx_activo = -1
+    for i, item in enumerate(tiempos):
+        if item["inicio"] <= t_actual <= item["fin"] + 0.12:
+            idx_activo = i
+            break
+    if idx_activo == -1:
+        # Si estamos entre dos palabras, cogemos la última ya empezada
+        anteriores = [i for i, item in enumerate(tiempos) if item["inicio"] <= t_actual]
+        if not anteriores:
+            return
+        idx_activo = anteriores[-1]
+
+    tam_bloque = 4
+    inicio_bloque = (idx_activo // tam_bloque) * tam_bloque
+    bloque = tiempos[inicio_bloque : inicio_bloque + tam_bloque]
+    if not bloque:
+        return
+
+    palabras = [b["palabra"] for b in bloque]
+    espacio = draw.textbbox((0, 0), " ", font=f_sub)[2]
+    anchos = [draw.textbbox((0, 0), p, font=f_sub)[2] for p in palabras]
+    ancho_total = sum(anchos) + espacio * max(0, len(palabras) - 1)
+
+    # Caja contenedor en zona segura (y = 1345..1475)
+    pad_x, pad_y = 34, 22
+    box_w = min(WIDTH - 120, ancho_total + pad_x * 2)
+    box_x0 = (WIDTH - box_w) // 2
+    box_y0 = 1350
+    box_y1 = box_y0 + 96
+
+    draw.rounded_rectangle(
+        [box_x0, box_y0, box_x0 + box_w, box_y1],
+        radius=24,
+        fill="#071329",
+        outline="#38bdf8",
+        width=3,
+    )
+
+    cursor_x = (WIDTH - ancho_total) // 2
+    text_y = box_y0 + pad_y
+    for offset_idx, (palabra, w_pal) in enumerate(zip(palabras, anchos)):
+        es_activa = (inicio_bloque + offset_idx) == idx_activo
+        color = "#fbbf24" if es_activa else "#f8fafc"
+        if es_activa:
+            # Sombra/relieve sutil para la palabra activa
+            draw.text((cursor_x + 2, text_y + 2), palabra, fill="#000000", font=f_sub)
+        draw.text((cursor_x, text_y), palabra, fill=color, font=f_sub)
+        cursor_x += w_pal + espacio
+
+
+def renderizar_frame_escena(
+    escena: dict,
+    progreso_escena: float,
+    t_global: float,
+    tiempos: list[dict],
+    fuentes: dict,
+) -> Image.Image:
+    """Compone un frame animado para la escena dada."""
+    frame = escena["base"].copy()
+    d = ImageDraw.Draw(frame)
+    cursor_visible = int(t_global * 2.5) % 2 == 0
+    cursor_char = " █" if cursor_visible else ""
+
+    tipo = escena["tipo"]
+
+    if tipo == "hook":
+        ty = escena["term_y"]
+        cmd = escena["comando"]
+        # Escribe el comando en el primer 45% de la escena
+        n_chars = int(min(1.0, progreso_escena / 0.45) * len(cmd))
+        cmd_parcial = cmd[:n_chars] + (cursor_char if progreso_escena < 0.55 else "")
+        d.text((108, ty + 115), cmd_parcial, fill="#4ade80", font=fuentes["cmd"])
+
+        # Muestra el [OK] después del 50%
+        if progreso_escena >= 0.50:
+            sal = escena["salida"]
+            n_sal = int(min(1.0, (progreso_escena - 0.50) / 0.35) * len(sal))
+            d.text((108, ty + 185), sal[:n_sal], fill="#e2e8f0", font=fuentes["out"])
+
+    elif tipo == "terminal":
+        cmd = escena["comando"]
+        n_chars = int(min(1.0, progreso_escena / 0.38) * len(cmd))
+        cmd_mostrado = cmd[:n_chars] + (cursor_char if progreso_escena < 0.42 else "")
+
+        ty = 425
+        for l_cmd in dividir_lineas(d, cmd_mostrado, fuentes["cmd"], WIDTH - 220):
+            d.text((110, ty), l_cmd, fill="#4ade80", font=fuentes["cmd"])
+            ty += 50
+
+        # Salida del comando aparece progresivamente a partir del 40%
+        if progreso_escena >= 0.40:
+            ty += 26
+            sal = escena["salida"]
+            n_sal = int(min(1.0, (progreso_escena - 0.40) / 0.40) * len(sal))
+            sal_mostrada = sal[:n_sal] + (cursor_char if progreso_escena >= 0.80 else "")
+            for l_out in dividir_lineas(d, sal_mostrada, fuentes["out"], WIDTH - 220)[:7]:
+                d.text((110, ty), l_out, fill="#e2e8f0", font=fuentes["out"])
+                ty += 44
+
+    elif tipo == "cta":
+        # Botón CTA con efecto pulso suave
+        pulso = int(8 * math.sin(t_global * 6.0))
+        x0, y0 = 140 - pulso, 1020 - (pulso // 2)
+        x1, y1 = WIDTH - 140 + pulso, 1130 + (pulso // 2)
+        d.rounded_rectangle([x0, y0, x1, y1], radius=26, fill="#38bdf8", outline="#ffffff", width=3)
+        d.text((225, 1052), "👉 Empieza hoy en TecnoCore", fill="#050b18", font=fuentes["boton"])
+
+    # Subtítulos karaoke sincronizados con la voz
+    dibujar_subtitulos_karaoke(d, tiempos, t_global, fuentes["karaoke"])
+
+    return frame
+
+
+def montar_video_animado_ffmpeg(
+    escenas_data: list[dict],
+    tiempos: list[dict],
+    ruta_mp3: Path,
+    duracion_total: float,
+    ruta_mp4: Path,
+):
+    pesos = [0.18, 0.32, 0.32, 0.18][: len(escenas_data)]
     suma = sum(pesos)
     pesos = [p / suma for p in pesos]
 
-    lista_concat = SALIDA_DIR / "concat.txt"
-    with open(lista_concat, "w", encoding="utf-8") as f:
-        for img_path, peso in zip(escenas, pesos):
-            dur = max(2.0, round(duracion_total * peso, 2))
-            f.write(f"file '{img_path.as_posix()}'\n")
-            f.write(f"duration {dur}\n")
-        f.write(f"file '{escenas[-1].as_posix()}'\n")
+    # Intervalos acumulados de cada escena
+    intervalos = []
+    acc = 0.0
+    for esc, peso in zip(escenas_data, pesos):
+        dur = duracion_total * peso
+        intervalos.append((acc, acc + dur, esc))
+        acc += dur
+
+    fuentes = {
+        "cmd": cargar_fuente(33, mono=True, negrita=True),
+        "out": cargar_fuente(28, mono=True, negrita=False),
+        "boton": cargar_fuente(38, mono=False, negrita=True),
+        "karaoke": cargar_fuente(42, mono=False, negrita=True),
+    }
 
     cmd = [
         "ffmpeg", "-y",
-        "-f", "concat", "-safe", "0", "-i", str(lista_concat),
+        "-f", "rawvideo",
+        "-vcodec", "rawvideo",
+        "-pix_fmt", "rgb24",
+        "-s", f"{WIDTH}x{HEIGHT}",
+        "-r", str(FPS),
+        "-i", "-",
         "-i", str(ruta_mp3),
-        "-vf", "fps=30,format=yuv420p",
-        "-c:v", "libx264", "-preset", "medium", "-crf", "20",
-        "-c:a", "aac", "-b:a", "192k",
+        "-c:v", "libx264",
+        "-preset", "fast",
+        "-crf", "20",
+        "-pix_fmt", "yuv420p",
+        "-c:a", "aac",
+        "-b:a", "192k",
         "-shortest",
         str(ruta_mp4),
     ]
-    subprocess.run(cmd, check=True)
+
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    total_frames = max(1, int(math.ceil(duracion_total * FPS)))
+    dur_transicion = 0.28  # Fundido suave entre escenas
+
+    try:
+        for f_idx in range(total_frames):
+            t = f_idx / FPS
+
+            # Localizar escena actual
+            idx_esc = len(intervalos) - 1
+            for i, (t0, t1, _) in enumerate(intervalos):
+                if t0 <= t < t1:
+                    idx_esc = i
+                    break
+
+            t0, t1, esc_actual = intervalos[idx_esc]
+            progreso_esc = min(1.0, max(0.0, (t - t0) / max(0.01, t1 - t0)))
+            frame = renderizar_frame_escena(esc_actual, progreso_esc, t, tiempos, fuentes)
+
+            # Fundido cruzado al entrar en una nueva escena
+            if idx_esc > 0 and (t - t0) < dur_transicion:
+                alpha = (t - t0) / dur_transicion
+                _, _, esc_prev = intervalos[idx_esc - 1]
+                frame_prev = renderizar_frame_escena(esc_prev, 1.0, t, tiempos, fuentes)
+                frame = Image.blend(frame_prev, frame, alpha)
+
+            # Barra de progreso inferior animada
+            d_prog = ImageDraw.Draw(frame)
+            prog_global = min(1.0, t / max(0.01, duracion_total))
+            bar_x0, bar_x1 = 76, WIDTH - 76
+            bar_y = HEIGHT - 56
+            d_prog.rounded_rectangle([bar_x0, bar_y, bar_x1, bar_y + 10], radius=5, fill="#0f2342")
+            ancho_fill = int((bar_x1 - bar_x0) * prog_global)
+            if ancho_fill > 6:
+                d_prog.rounded_rectangle([bar_x0, bar_y, bar_x0 + ancho_fill, bar_y + 10], radius=5, fill="#38bdf8")
+
+            proc.stdin.write(frame.tobytes())
+    finally:
+        if proc.stdin:
+            proc.stdin.close()
+        ret = proc.wait()
+        if ret != 0:
+            raise RuntimeError(f"FFmpeg terminó con código de error {ret}")
 
 
 # ==============================================================================
@@ -403,7 +642,6 @@ def publicar_youtube_shorts(ruta_mp4: Path, plan: dict) -> str:
     if not (client_id and client_secret and refresh_token):
         return "⏭️ YouTube Shorts omitido (faltan secrets YOUTUBE_CLIENT_ID / SECRET / REFRESH_TOKEN)."
 
-    # 1. Obtener access_token fresco
     tok_res = requests.post(
         "https://oauth2.googleapis.com/token",
         data={
@@ -429,7 +667,7 @@ def publicar_youtube_shorts(ruta_mp4: Path, plan: dict) -> str:
             "title": titulo,
             "description": descripcion,
             "tags": ["linux", "bash", "asir", "smr", "fp", "tecnocore", "shorts"],
-            "categoryId": "27",  # Educación
+            "categoryId": "27",
         },
         "status": {
             "privacyStatus": os.environ.get("YOUTUBE_PRIVACY", "public"),
@@ -525,7 +763,6 @@ def publicar_tiktok(ruta_mp4: Path, plan: dict) -> str:
             },
         }
     else:
-        # Modo bandeja de entrada: envía el vídeo directo a tu móvil listo para publicar en 1 toque
         endpoint = "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
         payload = {
             "source_info": {
@@ -551,197 +788,4 @@ def publicar_tiktok(ruta_mp4: Path, plan: dict) -> str:
     init_data = init_res.json()
     err_code = init_data.get("error", {}).get("code")
     if err_code and err_code != "ok":
-        return f"❌ TikTok rechazó la inicialización ({err_code}): {init_res.text}"
-
-    upload_url = init_data.get("data", {}).get("upload_url")
-    if not upload_url:
-        return f"❌ TikTok no devolvió upload_url: {init_res.text}"
-
-    with open(ruta_mp4, "rb") as f_vid:
-        up_res = requests.put(
-            upload_url,
-            headers={
-                "Content-Type": "video/mp4",
-                "Content-Length": str(tamano),
-                "Content-Range": f"bytes 0-{tamano - 1}/{tamano}",
-            },
-            data=f_vid,
-            timeout=180,
-        )
-    if not up_res.ok:
-        return f"❌ Error subiendo binario a TikTok ({up_res.status_code}): {up_res.text}"
-
-    return "✅ TikTok enviado correctamente (revisa tu bandeja/notificación en la app de TikTok)."
-
-
-def publicar_instagram_reels(video_public_url: str | None, plan: dict) -> str:
-    token = os.environ.get("META_ACCESS_TOKEN", "").strip()
-    ig_user_id = os.environ.get("IG_USER_ID", "").strip()
-    if not (token and ig_user_id):
-        return "⏭️ Instagram Reels omitido (faltan secrets META_ACCESS_TOKEN / IG_USER_ID)."
-    if not video_public_url:
-        return "⏭️ Instagram Reels omitido (necesita SUPABASE_URL y SUPABASE_SERVICE_KEY para URL pública)."
-
-    caption = plan.get("tiktok", {}).get("descripcion") or plan.get("tema_elegido", "")
-    # 1. Crear contenedor de Reel
-    c_res = requests.post(
-        f"https://graph.facebook.com/v21.0/{ig_user_id}/media",
-        data={
-            "media_type": "REELS",
-            "video_url": video_public_url,
-            "caption": caption,
-            "share_to_feed": "true",
-            "access_token": token,
-        },
-        timeout=45,
-    )
-    if not c_res.ok:
-        return f"❌ Error creando contenedor Instagram ({c_res.status_code}): {c_res.text}"
-
-    creation_id = c_res.json()["id"]
-
-    # 2. Esperar procesamiento de vídeo en Meta
-    for _ in range(18):
-        time.sleep(5)
-        st = requests.get(
-            f"https://graph.facebook.com/v21.0/{creation_id}",
-            params={"fields": "status_code", "access_token": token},
-            timeout=20,
-        ).json()
-        code = st.get("status_code")
-        if code == "FINISHED":
-            break
-        if code == "ERROR":
-            return f"❌ Instagram falló procesando el vídeo: {st}"
-
-    # 3. Publicar Reel
-    p_res = requests.post(
-        f"https://graph.facebook.com/v21.0/{ig_user_id}/media_publish",
-        data={"creation_id": creation_id, "access_token": token},
-        timeout=30,
-    )
-    if not p_res.ok:
-        return f"❌ Error publicando Reel en Instagram ({p_res.status_code}): {p_res.text}"
-
-    return f"✅ Instagram Reel publicado (ID: {p_res.json().get('id')})"
-
-
-def publicar_facebook_reels(video_public_url: str | None, plan: dict) -> str:
-    token = os.environ.get("META_ACCESS_TOKEN", "").strip()
-    fb_page_id = os.environ.get("FB_PAGE_ID", "").strip()
-    if not (token and fb_page_id):
-        return "⏭️ Facebook Reels omitido (faltan secrets META_ACCESS_TOKEN / FB_PAGE_ID)."
-    if not video_public_url:
-        return "⏭️ Facebook Reels omitido (necesita SUPABASE_URL y SUPABASE_SERVICE_KEY para URL pública)."
-
-    descripcion = plan.get("tiktok", {}).get("descripcion") or plan.get("tema_elegido", "")
-    # 1. Iniciar sesión de Reel en Página de Facebook
-    init_res = requests.post(
-        f"https://graph.facebook.com/v21.0/{fb_page_id}/video_reels",
-        data={"upload_phase": "start", "access_token": token},
-        timeout=30,
-    )
-    if not init_res.ok:
-        return f"❌ Error iniciando Reel en Facebook ({init_res.status_code}): {init_res.text}"
-
-    video_id = init_res.json()["video_id"]
-
-    # 2. Subir desde URL pública
-    up_res = requests.post(
-        f"https://rupload.facebook.com/video-upload/v21.0/{video_id}",
-        headers={"Authorization": f"OAuth {token}", "file_url": video_public_url},
-        timeout=90,
-    )
-    if not up_res.ok:
-        return f"❌ Error subiendo vídeo a Facebook ({up_res.status_code}): {up_res.text}"
-
-    # 3. Publicar Reel
-    fin_res = requests.post(
-        f"https://graph.facebook.com/v21.0/{fb_page_id}/video_reels",
-        data={
-            "upload_phase": "finish",
-            "video_id": video_id,
-            "video_state": "PUBLISHED",
-            "description": descripcion,
-            "access_token": token,
-        },
-        timeout=45,
-    )
-    if not fin_res.ok:
-        return f"❌ Error publicando Reel en Facebook ({fin_res.status_code}): {fin_res.text}"
-
-    return f"✅ Facebook Reel publicado (Video ID: {video_id})"
-
-
-def publicar_en_redes_seleccionadas(ruta_mp4: Path, plan: dict, plataformas_raw: str):
-    plataformas = {p.strip().lower() for p in plataformas_raw.split(",") if p.strip()}
-    if not plataformas:
-        print("ℹ️ Ninguna red social marcada para subida automática. Vídeo guardado en salida_reels/.")
-        return
-
-    print(f"🚀 5/5 Publicando automáticamente en: {', '.join(sorted(plataformas))}...")
-    resultados = []
-
-    video_public_url = None
-    if plataformas & {"instagram", "facebook"}:
-        video_public_url = subir_a_supabase_temporal(ruta_mp4)
-
-    if "youtube" in plataformas:
-        resultados.append(publicar_youtube_shorts(ruta_mp4, plan))
-    if "tiktok" in plataformas:
-        resultados.append(publicar_tiktok(ruta_mp4, plan))
-    if "instagram" in plataformas:
-        resultados.append(publicar_instagram_reels(video_public_url, plan))
-    if "facebook" in plataformas:
-        resultados.append(publicar_facebook_reels(video_public_url, plan))
-
-    print("\n📊 RESUMEN DE PUBLICACIÓN:")
-    for r in resultados:
-        print(f"   {r}")
-
-    ruta_resumen = SALIDA_DIR / "resultado_publicacion.txt"
-    ruta_resumen.write_text("\n".join(resultados), encoding="utf-8")
-
-
-def main():
-    argumento = " ".join(sys.argv[1:]).strip()
-    plan_env = os.environ.get("PLAN_JSON_INPUT", "").strip()
-    plataformas_env = os.environ.get("PLATAFORMAS_DESTINO", "").strip()
-
-    ruta_json_entrada = Path(argumento) if argumento.endswith(".json") else None
-
-    if plan_env:
-        print("📂 1/5 Cargando plan exacto enviado desde admin.html...")
-        plan = json.loads(plan_env)
-    elif ruta_json_entrada and ruta_json_entrada.exists():
-        print(f"📂 1/5 Cargando plan descargado desde {ruta_json_entrada.name}...")
-        with open(ruta_json_entrada, "r", encoding="utf-8") as f:
-            plan = json.load(f)
-    else:
-        print("🧠 1/5 Generando guion y escenas con Gemini...")
-        plan = generar_guion_gemini(argumento)
-
-    ruta_plan = SALIDA_DIR / "plan_y_copys.json"
-    with open(ruta_plan, "w", encoding="utf-8") as f:
-        json.dump(plan, f, ensure_ascii=False, indent=2)
-
-    print("🎙️ 2/5 Generando voz IA y tiempos palabra por palabra...")
-    ruta_mp3 = SALIDA_DIR / "locucion.mp3"
-    ruta_tiempos = SALIDA_DIR / "tiempos_palabras.json"
-    duracion = asyncio.run(generar_audio_y_tiempos(plan["guion_locucion"], ruta_mp3, ruta_tiempos))
-
-    print(f"🎨 3/5 Renderizando pantallas con logo ({LOGO_PATH.name})...")
-    escenas = renderizar_escenas(plan)
-
-    print("🎬 4/5 Ensamblando vídeo final MP4 con FFmpeg...")
-    ruta_mp4 = SALIDA_DIR / "video_final.mp4"
-    montar_video_ffmpeg(escenas, ruta_mp3, duracion, ruta_mp4)
-
-    publicar_en_redes_seleccionadas(ruta_mp4, plan, plataformas_env)
-
-    print("\n✅ ¡PROCESO COMPLETADO!")
-    print(f"   📹 Vídeo MP4:   {ruta_mp4}")
-
-
-if __name__ == "__main__":
-    main()
+        return f"❌ TikTok rechazó la inicialización ({err_code}):

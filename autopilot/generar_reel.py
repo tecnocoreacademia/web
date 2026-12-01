@@ -3,8 +3,8 @@
 """
 TecnoCore Autopilot · Motor de Vídeo Vertical Generativo (1080x1920 · 30 FPS)
 Renderizado determinista de escenas HTML5 + CSS3 + SVG diseñadas por IA con
-Playwright (Chromium) + FFmpeg, subtítulos Karaoke sincronizados y locución
-actoral ultra-natural en español de España.
+Playwright (Chromium) + FFmpeg, marca de agua continua, subtítulos Karaoke
+sincronizados y locución actoral ultra-natural en español de España.
 """
 
 import asyncio
@@ -726,7 +726,6 @@ def normalizar_escenas_generativas(plan: dict) -> list[dict]:
                     "html_escena": raw_html,
                 })
             else:
-                # Si alguna escena vino sin html_escena, generamos una tarjeta visual limpia
                 tit = html.escape(str(sc.get("titulo") or plan.get("tema_elegido") or f"Acto {idx + 1}"))
                 sub = html.escape(str(sc.get("concepto_visual") or sc.get("texto_pantalla") or ""))
                 escenas_listas.append({
@@ -879,7 +878,38 @@ def construir_html_reel(
     background: transparent;
   }}
 
-  /* HUD Superior de Marca TecnoCore (siempre legible sobre cualquier fondo) */
+  /* Marca de agua permanente de TecnoCore en el fondo central de todas las escenas */
+  .bg-watermark-wrap {{
+    position: absolute;
+    top: 47%;
+    left: 50%;
+    width: 560px;
+    height: 560px;
+    transform: translate(-50%, -50%);
+    z-index: 12;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    mix-blend-mode: screen;
+    opacity: 0.11;
+  }}
+  .bg-watermark-ring {{
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 3px solid rgba(56, 189, 248, 0.55);
+    box-shadow: 0 0 60px rgba(56, 189, 248, 0.35), inset 0 0 40px rgba(56, 189, 248, 0.25);
+  }}
+  .bg-watermark-logo {{
+    width: 460px;
+    height: 460px;
+    border-radius: 50%;
+    object-fit: contain;
+    filter: drop-shadow(0 0 32px rgba(56, 189, 248, 0.45));
+  }}
+
+  /* HUD Superior de Marca TecnoCore */
   .hud-top {{
     position: absolute;
     top: 0;
@@ -990,6 +1020,11 @@ def construir_html_reel(
 
   {"".join(iframes_html)}
 
+  <div class="bg-watermark-wrap" id="bg-watermark">
+    <div class="bg-watermark-ring"></div>
+    <img class="bg-watermark-logo" src="{logo_uri}" alt="TecnoCore Fondo"/>
+  </div>
+
   <header class="hud-top">
     <div class="brand-row">
       <div class="brand-left">
@@ -1017,6 +1052,7 @@ def construir_html_reel(
   const progressFill = document.getElementById('progress-fill');
   const karaokeWrap = document.getElementById('karaoke-wrap');
   const karaokeBox = document.getElementById('karaoke-box');
+  const bgWatermark = document.getElementById('bg-watermark');
 
   function easeOutCubic(x) {{
     return 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
@@ -1074,6 +1110,11 @@ def construir_html_reel(
   window.renderAtTime = function(t) {{
     const pct = Math.min(100, Math.max(0, (t / Math.max(0.1, DURACION)) * 100));
     progressFill.style.width = pct.toFixed(3) + '%';
+
+    if (bgWatermark) {{
+      const pulso = 1 + 0.035 * Math.sin(t * 2.1);
+      bgWatermark.style.transform = `translate(-50%, -50%) scale(${{pulso.toFixed(4)}})`;
+    }}
 
     layers.forEach((layer, idx) => {{
       const t0 = parseFloat(layer.dataset.t0);
@@ -1301,6 +1342,9 @@ def _publicar_tiktok(plan: dict, ruta_mp4: Path):
         )
         if ref_resp.ok and ref_resp.json().get("access_token"):
             access_token = ref_resp.json()["access_token"]
+            print("   🔄 Token de TikTok renovado automáticamente.")
+        else:
+            print(f"   ⚠️ Aviso al renovar token de TikTok ({ref_resp.status_code}): {ref_resp.text[:300]}")
 
     if not access_token:
         print("   ⏭️ TikTok omitido: falta TIKTOK_ACCESS_TOKEN / credenciales.")
@@ -1308,45 +1352,97 @@ def _publicar_tiktok(plan: dict, ruta_mp4: Path):
 
     tt_info = plan.get("tiktok") or {}
     caption = str(tt_info.get("descripcion") or plan.get("tema_elegido") or "")[:2200]
-    tamano = ruta_mp4.stat().st_size
+    video_bytes = ruta_mp4.read_bytes()
+    tamano = len(video_bytes)
 
-    endpoint = "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
-    payload = {
-        "source_info": {
-            "source": "FILE_UPLOAD",
-            "video_size": tamano,
-            "chunk_size": tamano,
-            "total_chunk_count": 1,
+    # TikTok Content Posting API v2: un único chunk soporta hasta 64 MB; si supera 64 MB se divide en chunks de 10 MB.
+    max_single_chunk = 64 * 1024 * 1024
+    if tamano <= max_single_chunk:
+        chunk_size = tamano
+        total_chunks = 1
+    else:
+        chunk_size = 10 * 1024 * 1024
+        total_chunks = max(1, tamano // chunk_size)
+
+    if modo == "direct":
+        endpoint = "https://open.tiktokapis.com/v2/post/publish/video/init/"
+        payload = {
+            "post_info": {
+                "title": caption,
+                "privacy_level": "SELF_ONLY",
+                "disable_duet": False,
+                "disable_comment": False,
+                "disable_stitch": False,
+            },
+            "source_info": {
+                "source": "FILE_UPLOAD",
+                "video_size": tamano,
+                "chunk_size": chunk_size,
+                "total_chunk_count": total_chunks,
+            },
         }
-    }
-    if modo != "inbox":
-        payload["post_info"] = {
-            "title": caption,
-            "privacy_level": "SELF_ONLY",
-            "disable_duet": False,
-            "disable_comment": False,
-            "disable_stitch": False,
+    else:
+        endpoint = "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
+        payload = {
+            "source_info": {
+                "source": "FILE_UPLOAD",
+                "video_size": tamano,
+                "chunk_size": chunk_size,
+                "total_chunk_count": total_chunks,
+            }
         }
 
     init_resp = requests.post(
         endpoint,
-        headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json; charset=UTF-8",
+        },
         json=payload,
         timeout=30,
     )
-    init_resp.raise_for_status()
-    data = init_resp.json().get("data") or {}
+
+    try:
+        resp_json = init_resp.json()
+    except Exception:
+        resp_json = {}
+
+    err_obj = resp_json.get("error") or {}
+    err_code = str(err_obj.get("code") or "")
+    if not init_resp.ok or (err_code and err_code != "ok"):
+        detalle = init_resp.text[:450]
+        pista = ""
+        if err_code == "scope_not_authorized":
+            pista = " -> El token no tiene el permiso 'video.upload' (reautoriza el OAuth con scope video.upload)."
+        elif err_code == "spam_risk_too_many_pending_share":
+            pista = " -> Tienes borradores pendientes sin abrir en la app de TikTok; ábrelos/límpialos en el móvil."
+        elif "unaudited_client" in err_code:
+            pista = " -> App en modo Sandbox: añade tu cuenta en Target Users del portal de TikTok Developers."
+        elif "access_token" in err_code or init_resp.status_code == 401:
+            pista = " -> Token caducado o inválido: actualiza TIKTOK_ACCESS_TOKEN y TIKTOK_REFRESH_TOKEN."
+        raise RuntimeError(f"TikTok init ({init_resp.status_code} · {err_code}): {detalle}{pista}")
+
+    data = resp_json.get("data") or {}
     upload_url = data.get("upload_url")
     if not upload_url:
-        raise RuntimeError(f"TikTok no devolvió upload_url: {init_resp.text[:200]}")
+        raise RuntimeError(f"TikTok no devolvió upload_url: {init_resp.text[:300]}")
 
-    put_resp = requests.put(
-        upload_url,
-        headers={"Content-Range": f"bytes 0-{tamano - 1}/{tamano}", "Content-Type": "video/mp4"},
-        data=ruta_mp4.read_bytes(),
-        timeout=180,
-    )
-    put_resp.raise_for_status()
+    for idx in range(total_chunks):
+        start = idx * chunk_size
+        end = tamano if idx == total_chunks - 1 else (idx + 1) * chunk_size
+        parte = video_bytes[start:end]
+        put_resp = requests.put(
+            upload_url,
+            headers={
+                "Content-Range": f"bytes {start}-{end - 1}/{tamano}",
+                "Content-Type": "video/mp4",
+            },
+            data=parte,
+            timeout=180,
+        )
+        if not put_resp.ok:
+            raise RuntimeError(f"TikTok subida chunk {idx + 1}/{total_chunks} ({put_resp.status_code}): {put_resp.text[:300]}")
+
     print(f"   ✅ TikTok enviado ({modo}, publish_id: {data.get('publish_id')}).")
 
 

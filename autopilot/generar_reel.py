@@ -10,6 +10,7 @@ TecnoCore Autopilot · Motor de Vídeo Vertical Animado (60s · 1080x1920 · 24 
   4) Claves de examen / puntos clave (medalla dorada animada)
   5) Cierre con logo oficial de TecnoCore Academia y oferta/CTA dinámico
 - Subtítulos dinámicos tipo TikTok Karaoke en zona segura.
+- Publicación automática en YouTube Shorts, TikTok, Instagram Reels y Facebook Reels.
 """
 
 import asyncio
@@ -40,7 +41,7 @@ FPS = 24
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RUTA_LOGO = REPO_ROOT / "logo.png"
-DIR_SALIDA = REPO_ROOT / "autopilot" / "salida"
+DIR_SALIDA = REPO_ROOT / "autopilot" / "salida_reels"
 DIR_SALIDA.mkdir(parents=True, exist_ok=True)
 
 # Paleta TecnoCore Academia
@@ -466,14 +467,12 @@ async def generar_audio_y_tiempos(
 # ==============================================================================
 
 def dibujar_fondo_dinamico(draw: ImageDraw.ImageDraw, t: float, duracion: float, color_acento: tuple):
-    # Rejilla tech sutil desplazándose
     offset_y = int((t * 36) % 80)
     for x in range(0, ANCHO + 80, 80):
         draw.line([(x, 0), (x, ALTO)], fill=(12, 24, 48), width=1)
     for y in range(-80 + offset_y, ALTO + 80, 80):
         draw.line([(0, y), (ANCHO, y)], fill=(12, 24, 48), width=1)
 
-    # Partículas brillantes flotantes
     for i in range(18):
         px = int((i * 197 + math.sin(t * 0.9 + i) * 45) % ANCHO)
         py = int((ALTO - ((t * (45 + (i % 4) * 18) + i * 130) % ALTO)))
@@ -481,14 +480,12 @@ def dibujar_fondo_dinamico(draw: ImageDraw.ImageDraw, t: float, duracion: float,
         col = color_acento if i % 3 == 0 else (30, 64, 115)
         draw.ellipse(safe_ellipse(px, py, r, r), fill=col)
 
-    # Barra de progreso superior
     progreso = min(1.0, max(0.0, t / max(0.1, duracion)))
     draw.rectangle(safe_rect(0, 0, ANCHO, 10), fill=(15, 23, 42))
     draw.rectangle(safe_rect(0, 0, int(ANCHO * progreso), 10), fill=color_acento)
 
 
 def dibujar_cabecera_marca(img: Image.Image, draw: ImageDraw.ImageDraw, logo_img: Image.Image | None, etiqueta_acto: str, color_acento: tuple):
-    # Pill superior izquierda: TecnoCore Academia
     draw.rounded_rectangle(safe_rect(54, 48, 520, 114), radius=32, fill=C_TARJETA, outline=C_BORDE, width=2)
     if logo_img is not None:
         img.paste(logo_img, (66, 56), logo_img)
@@ -497,7 +494,6 @@ def dibujar_cabecera_marca(img: Image.Image, draw: ImageDraw.ImageDraw, logo_img
         draw.ellipse(safe_ellipse(92, 81, 18, 18), fill=C_SKY)
         draw.text((124, 67), "TECNOCORE ACADEMIA", fill=C_BLANCO, font=FONT_BADGE)
 
-    # Pill superior derecha: Acto actual
     bbox = draw.textbbox((0, 0), etiqueta_acto, font=FONT_BADGE)
     w_tag = (bbox[2] - bbox[0]) + 44
     x_ini = ANCHO - 54 - w_tag
@@ -506,31 +502,23 @@ def dibujar_cabecera_marca(img: Image.Image, draw: ImageDraw.ImageDraw, logo_img
 
 
 def dibujar_corebot(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float, expresion: str = "feliz"):
-    """Mascota animada CoreBot con rebote, antena luminosa, parpadeo y ondas."""
     bob = int(math.sin(t * 5.0) * 14)
     y = cy + bob
 
-    # Halo energético
     pulso = int(math.sin(t * 4.0) * 12)
     draw.ellipse(safe_ellipse(cx, y, 165 + pulso, 165 + pulso), outline=(22, 52, 96), width=3)
     draw.ellipse(safe_ellipse(cx, y, 138, 138), fill=(10, 24, 52), outline=C_SKY, width=3)
 
-    # Antena
     draw.line([(cx, y - 92), (cx, y - 134)], fill=C_SKY, width=6)
     color_antena = C_GOLD if int(t * 4) % 2 == 0 else C_SKY
     draw.ellipse(safe_ellipse(cx, y - 142, 13, 13), fill=color_antena)
 
-    # Orejas / auriculares
     draw.rounded_rectangle(safe_rect(cx - 118, y - 34, cx - 94, y + 34), radius=10, fill=C_GOLD)
     draw.rounded_rectangle(safe_rect(cx + 94, y - 34, cx + 118, y + 34), radius=10, fill=C_GOLD)
 
-    # Cabeza
     draw.rounded_rectangle(safe_rect(cx - 96, y - 92, cx + 96, y + 84), radius=36, fill=C_TARJETA, outline=C_SKY_CLARO, width=4)
-
-    # Visor interior
     draw.rounded_rectangle(safe_rect(cx - 74, y - 62, cx + 74, y + 48), radius=22, fill=(5, 12, 28), outline=C_BORDE, width=2)
 
-    # Ojos con parpadeo cada 3.2s
     parpadeo = (t % 3.2) < 0.14
     color_ojos = C_ROJO if expresion == "alerta" else C_SKY
     if parpadeo:
@@ -542,13 +530,11 @@ def dibujar_corebot(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float, expre
         draw.ellipse(safe_ellipse(cx - 31, y - 21, 5, 5), fill=C_BLANCO)
         draw.ellipse(safe_ellipse(cx + 41, y - 21, 5, 5), fill=C_BLANCO)
 
-    # Boca animada hablando
     apertura = int(abs(math.sin(t * 14.0)) * 12) + 4
     draw.rounded_rectangle(safe_rect(cx - 26, y + 18, cx + 26, y + 18 + apertura), radius=8, fill=C_GOLD)
 
 
 def dibujar_escena_3d(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float, escala: float = 135.0):
-    """Proyección 3D real (rotación en X, Y, Z + perspectiva) de un cubo tech con nodos brillantes."""
     ax = t * 1.15
     ay = t * 1.55
     az = t * 0.65
@@ -565,13 +551,10 @@ def dibujar_escena_3d(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float, esc
 
     proyectados = []
     for x, y, z in vertices:
-        # Rotación X
         y1 = y * math.cos(ax) - z * math.sin(ax)
         z1 = y * math.sin(ax) + z * math.cos(ax)
-        # Rotación Y
         x2 = x * math.cos(ay) + z1 * math.sin(ay)
         z2 = -x * math.sin(ay) + z1 * math.cos(ay)
-        # Rotación Z
         x3 = x2 * math.cos(az) - y1 * math.sin(az)
         y3 = x2 * math.sin(az) + y1 * math.cos(az)
 
@@ -580,16 +563,13 @@ def dibujar_escena_3d(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float, esc
         py = int(cy + y3 * escala * factor)
         proyectados.append((px, py, z2))
 
-    # Anillo orbital exterior
     draw.ellipse(safe_ellipse(cx, cy, int(escala * 1.55), int(escala * 0.55)), outline=(30, 64, 115), width=2)
 
-    # Dibujar aristas del cubo exterior e interior (teseracto)
     for i, j in aristas:
         p1, p2 = proyectados[i], proyectados[j]
         color_linea = C_SKY if (p1[2] + p2[2]) < 0 else (28, 95, 145)
         draw.line([(p1[0], p1[1]), (p2[0], p2[1])], fill=color_linea, width=4)
 
-        # Cubo interior conectado
         ix1, iy1 = int(cx + (p1[0] - cx) * 0.48), int(cy + (p1[1] - cy) * 0.48)
         ix2, iy2 = int(cx + (p2[0] - cx) * 0.48), int(cy + (p2[1] - cy) * 0.48)
         draw.line([(ix1, iy1), (ix2, iy2)], fill=C_MORADO, width=2)
@@ -601,11 +581,9 @@ def dibujar_escena_3d(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float, esc
 
 
 def dibujar_servidor_humo(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float):
-    """Servidor echando humo, temblando y con luces rojas de emergencia."""
     shake_x = int(math.sin(t * 38.0) * 7)
     x = cx + shake_x
 
-    # Humo subiendo desde el rack
     for i in range(7):
         fase = (t * 1.4 + i * 0.35) % 2.0
         hy = int(cy - 110 - fase * 95)
@@ -614,7 +592,6 @@ def dibujar_servidor_humo(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float)
         tono = max(45, int(135 - fase * 45))
         draw.ellipse(safe_ellipse(hx, hy, radio, radio), fill=(tono, tono + 8, tono + 22))
 
-    # Chasis del servidor
     draw.rounded_rectangle(safe_rect(x - 105, cy - 110, x + 105, cy + 110), radius=18, fill=C_TARJETA, outline=C_ROJO, width=4)
     for idx, ry in enumerate([cy - 75, cy - 18, cy + 39]):
         draw.rounded_rectangle(safe_rect(x - 84, ry, x + 84, ry + 42), radius=8, fill=(15, 23, 42), outline=C_BORDE, width=2)
@@ -627,47 +604,38 @@ def dibujar_servidor_humo(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float)
 
 
 def dibujar_cohete_pro(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float):
-    """Cohete despegando con llama animada y estela de partículas."""
     flotacion = int(math.sin(t * 6.0) * 12)
     y = cy + flotacion
 
-    # Estrellas de velocidad
     for i in range(6):
         sy = int(((t * 360 + i * 70) % 260) + (y - 110))
         sx = cx - 130 + i * 52
         draw.line([(sx, sy), (sx, sy + 26)], fill=C_SKY, width=3)
 
-    # Llama propulsora
     llama_largo = 65 + int(abs(math.sin(t * 22.0)) * 35)
     draw.polygon([(cx - 26, y + 72), (cx + 26, y + 72), (cx, y + 72 + llama_largo)], fill=C_ROJO)
     draw.polygon([(cx - 15, y + 72), (cx + 15, y + 72), (cx, y + 72 + int(llama_largo * 0.65))], fill=C_GOLD)
 
-    # Aletas
     draw.polygon([(cx - 42, y + 25), (cx - 78, y + 78), (cx - 34, y + 68)], fill=C_SKY)
     draw.polygon([(cx + 42, y + 25), (cx + 78, y + 78), (cx + 34, y + 68)], fill=C_SKY)
 
-    # Fuselaje
     draw.ellipse(safe_ellipse(cx, y - 10, 46, 95), fill=C_BLANCO, outline=C_SKY_CLARO, width=3)
     draw.polygon([(cx - 34, y - 62), (cx + 34, y - 62), (cx, y - 122)], fill=C_GOLD)
 
-    # Ventanilla
     draw.ellipse(safe_ellipse(cx, y - 22, 22, 22), fill=C_TARJETA, outline=C_SKY, width=4)
     draw.ellipse(safe_ellipse(cx - 5, y - 27, 6, 6), fill=C_BLANCO)
 
 
 def dibujar_medalla_10(draw: ImageDraw.ImageDraw, cx: int, cy: int, t: float):
-    """Medalla dorada con rayos giratorios y nota 10."""
     for i in range(12):
         ang = t * 0.8 + i * (math.pi / 6)
         x2 = int(cx + math.cos(ang) * 145)
         y2 = int(cy + math.sin(ang) * 145)
         draw.line([(cx, cy), (x2, y2)], fill=(55, 45, 18), width=4)
 
-    # Cintas superiores
     draw.polygon([(cx - 48, cy - 125), (cx - 12, cy - 125), (cx - 24, cy - 55), (cx - 58, cy - 65)], fill=C_SKY)
     draw.polygon([(cx + 12, cy - 125), (cx + 48, cy - 125), (cx + 58, cy - 65), (cx + 24, cy - 55)], fill=C_ROJO)
 
-    # Disco dorado
     pulso = int(math.sin(t * 5.0) * 5)
     draw.ellipse(safe_ellipse(cx, cy, 88 + pulso, 88 + pulso), fill=C_GOLD, outline=C_BLANCO, width=4)
     draw.ellipse(safe_ellipse(cx, cy, 70, 70), fill=C_GOLD_OSCURO, outline=C_GOLD, width=3)
@@ -691,7 +659,6 @@ def dibujar_consola_viva(
     color_marco = C_ROJO if es_error else C_VERDE
     draw.rounded_rectangle(safe_rect(x0, y0, x1, y1), radius=24, fill=C_TARJETA_OSCURA, outline=color_marco, width=3)
 
-    # Barra superior de ventana
     draw.rounded_rectangle(safe_rect(x0, y0, x1, y0 + 52), radius=24, fill=(15, 27, 52))
     draw.rectangle(safe_rect(x0, y0 + 28, x1, y0 + 52), fill=(15, 27, 52))
     draw.ellipse(safe_ellipse(x0 + 28, y0 + 26, 8, 8), fill=C_ROJO)
@@ -699,7 +666,6 @@ def dibujar_consola_viva(
     draw.ellipse(safe_ellipse(x0 + 80, y0 + 26, 8, 8), fill=C_VERDE)
     draw.text((x0 + 112, y0 + 13), etiqueta[:34], fill=C_GRIS, font=FONT_BADGE)
 
-    # Escritura progresiva del comando
     ratio_cmd = min(1.0, progreso_acto / 0.45)
     n_chars = max(1, int(len(comando) * ratio_cmd))
     cmd_visible = comando[:n_chars]
@@ -710,14 +676,12 @@ def dibujar_consola_viva(
         draw.text((x0 + 28, y_cursor), lin, fill=C_SKY_CLARO if not es_error else C_GOLD, font=FONT_MONO)
         y_cursor += 38
 
-    # Salida aparece a partir del 42% del acto
     if progreso_acto > 0.42:
         y_cursor += 12
         for lin in envolver_texto(draw, salida, FONT_MONO_SM, (x1 - x0) - 56)[:3]:
             draw.text((x0 + 28, y_cursor), lin, fill=C_ROJO if es_error else C_VERDE, font=FONT_MONO_SM)
             y_cursor += 32
 
-    # Nota inferior
     if nota:
         draw.line([(x0 + 24, y1 - 74), (x1 - 24, y1 - 74)], fill=C_BORDE, width=2)
         nota_corta = envolver_texto(draw, f"💡 {nota}", FONT_BADGE, (x1 - x0) - 48)
@@ -729,7 +693,6 @@ def dibujar_subtitulos_karaoke(draw: ImageDraw.ImageDraw, tiempos: list[dict], t
     if not tiempos:
         return
 
-    # Buscar palabra activa
     idx_activa = 0
     for i, item in enumerate(tiempos):
         if item["inicio"] <= t <= item["fin"]:
@@ -744,7 +707,6 @@ def dibujar_subtitulos_karaoke(draw: ImageDraw.ImageDraw, tiempos: list[dict], t
     if not grupo:
         return
 
-    # Dividir en máximo 2 líneas centradas en zona segura (y ~ 1460)
     mitad = 2 if len(grupo) > 2 else len(grupo)
     filas = [grupo[:mitad], grupo[mitad:]] if len(grupo) > 2 else [grupo]
 
@@ -862,7 +824,6 @@ def renderizar_video_animado(plan: dict, ruta_mp3: Path, tiempos: list[dict], du
             t = frame_idx / FPS
             p = t / max(0.1, duracion)
 
-            # Determinar acto actual (5 actos)
             if p < 0.14:
                 acto = 1
                 p_acto = p / 0.14
@@ -895,9 +856,6 @@ def renderizar_video_animado(plan: dict, ruta_mp3: Path, tiempos: list[dict], du
             dibujar_fondo_dinamico(draw, t, duracion, acento)
             dibujar_cabecera_marca(img, draw, logo_badge, tag_acto, acento)
 
-            # ------------------------------------------------------------------
-            # CONTENIDO CENTRAL POR ACTO (Zona y = 150 .. 1410)
-            # ------------------------------------------------------------------
             if acto == 1:
                 if usar_3d:
                     dibujar_escena_3d(draw, ANCHO // 2, 410, t, escala=145.0)
@@ -976,7 +934,7 @@ def renderizar_video_animado(plan: dict, ruta_mp3: Path, tiempos: list[dict], du
                             yc_txt += 44
                     y_card += 232
 
-            else:  # Acto 5: Cierre TecnoCore Academia
+            else:
                 pulso_anillo = int(math.sin(t * 5.0) * 14)
                 draw.ellipse(safe_ellipse(ANCHO // 2, 360, 155 + pulso_anillo, 155 + pulso_anillo), outline=C_SKY, width=4)
                 draw.ellipse(safe_ellipse(ANCHO // 2, 360, 128, 128), fill=C_TARJETA, outline=C_GOLD, width=3)
@@ -999,7 +957,6 @@ def renderizar_video_animado(plan: dict, ruta_mp3: Path, tiempos: list[dict], du
                     draw.text((96, y_cta), ls, fill=C_GRIS, font=FONT_CUERPO)
                     y_cta += 44
 
-                # Caja de oferta destacada
                 draw.rounded_rectangle(safe_rect(96, 985, ANCHO - 96, 1125), radius=22, fill=C_GOLD)
                 oferta_txt = str(cta.get("oferta") or "Oferta Lanzamiento · Plazas Abiertas")
                 bbox_of = draw.textbbox((0, 0), oferta_txt, font=FONT_SUBTITULO)
@@ -1008,7 +965,6 @@ def renderizar_video_animado(plan: dict, ruta_mp3: Path, tiempos: list[dict], du
 
                 draw.text((96, 1185), "👉 Enlace en la bio · @tecnocoreacademia", fill=C_SKY_CLARO, font=FONT_CUERPO_BOLD)
 
-            # Subtítulos Karaoke encima de todo
             dibujar_subtitulos_karaoke(draw, tiempos, t)
 
             proc.stdin.write(img.tobytes())
@@ -1024,11 +980,278 @@ def renderizar_video_animado(plan: dict, ruta_mp3: Path, tiempos: list[dict], du
 
 
 # ==============================================================================
-# PUNTO DE ENTRADA (SOPORTA CLI, PLAN_JSON EN ENV O ARCHIVO JSON)
+# PUBLICACIÓN AUTOMÁTICA EN REDES (YOUTUBE, TIKTOK, INSTAGRAM, FACEBOOK)
+# ==============================================================================
+
+def _plataformas_activas() -> list[str]:
+    raw = os.environ.get("PLATAFORMAS_DESTINO", "youtube,tiktok,instagram,facebook")
+    return [p.strip().lower() for p in raw.split(",") if p.strip()]
+
+
+def _subir_a_supabase_temporal(ruta_mp4: Path) -> str | None:
+    url_base = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    service_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    bucket = os.environ.get("SUPABASE_REELS_BUCKET", "reels-public").strip() or "reels-public"
+    if not url_base or not service_key:
+        return None
+
+    nombre_obj = f"autopilot/{ruta_mp4.stem}_{os.urandom(4).hex()}.mp4"
+    upload_url = f"{url_base}/storage/v1/object/{bucket}/{nombre_obj}"
+    resp = requests.post(
+        upload_url,
+        headers={
+            "Authorization": f"Bearer {service_key}",
+            "apikey": service_key,
+            "Content-Type": "video/mp4",
+            "x-upsert": "true",
+        },
+        data=ruta_mp4.read_bytes(),
+        timeout=120,
+    )
+    if not resp.ok:
+        raise RuntimeError(f"Supabase upload ({resp.status_code}): {resp.text[:200]}")
+    return f"{url_base}/storage/v1/object/public/{bucket}/{nombre_obj}"
+
+
+def _publicar_youtube(plan: dict, ruta_mp4: Path):
+    client_id = os.environ.get("YOUTUBE_CLIENT_ID", "").strip()
+    client_secret = os.environ.get("YOUTUBE_CLIENT_SECRET", "").strip()
+    refresh_token = os.environ.get("YOUTUBE_REFRESH_TOKEN", "").strip()
+    privacidad = os.environ.get("YOUTUBE_PRIVACY", "public").strip() or "public"
+    if not (client_id and client_secret and refresh_token):
+        print("   ⏭️ YouTube omitido: faltan credenciales en Secrets.")
+        return
+
+    tok_resp = requests.post(
+        "https://oauth2.googleapis.com/token",
+        data={
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "refresh_token": refresh_token,
+            "grant_type": "refresh_token",
+        },
+        timeout=30,
+    )
+    tok_resp.raise_for_status()
+    access_token = tok_resp.json()["access_token"]
+
+    yt_info = plan.get("youtube_shorts") or {}
+    titulo = str(yt_info.get("titulo") or plan.get("tema_elegido") or "TecnoCore Short")[:100]
+    if "#shorts" not in titulo.lower() and len(titulo) <= 92:
+        titulo = f"{titulo} #Shorts"
+    descripcion = str(yt_info.get("descripcion") or plan.get("guion_locucion") or "")[:4900]
+
+    metadata = {
+        "snippet": {
+            "title": titulo,
+            "description": descripcion,
+            "categoryId": "27",
+        },
+        "status": {"privacyStatus": privacidad, "selfDeclaredMadeForKids": False},
+    }
+
+    init_resp = requests.post(
+        "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json; charset=UTF-8",
+            "X-Upload-Content-Type": "video/mp4",
+            "X-Upload-Content-Length": str(ruta_mp4.stat().st_size),
+        },
+        json=metadata,
+        timeout=30,
+    )
+    init_resp.raise_for_status()
+    upload_uri = init_resp.headers.get("Location")
+    if not upload_uri:
+        raise RuntimeError("YouTube no devolvió cabecera Location.")
+
+    up_resp = requests.put(
+        upload_uri,
+        headers={"Content-Type": "video/mp4"},
+        data=ruta_mp4.read_bytes(),
+        timeout=180,
+    )
+    up_resp.raise_for_status()
+    print(f"   ✅ YouTube publicado (id: {up_resp.json().get('id')}, privacidad: {privacidad}).")
+
+
+def _publicar_tiktok(plan: dict, ruta_mp4: Path):
+    access_token = os.environ.get("TIKTOK_ACCESS_TOKEN", "").strip()
+    refresh_token = os.environ.get("TIKTOK_REFRESH_TOKEN", "").strip()
+    client_key = os.environ.get("TIKTOK_CLIENT_KEY", "").strip()
+    client_secret = os.environ.get("TIKTOK_CLIENT_SECRET", "").strip()
+    modo = os.environ.get("TIKTOK_MODE", "inbox").strip().lower()
+
+    if refresh_token and client_key and client_secret:
+        ref_resp = requests.post(
+            "https://open.tiktokapis.com/v2/oauth/token/",
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            data={
+                "client_key": client_key,
+                "client_secret": client_secret,
+                "grant_type": "refresh_token",
+                "refresh_token": refresh_token,
+            },
+            timeout=30,
+        )
+        if ref_resp.ok and ref_resp.json().get("access_token"):
+            access_token = ref_resp.json()["access_token"]
+
+    if not access_token:
+        print("   ⏭️ TikTok omitido: falta TIKTOK_ACCESS_TOKEN / credenciales.")
+        return
+
+    tt_info = plan.get("tiktok") or {}
+    caption = str(tt_info.get("descripcion") or plan.get("tema_elegido") or "")[:2200]
+    tamano = ruta_mp4.stat().st_size
+
+    endpoint = (
+        "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
+        if modo == "inbox"
+        else "https://open.tiktokapis.com/v2/post/publish/video/init/"
+    )
+    payload = {
+        "source_info": {
+            "source": "FILE_UPLOAD",
+            "video_size": tamano,
+            "chunk_size": tamano,
+            "total_chunk_count": 1,
+        }
+    }
+    if modo != "inbox":
+        payload["post_info"] = {
+            "title": caption,
+            "privacy_level": "SELF_ONLY",
+            "disable_duet": False,
+            "disable_comment": False,
+            "disable_stitch": False,
+        }
+
+    init_resp = requests.post(
+        endpoint,
+        headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
+        json=payload,
+        timeout=30,
+    )
+    init_resp.raise_for_status()
+    data = init_resp.json().get("data") or {}
+    upload_url = data.get("upload_url")
+    if not upload_url:
+        raise RuntimeError(f"TikTok no devolvió upload_url: {init_resp.text[:200]}")
+
+    put_resp = requests.put(
+        upload_url,
+        headers={
+            "Content-Range": f"bytes 0-{tamano - 1}/{tamano}",
+            "Content-Type": "video/mp4",
+        },
+        data=ruta_mp4.read_bytes(),
+        timeout=180,
+    )
+    put_resp.raise_for_status()
+    print(f"   ✅ TikTok enviado ({modo}, publish_id: {data.get('publish_id')}).")
+
+
+def _publicar_meta_reels(plan: dict, url_publica_mp4: str, plataformas: list[str]):
+    token = os.environ.get("META_ACCESS_TOKEN", "").strip()
+    ig_user_id = os.environ.get("IG_USER_ID", "").strip()
+    fb_page_id = os.environ.get("FB_PAGE_ID", "").strip()
+    if not token:
+        print("   ⏭️ Meta (IG/FB) omitido: falta META_ACCESS_TOKEN.")
+        return
+
+    caption = str((plan.get("tiktok") or {}).get("descripcion") or plan.get("tema_elegido") or "")[:2200]
+
+    if "instagram" in plataformas:
+        if not ig_user_id:
+            print("   ⏭️ Instagram Reels omitido: falta IG_USER_ID.")
+        else:
+            c_resp = requests.post(
+                f"https://graph.facebook.com/v21.0/{ig_user_id}/media",
+                data={
+                    "media_type": "REELS",
+                    "video_url": url_publica_mp4,
+                    "caption": caption,
+                    "access_token": token,
+                },
+                timeout=60,
+            )
+            c_resp.raise_for_status()
+            creation_id = c_resp.json()["id"]
+            p_resp = requests.post(
+                f"https://graph.facebook.com/v21.0/{ig_user_id}/media_publish",
+                data={"creation_id": creation_id, "access_token": token},
+                timeout=60,
+            )
+            p_resp.raise_for_status()
+            print(f"   ✅ Instagram Reel publicado (id: {p_resp.json().get('id')}).")
+
+    if "facebook" in plataformas:
+        if not fb_page_id:
+            print("   ⏭️ Facebook Reels omitido: falta FB_PAGE_ID.")
+        else:
+            fb_resp = requests.post(
+                f"https://graph.facebook.com/v21.0/{fb_page_id}/video_reels",
+                data={
+                    "upload_phase": "start",
+                    "access_token": token,
+                },
+                timeout=30,
+            )
+            fb_resp.raise_for_status()
+            video_id = fb_resp.json().get("video_id")
+            if video_id:
+                fin_resp = requests.post(
+                    f"https://graph.facebook.com/v21.0/{fb_page_id}/video_reels",
+                    data={
+                        "upload_phase": "finish",
+                        "video_id": video_id,
+                        "video_state": "PUBLISHED",
+                        "file_url": url_publica_mp4,
+                        "description": caption,
+                        "access_token": token,
+                    },
+                    timeout=90,
+                )
+                fin_resp.raise_for_status()
+                print(f"   ✅ Facebook Reel publicado (video_id: {video_id}).")
+
+
+def publicar_en_redes(plan: dict, ruta_mp4: Path):
+    plataformas = _plataformas_activas()
+    print(f"📲 Plataformas solicitadas: {', '.join(plataformas) or 'ninguna'}")
+    if not plataformas:
+        return
+
+    if "youtube" in plataformas:
+        try:
+            _publicar_youtube(plan, ruta_mp4)
+        except Exception as e:
+            print(f"   ⚠️ Error publicando en YouTube: {e}")
+
+    if "tiktok" in plataformas:
+        try:
+            _publicar_tiktok(plan, ruta_mp4)
+        except Exception as e:
+            print(f"   ⚠️ Error publicando en TikTok: {e}")
+
+    if "instagram" in plataformas or "facebook" in plataformas:
+        try:
+            url_mp4 = _subir_a_supabase_temporal(ruta_mp4)
+            if not url_mp4:
+                print("   ⏭️ IG/FB omitidos: faltan SUPABASE_URL o SUPABASE_SERVICE_KEY.")
+            else:
+                _publicar_meta_reels(plan, url_mp4, plataformas)
+        except Exception as e:
+            print(f"   ⚠️ Error publicando en Meta (IG/FB): {e}")
+
+
+# ==============================================================================
+# PUNTO DE ENTRADA (SOPORTA CLI, PLAN_JSON_INPUT / PLAN_JSON EN ENV O ARCHIVO)
 # ==============================================================================
 
 def cargar_plan_entrada() -> dict:
-    # 1. Argumento por línea de comandos
     if len(sys.argv) > 1 and sys.argv[1].strip():
         arg = sys.argv[1].strip()
         p_arg = Path(arg)
@@ -1038,17 +1261,15 @@ def cargar_plan_entrada() -> dict:
             return json.loads(arg)
         return generar_plan_desde_tema(arg)
 
-    # 2. Variable de entorno PLAN_JSON (GitHub Actions)
-    env_json = os.environ.get("PLAN_JSON", "").strip()
-    if env_json.startswith("{"):
-        return json.loads(env_json)
+    for var_env in ("PLAN_JSON_INPUT", "PLAN_JSON"):
+        env_json = os.environ.get(var_env, "").strip()
+        if env_json.startswith("{"):
+            return json.loads(env_json)
 
-    # 3. Ficheros locales por defecto
     for candidato in [REPO_ROOT / "autopilot" / "plan.json", REPO_ROOT / "plan.json"]:
         if candidato.exists():
             return json.loads(candidato.read_text(encoding="utf-8"))
 
-    # 4. Tema por defecto
     return generar_plan_desde_tema("El error de Bash con rm -rf que suspende en ASIR")
 
 
@@ -1064,7 +1285,7 @@ def main():
     ruta_mp3 = DIR_SALIDA / "voz_tecnocore.mp3"
     ruta_tiempos = DIR_SALIDA / "tiempos_palabras.json"
     ruta_mp4 = DIR_SALIDA / "reel_tecnocore.mp4"
-    ruta_plan_usado = DIR_SALIDA / "plan_usado.json"
+    ruta_plan_usado = DIR_SALIDA / "copys_y_plan.json"
 
     ruta_plan_usado.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -1074,6 +1295,8 @@ def main():
 
     renderizar_video_animado(plan, ruta_mp3, tiempos, duracion, ruta_mp4)
     print(f"🎉 ¡Vídeo terminado! Guardado en: {ruta_mp4}")
+
+    publicar_en_redes(plan, ruta_mp4)
 
 
 if __name__ == "__main__":

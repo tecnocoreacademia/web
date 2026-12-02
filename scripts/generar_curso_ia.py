@@ -234,7 +234,9 @@ class Config:
     supabase_url: str
     supabase_key: str
     gemini_api_key: str
-    gemini_models: List[str] = field(default_factory=lambda: ["gemini-2.5-pro", "gemini-2.5-flash"])
+    gemini_models: List[str] = field(
+        default_factory=lambda: ["gemini-3.5-pro", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
+    )
     youtube_client_id: str = ""
     youtube_client_secret: str = ""
     youtube_refresh_token: str = ""
@@ -332,11 +334,19 @@ class Config:
             if missing:
                 raise EnvironmentError(f"Faltan variables de entorno críticas: {', '.join(missing)}")
 
+
         env_models = os.getenv("GEMINI_MODELS", "").strip()
         if env_models:
-            models = [m.strip() for m in env_models.split(",") if m.strip()]
+            models = [
+                re.sub(r"^models/", "", m.strip())
+                for m in env_models.split(",")
+                if m.strip() and "2." not in m
+            ]
         else:
-            models = ["gemini-2.5-pro", "gemini-2.5-flash"]
+            models = []
+
+        if not models:
+            models = ["gemini-3.5-pro", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
 
         env_skip_video = os.getenv("SKIP_VIDEO", "").strip().lower() in ("1", "true", "yes")
         env_skip_yt = os.getenv("SKIP_YOUTUBE", "").strip().lower() in ("1", "true", "yes")
@@ -826,7 +836,6 @@ class SupabaseShield:
 # ==============================================================================
 # 4. MOTOR PEDAGÓGICO CERCANO CON GEMINI (AMIGO CERCANO + PROFESORES REALES)
 # ==============================================================================
-
 class GeminiArchitect:
     """
     Orquestador de generación curricular de TecnoCore Academia con tono súper
@@ -846,10 +855,72 @@ REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
 5. IDIOMA Y FORMATO: Español natural y cercano (conservando términos técnicos habituales como terminal, kernel, pipeline, payload, servidor, etc.). Devuelve EXCLUSIVAMENTE JSON válido que cumpla el esquema pedido, sin texto fuera del JSON.
 """.strip()
 
+    DEFAULT_MODELS = [
+        "gemini-3.5-pro",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-flash-latest",
+    ]
+
     def __init__(self, api_key: str, models: Optional[List[str]] = None):
         self.api_key = api_key
-        self.models = models or ["gemini-2.5-pro", "gemini-2.5-flash"]
         self.session = requests.Session()
+        base_models = [
+            re.sub(r"^models/", "", m.strip())
+            for m in (models or self.DEFAULT_MODELS)
+            if m and "2." not in m
+        ]
+        discovered = self._discover_active_models()
+        merged: List[str] = []
+        for m in (discovered + base_models + self.DEFAULT_MODELS):
+            clean = re.sub(r"^models/", "", m.strip())
+            if clean and "2." not in clean and clean not in merged:
+                merged.append(clean)
+        self.models = merged
+        log.info(f"🤖 Modelos Gemini activos verificados: {self.models}")
+
+    def _discover_active_models(self) -> List[str]:
+        try:
+            resp = self.session.get(
+                "https://generativelanguage.googleapis.com/v1beta/models",
+                params={"key": self.api_key},
+                timeout=12,
+            )
+            if not resp.ok:
+                return []
+            excluidos = ("omni", "live", "image", "audio", "tts", "embedding", "vision", "2.", "1.")
+            activos: List[str] = []
+            for m in resp.json().get("models", []):
+                methods = m.get("supportedGenerationMethods") or []
+                raw_name = str(m.get("name") or "")
+                clean = re.sub(r"^models/", "", raw_name).strip()
+                low = clean.lower()
+                if (
+                    "generateContent" in methods
+                    and "gemini" in low
+                    and not any(ex in low for ex in excluidos)
+                ):
+                    activos.append(clean)
+
+            prioridad = [
+                "gemini-3.5-pro",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash-lite",
+                "gemini-pro-latest",
+                "gemini-flash-latest",
+                "gemini-flash-lite-latest",
+            ]
+            activos.sort(
+                key=lambda x: (
+                    prioridad.index(x) if x in prioridad else 99,
+                    0 if "3.5" in x else 1,
+                    x,
+                )
+            )
+            return activos
+        except Exception as exc:
+            log.debug(f"No se pudo listar modelos dinámicos de Gemini: {exc}")
+            return []
 
     @staticmethod
     def format_profesor_context(
@@ -947,11 +1018,18 @@ REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
         max_output_tokens: int = 16384,
         prefer_pro: bool = True,
     ) -> Dict[str, Any]:
-        models = self.models if (prefer_pro or len(self.models) == 1) else self.models[1:]
+        if prefer_pro:
+            models = list(self.models)
+        else:
+            flash_first = [m for m in self.models if "flash" in m.lower()]
+            rest = [m for m in self.models if "flash" not in m.lower()]
+            models = flash_first + rest
+
         last_error = None
 
         for model in models:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            clean_model = re.sub(r"^models/", "", model.strip())
+            url = f"[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){clean_model}:generateContent"
             payload = {
                 "systemInstruction": {
                     "parts": [{"text": self.FRIENDLY_SYSTEM_PROMPT}]
@@ -976,13 +1054,13 @@ REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
                         timeout=150,
                     )
                     if resp.status_code in (400, 403, 404):
-                        last_error = RuntimeError(f"Modelo {model} no disponible (HTTP {resp.status_code}): {resp.text[:180]}")
-                        log.warning(f"Salto inmediato en {model} por HTTP {resp.status_code}.")
+                        last_error = RuntimeError(f"Modelo {clean_model} no disponible (HTTP {resp.status_code}): {resp.text[:180]}")
+                        log.warning(f"Salto inmediato en {clean_model} por HTTP {resp.status_code}.")
                         break
 
                     if resp.status_code in (429, 503):
                         wait_s = (5.0 * attempt) + random.uniform(0.5, 2.0)
-                        log.warning(f"Saturación HTTP {resp.status_code} en {model} (intento {attempt}/3). Esperando {wait_s:.1f}s...")
+                        log.warning(f"Saturación HTTP {resp.status_code} en {clean_model} (intento {attempt}/3). Esperando {wait_s:.1f}s...")
                         time.sleep(wait_s)
                         continue
 
@@ -992,11 +1070,11 @@ REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
                     data = resp.json()
                     candidates = data.get("candidates") or []
                     if not candidates:
-                        raise RuntimeError(f"Respuesta sin candidatos desde {model}: {data}")
+                        raise RuntimeError(f"Respuesta sin candidatos desde {clean_model}: {data}")
                     parts = candidates[0].get("content", {}).get("parts", [])
                     text = "".join(p.get("text", "") for p in parts)
                     if not text.strip():
-                        raise RuntimeError(f"Respuesta vacía desde {model}")
+                        raise RuntimeError(f"Respuesta vacía desde {clean_model}")
 
                     parsed = self._extract_and_repair_json(text)
                     if not isinstance(parsed, dict):
@@ -1005,10 +1083,10 @@ REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
 
                 except Exception as exc:
                     last_error = exc
-                    log.warning(f"Fallo en {model} (intento {attempt}/3): {redact_secrets(str(exc))}")
+                    log.warning(f"Fallo en {clean_model} (intento {attempt}/3): {redact_secrets(str(exc))}")
                     time.sleep(1.5 * attempt)
 
-            log.warning(f"Escalando al siguiente modelo tras finalizar intentos en {model}...")
+            log.warning(f"Escalando al siguiente modelo tras finalizar intentos en {clean_model}...")
 
         raise RuntimeError(f"Todos los modelos Gemini fallaron: {last_error}")
 
@@ -1060,7 +1138,7 @@ Devuelve un JSON con exactamente esta estructura (todo redactado de tú a tú, c
       "entregable_portfolio": "Proyecto práctico real que ya puedes enseñar"
     }}
   ],
-  "svg_arquitectura_ruta": "<svg viewBox='0 0 900 220' xmlns='http://www.w3.org/2000/svg'>...diagrama SVG limpio con cajas oscuras (#0f172a), bordes cian (#38bdf8) y flechas mostrando la ruta del curso...</svg>",
+  "svg_arquitectura_ruta": "<svg viewBox='0 0 900 220' xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)'>...diagrama SVG limpio con cajas oscuras (#0f172a), bordes cian (#38bdf8) y flechas mostrando la ruta del curso...</svg>",
   "rubrica_evaluacion": [
     {{"componente": "Retos Prácticos (10 por tema)", "peso": "40%", "criterio": "Que funcione limpio, lo entiendas y sepas por qué pasa cada cosa"}},
     {{"componente": "Repasos por Bloque", "peso": "30%", "criterio": "Saber detectar fallos y elegir la mejor solución"}},
@@ -1112,7 +1190,7 @@ Devuelve JSON con exactamente esta estructura:
     "Lo que vas a dominar 3",
     "Lo que vas a dominar 4"
   ],
-  "svg_diagrama": "<svg viewBox='0 0 860 320' xmlns='http://www.w3.org/2000/svg'>...</svg>",
+  "svg_diagrama": "<svg viewBox='0 0 860 320' xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)'>...</svg>",
   "escenas_video": [
     {{
       "numero": 1,
@@ -1253,7 +1331,6 @@ Devuelve JSON con exactamente esta estructura:
 }}
 """
         return self.generate_json(prompt, temperature=0.45, max_output_tokens=16384, prefer_pro=True)
-
 
 # ==============================================================================
 # 5. FÁBRICA EDITORIAL PDF (HTML5/CSS3/SVG -> PDF VÍA PLAYWRIGHT)

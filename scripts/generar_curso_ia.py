@@ -1051,7 +1051,7 @@ REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
                         url,
                         params={"key": self.api_key},
                         json=payload,
-                        timeout=150,
+                        timeout=240,
                     )
                     if resp.status_code in (400, 403, 404):
                         last_error = RuntimeError(f"Modelo {clean_model} no disponible (HTTP {resp.status_code}): {resp.text[:180]}")
@@ -2334,11 +2334,16 @@ class SiliconValleyVideoStudio:
                     continue
                 seen.add(voice)
                 try:
-                    async def _run_edge(v=voice):
-                        communicate = edge_tts.Communicate(clean_text, v, rate="+3%")
-                        await communicate.save(str(out_mp3))
-
-                    run_async_safe(_run_edge())
+                    communicate = edge_tts.Communicate(clean_text, voice, rate="+3%")
+                    if hasattr(communicate, "save_sync"):
+                        communicate.save_sync(str(out_mp3))
+                    else:
+                        coro = communicate.save(str(out_mp3))
+                        try:
+                            run_async_safe(coro)
+                        except Exception:
+                            coro.close()
+                            raise
                     if out_mp3.exists() and out_mp3.stat().st_size > 1000:
                         return self._probe_duration(out_mp3)
                 except Exception as v_exc:
@@ -2375,6 +2380,7 @@ class SiliconValleyVideoStudio:
             check=True,
         )
         return est_seconds
+
 
     def render_slides_batch(
         self,
@@ -2706,6 +2712,7 @@ class YouTubePublisher:
 
         if self.cfg.youtube_token_json:
             info = self._parse_token_json(self.cfg.youtube_token_json)
+            info.pop("scopes", None)
             creds = Credentials.from_authorized_user_info(info)
         else:
             creds = Credentials(
@@ -2714,10 +2721,6 @@ class YouTubePublisher:
                 token_uri="https://oauth2.googleapis.com/token",
                 client_id=self.cfg.youtube_client_id,
                 client_secret=self.cfg.youtube_client_secret,
-                scopes=[
-                    "https://www.googleapis.com/auth/youtube.upload",
-                    "https://www.googleapis.com/auth/youtube",
-                ],
             )
         if not creds.valid:
             creds.refresh(Request())
@@ -2851,13 +2854,14 @@ class YouTubePublisher:
                 "playlist_url": f"https://www.youtube.com/playlist?list={playlist_id}" if playlist_id else "",
             }
 
-        except HttpError as http_err:
-            err_str = str(http_err)
+        except Exception as yt_err:
+            err_str = redact_secrets(str(yt_err))
             if "quotaExceeded" in err_str or "uploadLimitExceeded" in err_str:
                 self._quota_exhausted = True
                 log.warning("⚠️ Cuota diaria de YouTube alcanzada. Marcando lecciones restantes como pendientes sin abortar.")
                 return {"status": "quota_exceeded", "video_id": "", "video_url": "", "playlist_url": ""}
-            raise
+            log.error(f"⚠️ Error subiendo vídeo a YouTube (se guardan los PDFs igualmente): {err_str}")
+            return {"status": "error_youtube", "video_id": "", "video_url": "", "playlist_url": ""}
 
 
 # ==============================================================================

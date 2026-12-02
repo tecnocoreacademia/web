@@ -1176,12 +1176,20 @@ REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
         max_output_tokens: int = 16384,
         prefer_pro: bool = True,
     ) -> Dict[str, Any]:
+        if not hasattr(self, "_model_cooldowns"):
+            self._model_cooldowns: Dict[str, float] = {}
+
+        now = time.time()
         if prefer_pro:
-            models = list(self.models)
+            ordered = list(self.models)
         else:
             flash_first = [m for m in self.models if "flash" in m.lower()]
             rest = [m for m in self.models if "flash" not in m.lower()]
-            models = flash_first + rest
+            ordered = flash_first + rest
+
+        healthy = [m for m in ordered if self._model_cooldowns.get(m, 0) <= now]
+        cooling = [m for m in ordered if self._model_cooldowns.get(m, 0) > now]
+        models = healthy + cooling
 
         last_error = None
 
@@ -1203,7 +1211,7 @@ REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
                 },
             }
 
-            for attempt in range(1, 4):
+            for attempt in range(1, 3):
                 try:
                     resp = self.session.post(
                         url,
@@ -1213,12 +1221,14 @@ REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
                     )
                     if resp.status_code in (400, 403, 404):
                         last_error = RuntimeError(f"Modelo {clean_model} no disponible (HTTP {resp.status_code}): {resp.text[:180]}")
+                        self._model_cooldowns[model] = time.time() + 3600
                         log.warning(f"Salto inmediato en {clean_model} por HTTP {resp.status_code}.")
                         break
 
                     if resp.status_code in (429, 503):
-                        wait_s = (5.0 * attempt) + random.uniform(0.5, 2.0)
-                        log.warning(f"Saturación HTTP {resp.status_code} en {clean_model} (intento {attempt}/3). Esperando {wait_s:.1f}s...")
+                        self._model_cooldowns[model] = time.time() + 180
+                        wait_s = (3.5 * attempt) + random.uniform(0.4, 1.2)
+                        log.warning(f"Saturación HTTP {resp.status_code} en {clean_model} (intento {attempt}/2). Esperando {wait_s:.1f}s...")
                         time.sleep(wait_s)
                         continue
 
@@ -1237,12 +1247,13 @@ REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
                     parsed = self._extract_and_repair_json(text)
                     if not isinstance(parsed, dict):
                         raise RuntimeError("El JSON generado no es un objeto raíz válido.")
+                    self._model_cooldowns.pop(model, None)
                     return parsed
 
                 except Exception as exc:
                     last_error = exc
-                    log.warning(f"Fallo en {clean_model} (intento {attempt}/3): {redact_secrets(str(exc))}")
-                    time.sleep(1.5 * attempt)
+                    log.warning(f"Fallo en {clean_model} (intento {attempt}/2): {redact_secrets(str(exc))}")
+                    time.sleep(1.2 * attempt)
 
             log.warning(f"Escalando al siguiente modelo tras finalizar intentos en {clean_model}...")
 
@@ -2405,6 +2416,7 @@ class SiliconValleyPDFEngine:
 # 6. ESTUDIO DE VÍDEO 1080P CON ESCENAS 3D LITERALES + MULTI-TTS + FFMPEG
 # ==============================================================================
 
+
 _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -2420,7 +2432,7 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     position: relative;
   }
-  #webgl-canvas {
+  #webgl-canvas, #fallback-canvas {
     position: absolute;
     inset: 0;
     width: 1920px;
@@ -2428,6 +2440,7 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
     display: block;
     z-index: 1;
   }
+  #fallback-canvas { display: none; }
   .vignette {
     position: absolute;
     inset: 0;
@@ -2450,9 +2463,8 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
     display: flex;
     align-items: center;
     gap: 16px;
-    background: rgba(6, 12, 28, 0.78);
+    background: rgba(6, 12, 28, 0.82);
     border: 1px solid rgba(56, 189, 248, 0.35);
-    backdrop-filter: blur(8px);
     padding: 12px 22px;
     border-radius: 16px;
     box-shadow: 0 12px 32px rgba(0,0,0,0.45);
@@ -2480,7 +2492,7 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
     gap: 14px;
   }
   .hud-step {
-    background: rgba(6, 12, 28, 0.78);
+    background: rgba(6, 12, 28, 0.82);
     border: 1px solid rgba(148, 163, 184, 0.3);
     color: #7dd3fc;
     font-family: 'JetBrains Mono', monospace;
@@ -2501,10 +2513,9 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
     display: flex;
     flex-direction: column;
     align-items: center;
-    transition: opacity 0.1s linear;
   }
   .pin-badge {
-    background: rgba(5, 11, 26, 0.88);
+    background: rgba(5, 11, 26, 0.9);
     border: 1.5px solid #38bdf8;
     color: #f8fafc;
     font-family: 'JetBrains Mono', monospace;
@@ -2517,7 +2528,7 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
   }
   .pin-badge.highlight {
     border-color: #34d399;
-    background: rgba(6, 28, 26, 0.92);
+    background: rgba(6, 28, 26, 0.94);
     color: #a7f3d0;
     font-size: 20px;
     box-shadow: 0 0 24px rgba(52, 211, 153, 0.45);
@@ -2540,7 +2551,7 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
     right: 52px;
     z-index: 9;
     max-width: 620px;
-    background: rgba(2, 6, 23, 0.86);
+    background: rgba(2, 6, 23, 0.88);
     border: 1px solid rgba(52, 211, 153, 0.45);
     border-radius: 14px;
     padding: 16px 20px;
@@ -2573,9 +2584,8 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
     gap: 14px;
   }
   .subtitle-box {
-    background: rgba(3, 7, 18, 0.86);
+    background: rgba(3, 7, 18, 0.88);
     border: 1px solid rgba(148, 163, 184, 0.28);
-    backdrop-filter: blur(8px);
     padding: 16px 32px;
     border-radius: 16px;
     font-size: 27px;
@@ -2599,10 +2609,10 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
     background: linear-gradient(90deg, #38bdf8, #818cf8, #34d399);
   }
 </style>
-__THREE_SCRIPT_TAG__
 </head>
 <body>
   <canvas id="webgl-canvas" width="1920" height="1080"></canvas>
+  <canvas id="fallback-canvas" width="1920" height="1080"></canvas>
   <div class="vignette"></div>
 
   <div class="hud-top">
@@ -2628,555 +2638,602 @@ __THREE_SCRIPT_TAG__
   <script>
     const SCENE_DATA = __SCENE_DATA_JSON__;
 
-    document.getElementById("hud-title").textContent = SCENE_DATA.title || "Clase Visual 3D";
-    document.getElementById("hud-step").textContent = SCENE_DATA.stepLabel || "ESCENA 3D";
+    window.initScene = function() {
+      document.getElementById("hud-title").textContent = SCENE_DATA.title || "Clase Visual 3D";
+      document.getElementById("hud-step").textContent = SCENE_DATA.stepLabel || "ESCENA 3D";
 
-    const canvas = document.getElementById("webgl-canvas");
-    const renderer = new THREE.WebGLRenderer({
-      canvas: canvas,
-      antialias: true,
-      alpha: false,
-      preserveDrawingBuffer: true
-    });
-    renderer.setSize(1920, 1080, false);
-    renderer.setPixelRatio(1);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+      const subtitleChunks = SCENE_DATA.subtitleChunks || [SCENE_DATA.fallbackSubtitle || ""];
+      const subtitleEl = document.getElementById("subtitle-text");
+      const progressEl = document.getElementById("progress-fill");
+      const labelsLayer = document.getElementById("labels-layer");
 
-    const scene = new THREE.Scene();
-    const bgColors = {
-      hardware_pc: 0x050a18,
-      red_servidores: 0x040b1a,
-      sistema_archivos: 0x060919,
-      memoria_cpu: 0x050817,
-      base_datos: 0x040d19,
-      codigo_pipeline: 0x060a1a,
-      ciberseguridad: 0x0d0614,
-      nube_cluster: 0x040c1d
-    };
-    const bgHex = bgColors[SCENE_DATA.entorno] || 0x050a18;
-    scene.background = new THREE.Color(bgHex);
-    scene.fog = new THREE.FogExp2(bgHex, 0.032);
-
-    const camera = new THREE.PerspectiveCamera(42, 1920 / 1080, 0.1, 120);
-
-    // Iluminación de estudio 3D
-    scene.add(new THREE.AmbientLight(0xdbeafe, 0.85));
-    const hemi = new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 0.9);
-    scene.add(hemi);
-
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.8);
-    keyLight.position.set(8, 12, 9);
-    scene.add(keyLight);
-
-    const rimCyan = new THREE.PointLight(0x38bdf8, 3.2, 30);
-    rimCyan.position.set(-7, 5, 6);
-    scene.add(rimCyan);
-
-    const rimPurple = new THREE.PointLight(0x818cf8, 2.8, 30);
-    rimPurple.position.set(7, 4, -6);
-    scene.add(rimPurple);
-
-    // Suelo técnico con rejilla limpia
-    const gridHelper = new THREE.GridHelper(28, 28, 0x1e3a5f, 0x0f1f38);
-    gridHelper.position.y = -0.02;
-    scene.add(gridHelper);
-
-    const floorGeo = new THREE.PlaneGeometry(36, 36);
-    const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x040814,
-      roughness: 0.75,
-      metalness: 0.25
-    });
-    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
-    floorMesh.rotation.x = -Math.PI / 2;
-    floorMesh.position.y = -0.03;
-    scene.add(floorMesh);
-
-    function makeMat(hexColor, metalness = 0.55, roughness = 0.3, emissiveIntensity = 0.22) {
-      const c = new THREE.Color(hexColor || "#38bdf8");
-      return new THREE.MeshStandardMaterial({
-        color: c,
-        metalness: metalness,
-        roughness: roughness,
-        emissive: c,
-        emissiveIntensity: emissiveIntensity
-      });
-    }
-
-    function addEdges(mesh, colorHex = 0x7dd3fc, opacity = 0.35) {
-      const edges = new THREE.EdgesGeometry(mesh.geometry);
-      const line = new THREE.LineSegments(
-        edges,
-        new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: opacity })
-      );
-      mesh.add(line);
-    }
-
-    // Constructores 3D reales para cada pieza técnica
-    function createHardwareModel(spec) {
-      const g = new THREE.Group();
-      const col = spec.color || "#38bdf8";
-      const modelo = (spec.modelo || "chip_generic").toLowerCase();
-      const rotors = [];
-      const glowMeshes = [];
-
-      if (modelo === "pc_case") {
-        // Chasis de torre PC abierta con marco metálico, bahías y ventiladores frontales
-        const frame = new THREE.Mesh(
-          new THREE.BoxGeometry(3.4, 3.8, 1.9),
-          new THREE.MeshStandardMaterial({
-            color: 0x1e293b,
-            metalness: 0.7,
-            roughness: 0.3,
-            transparent: true,
-            opacity: 0.28
-          })
-        );
-        frame.position.y = 1.9;
-        addEdges(frame, 0x38bdf8, 0.65);
-        g.add(frame);
-
-        const base = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.16, 2.0), makeMat("#0f172a", 0.8, 0.25, 0.05));
-        base.position.y = 0.08;
-        g.add(base);
-
-        for (let i = 0; i < 3; i++) {
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 10, 24), makeMat("#38bdf8", 0.3, 0.2, 0.85));
-          ring.position.set(1.68, 0.85 + i * 0.95, 0);
-          ring.rotation.y = Math.PI / 2;
-          g.add(ring);
-          glowMeshes.push(ring);
-        }
-      } else if (modelo === "motherboard") {
-        // Placa base con PCB, pistas de cobre, socket CPU y ranuras PCIe/RAM
-        const pcb = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 2.6), makeMat("#065f46", 0.3, 0.45, 0.15));
-        addEdges(pcb, 0x34d399, 0.5);
-        g.add(pcb);
-
-        // Pistas doradas
-        for (let i = -4; i <= 4; i++) {
-          const trace = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.02, 0.025), makeMat("#fbbf24", 0.9, 0.2, 0.35));
-          trace.position.set(0, 0.07, i * 0.24);
-          g.add(trace);
-        }
-        // Socket central
-        const socket = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, 0.85), makeMat("#cbd5e1", 0.85, 0.2, 0.1));
-        socket.position.set(-0.35, 0.09, -0.2);
-        g.add(socket);
-
-        // Ranuras RAM
-        for (let r = 0; r < 4; r++) {
-          const slot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 1.3), makeMat("#0f172a", 0.4, 0.5, 0.05));
-          slot.position.set(0.55 + r * 0.16, 0.1, -0.2);
-          g.add(slot);
-        }
-        // Ranuras PCIe
-        for (let p = 0; p < 2; p++) {
-          const pcie = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.12), makeMat("#38bdf8", 0.6, 0.3, 0.4));
-          pcie.position.set(-0.2, 0.1, 0.65 + p * 0.32);
-          g.add(pcie);
-        }
-      } else if (modelo === "cpu_chip") {
-        // Procesador con sustrato, pines dorados, IHS metálico y núcleo brillante
-        const sub = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 1.1), makeMat("#047857", 0.3, 0.4, 0.2));
-        g.add(sub);
-        const ihs = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.1, 0.86), makeMat("#e2e8f0", 0.9, 0.18, 0.12));
-        ihs.position.y = 0.09;
-        addEdges(ihs, 0x38bdf8, 0.6);
-        g.add(ihs);
-        const core = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.03, 0.45), makeMat(col, 0.4, 0.2, 0.9));
-        core.position.y = 0.15;
-        g.add(core);
-        glowMeshes.push(core);
-      } else if (modelo === "ram_stick") {
-        // Módulo de memoria RAM con chips DRAM y barra LED superior
-        const stick = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.55, 1.75), makeMat("#0f172a", 0.4, 0.4, 0.15));
-        stick.position.y = 0.28;
-        g.add(stick);
-        const led = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 1.75), makeMat(col, 0.2, 0.2, 0.95));
-        led.position.y = 0.57;
-        g.add(led);
-        glowMeshes.push(led);
-        for (let c = -3; c <= 3; c++) {
-          const dram = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.22, 0.16), makeMat("#1e293b", 0.6, 0.3, 0.05));
-          dram.position.set(0, 0.28, c * 0.22);
-          g.add(dram);
-        }
-      } else if (modelo === "gpu_card") {
-        // Tarjeta gráfica con disipador, backplate y 2 ventiladores activos
-        const shroud = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.28, 0.95), makeMat("#1e293b", 0.75, 0.25, 0.15));
-        addEdges(shroud, 0x818cf8, 0.55);
-        g.add(shroud);
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.05, 0.06), makeMat(col, 0.2, 0.2, 0.95));
-        strip.position.set(0, 0.15, 0.46);
-        g.add(strip);
-        glowMeshes.push(strip);
-        for (const fx of [-0.55, 0.55]) {
-          const fanGroup = new THREE.Group();
-          fanGroup.position.set(fx, 0.15, 0);
-          for (let b = 0; b < 6; b++) {
-            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 0.09), makeMat("#38bdf8", 0.5, 0.3, 0.5));
-            blade.rotation.y = (b / 6) * Math.PI * 2;
-            fanGroup.add(blade);
-          }
-          g.add(fanGroup);
-          rotors.push(fanGroup);
-        }
-      } else if (modelo === "ssd_drive") {
-        // Unidad SSD NVMe M.2
-        const board = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.06, 0.42), makeMat("#0f172a", 0.4, 0.4, 0.15));
-        g.add(board);
-        const ctrl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.28), makeMat(col, 0.7, 0.25, 0.75));
-        ctrl.position.set(-0.35, 0.05, 0);
-        g.add(ctrl);
-        glowMeshes.push(ctrl);
-        const nand = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 0.3), makeMat("#334155", 0.6, 0.3, 0.1));
-        nand.position.set(0.22, 0.05, 0);
-        g.add(nand);
-      } else if (modelo === "psu_unit") {
-        // Fuente de alimentación modular
-        const box = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.85, 1.15), makeMat("#1e293b", 0.8, 0.3, 0.1));
-        box.position.y = 0.42;
-        addEdges(box, 0xfbbf24, 0.45);
-        g.add(box);
-        const port = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.8), makeMat("#fbbf24", 0.5, 0.3, 0.7));
-        port.position.set(0.66, 0.42, 0);
-        g.add(port);
-        glowMeshes.push(port);
-      } else if (modelo === "cooling_fan") {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.07, 12, 28), makeMat("#334155", 0.7, 0.3, 0.2));
-        g.add(ring);
-        const hub = new THREE.Group();
-        for (let b = 0; b < 7; b++) {
-          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.03), makeMat(col, 0.4, 0.3, 0.65));
-          blade.rotation.z = (b / 7) * Math.PI * 2;
-          blade.rotation.x = 0.45;
-          hub.add(blade);
-        }
-        g.add(hub);
-        rotors.push(hub);
-      } else if (modelo === "server_rack") {
-        // Rack de servidores 19" con cuchillas y LEDs parpadeantes
-        const cab = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.2, 1.5), makeMat("#0f172a", 0.75, 0.3, 0.1));
-        cab.position.y = 1.6;
-        addEdges(cab, 0x38bdf8, 0.55);
-        g.add(cab);
-        for (let u = 0; u < 6; u++) {
-          const blade = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.34, 1.54), makeMat("#1e293b", 0.7, 0.3, 0.15));
-          blade.position.y = 0.42 + u * 0.46;
-          g.add(blade);
-          const led = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), makeMat(u % 2 === 0 ? "#34d399" : col, 0.2, 0.2, 1.0));
-          led.position.set(-0.62, 0.42 + u * 0.46, 0.79);
-          g.add(led);
-          glowMeshes.push(led);
-        }
-      } else if (modelo === "router_box") {
-        const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.28, 1.0), makeMat("#1e293b", 0.7, 0.3, 0.15));
-        body.position.y = 0.14;
-        addEdges(body, 0x38bdf8, 0.5);
-        g.add(body);
-        for (const ax of [-0.65, -0.22, 0.22, 0.65]) {
-          const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.9, 8), makeMat("#334155", 0.6, 0.3, 0.2));
-          ant.position.set(ax, 0.65, -0.35);
-          ant.rotation.x = -0.18;
-          g.add(ant);
-        }
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, 0.05), makeMat(col, 0.2, 0.2, 0.95));
-        bar.position.set(0, 0.16, 0.51);
-        g.add(bar);
-        glowMeshes.push(bar);
-      } else if (modelo === "firewall_wall") {
-        const wall = new THREE.Mesh(
-          new THREE.BoxGeometry(0.22, 2.4, 3.0),
-          new THREE.MeshStandardMaterial({
-            color: new THREE.Color(col || "#f43f5e"),
-            transparent: true,
-            opacity: 0.45,
-            emissive: new THREE.Color(col || "#f43f5e"),
-            emissiveIntensity: 0.7
-          })
-        );
-        wall.position.y = 1.2;
-        addEdges(wall, 0xfda4af, 0.85);
-        g.add(wall);
-        glowMeshes.push(wall);
-      } else if (modelo === "cloud_node") {
-        const positions = [[0, 0.4, 0, 0.75], [-0.65, 0.2, 0.1, 0.55], [0.68, 0.22, -0.1, 0.58], [0, 0.25, 0.55, 0.5]];
-        for (const [cx, cy, cz, cr] of positions) {
-          const puff = new THREE.Mesh(new THREE.SphereGeometry(cr, 20, 16), makeMat(col, 0.25, 0.35, 0.45));
-          puff.position.set(cx, cy + 0.6, cz);
-          g.add(puff);
-          glowMeshes.push(puff);
-        }
-      } else if (modelo === "database_cyl") {
-        for (let d = 0; d < 3; d++) {
-          const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.36, 28), makeMat("#1e293b", 0.75, 0.25, 0.15));
-          disc.position.y = 0.25 + d * 0.48;
-          g.add(disc);
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.03, 10, 32), makeMat(col, 0.3, 0.2, 0.9));
-          ring.rotation.x = Math.PI / 2;
-          ring.position.y = 0.42 + d * 0.48;
-          g.add(ring);
-          glowMeshes.push(ring);
-        }
-      } else if (modelo === "memory_cell") {
-        for (let gx = -1; gx <= 1; gx++) {
-          for (let gz = -1; gz <= 1; gz++) {
-            const cell = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.35, 0.55), makeMat(col, 0.45, 0.3, 0.5));
-            cell.position.set(gx * 0.68, 0.2, gz * 0.68);
-            addEdges(cell, 0xe0f2fe, 0.5);
-            g.add(cell);
-            glowMeshes.push(cell);
-          }
-        }
-      } else if (modelo === "disk_platter") {
-        const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.1, 16), makeMat("#94a3b8", 0.9, 0.2, 0.1));
-        spindle.position.y = 0.55;
-        g.add(spindle);
-        const platterGroup = new THREE.Group();
-        for (let p = 0; p < 3; p++) {
-          const platter = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.04, 32), makeMat(col, 0.92, 0.12, 0.35));
-          platter.position.y = 0.25 + p * 0.32;
-          platterGroup.add(platter);
-        }
-        g.add(platterGroup);
-        rotors.push(platterGroup);
-      } else if (modelo === "terminal_screen") {
-        const stand = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.12, 0.5), makeMat("#334155", 0.8, 0.3, 0.1));
-        stand.position.y = 0.06;
-        g.add(stand);
-        const neck = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.7, 0.14), makeMat("#334155", 0.8, 0.3, 0.1));
-        neck.position.set(0, 0.4, -0.1);
-        g.add(neck);
-        const bezel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.55, 0.12), makeMat("#0f172a", 0.7, 0.25, 0.15));
-        bezel.position.y = 1.25;
-        addEdges(bezel, 0x38bdf8, 0.7);
-        g.add(bezel);
-        const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 1.38), makeMat(col, 0.1, 0.4, 0.65));
-        screen.position.set(0, 1.25, 0.07);
-        g.add(screen);
-        glowMeshes.push(screen);
-      } else if (modelo === "lock_key") {
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.36), makeMat(col, 0.7, 0.25, 0.55));
-        body.position.y = 0.45;
-        g.add(body);
-        const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 10, 24, Math.PI), makeMat("#e2e8f0", 0.9, 0.2, 0.2));
-        shackle.position.y = 0.88;
-        g.add(shackle);
-        glowMeshes.push(body);
-      } else if (modelo === "gear") {
-        const gearGroup = new THREE.Group();
-        gearGroup.position.y = 0.8;
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.14, 10, 24), makeMat(col, 0.8, 0.25, 0.45));
-        gearGroup.add(rim);
-        for (let t = 0; t < 10; t++) {
-          const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.2), makeMat(col, 0.8, 0.25, 0.45));
-          const ang = (t / 10) * Math.PI * 2;
-          tooth.position.set(Math.cos(ang) * 0.82, Math.sin(ang) * 0.82, 0);
-          tooth.rotation.z = ang;
-          gearGroup.add(tooth);
-        }
-        g.add(gearGroup);
-        rotors.push(gearGroup);
-      } else if (modelo === "packet_orb") {
-        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.38, 20, 16), makeMat(col, 0.3, 0.2, 0.9));
-        orb.position.y = 0.45;
-        g.add(orb);
-        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.03, 8, 24), makeMat("#ffffff", 0.2, 0.2, 0.85));
-        halo.position.y = 0.45;
-        halo.rotation.x = Math.PI / 3;
-        g.add(halo);
-        glowMeshes.push(orb);
-      } else {
-        // chip_generic / box_plate
-        const plate = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.35, 1.1), makeMat(col, 0.65, 0.28, 0.45));
-        plate.position.y = 0.2;
-        addEdges(plate, 0x7dd3fc, 0.65);
-        g.add(plate);
-        glowMeshes.push(plate);
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       }
 
-      const pos = Array.isArray(spec.pos) && spec.pos.length === 3 ? spec.pos : [0, 0.2, 0];
-      const escArr = Array.isArray(spec.escala) && spec.escala.length === 3 ? spec.escala : [1, 1, 1];
-      const rotArr = Array.isArray(spec.rotacion) && spec.rotacion.length === 3 ? spec.rotacion : [0, 0, 0];
-
-      g.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
-      g.scale.set(Number(escArr[0]) || 1, Number(escArr[1]) || 1, Number(escArr[2]) || 1);
-      g.rotation.set(Number(rotArr[0]) || 0, Number(rotArr[1]) || 0, Number(rotArr[2]) || 0);
-
-      scene.add(g);
-      return {
-        group: g,
-        basePos: g.position.clone(),
-        baseScale: g.scale.clone(),
-        anim: (spec.animacion || "flotar").toLowerCase(),
-        etiqueta: spec.etiqueta || "",
-        destacado: Boolean(spec.destacado),
-        rotors: rotors,
-        glowMeshes: glowMeshes
-      };
-    }
-
-    const builtObjects = (SCENE_DATA.objetos || []).map((o, idx) => {
-      const item = createHardwareModel(o);
-      item.index = idx;
-      return item;
-    });
-
-    // Flujos de datos luminosos (pulsos viajando entre componentes)
-    const builtFlows = (SCENE_DATA.flujos || []).map((fl) => {
-      const p1 = new THREE.Vector3(...(fl.desde || [-1.5, 0.5, 0]));
-      const p2 = new THREE.Vector3(...(fl.hasta || [1.5, 0.5, 0]));
-      const mid = p1.clone().add(p2).multiplyScalar(0.5);
-      mid.y += 0.65;
-      const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
-      const tubeGeo = new THREE.TubeGeometry(curve, 28, 0.032, 8, false);
-      const tubeMat = new THREE.MeshBasicMaterial({
-        color: new THREE.Color(fl.color || "#38bdf8"),
-        transparent: true,
-        opacity: 0.55
-      });
-      const tube = new THREE.Mesh(tubeGeo, tubeMat);
-      scene.add(tube);
-
-      const pulses = [];
-      for (let k = 0; k < 3; k++) {
-        const pMesh = new THREE.Mesh(
-          new THREE.SphereGeometry(0.095, 12, 12),
-          new THREE.MeshBasicMaterial({ color: 0xffffff })
-        );
-        const halo = new THREE.Mesh(
-          new THREE.SphereGeometry(0.18, 12, 12),
-          new THREE.MeshBasicMaterial({
-            color: new THREE.Color(fl.color || "#38bdf8"),
-            transparent: true,
-            opacity: 0.65
-          })
-        );
-        pMesh.add(halo);
-        scene.add(pMesh);
-        pulses.push({ mesh: pMesh, offset: k / 3 });
+      function updateHud(p) {
+        const chunkIdx = Math.min(subtitleChunks.length - 1, Math.floor(p * subtitleChunks.length));
+        subtitleEl.textContent = subtitleChunks[chunkIdx] || "";
+        progressEl.style.width = (p * 100).toFixed(2) + "%";
       }
-      return { curve: curve, pulses: pulses };
-    });
 
-    // Crear etiquetas DOM flotantes vinculadas a cada objeto 3D
-    const labelsLayer = document.getElementById("labels-layer");
-    const labelNodes = builtObjects.map((obj) => {
-      if (!obj.etiqueta) return null;
-      const el = document.createElement("div");
-      el.className = "pin-3d";
-      el.innerHTML = `
-        <div class="pin-badge ${obj.destacado ? "highlight" : ""}">${obj.etiqueta}</div>
-        <div class="pin-stem"></div>
-        <div class="pin-dot"></div>
-      `;
-      labelsLayer.appendChild(el);
-      return el;
-    });
+      function setupFallback2D() {
+        const wgl = document.getElementById("webgl-canvas");
+        const fb = document.getElementById("fallback-canvas");
+        wgl.style.display = "none";
+        fb.style.display = "block";
+        const ctx = fb.getContext("2d");
+        const objs = SCENE_DATA.objetos || [];
+        const flows = SCENE_DATA.flujos || [];
 
-    const camCfg = SCENE_DATA.camara || {};
-    const camFrom = new THREE.Vector3(...(camCfg.desde || [0, 3.6, 7.6]));
-    const camTo = new THREE.Vector3(...(camCfg.hasta || [1.8, 2.5, 5.4]));
-    const camLook = new THREE.Vector3(...(camCfg.mirar_a || [0, 0.5, 0]));
+        const labelNodes = objs.map((obj) => {
+          if (!obj.etiqueta) return null;
+          const el = document.createElement("div");
+          el.className = "pin-3d";
+          el.innerHTML = `<div class="pin-badge ${obj.destacado ? "highlight" : ""}">${obj.etiqueta}</div><div class="pin-stem"></div><div class="pin-dot"></div>`;
+          labelsLayer.appendChild(el);
+          return el;
+        });
 
-    const subtitleChunks = SCENE_DATA.subtitleChunks || [SCENE_DATA.fallbackSubtitle || ""];
-    const subtitleEl = document.getElementById("subtitle-text");
-    const progressEl = document.getElementById("progress-fill");
-
-    function easeInOutCubic(t) {
-      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    }
-
-    window.renderAt = function(progress) {
-      const p = Math.max(0, Math.min(1, Number(progress) || 0));
-      const eased = easeInOutCubic(p);
-
-      // 1. Movimiento suave de cámara
-      camera.position.lerpVectors(camFrom, camTo, eased);
-      camera.lookAt(camLook);
-
-      // 2. Animación de cada pieza 3D
-      for (const obj of builtObjects) {
-        const phase = p * Math.PI * 4 + obj.index * 0.7;
-        for (const rotor of obj.rotors) {
-          rotor.rotation.y = p * Math.PI * 14;
+        function isoProject(pos, p) {
+          const x = Number((pos && pos[0]) || 0);
+          const y = Number((pos && pos[1]) || 0);
+          const z = Number((pos && pos[2]) || 0);
+          const ang = (p - 0.5) * 0.25;
+          const rx = x * Math.cos(ang) - z * Math.sin(ang);
+          const rz = x * Math.sin(ang) + z * Math.cos(ang);
+          const sx = 960 + (rx - rz * 0.55) * 185;
+          const sy = 560 + (rz * 0.42 - y * 0.85) * 145;
+          return { x: sx, y: sy };
         }
-        for (const gm of obj.glowMeshes) {
-          if (gm.material && typeof gm.material.emissiveIntensity === "number") {
-            gm.material.emissiveIntensity = (obj.destacado ? 0.75 : 0.35) + Math.sin(phase) * 0.25;
+
+        window.renderAt = function(progress) {
+          const p = Math.max(0, Math.min(1, Number(progress) || 0));
+          ctx.fillStyle = "#050a18";
+          ctx.fillRect(0, 0, 1920, 1080);
+
+          // Rejilla isométrica
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.12)";
+          ctx.lineWidth = 1.5;
+          for (let g = -6; g <= 6; g++) {
+            const a1 = isoProject([g, 0, -5], p);
+            const b1 = isoProject([g, 0, 5], p);
+            ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(b1.x, b1.y); ctx.stroke();
+            const a2 = isoProject([-5, 0, g], p);
+            const b2 = isoProject([5, 0, g], p);
+            ctx.beginPath(); ctx.moveTo(a2.x, a2.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
           }
+
+          // Flujos de datos
+          for (const fl of flows) {
+            const p1 = isoProject(fl.desde, p);
+            const p2 = isoProject(fl.hasta, p);
+            ctx.strokeStyle = fl.color || "#38bdf8";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.quadraticCurveTo((p1.x + p2.x) / 2, Math.min(p1.y, p2.y) - 85, p2.x, p2.y);
+            ctx.stroke();
+
+            const u = (p * 2.5) % 1;
+            const px = (1 - u) * (1 - u) * p1.x + 2 * (1 - u) * u * ((p1.x + p2.x) / 2) + u * u * p2.x;
+            const py = (1 - u) * (1 - u) * p1.y + 2 * (1 - u) * u * (Math.min(p1.y, p2.y) - 85) + u * u * p2.y;
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fill();
+          }
+
+          // Bloques isométricos 3D
+          objs.forEach((obj, idx) => {
+            const pt = isoProject(obj.pos, p);
+            const pulse = 1 + Math.sin(p * Math.PI * 4 + idx) * 0.05;
+            const w = 150 * pulse;
+            const h = 72 * pulse;
+            const col = obj.color || "#38bdf8";
+
+            ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+            ctx.strokeStyle = col;
+            ctx.lineWidth = obj.destacado ? 4 : 2.5;
+            ctx.beginPath();
+            ctx.moveTo(pt.x, pt.y - h);
+            ctx.lineTo(pt.x + w, pt.y - h * 0.45);
+            ctx.lineTo(pt.x + w, pt.y + h * 0.35);
+            ctx.lineTo(pt.x, pt.y + h * 0.9);
+            ctx.lineTo(pt.x - w, pt.y + h * 0.35);
+            ctx.lineTo(pt.x - w, pt.y - h * 0.45);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            const el = labelNodes[idx];
+            if (el) {
+              el.style.left = Math.max(150, Math.min(1770, pt.x)).toFixed(1) + "px";
+              el.style.top = Math.max(150, Math.min(880, pt.y - h * 0.65)).toFixed(1) + "px";
+            }
+          });
+
+          updateHud(p);
+        };
+
+        window.renderAt(0);
+      }
+
+      if (typeof THREE === "undefined") {
+        setupFallback2D();
+        return;
+      }
+
+      try {
+        const canvas = document.getElementById("webgl-canvas");
+        const renderer = new THREE.WebGLRenderer({
+          canvas: canvas,
+          antialias: true,
+          alpha: false,
+          preserveDrawingBuffer: true
+        });
+        renderer.setSize(1920, 1080, false);
+        renderer.setPixelRatio(1);
+
+        const scene = new THREE.Scene();
+        const bgColors = {
+          hardware_pc: 0x050a18,
+          red_servidores: 0x040b1a,
+          sistema_archivos: 0x060919,
+          memoria_cpu: 0x050817,
+          base_datos: 0x040d19,
+          codigo_pipeline: 0x060a1a,
+          ciberseguridad: 0x0d0614,
+          nube_cluster: 0x040c1d
+        };
+        const bgHex = bgColors[SCENE_DATA.entorno] || 0x050a18;
+        scene.background = new THREE.Color(bgHex);
+        scene.fog = new THREE.FogExp2(bgHex, 0.032);
+
+        const camera = new THREE.PerspectiveCamera(42, 1920 / 1080, 0.1, 120);
+
+        scene.add(new THREE.AmbientLight(0xdbeafe, 0.9));
+        scene.add(new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 0.9));
+
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.8);
+        keyLight.position.set(8, 12, 9);
+        scene.add(keyLight);
+
+        const rimCyan = new THREE.PointLight(0x38bdf8, 3.2, 30);
+        rimCyan.position.set(-7, 5, 6);
+        scene.add(rimCyan);
+
+        const rimPurple = new THREE.PointLight(0x818cf8, 2.8, 30);
+        rimPurple.position.set(7, 4, -6);
+        scene.add(rimPurple);
+
+        const gridHelper = new THREE.GridHelper(28, 28, 0x1e3a5f, 0x0f1f38);
+        gridHelper.position.y = -0.02;
+        scene.add(gridHelper);
+
+        const floorMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(36, 36),
+          new THREE.MeshStandardMaterial({ color: 0x040814, roughness: 0.75, metalness: 0.25 })
+        );
+        floorMesh.rotation.x = -Math.PI / 2;
+        floorMesh.position.y = -0.03;
+        scene.add(floorMesh);
+
+        function makeMat(hexColor, metalness = 0.55, roughness = 0.3, emissiveIntensity = 0.22) {
+          const c = new THREE.Color(hexColor || "#38bdf8");
+          return new THREE.MeshStandardMaterial({
+            color: c,
+            metalness: metalness,
+            roughness: roughness,
+            emissive: c,
+            emissiveIntensity: emissiveIntensity
+          });
         }
 
-        if (obj.anim === "ensamblar") {
-          const entry = Math.min(1, p * 2.4);
-          const eEntry = easeInOutCubic(entry);
-          obj.group.position.set(
-            obj.basePos.x,
-            obj.basePos.y + (1 - eEntry) * 2.6,
-            obj.basePos.z
+        function addEdges(mesh, colorHex = 0x7dd3fc, opacity = 0.35) {
+          const edges = new THREE.EdgesGeometry(mesh.geometry);
+          const line = new THREE.LineSegments(
+            edges,
+            new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: opacity })
           );
-          obj.group.scale.copy(obj.baseScale).multiplyScalar(0.65 + 0.35 * eEntry);
-        } else if (obj.anim === "girar") {
-          obj.group.rotation.y = p * Math.PI * 2;
-        } else if (obj.anim === "pulsar" || obj.anim === "resaltar") {
-          const pulseScale = 1 + Math.sin(phase) * 0.06;
-          obj.group.scale.copy(obj.baseScale).multiplyScalar(pulseScale);
-        } else if (obj.anim === "flotar") {
-          obj.group.position.y = obj.basePos.y + Math.sin(phase * 0.7) * 0.14;
+          mesh.add(line);
         }
-      }
 
-      // 3. Pulsos de datos viajando por los buses/cables 3D
-      for (const fl of builtFlows) {
-        for (const pulse of fl.pulses) {
-          const u = (p * 2.5 + pulse.offset) % 1.0;
-          const pt = fl.curve.getPoint(u);
-          pulse.mesh.position.copy(pt);
+        function createHardwareModel(spec) {
+          const g = new THREE.Group();
+          const col = spec.color || "#38bdf8";
+          const modelo = (spec.modelo || "chip_generic").toLowerCase();
+          const rotors = [];
+          const glowMeshes = [];
+
+          if (modelo === "pc_case") {
+            const frame = new THREE.Mesh(
+              new THREE.BoxGeometry(3.4, 3.8, 1.9),
+              new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3, transparent: true, opacity: 0.28 })
+            );
+            frame.position.y = 1.9;
+            addEdges(frame, 0x38bdf8, 0.65);
+            g.add(frame);
+            const base = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.16, 2.0), makeMat("#0f172a", 0.8, 0.25, 0.05));
+            base.position.y = 0.08;
+            g.add(base);
+            for (let i = 0; i < 3; i++) {
+              const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 10, 24), makeMat("#38bdf8", 0.3, 0.2, 0.85));
+              ring.position.set(1.68, 0.85 + i * 0.95, 0);
+              ring.rotation.y = Math.PI / 2;
+              g.add(ring);
+              glowMeshes.push(ring);
+            }
+          } else if (modelo === "motherboard") {
+            const pcb = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 2.6), makeMat("#065f46", 0.3, 0.45, 0.15));
+            addEdges(pcb, 0x34d399, 0.5);
+            g.add(pcb);
+            for (let i = -4; i <= 4; i++) {
+              const trace = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.02, 0.025), makeMat("#fbbf24", 0.9, 0.2, 0.35));
+              trace.position.set(0, 0.07, i * 0.24);
+              g.add(trace);
+            }
+            const socket = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, 0.85), makeMat("#cbd5e1", 0.85, 0.2, 0.1));
+            socket.position.set(-0.35, 0.09, -0.2);
+            g.add(socket);
+            for (let r = 0; r < 4; r++) {
+              const slot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 1.3), makeMat("#0f172a", 0.4, 0.5, 0.05));
+              slot.position.set(0.55 + r * 0.16, 0.1, -0.2);
+              g.add(slot);
+            }
+            for (let p = 0; p < 2; p++) {
+              const pcie = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.12), makeMat("#38bdf8", 0.6, 0.3, 0.4));
+              pcie.position.set(-0.2, 0.1, 0.65 + p * 0.32);
+              g.add(pcie);
+            }
+          } else if (modelo === "cpu_chip") {
+            const sub = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 1.1), makeMat("#047857", 0.3, 0.4, 0.2));
+            g.add(sub);
+            const ihs = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.1, 0.86), makeMat("#e2e8f0", 0.9, 0.18, 0.12));
+            ihs.position.y = 0.09;
+            addEdges(ihs, 0x38bdf8, 0.6);
+            g.add(ihs);
+            const core = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.03, 0.45), makeMat(col, 0.4, 0.2, 0.9));
+            core.position.y = 0.15;
+            g.add(core);
+            glowMeshes.push(core);
+          } else if (modelo === "ram_stick") {
+            const stick = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.55, 1.75), makeMat("#0f172a", 0.4, 0.4, 0.15));
+            stick.position.y = 0.28;
+            g.add(stick);
+            const led = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 1.75), makeMat(col, 0.2, 0.2, 0.95));
+            led.position.y = 0.57;
+            g.add(led);
+            glowMeshes.push(led);
+            for (let c = -3; c <= 3; c++) {
+              const dram = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.22, 0.16), makeMat("#1e293b", 0.6, 0.3, 0.05));
+              dram.position.set(0, 0.28, c * 0.22);
+              g.add(dram);
+            }
+          } else if (modelo === "gpu_card") {
+            const shroud = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.28, 0.95), makeMat("#1e293b", 0.75, 0.25, 0.15));
+            addEdges(shroud, 0x818cf8, 0.55);
+            g.add(shroud);
+            const strip = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.05, 0.06), makeMat(col, 0.2, 0.2, 0.95));
+            strip.position.set(0, 0.15, 0.46);
+            g.add(strip);
+            glowMeshes.push(strip);
+            for (const fx of [-0.55, 0.55]) {
+              const fanGroup = new THREE.Group();
+              fanGroup.position.set(fx, 0.15, 0);
+              for (let b = 0; b < 6; b++) {
+                const blade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 0.09), makeMat("#38bdf8", 0.5, 0.3, 0.5));
+                blade.rotation.y = (b / 6) * Math.PI * 2;
+                fanGroup.add(blade);
+              }
+              g.add(fanGroup);
+              rotors.push(fanGroup);
+            }
+          } else if (modelo === "ssd_drive") {
+            const board = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.06, 0.42), makeMat("#0f172a", 0.4, 0.4, 0.15));
+            g.add(board);
+            const ctrl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.28), makeMat(col, 0.7, 0.25, 0.75));
+            ctrl.position.set(-0.35, 0.05, 0);
+            g.add(ctrl);
+            glowMeshes.push(ctrl);
+            const nand = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 0.3), makeMat("#334155", 0.6, 0.3, 0.1));
+            nand.position.set(0.22, 0.05, 0);
+            g.add(nand);
+          } else if (modelo === "psu_unit") {
+            const box = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.85, 1.15), makeMat("#1e293b", 0.8, 0.3, 0.1));
+            box.position.y = 0.42;
+            addEdges(box, 0xfbbf24, 0.45);
+            g.add(box);
+            const port = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.8), makeMat("#fbbf24", 0.5, 0.3, 0.7));
+            port.position.set(0.66, 0.42, 0);
+            g.add(port);
+            glowMeshes.push(port);
+          } else if (modelo === "cooling_fan") {
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.07, 12, 28), makeMat("#334155", 0.7, 0.3, 0.2));
+            g.add(ring);
+            const hub = new THREE.Group();
+            for (let b = 0; b < 7; b++) {
+              const blade = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.03), makeMat(col, 0.4, 0.3, 0.65));
+              blade.rotation.z = (b / 7) * Math.PI * 2;
+              blade.rotation.x = 0.45;
+              hub.add(blade);
+            }
+            g.add(hub);
+            rotors.push(hub);
+          } else if (modelo === "server_rack") {
+            const cab = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.2, 1.5), makeMat("#0f172a", 0.75, 0.3, 0.1));
+            cab.position.y = 1.6;
+            addEdges(cab, 0x38bdf8, 0.55);
+            g.add(cab);
+            for (let u = 0; u < 6; u++) {
+              const blade = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.34, 1.54), makeMat("#1e293b", 0.7, 0.3, 0.15));
+              blade.position.y = 0.42 + u * 0.46;
+              g.add(blade);
+              const led = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), makeMat(u % 2 === 0 ? "#34d399" : col, 0.2, 0.2, 1.0));
+              led.position.set(-0.62, 0.42 + u * 0.46, 0.79);
+              g.add(led);
+              glowMeshes.push(led);
+            }
+          } else if (modelo === "router_box") {
+            const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.28, 1.0), makeMat("#1e293b", 0.7, 0.3, 0.15));
+            body.position.y = 0.14;
+            addEdges(body, 0x38bdf8, 0.5);
+            g.add(body);
+            for (const ax of [-0.65, -0.22, 0.22, 0.65]) {
+              const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.9, 8), makeMat("#334155", 0.6, 0.3, 0.2));
+              ant.position.set(ax, 0.65, -0.35);
+              ant.rotation.x = -0.18;
+              g.add(ant);
+            }
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, 0.05), makeMat(col, 0.2, 0.2, 0.95));
+            bar.position.set(0, 0.16, 0.51);
+            g.add(bar);
+            glowMeshes.push(bar);
+          } else if (modelo === "firewall_wall") {
+            const wall = new THREE.Mesh(
+              new THREE.BoxGeometry(0.22, 2.4, 3.0),
+              new THREE.MeshStandardMaterial({ color: new THREE.Color(col || "#f43f5e"), transparent: true, opacity: 0.45, emissive: new THREE.Color(col || "#f43f5e"), emissiveIntensity: 0.7 })
+            );
+            wall.position.y = 1.2;
+            addEdges(wall, 0xfda4af, 0.85);
+            g.add(wall);
+            glowMeshes.push(wall);
+          } else if (modelo === "cloud_node") {
+            const positions = [[0, 0.4, 0, 0.75], [-0.65, 0.2, 0.1, 0.55], [0.68, 0.22, -0.1, 0.58], [0, 0.25, 0.55, 0.5]];
+            for (const [cx, cy, cz, cr] of positions) {
+              const puff = new THREE.Mesh(new THREE.SphereGeometry(cr, 20, 16), makeMat(col, 0.25, 0.35, 0.45));
+              puff.position.set(cx, cy + 0.6, cz);
+              g.add(puff);
+              glowMeshes.push(puff);
+            }
+          } else if (modelo === "database_cyl") {
+            for (let d = 0; d < 3; d++) {
+              const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.36, 28), makeMat("#1e293b", 0.75, 0.25, 0.15));
+              disc.position.y = 0.25 + d * 0.48;
+              g.add(disc);
+              const ring = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.03, 10, 32), makeMat(col, 0.3, 0.2, 0.9));
+              ring.rotation.x = Math.PI / 2;
+              ring.position.y = 0.42 + d * 0.48;
+              g.add(ring);
+              glowMeshes.push(ring);
+            }
+          } else if (modelo === "memory_cell") {
+            for (let gx = -1; gx <= 1; gx++) {
+              for (let gz = -1; gz <= 1; gz++) {
+                const cell = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.35, 0.55), makeMat(col, 0.45, 0.3, 0.5));
+                cell.position.set(gx * 0.68, 0.2, gz * 0.68);
+                addEdges(cell, 0xe0f2fe, 0.5);
+                g.add(cell);
+                glowMeshes.push(cell);
+              }
+            }
+          } else if (modelo === "disk_platter") {
+            const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.1, 16), makeMat("#94a3b8", 0.9, 0.2, 0.1));
+            spindle.position.y = 0.55;
+            g.add(spindle);
+            const platterGroup = new THREE.Group();
+            for (let p = 0; p < 3; p++) {
+              const platter = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.04, 32), makeMat(col, 0.92, 0.12, 0.35));
+              platter.position.y = 0.25 + p * 0.32;
+              platterGroup.add(platter);
+            }
+            g.add(platterGroup);
+            rotors.push(platterGroup);
+          } else if (modelo === "terminal_screen") {
+            const stand = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.12, 0.5), makeMat("#334155", 0.8, 0.3, 0.1));
+            stand.position.y = 0.06;
+            g.add(stand);
+            const neck = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.7, 0.14), makeMat("#334155", 0.8, 0.3, 0.1));
+            neck.position.set(0, 0.4, -0.1);
+            g.add(neck);
+            const bezel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.55, 0.12), makeMat("#0f172a", 0.7, 0.25, 0.15));
+            bezel.position.y = 1.25;
+            addEdges(bezel, 0x38bdf8, 0.7);
+            g.add(bezel);
+            const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 1.38), makeMat(col, 0.1, 0.4, 0.65));
+            screen.position.set(0, 1.25, 0.07);
+            g.add(screen);
+            glowMeshes.push(screen);
+          } else if (modelo === "lock_key") {
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.36), makeMat(col, 0.7, 0.25, 0.55));
+            body.position.y = 0.45;
+            g.add(body);
+            const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 10, 24, Math.PI), makeMat("#e2e8f0", 0.9, 0.2, 0.2));
+            shackle.position.y = 0.88;
+            g.add(shackle);
+            glowMeshes.push(body);
+          } else if (modelo === "gear") {
+            const gearGroup = new THREE.Group();
+            gearGroup.position.y = 0.8;
+            const rim = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.14, 10, 24), makeMat(col, 0.8, 0.25, 0.45));
+            gearGroup.add(rim);
+            for (let t = 0; t < 10; t++) {
+              const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.2), makeMat(col, 0.8, 0.25, 0.45));
+              const ang = (t / 10) * Math.PI * 2;
+              tooth.position.set(Math.cos(ang) * 0.82, Math.sin(ang) * 0.82, 0);
+              tooth.rotation.z = ang;
+              gearGroup.add(tooth);
+            }
+            g.add(gearGroup);
+            rotors.push(gearGroup);
+          } else if (modelo === "packet_orb") {
+            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.38, 20, 16), makeMat(col, 0.3, 0.2, 0.9));
+            orb.position.y = 0.45;
+            g.add(orb);
+            const halo = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.03, 8, 24), makeMat("#ffffff", 0.2, 0.2, 0.85));
+            halo.position.y = 0.45;
+            halo.rotation.x = Math.PI / 3;
+            g.add(halo);
+            glowMeshes.push(orb);
+          } else {
+            const plate = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.35, 1.1), makeMat(col, 0.65, 0.28, 0.45));
+            plate.position.y = 0.2;
+            addEdges(plate, 0x7dd3fc, 0.65);
+            g.add(plate);
+            glowMeshes.push(plate);
+          }
+
+          const pos = Array.isArray(spec.pos) && spec.pos.length === 3 ? spec.pos : [0, 0.2, 0];
+          const escArr = Array.isArray(spec.escala) && spec.escala.length === 3 ? spec.escala : [1, 1, 1];
+          const rotArr = Array.isArray(spec.rotacion) && spec.rotacion.length === 3 ? spec.rotacion : [0, 0, 0];
+
+          g.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
+          g.scale.set(Number(escArr[0]) || 1, Number(escArr[1]) || 1, Number(escArr[2]) || 1);
+          g.rotation.set(Number(rotArr[0]) || 0, Number(rotArr[1]) || 0, Number(rotArr[2]) || 0);
+
+          scene.add(g);
+          return {
+            group: g,
+            basePos: g.position.clone(),
+            baseScale: g.scale.clone(),
+            anim: (spec.animacion || "flotar").toLowerCase(),
+            etiqueta: spec.etiqueta || "",
+            destacado: Boolean(spec.destacado),
+            rotors: rotors,
+            glowMeshes: glowMeshes
+          };
         }
+
+        const builtObjects = (SCENE_DATA.objetos || []).map((o, idx) => {
+          const item = createHardwareModel(o);
+          item.index = idx;
+          return item;
+        });
+
+        const builtFlows = (SCENE_DATA.flujos || []).map((fl) => {
+          const p1 = new THREE.Vector3(...(fl.desde || [-1.5, 0.5, 0]));
+          const p2 = new THREE.Vector3(...(fl.hasta || [1.5, 0.5, 0]));
+          const mid = p1.clone().add(p2).multiplyScalar(0.5);
+          mid.y += 0.65;
+          const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
+          const tube = new THREE.Mesh(
+            new THREE.TubeGeometry(curve, 28, 0.032, 8, false),
+            new THREE.MeshBasicMaterial({ color: new THREE.Color(fl.color || "#38bdf8"), transparent: true, opacity: 0.55 })
+          );
+          scene.add(tube);
+
+          const pulses = [];
+          for (let k = 0; k < 3; k++) {
+            const pMesh = new THREE.Mesh(
+              new THREE.SphereGeometry(0.095, 12, 12),
+              new THREE.MeshBasicMaterial({ color: 0xffffff })
+            );
+            const halo = new THREE.Mesh(
+              new THREE.SphereGeometry(0.18, 12, 12),
+              new THREE.MeshBasicMaterial({ color: new THREE.Color(fl.color || "#38bdf8"), transparent: true, opacity: 0.65 })
+            );
+            pMesh.add(halo);
+            scene.add(pMesh);
+            pulses.push({ mesh: pMesh, offset: k / 3 });
+          }
+          return { curve: curve, pulses: pulses };
+        });
+
+        const labelNodes = builtObjects.map((obj) => {
+          if (!obj.etiqueta) return null;
+          const el = document.createElement("div");
+          el.className = "pin-3d";
+          el.innerHTML = `<div class="pin-badge ${obj.destacado ? "highlight" : ""}">${obj.etiqueta}</div><div class="pin-stem"></div><div class="pin-dot"></div>`;
+          labelsLayer.appendChild(el);
+          return el;
+        });
+
+        const camCfg = SCENE_DATA.camara || {};
+        const camFrom = new THREE.Vector3(...(camCfg.desde || [0, 3.6, 7.6]));
+        const camTo = new THREE.Vector3(...(camCfg.hasta || [1.8, 2.5, 5.4]));
+        const camLook = new THREE.Vector3(...(camCfg.mirar_a || [0, 0.5, 0]));
+
+        window.renderAt = function(progress) {
+          const p = Math.max(0, Math.min(1, Number(progress) || 0));
+          const eased = easeInOutCubic(p);
+
+          camera.position.lerpVectors(camFrom, camTo, eased);
+          camera.lookAt(camLook);
+
+          for (const obj of builtObjects) {
+            const phase = p * Math.PI * 4 + obj.index * 0.7;
+            for (const rotor of obj.rotors) {
+              rotor.rotation.y = p * Math.PI * 14;
+            }
+            for (const gm of obj.glowMeshes) {
+              if (gm.material && typeof gm.material.emissiveIntensity === "number") {
+                gm.material.emissiveIntensity = (obj.destacado ? 0.75 : 0.35) + Math.sin(phase) * 0.25;
+              }
+            }
+
+            if (obj.anim === "ensamblar") {
+              const entry = Math.min(1, p * 2.4);
+              const eEntry = easeInOutCubic(entry);
+              obj.group.position.set(obj.basePos.x, obj.basePos.y + (1 - eEntry) * 2.6, obj.basePos.z);
+              obj.group.scale.copy(obj.baseScale).multiplyScalar(0.65 + 0.35 * eEntry);
+            } else if (obj.anim === "girar") {
+              obj.group.rotation.y = p * Math.PI * 2;
+            } else if (obj.anim === "pulsar" || obj.anim === "resaltar") {
+              const pulseScale = 1 + Math.sin(phase) * 0.06;
+              obj.group.scale.copy(obj.baseScale).multiplyScalar(pulseScale);
+            } else if (obj.anim === "flotar") {
+              obj.group.position.y = obj.basePos.y + Math.sin(phase * 0.7) * 0.14;
+            }
+          }
+
+          for (const fl of builtFlows) {
+            for (const pulse of fl.pulses) {
+              const u = (p * 2.5 + pulse.offset) % 1.0;
+              pulse.mesh.position.copy(fl.curve.getPoint(u));
+            }
+          }
+
+          renderer.render(scene, camera);
+
+          for (let i = 0; i < builtObjects.length; i++) {
+            const el = labelNodes[i];
+            if (!el) continue;
+            const worldPos = builtObjects[i].group.position.clone();
+            worldPos.y += 0.65;
+            worldPos.project(camera);
+
+            if (worldPos.z > 1) {
+              el.style.opacity = "0";
+            } else {
+              const sx = (worldPos.x * 0.5 + 0.5) * 1920;
+              const sy = (-(worldPos.y * 0.5) + 0.5) * 1080;
+              el.style.left = Math.max(150, Math.min(1770, sx)).toFixed(1) + "px";
+              el.style.top = Math.max(145, Math.min(890, sy)).toFixed(1) + "px";
+              el.style.opacity = "1";
+            }
+          }
+
+          updateHud(p);
+        };
+
+        window.renderAt(0);
+      } catch (webglErr) {
+        console.warn("WebGL no disponible, activando respaldo isométrico 2D:", webglErr);
+        setupFallback2D();
       }
-
-      renderer.render(scene, camera);
-
-      // 4. Proyección 3D -> 2D de las etiquetas flotantes
-      for (let i = 0; i < builtObjects.length; i++) {
-        const el = labelNodes[i];
-        if (!el) continue;
-        const obj = builtObjects[i];
-        const worldPos = obj.group.position.clone();
-        worldPos.y += 0.65;
-        worldPos.project(camera);
-
-        if (worldPos.z > 1) {
-          el.style.opacity = "0";
-        } else {
-          const sx = (worldPos.x * 0.5 + 0.5) * 1920;
-          const sy = (-(worldPos.y * 0.5) + 0.5) * 1080;
-          const clampedX = Math.max(150, Math.min(1770, sx));
-          const clampedY = Math.max(145, Math.min(890, sy));
-          el.style.left = clampedX.toFixed(1) + "px";
-          el.style.top = clampedY.toFixed(1) + "px";
-          el.style.opacity = "1";
-        }
-      }
-
-      // 5. Subtítulo sincronizado y barra de progreso
-      const chunkIdx = Math.min(
-        subtitleChunks.length - 1,
-        Math.floor(p * subtitleChunks.length)
-      );
-      subtitleEl.textContent = subtitleChunks[chunkIdx] || "";
-      progressEl.style.width = (p * 100).toFixed(2) + "%";
     };
-
-    window.renderAt(0);
   </script>
 </body>
 </html>
 """
-
-
 class SiliconValleyVideoStudio:
     def __init__(self, voice_name: str = "es-ES-AlvaroNeural", cache_dir: Optional[Path] = None):
         self.voice_name = voice_name
@@ -3519,12 +3576,6 @@ body {{
             "fallbackSubtitle": subtitle_chunks[0] if subtitle_chunks else "",
         }
 
-        three_local = self._ensure_threejs_bundle()
-        if three_local and three_local.is_file():
-            three_tag = f'<script src="{three_local.resolve().as_uri()}"></script>'
-        else:
-            three_tag = '<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>'
-
         logo_html = (
             f'<img src="{logo_uri}" alt="TecnoCore" '
             f'style="height:42px;width:auto;object-fit:contain;background:rgba(255,255,255,0.96);'
@@ -3548,7 +3599,6 @@ body {{
 
         return (
             _THREEJS_SCENE_TEMPLATE
-            .replace("__THREE_SCRIPT_TAG__", three_tag)
             .replace("__LOGO_HTML__", logo_html)
             .replace("__FLOATING_CODE_HTML__", floating_code_html)
             .replace("__SCENE_DATA_JSON__", safe_json)
@@ -3582,11 +3632,24 @@ body {{
             logo_uri=logo_uri,
         )
 
+        three_local = self._ensure_threejs_bundle()
         rendered_count = 0
         context, page = browser_mgr.new_page(viewport={"width": 1920, "height": 1080})
         try:
-            page.set_content(scene_html, wait_until="load", timeout=45000)
-            page.wait_for_function("typeof window.renderAt === 'function'", timeout=15000)
+            page.on("pageerror", lambda err: log.debug(f"[3D JS Error escena {scene_index}] {err}"))
+            page.set_content(scene_html, wait_until="domcontentloaded", timeout=45000)
+
+            try:
+                if three_local and three_local.is_file():
+                    page.add_script_tag(path=str(three_local.resolve()))
+                else:
+                    page.add_script_tag(url="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js")
+            except Exception as tag_exc:
+                log.warning(f"⚠️ No se pudo inyectar Three.js en escena {scene_index} ({tag_exc}); usando respaldo 2D.")
+
+            page.evaluate("() => window.initScene && window.initScene()")
+            page.wait_for_function("typeof window.renderAt === 'function'", timeout=10000)
+
             for idx in range(total_frames):
                 prog = idx / max(1, total_frames - 1)
                 page.evaluate("(p) => window.renderAt(p)", prog)

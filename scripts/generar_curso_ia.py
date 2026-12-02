@@ -2,29 +2,35 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS DEFINITIVO (v7.0)
+  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS BLINDADO (v8.0)
   Archivo: scripts/generar_curso_ia.py
-  Arquitectura Blindada para Producción y GitHub Actions:
+  Arquitectura Ultra-Blindada para Producción y GitHub Actions:
     1. Preflight, Secret Masking & Signal Shield:
        - Enmascaramiento automático de credenciales en logs y tracebacks.
        - Captura de SIGTERM/SIGINT con guardado limpio del estado en Supabase.
-    2. SupabaseShield + Resolución Real de Profesores + Auto-Curación SQL:
-       - Resuelve profesores reales de `public.profesores` a su `id` entero.
-       - Maneja `(curso_id, bloque_numero, orden_leccion)` con merge-duplicates
-         y auto-curación ante errores 23505, 23502, 23514, 42703 y 22P02.
-    3. GeminiArchitect (Descubrimiento Verificado + Reparación JSON + URLs limpias):
-       - Filtra solo modelos activos reales de generateContent sin modelos image.
-       - Sanitización estricta de HTML y URLs sin corchetes [ ] ni paréntesis ( ).
-    4. Estudio Motion Graphics 2D (16:9 HD) + Profe Byte con Logo TecnoCore:
+    2. SupabaseShield v2 (Anti-RemoteDisconnected + Auto-Curación SQL):
+       - Sesión HTTP con pool resiliente, reintentos automáticos y reinicio
+         de socket ante cortes keep-alive de Cloudflare/Supabase.
+       - Telemetría 100% no-fatal: un microcorte de red jamás tumba un render.
+       - Auto-curación ante errores SQL 23505, 23502, 23514, 42703 y 22P02.
+    3. GeminiArchitect v2 (Sticky Model + Cooldown + Reparación JSON):
+       - Engancha el modelo activo más rápido y aplica cooldown automático ante
+         429/503 para no perder tiempo reintentando modelos saturados.
+       - Reparación JSON multinivel + sanitización estricta de URLs/HTML.
+    4. Estudio Motion Graphics 2D Pro (16:9 HD) + Profe Byte v2:
        - 7 plantillas visuales animadas: impacto_alerta, codigo_terminal, pasos,
          comparativa, arquitectura, concepto_clave y resumen_cierre.
-       - Dibujos vectoriales animados (CPU, RAM, escudo, cohete, red, terminal,
-         engranajes, paquetes de datos) + Profe Byte 2D con puntero láser y
-         emblema oficial TecnoCore Academia + subtítulos karaoke en dorado.
-       - Reporte segundo a segundo del progreso real del vídeo y subida YouTube.
-    5. PDFs Oficiales con Logo TecnoCore Siempre Visible:
-       - Cabecera fija, pie de página fijo, marca de agua central en TODAS las
-         páginas, portada hero y sello final con el emblema TecnoCore Academia.
+       - 15 dibujos vectoriales animados a medida (cpu, ram, disco, escudo,
+         cohete, rayo, terminal, red, engranaje, carpeta, alerta, check,
+         lupa, candado, nube) + sintaxis coloreada en terminal + Profe Byte v2
+         con visor expresivo, ecualizador de voz y puntero láser holográfico.
+       - Subtítulos karaoke adaptativos sin desbordes + miniatura HD 1280x720.
+    5. Subida Resiliente a Storage + YouTube (con fallback automático a MP4):
+       - Sube MP4 y miniatura HD a Supabase Storage; si YouTube falla o agota
+         cuota, conserva el vídeo de Storage sin abortar el curso.
+    6. Reanudación Inteligente (Checkpoint):
+       - Si el flujo se interrumpe a mitad de un curso, al relanzar retoma
+         automáticamente desde la primera lección pendiente.
 ================================================================================
 """
 
@@ -54,6 +60,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 
 # ==============================================================================
@@ -97,31 +105,31 @@ def emergency_report_status(estado: str, mensaje: str) -> None:
         "Authorization": f"Bearer {skey}",
         "Content-Type": "application/json",
         "Prefer": "return=minimal",
+        "Connection": "close",
     }
     payload = {
         "estado": estado,
         "mensaje_estado": safe_msg,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
-    try:
-        resp = requests.patch(
-            f"{surl}/rest/v1/cursos",
-            params={"id": f"eq.{cid}"},
-            headers=headers,
-            data=json.dumps(payload, ensure_ascii=False),
-            timeout=12,
-        )
-        if not resp.ok and "23514" in resp.text:
-            payload.pop("estado", None)
-            requests.patch(
+    for attempt in range(2):
+        try:
+            resp = requests.patch(
                 f"{surl}/rest/v1/cursos",
                 params={"id": f"eq.{cid}"},
                 headers=headers,
                 data=json.dumps(payload, ensure_ascii=False),
                 timeout=12,
             )
-    except Exception:
-        pass
+            if resp.ok:
+                return
+            if "23514" in resp.text and "estado" in payload:
+                payload.pop("estado", None)
+                continue
+            return
+        except Exception:
+            if attempt == 0:
+                time.sleep(0.5)
 
 
 def _handle_termination_signal(signum: int, _frame: Any) -> None:
@@ -284,6 +292,29 @@ def sanitize_urls_recursive(data: Any, *, allow_html_tags: bool = True) -> Any:
     return data
 
 
+def build_resilient_http_session(
+    default_headers: Optional[Dict[str, str]] = None,
+    pool_size: int = 10,
+) -> requests.Session:
+    session = requests.Session()
+    retry = Retry(
+        total=3,
+        connect=3,
+        read=2,
+        status=3,
+        backoff_factor=0.6,
+        status_forcelist=(429, 500, 502, 503, 504),
+        allowed_methods=frozenset(["HEAD", "GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"]),
+        raise_on_status=False,
+    )
+    adapter = HTTPAdapter(max_retries=retry, pool_connections=pool_size, pool_maxsize=pool_size)
+    session.mount("https://", adapter)
+    session.mount("http://", adapter)
+    if default_headers:
+        session.headers.update(default_headers)
+    return session
+
+
 def run_async_safe(coro) -> Any:
     try:
         loop = asyncio.get_running_loop()
@@ -345,6 +376,7 @@ class Config:
     youtube_token_json: str = ""
     bucket_apuntes: str = "apuntes"
     bucket_boletines: str = "boletines"
+    bucket_videos: str = "videos"
     voice_name: str = "es-ES-AlvaroNeural"
     dry_run: bool = False
     skip_video: bool = False
@@ -364,7 +396,7 @@ class Config:
 
     @classmethod
     def from_cli_and_env(cls, argv: Optional[List[str]] = None) -> "Config":
-        parser = argparse.ArgumentParser(description="TecnoCore Course Generator v7.0 (Motion Graphics 2D)")
+        parser = argparse.ArgumentParser(description="TecnoCore Course Generator v8.0 (Motion Graphics 2D)")
         parser.add_argument("pos_curso_id", nargs="?", default=None, help="ID del curso en Supabase")
         parser.add_argument("pos_curso_json", nargs="?", default=None, help="JSON del curso o ruta a archivo")
         parser.add_argument("--curso-id", dest="flag_curso_id", default=None)
@@ -475,6 +507,11 @@ class Config:
                 or os.getenv("BUCKET_BOLETINES")
                 or "boletines"
             ).strip() or "boletines",
+            bucket_videos=(
+                os.getenv("SUPABASE_BUCKET_VIDEOS")
+                or os.getenv("BUCKET_VIDEOS")
+                or "videos"
+            ).strip() or "videos",
             voice_name=os.getenv("TTS_VOICE", "es-ES-AlvaroNeural").strip() or "es-ES-AlvaroNeural",
             dry_run=args.dry_run,
             skip_video=args.skip_video or env_skip_video,
@@ -485,6 +522,14 @@ class Config:
         )
 
     def preflight_check(self) -> None:
+        if self.dry_run:
+            log.info(
+                f"Preflight Dry-Run OK · Modelos base: {self.gemini_models} | "
+                f"Estudio 2D Motion: {'OFF' if self.skip_video else 'ON'} | "
+                f"YouTube: {'ON' if self.has_youtube else 'OFF'}"
+            )
+            return
+
         try:
             import playwright  # noqa: F401
         except ImportError as exc:
@@ -504,9 +549,10 @@ class Config:
                 import googleapiclient  # noqa: F401
                 import google.auth  # noqa: F401
             except ImportError as exc:
-                raise EnvironmentError(
-                    "Faltan dependencias de YouTube API. Ejecuta: pip install google-api-python-client google-auth"
-                ) from exc
+                log.warning(
+                    f"⚠️ Faltan dependencias de YouTube API ({exc}); se usará almacenamiento en la nube."
+                )
+                self.skip_youtube = True
 
         log.info(
             f"Preflight OK · Modelos base: {self.gemini_models} | "
@@ -516,7 +562,7 @@ class Config:
 
 
 # ==============================================================================
-# 2B. GESTOR COMPARTIDO DE CHROMIUM (2D ULTRARRÁPIDO SIN WEBGL)
+# 2B. GESTOR COMPARTIDO DE CHROMIUM (2D ULTRARRÁPIDO Y AUTORRECUPERABLE)
 # ==============================================================================
 
 class BrowserManager:
@@ -525,8 +571,11 @@ class BrowserManager:
         self._browser = None
 
     def _ensure_browser(self):
-        if self._browser is not None and self._browser.is_connected():
-            return self._browser
+        try:
+            if self._browser is not None and self._browser.is_connected():
+                return self._browser
+        except Exception:
+            pass
         self.close()
         from playwright.sync_api import sync_playwright
         self._pw = sync_playwright().start()
@@ -542,10 +591,17 @@ class BrowserManager:
         return self._browser
 
     def new_page(self, viewport: Optional[Dict[str, int]] = None):
-        browser = self._ensure_browser()
-        context = browser.new_context(viewport=viewport or {"width": 1280, "height": 720})
-        page = context.new_page()
-        return context, page
+        for attempt in range(2):
+            try:
+                browser = self._ensure_browser()
+                context = browser.new_context(viewport=viewport or {"width": 1280, "height": 720})
+                page = context.new_page()
+                return context, page
+            except Exception as exc:
+                log.warning(f"⚠️ Reiniciando navegador Chromium tras fallo ({exc})...")
+                self.close()
+                if attempt == 1:
+                    raise
 
     def close(self) -> None:
         try:
@@ -569,7 +625,7 @@ class BrowserManager:
 
 
 # ==============================================================================
-# 3. SUPABASE SHIELD + RESOLUCIÓN DE PROFESORES REALES + AUTO-CURACIÓN SQL
+# 3. SUPABASE SHIELD v2 + RESOLUCIÓN DE PROFESORES + AUTO-CURACIÓN SQL
 # ==============================================================================
 
 class SupabaseShield:
@@ -598,20 +654,70 @@ class SupabaseShield:
         self.cfg = cfg
         self.base_rest = f"{cfg.supabase_url}/rest/v1"
         self.base_storage = f"{cfg.supabase_url}/storage/v1"
-        self.session = requests.Session()
-        self.session.headers.update({
+        self._default_headers = {
             "apikey": cfg.supabase_key,
             "Authorization": f"Bearer {cfg.supabase_key}",
-        })
+        }
+        self.session = build_resilient_http_session(self._default_headers)
         self._table_schema_cache: Dict[str, Optional[Dict[str, Dict[str, Any]]]] = {}
         self._profesores_cache: Optional[List[Dict[str, Any]]] = None
         self._valid_curso_estados: Dict[str, Optional[str]] = {}
+        self._ensured_buckets: set = set()
+
+    def _reset_session(self) -> None:
+        try:
+            self.session.close()
+        except Exception:
+            pass
+        self.session = build_resilient_http_session(self._default_headers)
+
+    def _http_request(
+        self,
+        method: str,
+        url: str,
+        *,
+        headers: Optional[Dict[str, str]] = None,
+        params: Optional[Dict[str, Any]] = None,
+        data: Any = None,
+        timeout: int = 20,
+        retries: int = 4,
+    ) -> requests.Response:
+        last_exc: Optional[Exception] = None
+        for attempt in range(1, retries + 1):
+            try:
+                req_headers = dict(headers or {})
+                if attempt > 1:
+                    # Evita sockets keep-alive zombis cerrados por Cloudflare/Supabase
+                    req_headers["Connection"] = "close"
+                return self.session.request(
+                    method=method,
+                    url=url,
+                    headers=req_headers,
+                    params=params,
+                    data=data,
+                    timeout=timeout,
+                )
+            except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
+                last_exc = exc
+                if attempt < retries:
+                    wait_s = round(0.45 * attempt + random.uniform(0.05, 0.25), 2)
+                    log.debug(
+                        f"🔄 Reconectando socket Supabase ({method}, intento {attempt}/{retries}) "
+                        f"tras corte de red: {exc}"
+                    )
+                    time.sleep(wait_s)
+                    self._reset_session()
+                else:
+                    raise RuntimeError(
+                        f"Corte de red en Supabase {method} {url} tras {retries} intentos: {last_exc}"
+                    ) from last_exc
+        raise RuntimeError(f"Fallo inesperado en petición HTTP Supabase: {last_exc}")
 
     def _discover_schema(self, table: str) -> Optional[Dict[str, Dict[str, Any]]]:
         if table in self._table_schema_cache:
             return self._table_schema_cache[table]
         try:
-            resp = self.session.get(f"{self.base_rest}/", timeout=15)
+            resp = self._http_request("GET", f"{self.base_rest}/", timeout=15, retries=2)
             if resp.ok:
                 spec = resp.json()
                 defs = spec.get("definitions", {})
@@ -747,7 +853,7 @@ class SupabaseShield:
     def select(self, table: str, filters: Dict[str, str], select_cols: str = "*") -> List[Dict[str, Any]]:
         params = {"select": select_cols}
         params.update(filters)
-        resp = self.session.get(f"{self.base_rest}/{table}", params=params, timeout=20)
+        resp = self._http_request("GET", f"{self.base_rest}/{table}", params=params, timeout=20, retries=4)
         if not resp.ok:
             raise RuntimeError(f"Supabase SELECT {table} falló ({resp.status_code}): {resp.text[:300]}")
         return resp.json()
@@ -850,13 +956,20 @@ class SupabaseShield:
         for _ in range(10):
             if not data:
                 return False
-            resp = self.session.patch(
-                f"{self.base_rest}/{table}",
-                params=filters,
-                headers={"Content-Type": "application/json", "Prefer": "return=minimal"},
-                data=json.dumps(data, ensure_ascii=False),
-                timeout=20,
-            )
+            try:
+                resp = self._http_request(
+                    "PATCH",
+                    f"{self.base_rest}/{table}",
+                    params=filters,
+                    headers={"Content-Type": "application/json", "Prefer": "return=minimal"},
+                    data=json.dumps(data, ensure_ascii=False),
+                    timeout=20,
+                    retries=4,
+                )
+            except Exception as net_exc:
+                log.warning(f"⚠️ Corte de red temporal en PATCH {table}: {net_exc}")
+                return False
+
             if resp.ok:
                 if table == "cursos" and requested_estado:
                     self._valid_curso_estados[requested_estado] = data.get("estado")
@@ -900,16 +1013,23 @@ class SupabaseShield:
         for on_conflict in conflict_targets:
             attempt_data = dict(data)
             for _ in range(10):
-                resp = self.session.post(
-                    f"{self.base_rest}/lecciones",
-                    params={"on_conflict": on_conflict},
-                    headers={
-                        "Content-Type": "application/json",
-                        "Prefer": "resolution=merge-duplicates,return=representation",
-                    },
-                    data=json.dumps(attempt_data, ensure_ascii=False),
-                    timeout=25,
-                )
+                try:
+                    resp = self._http_request(
+                        "POST",
+                        f"{self.base_rest}/lecciones",
+                        params={"on_conflict": on_conflict},
+                        headers={
+                            "Content-Type": "application/json",
+                            "Prefer": "resolution=merge-duplicates,return=representation",
+                        },
+                        data=json.dumps(attempt_data, ensure_ascii=False),
+                        timeout=25,
+                        retries=4,
+                    )
+                except Exception as net_exc:
+                    log.warning(f"⚠️ Corte de red en upsert lecciones ({on_conflict}): {net_exc}")
+                    break
+
                 if resp.ok:
                     rows = resp.json() if resp.text else []
                     if isinstance(rows, list) and rows:
@@ -974,11 +1094,13 @@ class SupabaseShield:
 
         insert_data = dict(data)
         for _ in range(10):
-            resp = self.session.post(
+            resp = self._http_request(
+                "POST",
                 f"{self.base_rest}/lecciones",
                 headers={"Content-Type": "application/json", "Prefer": "return=representation"},
                 data=json.dumps(insert_data, ensure_ascii=False),
                 timeout=25,
+                retries=4,
             )
             if resp.ok:
                 rows = resp.json() if resp.text else []
@@ -1000,16 +1122,23 @@ class SupabaseShield:
         return insert_data
 
     def ensure_bucket(self, bucket: str) -> None:
+        if bucket in self._ensured_buckets:
+            return
         try:
-            resp = self.session.get(f"{self.base_storage}/bucket/{bucket}", timeout=12)
+            resp = self._http_request("GET", f"{self.base_storage}/bucket/{bucket}", timeout=12, retries=2)
             if resp.ok:
+                self._ensured_buckets.add(bucket)
                 return
-            self.session.post(
+            create_resp = self._http_request(
+                "POST",
                 f"{self.base_storage}/bucket",
                 headers={"Content-Type": "application/json"},
                 data=json.dumps({"id": bucket, "name": bucket, "public": True}),
                 timeout=12,
+                retries=2,
             )
+            if create_resp.ok or create_resp.status_code == 409:
+                self._ensured_buckets.add(bucket)
         except Exception as exc:
             log.debug(f"Verificación de bucket '{bucket}' omitida: {exc}")
 
@@ -1019,14 +1148,16 @@ class SupabaseShield:
         file_bytes = local_path.read_bytes()
 
         def _do_upload() -> str:
-            resp = self.session.post(
+            resp = self._http_request(
+                "POST",
                 f"{self.base_storage}/object/{bucket}/{clean_path}",
                 headers={
                     "Content-Type": content_type,
                     "x-upsert": "true",
                 },
                 data=file_bytes,
-                timeout=45,
+                timeout=60,
+                retries=3,
             )
             if not resp.ok:
                 raise RuntimeError(f"Storage upload falló ({resp.status_code}): {resp.text[:250]}")
@@ -1040,22 +1171,27 @@ class SupabaseShield:
         log.info(f"[TELEMETRÍA {pct:>3}%] {mensaje}")
         if self.cfg.dry_run:
             return
-        self.update_safe(
-            "cursos",
-            {"id": f"eq.{self.cfg.curso_id}"},
-            {
-                "estado": estado,
-                "progreso": pct,
-                "porcentaje": pct,
-                "mensaje_estado": mensaje[:240],
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            },
-        )
+        # Telemetría 100% blindada: jamás puede abortar la ejecución principal por un microcorte de red
+        try:
+            self.update_safe(
+                "cursos",
+                {"id": f"eq.{self.cfg.curso_id}"},
+                {
+                    "estado": estado,
+                    "progreso": pct,
+                    "porcentaje": pct,
+                    "mensaje_estado": mensaje[:240],
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                },
+            )
+        except Exception as exc:
+            log.debug(f"Telemetría omitida por corte puntual de red: {exc}")
 
 
 # ==============================================================================
-# 4. GEMINI ARCHITECT: DESCUBRIMIENTO DE MODELOS, REPARACIÓN JSON Y CONTENIDO
+# 4. GEMINI ARCHITECT v2: STICKY MODEL, COOLDOWN Y REPARACIÓN JSON MULTINIVEL
 # ==============================================================================
+
 class GeminiArchitect:
     EXCLUDED_MODEL_TOKENS = (
         "transcribe",
@@ -1069,11 +1205,13 @@ class GeminiArchitect:
         "aqa",
         "audio",
         "vision",
+        "2.0",
+        "2.5",
         "1.5",
         "1.0",
-        "2.0",
         "exp",
         "learnlm",
+        "gemma",
         "nano",
     )
 
@@ -1081,67 +1219,52 @@ class GeminiArchitect:
         self.cfg = cfg
         self.api_key = cfg.gemini_api_key
         self.base_url = "https://generativelanguage.googleapis.com/v1beta"
-        self.session = requests.Session()
-        self._cooldown_until: Dict[str, float] = {}
-        self._preferred_active_model: Optional[str] = None
-        self._last_call_ts: float = 0.0
+        self.session = build_resilient_http_session()
         self.models = self._discover_active_models()
+        self._preferred_active_model: Optional[str] = None
+        self._model_cooldown_until: Dict[str, float] = {}
+
+    def _reset_session(self) -> None:
+        try:
+            self.session.close()
+        except Exception:
+            pass
+        self.session = build_resilient_http_session()
 
     @classmethod
     def _model_priority(cls, model_name: str) -> Tuple[int, str]:
         m = model_name.lower()
-        # Priorizamos modelos rápidos con cuota alta y baja saturación 503 primero,
-        # manteniendo toda la familia 2.5, 3, 3.5 y 4 como respaldo automático.
-        if m == "gemini-2.5-flash":
-            return (0, m)
-        if m == "gemini-3.5-flash-lite":
-            return (1, m)
-        if m == "gemini-flash-lite-latest":
-            return (2, m)
-        if m == "gemini-2.5-flash-lite":
-            return (3, m)
         if m == "gemini-3.5-flash":
-            return (4, m)
+            return (0, m)
         if m == "gemini-flash-latest":
-            return (5, m)
+            return (1, m)
         if m == "gemini-3-flash-preview":
-            return (6, m)
-        if "flash-lite" in m:
-            return (7, m)
-        if "flash" in m:
-            return (8, m)
-        if m in ("gemini-2.5-pro", "gemini-3.1-pro-preview", "gemini-pro-latest", "gemini-3.5-pro"):
-            return (9, m)
-        if "pro" in m:
-            return (10, m)
+            return (2, m)
+        if "flash" in m and "lite" not in m:
+            return (3, m)
+        if m in ("gemini-3.1-pro-preview", "gemini-pro-latest", "gemini-3.5-pro"):
+            return (4, m)
+        if "pro" in m and "lite" not in m:
+            return (5, m)
         if m.startswith("gemini-4"):
-            return (11, m)
-        if m.startswith("gemma-3-27b"):
-            return (12, m)
-        if m.startswith("gemma-3"):
-            return (13, m)
-        return (14, m)
+            return (6, m)
+        if m == "gemini-3.5-flash-lite":
+            return (7, m)
+        if m == "gemini-flash-lite-latest":
+            return (8, m)
+        if "lite" in m:
+            return (9, m)
+        return (10, m)
 
     def _discover_active_models(self) -> List[str]:
-        default_fallbacks = [
-            "gemini-2.5-flash",
-            "gemini-3.5-flash-lite",
-            "gemini-flash-lite-latest",
-            "gemini-2.5-flash-lite",
-            "gemini-3.5-flash",
-            "gemini-flash-latest",
-            "gemini-3-flash-preview",
-            "gemini-2.5-pro",
-            "gemini-3.1-pro-preview",
-        ]
         if self.cfg.dry_run:
-            return default_fallbacks
+            return list(self.cfg.gemini_models)
 
         discovered: List[str] = []
         try:
             resp = self.session.get(
                 f"{self.base_url}/models",
-                params={"key": self.api_key, "pageSize": 150},
+                params={"key": self.api_key, "pageSize": 100},
                 timeout=15,
             )
             if resp.ok:
@@ -1152,19 +1275,18 @@ class GeminiArchitect:
                         continue
                     short_name = re.sub(r"^models/", "", item.get("name", "")).strip()
                     lower_name = short_name.lower()
-                    if not (lower_name.startswith("gemini-") or lower_name.startswith("gemma-3")):
+                    if not lower_name.startswith("gemini-"):
                         continue
                     if any(tok in lower_name for tok in self.EXCLUDED_MODEL_TOKENS):
                         continue
                     discovered.append(short_name)
         except Exception as exc:
-            log.debug(f"No se pudo listar /v1beta/models ({exc}); usando lista de respaldo.")
+            log.debug(f"No se pudo listar /v1beta/models ({exc}); usando lista configurada.")
 
         merged: List[str] = []
         seen = set()
 
-        env_custom = os.getenv("GEMINI_MODELS", "").strip()
-        if env_custom and discovered:
+        if discovered:
             discovered_set = set(discovered)
             preferred = [
                 re.sub(r"^models/", "", m).strip()
@@ -1172,10 +1294,8 @@ class GeminiArchitect:
                 if re.sub(r"^models/", "", m).strip() in discovered_set
             ]
             pool = preferred + sorted(discovered, key=self._model_priority)
-        elif discovered:
-            pool = sorted(discovered, key=self._model_priority)
         else:
-            pool = default_fallbacks
+            pool = list(self.cfg.gemini_models)
 
         for clean_m in pool:
             clean_m = re.sub(r"^models/", "", clean_m).strip()
@@ -1186,31 +1306,22 @@ class GeminiArchitect:
             seen.add(clean_m)
             merged.append(clean_m)
 
-        if not env_custom:
-            merged.sort(key=self._model_priority)
-
-        final_models = merged[:20] if merged else default_fallbacks
-        log.info(f"🤖 Pool de modelos activos listos ({len(final_models)}): {final_models}")
+        merged.sort(key=self._model_priority)
+        final_models = merged[:16] if merged else list(self.cfg.gemini_models)
+        log.info(f"🤖 Modelos Gemini activos verificados: {final_models}")
         return final_models
 
     def _ordered_candidate_models(self) -> List[str]:
         now = time.monotonic()
-        ready: List[str] = []
-        cooling: List[Tuple[float, str]] = []
+        available = [m for m in self.models if self._model_cooldown_until.get(m, 0.0) <= now]
+        cooling = [m for m in self.models if self._model_cooldown_until.get(m, 0.0) > now]
+        ordered = available + sorted(cooling, key=lambda m: self._model_cooldown_until.get(m, 0.0))
 
-        for m in self.models:
-            until = self._cooldown_until.get(m, 0.0)
-            if now >= until:
-                ready.append(m)
-            else:
-                cooling.append((until, m))
-
-        if self._preferred_active_model and self._preferred_active_model in ready:
-            ready.remove(self._preferred_active_model)
-            ready.insert(0, self._preferred_active_model)
-
-        cooling.sort(key=lambda pair: pair[0])
-        return ready + [m for _, m in cooling]
+        if self._preferred_active_model and self._preferred_active_model in available:
+            ordered = [self._preferred_active_model] + [
+                m for m in ordered if m != self._preferred_active_model
+            ]
+        return ordered
 
     @staticmethod
     def _parse_json_resilient(raw_text: str) -> Dict[str, Any]:
@@ -1226,16 +1337,20 @@ class GeminiArchitect:
             raise ValueError("No se encontró objeto JSON '{' en la respuesta.")
         candidate = cleaned[start_idx:]
 
-        try:
-            parsed = json.loads(candidate)
-            if isinstance(parsed, dict):
-                return parsed
-        except json.JSONDecodeError:
-            pass
+        # Eliminar caracteres de control crudos no válidos dentro de JSON
+        candidate_clean = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", " ", candidate)
 
-        last_brace = candidate.rfind("}")
+        for raw_try in (candidate, candidate_clean):
+            try:
+                parsed = json.loads(raw_try)
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError:
+                pass
+
+        last_brace = candidate_clean.rfind("}")
         if last_brace != -1:
-            trimmed = candidate[: last_brace + 1]
+            trimmed = candidate_clean[: last_brace + 1]
             trimmed = re.sub(r",\s*([}\]])", r"\1", trimmed)
             try:
                 parsed = json.loads(trimmed)
@@ -1244,7 +1359,7 @@ class GeminiArchitect:
             except json.JSONDecodeError:
                 pass
 
-        repaired = re.sub(r",\s*$", "", candidate.rstrip())
+        repaired = re.sub(r",\s*$", "", candidate_clean.rstrip())
         in_str = False
         escape_next = False
         stack: List[str] = []
@@ -1287,11 +1402,6 @@ class GeminiArchitect:
     ) -> Dict[str, Any]:
         last_error: Optional[Exception] = None
 
-        # Pausa breve anti-ráfaga para no disparar límites por minuto (RPM)
-        elapsed_since_last = time.monotonic() - self._last_call_ts
-        if elapsed_since_last < 1.2:
-            time.sleep(1.2 - elapsed_since_last)
-
         sys_text = (
             (system_instruction.strip() + "\n\n") if system_instruction.strip() else ""
         ) + (
@@ -1300,117 +1410,79 @@ class GeminiArchitect:
             "2. Escapa correctamente todas las comillas dobles internas dentro de strings JSON.\n"
             "3. NUNCA pongas direcciones web ni URLs rodeadas de corchetes [ ] ni de paréntesis ( ). "
             "No uses enlaces Markdown [texto](url). Si incluyes una dirección web o enlace en HTML, "
-            'usa directamente <a href="https://..." target="_blank" rel="noopener">texto</a> '
+            "usa directamente <a href=\"https://...\" target=\"_blank\" rel=\"noopener\">texto</a> "
             "o escribe la URL limpia sin [ ] ni ( )."
         )
 
-        candidates_order = self._ordered_candidate_models()
-
-        for model in candidates_order:
-            url = f"{self.base_url}/models/{model}:generateContent"
-            is_gemma = model.lower().startswith("gemma-")
-
-            if is_gemma:
-                payload: Dict[str, Any] = {
-                    "contents": [{"role": "user", "parts": [{"text": f"{sys_text}\n\n{prompt}"}]}],
-                    "generationConfig": {
-                        "temperature": temperature,
-                        "maxOutputTokens": 16384,
-                    },
-                }
-            else:
-                payload = {
-                    "systemInstruction": {"parts": [{"text": sys_text}]},
-                    "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                    "generationConfig": {
-                        "temperature": temperature,
-                        "maxOutputTokens": 32768,
-                        "responseMimeType": "application/json",
-                    },
-                }
-
-            try:
-                self._last_call_ts = time.monotonic()
-                resp = self.session.post(
-                    url,
-                    params={"key": self.api_key},
-                    json=payload,
-                    timeout=(15, 240),
-                )
-
-                if resp.status_code == 404:
-                    self._cooldown_until[model] = time.monotonic() + 3600.0
-                    last_error = RuntimeError(f"Modelo {model} no disponible (404)")
-                    continue
-
-                if resp.status_code == 429:
-                    # Cuota/RPM agotada en este modelo: lo apartamos 3 minutos y saltamos al instante
-                    self._cooldown_until[model] = time.monotonic() + 180.0
-                    if self._preferred_active_model == model:
-                        self._preferred_active_model = None
-                    last_error = RuntimeError(f"Cuota 429 en {model}")
-                    log.info(f"⚡ {model} con límite de cuota (429); cambiando al instante a otro modelo disponible...")
-                    continue
-
-                if resp.status_code in (500, 502, 503, 504):
-                    # Servidor ocupado: lo apartamos 75s y saltamos al siguiente sin perder tiempo
-                    self._cooldown_until[model] = time.monotonic() + 75.0
-                    if self._preferred_active_model == model:
-                        self._preferred_active_model = None
-                    last_error = RuntimeError(f"Servidor ocupado {resp.status_code} en {model}")
-                    log.info(f"⚡ {model} ocupado ({resp.status_code}); saltando al instante al siguiente modelo...")
-                    continue
-
-                if not resp.ok:
-                    self._cooldown_until[model] = time.monotonic() + 60.0
-                    last_error = RuntimeError(f"HTTP {resp.status_code} en {model}: {resp.text[:200]}")
-                    continue
-
-                body = resp.json()
-                candidates = body.get("candidates") or []
-                if not candidates:
-                    raise ValueError("Sin candidatos en respuesta de Gemini.")
-
-                parts = candidates[0].get("content", {}).get("parts", [])
-                raw_text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
-                parsed = self._parse_json_resilient(raw_text)
-
-                if self._preferred_active_model != model:
-                    log.info(f"✅ Modelo activo enganchado sin saturación: {model}")
-                    self._preferred_active_model = model
-
-                return sanitize_urls_recursive(parsed, allow_html_tags=True)
-
-            except Exception as exc:
-                last_error = exc
-                self._cooldown_until[model] = time.monotonic() + 45.0
-                log.debug(f"Relevo en {model} por error de formato/red: {redact_secrets(str(exc))}")
-
-        # Si absolutamente todos entraron en cooldown a la vez, esperamos 12s y reintentamos el más cercano
-        log.warning("⏳ Todos los modelos en pausa breve por cuota; esperando 12s y reintentando...")
-        time.sleep(12.0)
-        fallback_model = self.models[0]
-        resp = self.session.post(
-            f"{self.base_url}/models/{fallback_model}:generateContent",
-            params={"key": self.api_key},
-            json={
-                "systemInstruction": {"parts": [{"text": sys_text}]},
-                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                "generationConfig": {
-                    "temperature": temperature,
-                    "maxOutputTokens": 32768,
-                    "responseMimeType": "application/json",
-                },
+        payload = {
+            "systemInstruction": {"parts": [{"text": sys_text}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": temperature,
+                "maxOutputTokens": 32768,
+                "responseMimeType": "application/json",
             },
-            timeout=(15, 240),
-        )
-        if resp.ok:
-            body = resp.json()
-            parts = (body.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
-            raw_text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
-            return sanitize_urls_recursive(self._parse_json_resilient(raw_text), allow_html_tags=True)
+        }
 
-        raise RuntimeError(f"Todos los modelos disponibles fallaron: {last_error}")
+        candidate_models = self._ordered_candidate_models()
+        for model in candidate_models:
+            url = f"{self.base_url}/models/{model}:generateContent"
+            for attempt in range(1, 3):
+                try:
+                    resp = self.session.post(
+                        url,
+                        params={"key": self.api_key},
+                        json=payload,
+                        timeout=(15, 240),
+                    )
+                    if resp.status_code == 404:
+                        self._model_cooldown_until[model] = time.monotonic() + 3600.0
+                        last_error = RuntimeError(f"Modelo {model} no disponible (HTTP 404)")
+                        log.warning(f"Modelo {model} no disponible (HTTP 404); pasando al siguiente...")
+                        break
+
+                    if resp.status_code in (429, 500, 502, 503, 504):
+                        cooldown_s = 180.0 if resp.status_code == 429 else 75.0
+                        self._model_cooldown_until[model] = time.monotonic() + cooldown_s
+                        if self._preferred_active_model == model:
+                            self._preferred_active_model = None
+                        last_error = RuntimeError(f"Saturación HTTP {resp.status_code} en {model}")
+                        log.warning(
+                            f"⚠️ HTTP {resp.status_code} en {model} -> rotación inmediata (cooldown {int(cooldown_s)}s)."
+                        )
+                        break
+
+                    if not resp.ok:
+                        raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:260]}")
+
+                    body = resp.json()
+                    candidates = body.get("candidates") or []
+                    if not candidates:
+                        raise ValueError("Sin candidatos en respuesta de Gemini.")
+
+                    parts = candidates[0].get("content", {}).get("parts", [])
+                    raw_text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
+                    parsed = self._parse_json_resilient(raw_text)
+
+                    if self._preferred_active_model != model:
+                        self._preferred_active_model = model
+                        log.info(f"✅ Modelo activo enganchado sin saturación: {model}")
+
+                    return sanitize_urls_recursive(parsed, allow_html_tags=True)
+
+                except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as net_exc:
+                    last_error = net_exc
+                    log.warning(f"Corte de red con Gemini en {model} (intento {attempt}/2): {net_exc}")
+                    self._reset_session()
+                    if attempt < 2:
+                        time.sleep(1.5)
+                except Exception as exc:
+                    last_error = exc
+                    log.warning(f"Fallo en {model} (intento {attempt}/2): {redact_secrets(str(exc))}")
+                    if attempt < 2:
+                        time.sleep(2.0)
+
+        raise RuntimeError(f"Todos los modelos Gemini fallaron: {last_error}")
 
     def plan_course_roadmap(self, course_meta: Dict[str, Any], raw_lessons: List[Dict[str, Any]]) -> Dict[str, Any]:
         if self.cfg.dry_run:
@@ -1450,7 +1522,7 @@ Devuelve un JSON con esta estructura exacta:
 }}
 """
         result = self.generate_json(prompt, temperature=0.45)
-        if not result.get("lecciones"):
+        if not isinstance(result.get("lecciones"), list) or not result["lecciones"]:
             result["lecciones"] = raw_lessons
         return result
 
@@ -1458,7 +1530,7 @@ Devuelve un JSON con esta estructura exacta:
         prompt = f"""
 Crea un guion audiovisual súper dinámico, visual y entretenido para una clase de YouTube en pantalla grande (16:9) de TecnoCore Academia.
 Tono: cercano, natural, de tú a tú, didáctico, con analogías cotidianas, humor ligero y ejemplos reales.
-Duración objetivo del guion completo: entre 320 y 460 palabras repartidas en 6 o 7 escenas muy dinámicas y variadas.
+Duración objetivo del guion completo: entre 320 y 450 palabras repartidas en 6 o 7 escenas muy dinámicas y variadas.
 
 CURSO: {course_meta.get('titulo')}
 LECCIÓN {lesson.get('numero')}: {lesson.get('titulo')}
@@ -1502,7 +1574,20 @@ Devuelve un JSON exacto:
   "etiquetas_youtube": ["TecnoCore", "Informatica", "Educacion"]
 }}
 """
-        return self.generate_json(prompt, temperature=0.65)
+        data = self.generate_json(prompt, temperature=0.65)
+        if not isinstance(data.get("escenas"), list) or not data["escenas"]:
+            data["escenas"] = [{
+                "numero_escena": 1,
+                "etiqueta_superior": "CLASE · 01",
+                "titulo_pizarra": str(lesson.get("titulo") or "Introducción"),
+                "subtitulo_pizarra": str(course_meta.get("titulo") or "TecnoCore Academia"),
+                "tipo_visual": "concepto_clave",
+                "elementos": [
+                    {"dibujo": "cohete", "titulo": "Conceptos clave", "detalle": "Explicación paso a paso.", "etiqueta": "Clave"}
+                ],
+                "narracion": f"Bienvenidos a esta clase sobre {lesson.get('titulo', 'el tema de hoy')}.",
+            }]
+        return data
 
     def generate_lesson_notes(
         self,
@@ -1538,7 +1623,10 @@ Devuelve un JSON exacto:
   ]
 }}
 """
-        return self.generate_json(prompt, temperature=0.5)
+        data = self.generate_json(prompt, temperature=0.5)
+        if not data.get("contenido_html"):
+            data["contenido_html"] = f"<h2>{esc(lesson.get('titulo', 'Contenido'))}</h2><p>{esc(lesson.get('resumen_corto', ''))}</p>"
+        return data
 
     def generate_lesson_exercises(
         self,
@@ -1569,23 +1657,28 @@ Devuelve un JSON con exactamente 10 ejercicios:
   ]
 }}
 """
-        return self.generate_json(prompt, temperature=0.55)
+        data = self.generate_json(prompt, temperature=0.55)
+        if not isinstance(data.get("ejercicios"), list):
+            data["ejercicios"] = []
+        return data
+
+
 # ==============================================================================
-# 5. ESTUDIO MOTION GRAPHICS 2D (16:9 HD) + LOGO TECNOCORE + ROBOT PROFE BYTE
+# 5. ESTUDIO MOTION GRAPHICS 2D PRO (16:9 HD) + LOGO TECNOCORE + PROFE BYTE v2
 # ==============================================================================
 
 _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<title>TecnoCore Motion Graphics 2D Studio</title>
+<title>TecnoCore Motion Graphics 2D Studio Pro</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     width: 1280px;
     height: 720px;
     overflow: hidden;
-    background: #060a14;
+    background: #040812;
     font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
   }
   canvas {
@@ -1619,17 +1712,18 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     items: [],
     codeBlock: '',
     words: [],
-    duration: 10.0
+    duration: 10.0,
+    thumbnailMode: false
   };
 
-  // Partículas ambientales persistentes
+  // Partículas ambientales y pulsos de circuito
   const PARTICLES = [];
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 52; i++) {
     PARTICLES.push({
       x: (i * 197) % W,
       y: (i * 113) % H,
-      r: 1.4 + (i % 3) * 0.9,
-      speedY: 8 + (i % 5) * 4,
+      r: 1.3 + (i % 3) * 0.9,
+      speedY: 7 + (i % 5) * 3.8,
       phase: i * 0.7,
       gold: i % 3 === 0
     });
@@ -1657,6 +1751,13 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
   function easeOutCubic(x) {
     const t = clamp(x, 0, 1);
     return 1 - Math.pow(1 - t, 3);
+  }
+
+  function formatMMSS(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
   }
 
   function roundRect(x, y, w, h, r) {
@@ -1696,6 +1797,18 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     return lines;
   }
 
+  function fitText(text, maxWidth, baseSize, weight, family) {
+    let sz = baseSize;
+    const w = weight || '700';
+    const fam = family || 'Segoe UI, sans-serif';
+    while (sz > 11) {
+      ctx.font = `${w} ${sz}px ${fam}`;
+      if (ctx.measureText(text).width <= maxWidth) break;
+      sz -= 1;
+    }
+    return `${w} ${sz}px ${fam}`;
+  }
+
   // ============================================================================
   // EMBLEMA OFICIAL TECNOCORE ACADEMIA (VECTORIAL EN CANVAS)
   // ============================================================================
@@ -1704,17 +1817,15 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.globalAlpha = alpha !== undefined ? alpha : 1.0;
     ctx.translate(cx, cy);
 
-    // Resplandor radial dorado-cian
-    const glow = ctx.createRadialGradient(0, 0, radius * 0.1, 0, 0, radius * 1.35);
-    glow.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
-    glow.addColorStop(0.6, 'rgba(251, 191, 36, 0.14)');
+    const glow = ctx.createRadialGradient(0, 0, radius * 0.1, 0, 0, radius * 1.45);
+    glow.addColorStop(0, 'rgba(56, 189, 248, 0.30)');
+    glow.addColorStop(0.55, 'rgba(251, 191, 36, 0.16)');
     glow.addColorStop(1, 'rgba(6, 10, 20, 0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(0, 0, radius * 1.35, 0, Math.PI * 2);
+    ctx.arc(0, 0, radius * 1.45, 0, Math.PI * 2);
     ctx.fill();
 
-    // Fondo circular oscuro del escudo
     ctx.fillStyle = '#091224';
     ctx.beginPath();
     ctx.arc(0, 0, radius * 0.92, 0, Math.PI * 2);
@@ -1722,9 +1833,9 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
 
     // Anillo exterior giratorio cian + dorado
     ctx.save();
-    ctx.rotate(t * 0.45);
+    ctx.rotate(t * 0.5);
     ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = Math.max(1.5, radius * 0.07);
+    ctx.lineWidth = Math.max(1.5, radius * 0.075);
     ctx.beginPath();
     ctx.arc(0, 0, radius * 0.92, -0.35 * Math.PI, 0.65 * Math.PI);
     ctx.stroke();
@@ -1735,14 +1846,13 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.stroke();
     ctx.restore();
 
-    // Nodos de circuito laterales
     ctx.fillStyle = '#38bdf8';
     ctx.beginPath();
     ctx.arc(-radius * 0.72, 0, radius * 0.06, 0, Math.PI * 2);
     ctx.arc(radius * 0.72, 0, radius * 0.06, 0, Math.PI * 2);
     ctx.fill();
 
-    // Birrete / Estrella superior en dorado
+    // Birrete superior dorado
     ctx.fillStyle = '#fbbf24';
     ctx.beginPath();
     ctx.moveTo(0, -radius * 0.68);
@@ -1752,7 +1862,7 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.closePath();
     ctx.fill();
 
-    // Columna central con símbolo terminal >_
+    // Terminal central >_
     roundRect(-radius * 0.26, -radius * 0.24, radius * 0.52, radius * 0.44, radius * 0.1);
     ctx.fillStyle = '#0f172a';
     ctx.fill();
@@ -1760,7 +1870,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.lineWidth = Math.max(1.2, radius * 0.05);
     ctx.stroke();
 
-    // >_ dentro de la pantalla central
     ctx.strokeStyle = '#fbbf24';
     ctx.lineWidth = Math.max(1.6, radius * 0.07);
     ctx.lineCap = 'round';
@@ -1777,7 +1886,7 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.lineTo(radius * 0.15, radius * 0.07);
     ctx.stroke();
 
-    // Libro abierto en la base del emblema
+    // Libro abierto en la base
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = Math.max(1.5, radius * 0.065);
     ctx.beginPath();
@@ -1794,7 +1903,7 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
   }
 
   // ============================================================================
-  // DIBUJOS VECTORIALES ANIMADOS PARA LAS TARJETAS DE LA PIZARRA
+  // 15 DIBUJOS VECTORIALES ANIMADOS A MEDIDA PARA LAS TARJETAS DE LA PIZARRA
   // ============================================================================
   function drawVectorProp(kind, cx, cy, size, t, accent) {
     ctx.save();
@@ -1812,7 +1921,7 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
 
     if (k.includes('cpu') || k.includes('chip') || k.includes('procesador')) {
       roundRect(-size * 0.36, -size * 0.36, size * 0.72, size * 0.72, 6);
-      ctx.fillStyle = 'rgba(14, 165, 233, 0.2)';
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.22)';
       ctx.fill();
       ctx.stroke();
       for (let i = -1; i <= 1; i++) {
@@ -1829,7 +1938,7 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.fill();
     } else if (k.includes('ram') || k.includes('memoria')) {
       roundRect(-size * 0.48, -size * 0.24, size * 0.96, size * 0.48, 5);
-      ctx.fillStyle = 'rgba(16, 185, 129, 0.2)';
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
       ctx.fill();
       ctx.strokeStyle = '#10b981';
       ctx.stroke();
@@ -1838,7 +1947,21 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
         roundRect(-size * 0.36 + i * size * 0.26, -size * 0.12, size * 0.18, size * 0.24, 2);
         ctx.fill();
       }
-    } else if (k.includes('escudo') || k.includes('segur') || k.includes('candado')) {
+    } else if (k.includes('candado') || k.includes('lock') || k.includes('clave')) {
+      ctx.beginPath();
+      ctx.arc(0, -size * 0.14, size * 0.22, Math.PI, 0, false);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.stroke();
+      roundRect(-size * 0.32, -size * 0.12, size * 0.64, size * 0.52, 8);
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(0, size * 0.10, size * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (k.includes('escudo') || k.includes('segur')) {
       ctx.beginPath();
       ctx.moveTo(0, -size * 0.46);
       ctx.lineTo(size * 0.38, -size * 0.30);
@@ -1847,7 +1970,7 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.quadraticCurveTo(0, size * 0.48, -size * 0.32, size * 0.14);
       ctx.lineTo(-size * 0.38, -size * 0.30);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
       ctx.fill();
       ctx.stroke();
       ctx.strokeStyle = '#fbbf24';
@@ -1856,6 +1979,92 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.lineTo(-size * 0.03, size * 0.12);
       ctx.lineTo(size * 0.16, -size * 0.12);
       ctx.stroke();
+    } else if (k.includes('check') || k.includes('ok') || k.includes('listo') || k.includes('exito')) {
+      ctx.beginPath();
+      ctx.arc(0, 0, size * 0.42, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+      ctx.fill();
+      ctx.strokeStyle = '#10b981';
+      ctx.stroke();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.20, 0.02 * size);
+      ctx.lineTo(-size * 0.05, size * 0.18);
+      ctx.lineTo(size * 0.22, -size * 0.16);
+      ctx.stroke();
+    } else if (k.includes('terminal') || k.includes('consola') || k.includes('bash') || k.includes('codigo')) {
+      roundRect(-size * 0.46, -size * 0.34, size * 0.92, size * 0.68, 7);
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.stroke();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.26, -size * 0.10);
+      ctx.lineTo(-size * 0.08, 0.02 * size);
+      ctx.lineTo(-size * 0.26, size * 0.14);
+      ctx.stroke();
+      ctx.strokeStyle = '#34d399';
+      ctx.beginPath();
+      ctx.moveTo(0, size * 0.14);
+      ctx.lineTo(size * 0.26, size * 0.14);
+      ctx.stroke();
+    } else if (k.includes('carpeta') || k.includes('archivo') || k.includes('doc')) {
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.44, -size * 0.28);
+      ctx.lineTo(-size * 0.12, -size * 0.28);
+      ctx.lineTo(-size * 0.02, -size * 0.16);
+      ctx.lineTo(size * 0.44, -size * 0.16);
+      ctx.lineTo(size * 0.44, size * 0.34);
+      ctx.lineTo(-size * 0.44, size * 0.34);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+      ctx.fill();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.stroke();
+    } else if (k.includes('lupa') || k.includes('buscar') || k.includes('auditoria')) {
+      ctx.beginPath();
+      ctx.arc(-size * 0.08, -size * 0.08, size * 0.28, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.20)';
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.stroke();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.moveTo(size * 0.13, size * 0.13);
+      ctx.lineTo(size * 0.40, size * 0.40);
+      ctx.stroke();
+    } else if (k.includes('nube') || k.includes('cloud')) {
+      ctx.beginPath();
+      ctx.arc(-size * 0.18, size * 0.04, size * 0.20, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.arc(0, -size * 0.12, size * 0.24, Math.PI, 0);
+      ctx.arc(size * 0.22, size * 0.04, size * 0.18, Math.PI * 1.5, Math.PI * 0.5);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.stroke();
+    } else if (k.includes('red') || k.includes('nodo')) {
+      const pts = [
+        [0, -size * 0.34],
+        [-size * 0.34, size * 0.24],
+        [size * 0.34, size * 0.24]
+      ];
+      ctx.strokeStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      ctx.lineTo(pts[1][0], pts[1][1]);
+      ctx.lineTo(pts[2][0], pts[2][1]);
+      ctx.closePath();
+      ctx.stroke();
+      for (let i = 0; i < pts.length; i++) {
+        ctx.fillStyle = i === 0 ? '#fbbf24' : '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(pts[i][0], pts[i][1], size * 0.11, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (k.includes('cohete')) {
       ctx.rotate(-0.35 + Math.sin(t * 6) * 0.08);
       ctx.beginPath();
@@ -1883,7 +2092,7 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
         ctx.lineTo(Math.cos(ang) * size * 0.42, Math.sin(ang) * size * 0.42);
         ctx.stroke();
       }
-    } else if (k.includes('red') || k.includes('nube') || k.includes('disco')) {
+    } else if (k.includes('disco') || k.includes('base') || k.includes('db')) {
       ctx.beginPath();
       ctx.ellipse(0, -size * 0.22, size * 0.38, size * 0.14, 0, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
@@ -1897,7 +2106,7 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.stroke();
     } else if (k.includes('alerta')) {
       ctx.strokeStyle = '#ef4444';
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.24)';
       ctx.beginPath();
       ctx.moveTo(0, -size * 0.44);
       ctx.lineTo(size * 0.44, size * 0.36);
@@ -1911,7 +2120,7 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     } else {
       // Rayo / chispa tecnológica por defecto
       ctx.strokeStyle = '#fbbf24';
-      ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.26)';
       ctx.beginPath();
       ctx.moveTo(size * 0.08, -size * 0.46);
       ctx.lineTo(-size * 0.24, size * 0.04);
@@ -1928,18 +2137,18 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
   }
 
   // ============================================================================
-  // 1. FONDO ANIMADO CON REJILLA CIBER, CIRCUITOS Y PARTÍCULAS
+  // 1. FONDO ANIMADO CON REJILLA CIBER, TRAZAS DE CIRCUITO Y PARTÍCULAS
   // ============================================================================
   function drawBackground(t) {
     const grad = ctx.createLinearGradient(0, 0, W, H);
-    grad.addColorStop(0, '#050914');
-    grad.addColorStop(0.5, '#0a1224');
-    grad.addColorStop(1, '#060c1a');
+    grad.addColorStop(0, '#040812');
+    grad.addColorStop(0.5, '#091328');
+    grad.addColorStop(1, '#050b18');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
     // Rejilla animada sutil
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.045)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.048)';
     ctx.lineWidth = 1;
     const step = 48;
     const offset = (t * 14) % step;
@@ -1957,25 +2166,25 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     }
 
     // Halos de luz ambiente
-    const glow1 = ctx.createRadialGradient(195, 340, 20, 195, 340, 290);
-    glow1.addColorStop(0, 'rgba(14, 165, 233, 0.20)');
+    const glow1 = ctx.createRadialGradient(195, 340, 20, 195, 340, 310);
+    glow1.addColorStop(0, 'rgba(14, 165, 233, 0.24)');
     glow1.addColorStop(1, 'rgba(14, 165, 233, 0)');
     ctx.fillStyle = glow1;
-    ctx.fillRect(0, 0, 520, 660);
+    ctx.fillRect(0, 0, 540, 660);
 
-    const glow2 = ctx.createRadialGradient(860, 310, 40, 860, 310, 460);
-    glow2.addColorStop(0, 'rgba(251, 191, 36, 0.08)');
-    glow2.addColorStop(0.5, 'rgba(56, 189, 248, 0.09)');
+    const glow2 = ctx.createRadialGradient(860, 310, 40, 860, 310, 490);
+    glow2.addColorStop(0, 'rgba(251, 191, 36, 0.10)');
+    glow2.addColorStop(0.5, 'rgba(56, 189, 248, 0.11)');
     glow2.addColorStop(1, 'rgba(6, 10, 20, 0)');
     ctx.fillStyle = glow2;
-    ctx.fillRect(380, 0, 900, 650);
+    ctx.fillRect(360, 0, 920, 660);
 
     // Partículas flotantes doradas y cian
     for (let i = 0; i < PARTICLES.length; i++) {
       const p = PARTICLES[i];
       const py = (H - ((p.y + t * p.speedY) % H));
       const px = p.x + Math.sin(t * 1.3 + p.phase) * 14;
-      const alpha = 0.22 + 0.25 * Math.sin(t * 2.5 + p.phase);
+      const alpha = 0.22 + 0.28 * Math.sin(t * 2.5 + p.phase);
       ctx.fillStyle = p.gold
         ? `rgba(251, 191, 36, ${alpha.toFixed(2)})`
         : `rgba(56, 189, 248, ${alpha.toFixed(2)})`;
@@ -1990,13 +2199,12 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
   // ============================================================================
   function drawHeader(t) {
     roundRect(28, 16, W - 56, 60, 14);
-    ctx.fillStyle = 'rgba(11, 18, 34, 0.90)';
+    ctx.fillStyle = 'rgba(11, 18, 34, 0.92)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.28)';
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.32)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Emblema oficial TecnoCore Academia arriba a la izquierda
     drawTecnoCoreCrest(62, 46, 22, t, 1.0);
 
     ctx.font = '800 18px Segoe UI, sans-serif';
@@ -2014,13 +2222,11 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.font = '500 11.5px Segoe UI, sans-serif';
     ctx.fillText('@tecnocore_academia · Formación Práctica 2D', 92, 62);
 
-    // Título de la lección en el centro
     ctx.fillStyle = '#f8fafc';
     ctx.font = '600 15px Segoe UI, sans-serif';
     const lessonHeader = 'Tema ' + SCENE.lessonNumber + ' · ' + String(SCENE.lessonTitle || '');
-    ctx.fillText(lessonHeader.slice(0, 52), 375, 44);
+    ctx.fillText(lessonHeader.slice(0, 50), 375, 44);
 
-    // Puntos de progreso de escenas
     const totalSc = Math.max(1, SCENE.totalScenes || 1);
     const curSc = clamp(SCENE.sceneIndex || 1, 1, totalSc);
     for (let s = 1; s <= totalSc; s++) {
@@ -2037,42 +2243,48 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.fill();
     }
 
-    // Píldora dorada estilo vídeo de referencia arriba a la derecha
-    const tagText = String(SCENE.topTag || ('ESCENA ' + curSc + ' / ' + totalSc)).toUpperCase().slice(0, 24);
-    roundRect(W - 246, 28, 202, 36, 18);
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.12)';
+    const tagText = String(SCENE.topTag || ('ESCENA ' + curSc + ' / ' + totalSc)).toUpperCase().slice(0, 22);
+    roundRect(W - 252, 28, 208, 36, 18);
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
     ctx.fill();
     ctx.strokeStyle = '#fbbf24';
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
     ctx.fillStyle = '#fbbf24';
-    ctx.font = 'bold 12.5px Segoe UI, sans-serif';
-    ctx.fillText(tagText, W - 230, 50);
+    ctx.font = fitText(tagText, 184, 12.5, 'bold');
+    ctx.fillText(tagText, W - 238, 50);
   }
 
   // ============================================================================
-  // 3. MASCOTA PROFE BYTE 2D CON LOGO TECNOCORE EN EL PECHO Y PUNTERO LÁSER
+  // 3. MASCOTA PROFE BYTE 2D v2 CON LOGO TECNOCORE, CEJAS Y PUNTERO LÁSER
   // ============================================================================
   function drawMascot(t, isSpeaking, activeTargetY) {
     const cx = 188;
     const bob = Math.sin(t * 3.4) * 8;
     const cy = 336 + bob;
+    const vType = String(SCENE.visualType || '').toLowerCase();
 
     ctx.save();
 
-    // Sombra / propulsor holográfico en el suelo
-    const thrPulse = 68 - bob * 0.7 + Math.sin(t * 10) * 4;
+    // Propulsor holográfico inferior con doble anillo
+    const thrPulse = 70 - bob * 0.7 + Math.sin(t * 10) * 4;
     const shadowGrad = ctx.createRadialGradient(cx, 536, 6, cx, 536, thrPulse);
-    shadowGrad.addColorStop(0, 'rgba(56, 189, 248, 0.42)');
-    shadowGrad.addColorStop(0.6, 'rgba(251, 191, 36, 0.14)');
+    shadowGrad.addColorStop(0, 'rgba(56, 189, 248, 0.48)');
+    shadowGrad.addColorStop(0.6, 'rgba(251, 191, 36, 0.18)');
     shadowGrad.addColorStop(1, 'rgba(2, 6, 23, 0)');
     ctx.fillStyle = shadowGrad;
     ctx.beginPath();
-    ctx.ellipse(cx, 536, thrPulse, 15, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, 536, thrPulse, 16, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Antena animada con baliza dorada/cian
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, 536, thrPulse * 0.72, 10, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Antena animada con baliza
     const antWave = Math.sin(t * 4.8) * 7;
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 4;
@@ -2081,6 +2293,12 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.lineTo(cx + antWave, cy - 154);
     ctx.stroke();
 
+    if (isSpeaking) {
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+      ctx.beginPath();
+      ctx.arc(cx + antWave, cy - 158, 16 + Math.sin(t * 14) * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = isSpeaking ? '#fbbf24' : '#38bdf8';
     ctx.beginPath();
     ctx.arc(cx + antWave, cy - 158, 9.5, 0, Math.PI * 2);
@@ -2097,19 +2315,19 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // ¡LOGO OFICIAL TECNOCORE EN EL PECHO DEL ROBOT!
+    // Logo oficial TecnoCore en el pecho
     drawTecnoCoreCrest(cx, cy + 56, 25, t, 1.0);
 
-    // Barras ecualizadoras de voz debajo del logo en el pecho
-    for (let b = 0; b < 5; b++) {
-      const amp = isSpeaking ? (5 + Math.abs(Math.sin(t * 16 + b * 1.5)) * 12) : 4;
+    // Ecualizador de espectro de voz de 7 bandas
+    for (let b = 0; b < 7; b++) {
+      const amp = isSpeaking ? (5 + Math.abs(Math.sin(t * 17 + b * 1.4)) * 13) : 4;
       ctx.fillStyle = b % 2 === 0 ? '#fbbf24' : '#38bdf8';
-      roundRect(cx - 22 + b * 10, cy + 114 - amp, 6, amp, 3);
+      roundRect(cx - 29 + b * 9, cy + 115 - amp, 5.5, amp, 2.5);
       ctx.fill();
     }
 
     // Brazo izquierdo expresivo
-    const leftWave = isSpeaking ? Math.sin(t * 4.2) * 12 : Math.sin(t * 2.2) * 5;
+    const leftWave = isSpeaking ? Math.sin(t * 4.4) * 14 : Math.sin(t * 2.2) * 5;
     ctx.strokeStyle = '#64748b';
     ctx.lineWidth = 10;
     ctx.lineCap = 'round';
@@ -2139,18 +2357,23 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.arc(handX + 4, handY, 9.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Haz láser suave hacia el punto activo de la pizarra
     const laserGrad = ctx.createLinearGradient(handX + 10, handY, 372, targetY);
-    laserGrad.addColorStop(0, 'rgba(56, 189, 248, 0.55)');
-    laserGrad.addColorStop(1, 'rgba(251, 191, 36, 0.12)');
+    laserGrad.addColorStop(0, 'rgba(56, 189, 248, 0.65)');
+    laserGrad.addColorStop(1, 'rgba(251, 191, 36, 0.16)');
     ctx.strokeStyle = laserGrad;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.4;
     ctx.setLineDash([6, 5]);
     ctx.beginPath();
     ctx.moveTo(handX + 10, handY);
     ctx.lineTo(372, targetY);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    // Punto láser brillante en el borde de la pizarra
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.85)';
+    ctx.beginPath();
+    ctx.arc(372, targetY, 4.5 + Math.sin(t * 12) * 1.5, 0, Math.PI * 2);
+    ctx.fill();
 
     // Cabeza del robot
     roundRect(cx - 76, cy - 118, 152, 122, 34);
@@ -2163,18 +2386,29 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.lineWidth = 2.6;
     ctx.stroke();
 
-    // Visor digital
+    // Visor digital con reflejo sutil
     roundRect(cx - 58, cy - 98, 116, 82, 20);
     ctx.fillStyle = '#040812';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Ojos expresivos (parpadeo + mirada hacia la pizarra)
+    // Cejas digitales expresivas según tipo de escena
+    const browTilt = vType === 'impacto_alerta' ? 4 : -2;
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(cx - 38, cy - 83 - browTilt);
+    ctx.lineTo(cx - 14, cy - 83 + browTilt);
+    ctx.moveTo(cx + 14, cy - 83 + browTilt);
+    ctx.lineTo(cx + 38, cy - 83 - browTilt);
+    ctx.stroke();
+
+    // Ojos expresivos
     const lookX = 3;
     const blinkCycle = t % 4.0;
-    const isBlinking = blinkCycle > 3.82;
+    const isBlinking = !SCENE.thumbnailMode && blinkCycle > 3.82;
     ctx.fillStyle = '#38bdf8';
     if (isBlinking) {
       roundRect(cx - 38, cy - 68, 24, 4, 2);
@@ -2183,19 +2417,19 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.fill();
     } else {
       ctx.beginPath();
-      ctx.arc(cx - 26 + lookX, cy - 66, 11.5, 0, Math.PI * 2);
-      ctx.arc(cx + 26 + lookX, cy - 66, 11.5, 0, Math.PI * 2);
+      ctx.arc(cx - 26 + lookX, cy - 65, 11.5, 0, Math.PI * 2);
+      ctx.arc(cx + 26 + lookX, cy - 65, 11.5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(cx - 22 + lookX, cy - 69, 4.2, 0, Math.PI * 2);
-      ctx.arc(cx + 30 + lookX, cy - 69, 4.2, 0, Math.PI * 2);
+      ctx.arc(cx - 22 + lookX, cy - 68, 4.2, 0, Math.PI * 2);
+      ctx.arc(cx + 30 + lookX, cy - 68, 4.2, 0, Math.PI * 2);
       ctx.fill();
     }
 
     // Boca animada sincronizada con la voz
-    if (isSpeaking) {
+    if (isSpeaking && !SCENE.thumbnailMode) {
       const mouthH = 6 + Math.abs(Math.sin(t * 20)) * 13;
       ctx.fillStyle = '#fbbf24';
       roundRect(cx - 18, cy - 42, 36, mouthH, 6);
@@ -2208,11 +2442,11 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.stroke();
     }
 
-    // Placa identificativa debajo de Profe Byte
+    // Placa identificativa
     roundRect(cx - 74, 548, 148, 28, 9);
     ctx.fillStyle = 'rgba(11, 18, 34, 0.94)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.48)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
     ctx.fillStyle = '#fbbf24';
@@ -2231,35 +2465,34 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     const bw = 890;
     const bh = 486;
 
-    // Marco principal de la pizarra
     roundRect(bx, by, bw, bh, 20);
-    ctx.fillStyle = 'rgba(11, 18, 34, 0.94)';
+    ctx.fillStyle = 'rgba(11, 18, 34, 0.95)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.34)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.36)';
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Marca de agua oficial TecnoCore en el centro de la pizarra (como en video_1.mp4)
+    // Marca de agua oficial TecnoCore en el centro de la pizarra
     drawTecnoCoreCrest(bx + bw / 2, by + bh / 2 + 20, 155, t * 0.4, 0.08);
 
-    const progress = clamp(t / Math.max(0.1, SCENE.duration), 0, 1);
+    const progress = SCENE.thumbnailMode ? 0.65 : clamp(t / Math.max(0.1, SCENE.duration), 0, 1);
     const vType = String(SCENE.visualType || 'concepto_clave').toLowerCase();
     const items = SCENE.items || [];
     let pointerY = by + 240;
 
     // --------------------------------------------------------------------------
-    // MODO A: IMPACTO / ALERTA (Estilo 00:10-00:18 de video_1.mp4)
+    // MODO A: IMPACTO / ALERTA
     // --------------------------------------------------------------------------
     if (vType === 'impacto_alerta') {
       const pulseScale = 1 + Math.sin(t * 4) * 0.012;
       ctx.save();
       ctx.translate(bx + bw / 2, by + 210);
       ctx.scale(pulseScale, pulseScale);
-      ctx.rotate(Math.sin(t * 1.5) * 0.012);
+      ctx.rotate(Math.sin(t * 1.5) * 0.01);
 
       roundRect(-370, -145, 740, 290, 22);
       const cardGrad = ctx.createLinearGradient(-370, -145, 370, 145);
-      cardGrad.addColorStop(0, 'rgba(30, 41, 59, 0.95)');
+      cardGrad.addColorStop(0, 'rgba(30, 41, 59, 0.96)');
       cardGrad.addColorStop(1, 'rgba(15, 23, 42, 0.98)');
       ctx.fillStyle = cardGrad;
       ctx.fill();
@@ -2270,9 +2503,10 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       drawVectorProp((items[0] && items[0].dibujo) || 'rayo', 0, -76, 56, t, '#fbbf24');
 
       ctx.fillStyle = '#ffffff';
-      ctx.font = '800 32px Segoe UI, sans-serif';
+      const titleStr = String(SCENE.boardTitle || '').slice(0, 44);
+      ctx.font = fitText(titleStr, 680, 32, '800');
       ctx.textAlign = 'center';
-      ctx.fillText(String(SCENE.boardTitle || '').slice(0, 40), 0, -8);
+      ctx.fillText(titleStr, 0, -8);
 
       const subLines = wrapLines(SCENE.boardSubtitle || SCENE.highlightStat || '', 660, '600 18px Segoe UI, sans-serif').slice(0, 2);
       ctx.fillStyle = '#38bdf8';
@@ -2282,19 +2516,22 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       }
 
       if (SCENE.highlightStat) {
-        roundRect(-240, 82, 480, 40, 12);
-        ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+        roundRect(-250, 82, 500, 40, 12);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.18)';
         ctx.fill();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
         ctx.fillStyle = '#fbbf24';
-        ctx.font = 'bold 17px Segoe UI, sans-serif';
-        ctx.fillText('⚡ ' + String(SCENE.highlightStat).slice(0, 46), 0, 108);
+        const statStr = '⚡ ' + String(SCENE.highlightStat).slice(0, 48);
+        ctx.font = fitText(statStr, 468, 17, 'bold');
+        ctx.fillText(statStr, 0, 108);
       }
       ctx.textAlign = 'left';
       ctx.restore();
 
-      // Banner inferior estilo Protocolo de Seguridad
       roundRect(bx + 54, by + 378, bw - 108, 82, 16);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
       ctx.fill();
       ctx.setLineDash([8, 6]);
       ctx.strokeStyle = '#38bdf8';
@@ -2309,41 +2546,41 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.fillStyle = '#e2e8f0';
       ctx.font = '600 16px Segoe UI, sans-serif';
       const bannerTxt = SCENE.bottomBanner || (items[0] && items[0].detalle) || SCENE.boardSubtitle || '';
-      ctx.fillText(String(bannerTxt).slice(0, 66), bx + 144, by + 436);
+      ctx.fillText(String(bannerTxt).slice(0, 68), bx + 144, by + 436);
 
       return by + 230;
     }
 
-    // Cabecera común de la pizarra para los modos B..G
+    // Cabecera común de la pizarra para modos B..G
     roundRect(bx + 22, by + 18, bw - 44, 78, 14);
     const topGrad = ctx.createLinearGradient(bx + 22, by + 18, bx + bw - 22, by + 96);
-    topGrad.addColorStop(0, 'rgba(14, 165, 233, 0.18)');
-    topGrad.addColorStop(1, 'rgba(251, 191, 36, 0.12)');
+    topGrad.addColorStop(0, 'rgba(14, 165, 233, 0.20)');
+    topGrad.addColorStop(1, 'rgba(251, 191, 36, 0.14)');
     ctx.fillStyle = topGrad;
     ctx.fill();
 
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '800 25px Segoe UI, sans-serif';
-    ctx.fillText(String(SCENE.boardTitle || '').slice(0, 52), bx + 40, by + 54);
+    const bTitle = String(SCENE.boardTitle || '').slice(0, 56);
+    ctx.font = fitText(bTitle, bw - 80, 25, '800');
+    ctx.fillText(bTitle, bx + 40, by + 54);
 
     if (SCENE.boardSubtitle) {
       ctx.fillStyle = '#94a3b8';
       ctx.font = '500 15.5px Segoe UI, sans-serif';
-      ctx.fillText(String(SCENE.boardSubtitle).slice(0, 84), bx + 40, by + 81);
+      ctx.fillText(String(SCENE.boardSubtitle).slice(0, 86), bx + 40, by + 81);
     }
 
     // --------------------------------------------------------------------------
-    // MODO B: TERMINAL DE CÓDIGO ANIMADA TIPO TYPEWRITER (Estilo 00:00-00:09)
+    // MODO B: TERMINAL DE CÓDIGO CON NUMERACIÓN DE LÍNEAS Y RESALTADO
     // --------------------------------------------------------------------------
     if (vType === 'codigo_terminal') {
       roundRect(bx + 24, by + 110, bw - 48, 174, 14);
       ctx.fillStyle = '#030712';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.58)';
       ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      // Barra macOS con 3 puntos
       ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(bx + 46, by + 130, 5.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(bx + 64, by + 130, 5.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(bx + 82, by + 130, 5.5, 0, Math.PI * 2); ctx.fill();
@@ -2353,14 +2590,28 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.fillText('tecnocore@lab:~/practica$', bx + 104, by + 135);
 
       const rawCode = String(SCENE.codeBlock || 'echo "Hola TecnoCore Academia"');
-      const visibleChars = Math.max(1, Math.floor(rawCode.length * clamp(progress * 1.45, 0.1, 1)));
-      const typedCode = rawCode.slice(0, visibleChars) + (Math.floor(t * 3) % 2 === 0 ? ' █' : '');
-      const codeLines = wrapLines(typedCode, bw - 92, '16px Consolas, monospace').slice(0, 5);
+      const visibleChars = Math.max(1, Math.floor(rawCode.length * clamp(progress * 1.45, 0.15, 1)));
+      const typedCode = rawCode.slice(0, visibleChars) + (!SCENE.thumbnailMode && Math.floor(t * 3) % 2 === 0 ? ' █' : '');
+      const codeLines = wrapLines(typedCode, bw - 126, '15.5px Consolas, monospace').slice(0, 5);
 
       for (let i = 0; i < codeLines.length; i++) {
-        ctx.fillStyle = i === 0 ? '#fbbf24' : '#38bdf8';
-        ctx.font = 'bold 16px Consolas, monospace';
-        ctx.fillText(codeLines[i], bx + 42, by + 166 + i * 24);
+        const lineStr = codeLines[i];
+        ctx.fillStyle = '#475569';
+        ctx.font = '13px Consolas, monospace';
+        ctx.fillText('0' + (i + 1), bx + 40, by + 166 + i * 24);
+
+        const trimmedLine = lineStr.trim();
+        if (trimmedLine.startsWith('#') || trimmedLine.startsWith('//')) {
+          ctx.fillStyle = '#64748b';
+        } else if (i === 0) {
+          ctx.fillStyle = '#fbbf24';
+        } else if (trimmedLine.includes('echo') || trimmedLine.includes('print') || trimmedLine.includes('return')) {
+          ctx.fillStyle = '#34d399';
+        } else {
+          ctx.fillStyle = '#38bdf8';
+        }
+        ctx.font = 'bold 15.5px Consolas, monospace';
+        ctx.fillText(lineStr, bx + 74, by + 166 + i * 24);
       }
 
       const subItems = items.slice(0, 2);
@@ -2370,7 +2621,7 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
         const cy = by + 300;
         const it = subItems[i] || {};
         roundRect(cx, cy, colW, 166, 14);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
         ctx.fill();
         ctx.strokeStyle = i === 0 ? '#38bdf8' : '#fbbf24';
         ctx.lineWidth = 1.6;
@@ -2392,16 +2643,15 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     }
 
     // --------------------------------------------------------------------------
-    // MODO C: COMPARATIVA VS (Antes / Error vs Buena Práctica)
+    // MODO C: COMPARATIVA VS
     // --------------------------------------------------------------------------
     if (vType === 'comparativa') {
       const colW = (bw - 96) / 2;
       const leftItem = items[0] || { titulo: 'Forma incorrecta', detalle: 'Sin planificación ni control.' };
       const rightItem = items[1] || { titulo: 'Método TecnoCore', detalle: 'Paso a paso, seguro y claro.' };
 
-      // Columna Izquierda (Roja)
       roundRect(bx + 24, by + 114, colW, 348, 16);
-      ctx.fillStyle = 'rgba(127, 29, 29, 0.22)';
+      ctx.fillStyle = 'rgba(127, 29, 29, 0.24)';
       ctx.fill();
       ctx.strokeStyle = '#ef4444';
       ctx.lineWidth = 2;
@@ -2421,10 +2671,9 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
         ctx.fillText(lLines[i], bx + 44, by + 270 + i * 24);
       }
 
-      // Columna Derecha (Verde/Cian)
       const rx = bx + bw - 24 - colW;
       roundRect(rx, by + 114, colW, 348, 16);
-      ctx.fillStyle = 'rgba(6, 78, 59, 0.24)';
+      ctx.fillStyle = 'rgba(6, 78, 59, 0.26)';
       ctx.fill();
       ctx.strokeStyle = '#10b981';
       ctx.lineWidth = 2;
@@ -2444,13 +2693,17 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
         ctx.fillText(rLines[i], rx + 20, by + 270 + i * 24);
       }
 
-      // Insignia central VS animada
       ctx.save();
       ctx.translate(bx + bw / 2, by + 286);
       ctx.scale(1 + Math.sin(t * 6) * 0.08, 1 + Math.sin(t * 6) * 0.08);
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.fillStyle = '#fbbf24';
       ctx.beginPath();
-      ctx.arc(0, 0, 28, 0, Math.PI * 2);
+      ctx.arc(0, 0, 27, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#060a14';
       ctx.font = '900 18px Segoe UI, sans-serif';
@@ -2473,7 +2726,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       const gapX = (bw - 48 - nodeW * 3) / 2;
       const ny = by + 132;
 
-      // Líneas de conexión y paquetes de datos animados
       for (let i = 0; i < 2; i++) {
         const x1 = bx + 24 + i * (nodeW + gapX) + nodeW;
         const x2 = x1 + gapX;
@@ -2486,12 +2738,15 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
         ctx.lineTo(x2, midY);
         ctx.stroke();
 
-        // Paquete de luz viajando ida y vuelta
         const pktRatio = (t * 0.9 + i * 0.4) % 1;
         const pktX = x1 + (x2 - x1) * pktRatio;
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.28)';
+        ctx.beginPath();
+        ctx.arc(pktX, midY, 12, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = '#fbbf24';
         ctx.beginPath();
-        ctx.arc(pktX, midY, 6.5, 0, Math.PI * 2);
+        ctx.arc(pktX, midY, 6, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -2501,7 +2756,7 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
         const active = Math.floor(progress * 3) === i;
 
         roundRect(nx, ny, nodeW, nodeH, 16);
-        ctx.fillStyle = active ? 'rgba(14, 165, 233, 0.22)' : 'rgba(15, 23, 42, 0.90)';
+        ctx.fillStyle = active ? 'rgba(14, 165, 233, 0.24)' : 'rgba(15, 23, 42, 0.92)';
         ctx.fill();
         ctx.strokeStyle = active ? '#fbbf24' : '#38bdf8';
         ctx.lineWidth = active ? 2.4 : 1.5;
@@ -2522,9 +2777,9 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       }
 
       roundRect(bx + 24, by + 382, bw - 48, 76, 14);
-      ctx.fillStyle = 'rgba(251, 191, 36, 0.10)';
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.12)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.38)';
       ctx.stroke();
       ctx.fillStyle = '#fbbf24';
       ctx.font = 'bold 15px Segoe UI, sans-serif';
@@ -2537,17 +2792,16 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     }
 
     // --------------------------------------------------------------------------
-    // MODO E: RESUMEN / CIERRE CON ESCUDO RADAR TECNOCORE (Estilo 00:29-00:37)
+    // MODO E: RESUMEN / CIERRE CON ESCUDO RADAR TECNOCORE
     // --------------------------------------------------------------------------
     if (vType === 'resumen_cierre') {
       const centerX = bx + bw / 2;
       const centerY = by + 216;
 
-      // Ondas de radar pulsantes
       for (let r = 0; r < 3; r++) {
         const wave = ((t * 0.65 + r * 0.33) % 1);
         const rad = 46 + wave * 68;
-        ctx.strokeStyle = `rgba(56, 189, 248, ${(0.45 * (1 - wave)).toFixed(2)})`;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${(0.48 * (1 - wave)).toFixed(2)})`;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(centerX, centerY, rad, 0, Math.PI * 2);
@@ -2571,7 +2825,7 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
         const cy = by + 332;
         const it = cards[i];
         roundRect(cx, cy, cw, 130, 14);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
         ctx.fill();
         ctx.strokeStyle = i === 0 ? '#38bdf8' : '#fbbf24';
         ctx.lineWidth = 1.8;
@@ -2620,16 +2874,15 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.globalAlpha = alpha;
 
       roundRect(cx, cy, cw, cardH, 15);
-      ctx.fillStyle = isHighlighted ? 'rgba(14, 165, 233, 0.18)' : 'rgba(15, 23, 42, 0.84)';
+      ctx.fillStyle = isHighlighted ? 'rgba(14, 165, 233, 0.20)' : 'rgba(15, 23, 42, 0.86)';
       ctx.fill();
-      ctx.strokeStyle = isHighlighted ? '#fbbf24' : 'rgba(56, 189, 248, 0.28)';
+      ctx.strokeStyle = isHighlighted ? '#fbbf24' : 'rgba(56, 189, 248, 0.30)';
       ctx.lineWidth = isHighlighted ? 2.2 : 1.3;
       ctx.stroke();
 
-      // Caja izquierda con dibujo vectorial animado
       const boxSize = Math.min(54, cardH - 22);
       roundRect(cx + 16, cy + (cardH - boxSize) / 2, boxSize, boxSize, 12);
-      ctx.fillStyle = isHighlighted ? 'rgba(251, 191, 36, 0.16)' : 'rgba(56, 189, 248, 0.14)';
+      ctx.fillStyle = isHighlighted ? 'rgba(251, 191, 36, 0.18)' : 'rgba(56, 189, 248, 0.14)';
       ctx.fill();
 
       const item = visibleItems[i] || {};
@@ -2662,10 +2915,9 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
         ctx.fillText(dLines[l], textLeft, titleY + 24 + l * 20);
       }
 
-      // Píldora de estado a la derecha (como en video_1.mp4 00:22)
       const badgeLabel = String(item.etiqueta || ('Clave #' + (i + 1))).slice(0, 18);
       roundRect(cx + cw - 146, cy + 16, 128, 26, 8);
-      ctx.fillStyle = isHighlighted ? 'rgba(251, 191, 36, 0.22)' : 'rgba(56, 189, 248, 0.14)';
+      ctx.fillStyle = isHighlighted ? 'rgba(251, 191, 36, 0.24)' : 'rgba(56, 189, 248, 0.14)';
       ctx.fill();
       ctx.fillStyle = isHighlighted ? '#fbbf24' : '#7dd3fc';
       ctx.font = 'bold 12px Segoe UI, sans-serif';
@@ -2678,7 +2930,7 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
   }
 
   // ============================================================================
-  // 5. SUBTÍTULOS KARAOKE CON PALABRA ACTIVA EN DORADO (SIN SOLAPAMIENTOS)
+  // 5. SUBTÍTULOS KARAOKE ADAPTATIVOS (SIN DESBORDES) + TIMELINE INFERIOR
   // ============================================================================
   function drawSubtitles(t) {
     const words = SCENE.words || [];
@@ -2690,7 +2942,7 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     roundRect(barX, barY, barW, barH, 16);
     ctx.fillStyle = 'rgba(7, 12, 24, 0.96)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.30)';
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.32)';
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
@@ -2699,9 +2951,23 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     const barGrad = ctx.createLinearGradient(barX + 16, 0, barX + barW - 16, 0);
     barGrad.addColorStop(0, '#38bdf8');
     barGrad.addColorStop(1, '#fbbf24');
-    roundRect(barX + 16, barY + barH - 10, (barW - 32) * pct, 4.5, 2.2);
+    roundRect(barX + 16, barY + barH - 10, (barW - 120) * pct, 4.5, 2.2);
     ctx.fillStyle = barGrad;
     ctx.fill();
+
+    // Contador temporal a la derecha de la barra
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 11.5px Consolas, monospace';
+    ctx.fillText(formatMMSS(t) + '/' + formatMMSS(SCENE.duration), barX + barW - 96, barY + barH - 4);
+
+    if (SCENE.thumbnailMode) {
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '800 22px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🎓 CLASE COMPLETA EN HD · APUNTES PDF + BOLETÍN DE 10 RETOS', W / 2, barY + 52);
+      ctx.textAlign = 'left';
+      return false;
+    }
 
     if (words.length === 0) return false;
 
@@ -2714,18 +2980,28 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       }
     }
 
-    const windowSize = 12;
+    const windowSize = 11;
     const pageIdx = Math.floor(activeIdx / windowSize);
     const sliceStart = pageIdx * windowSize;
     const chunk = words.slice(sliceStart, sliceStart + windowSize);
 
-    const spaceGap = 12;
-    ctx.font = '700 23px Segoe UI, sans-serif';
-    const widths = chunk.map(w => ctx.measureText(w.word).width);
-    const totalW = widths.reduce((acc, w) => acc + w, 0) + Math.max(0, chunk.length - 1) * spaceGap;
+    // Ajuste automático de tamaño de fuente si el bloque de palabras es muy ancho
+    let fontSize = 23;
+    const spaceGap = 11;
+    const maxAvailW = barW - 72;
+    let widths = [];
+    let totalW = 0;
+
+    while (fontSize >= 15) {
+      ctx.font = `700 ${fontSize}px Segoe UI, sans-serif`;
+      widths = chunk.map(w => ctx.measureText(w.word).width);
+      totalW = widths.reduce((acc, w) => acc + w, 0) + Math.max(0, chunk.length - 1) * spaceGap;
+      if (totalW <= maxAvailW) break;
+      fontSize -= 1;
+    }
 
     let cursorX = Math.max(barX + 32, (W - totalW) / 2);
-    const textY = barY + 54;
+    const textY = barY + 52;
 
     for (let i = 0; i < chunk.length; i++) {
       const globalIdx = sliceStart + i;
@@ -2734,17 +3010,17 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       const wWidth = widths[i];
 
       if (isCurrent) {
-        roundRect(cursorX - 7, textY - 25, wWidth + 14, 36, 9);
-        ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+        roundRect(cursorX - 7, textY - fontSize - 2, wWidth + 14, fontSize + 13, 9);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.24)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.70)';
         ctx.lineWidth = 1.2;
         ctx.stroke();
         ctx.fillStyle = '#fbbf24';
-        ctx.font = '800 23px Segoe UI, sans-serif';
+        ctx.font = `800 ${fontSize}px Segoe UI, sans-serif`;
       } else {
         ctx.fillStyle = globalIdx < activeIdx ? '#f1f5f9' : '#94a3b8';
-        ctx.font = '700 23px Segoe UI, sans-serif';
+        ctx.font = `700 ${fontSize}px Segoe UI, sans-serif`;
       }
 
       ctx.fillText(wObj.word, cursorX, textY);
@@ -2804,11 +3080,15 @@ class SiliconValleyVideoStudio:
             pass
         return 6.0
 
+    @staticmethod
+    def _sanitize_tts_text(raw_text: str) -> str:
+        clean = clean_html_and_urls(re.sub(r"<[^>]+>", " ", raw_text or ""), allow_html_tags=False)
+        clean = clean.replace("`", "").replace("*", "").replace("#", "")
+        clean = re.sub(r"\s+", " ", clean).strip()
+        return clean or "Continuamos con el siguiente punto clave de esta lección."
+
     def synthesize_speech(self, text: str, out_mp3: Path) -> Tuple[float, List[Dict[str, Any]]]:
-        clean_text = clean_html_and_urls(re.sub(r"<[^>]+>", " ", text or ""), allow_html_tags=False)
-        clean_text = re.sub(r"\s+", " ", clean_text).strip()
-        if not clean_text:
-            clean_text = "Continuamos con el siguiente punto de la lección."
+        clean_text = self._sanitize_tts_text(text)
 
         voices_to_try = [self.cfg.voice_name] + [
             v for v in self.FALLBACK_VOICES if v != self.cfg.voice_name
@@ -2818,35 +3098,37 @@ class SiliconValleyVideoStudio:
             import edge_tts
 
             for voice in voices_to_try:
-                try:
-                    async def _synth_stream(selected_voice: str = voice) -> List[Dict[str, Any]]:
-                        communicate = edge_tts.Communicate(clean_text, selected_voice, rate="+4%")
-                        boundaries: List[Dict[str, Any]] = []
-                        with open(out_mp3, "wb") as audio_fh:
-                            async for chunk in communicate.stream():
-                                ctype = chunk.get("type")
-                                if ctype == "audio":
-                                    audio_fh.write(chunk["data"])
-                                elif ctype == "WordBoundary":
-                                    offset_s = float(chunk.get("offset", 0)) / 10_000_000.0
-                                    dur_s = max(0.12, float(chunk.get("duration", 2_000_000)) / 10_000_000.0)
-                                    word_txt = str(chunk.get("text", "")).strip()
-                                    if word_txt:
-                                        boundaries.append({
-                                            "word": word_txt,
-                                            "start": round(offset_s, 3),
-                                            "end": round(offset_s + dur_s, 3),
-                                        })
-                        return boundaries
+                for attempt in range(1, 3):
+                    try:
+                        async def _synth_stream(selected_voice: str = voice) -> List[Dict[str, Any]]:
+                            communicate = edge_tts.Communicate(clean_text, selected_voice, rate="+4%")
+                            boundaries: List[Dict[str, Any]] = []
+                            with open(out_mp3, "wb") as audio_fh:
+                                async for chunk in communicate.stream():
+                                    ctype = chunk.get("type")
+                                    if ctype == "audio":
+                                        audio_fh.write(chunk["data"])
+                                    elif ctype == "WordBoundary":
+                                        offset_s = float(chunk.get("offset", 0)) / 10_000_000.0
+                                        dur_s = max(0.12, float(chunk.get("duration", 2_000_000)) / 10_000_000.0)
+                                        word_txt = str(chunk.get("text", "")).strip()
+                                        if word_txt:
+                                            boundaries.append({
+                                                "word": word_txt,
+                                                "start": round(offset_s, 3),
+                                                "end": round(offset_s + dur_s, 3),
+                                            })
+                            return boundaries
 
-                    word_timings = run_async_safe(_synth_stream(voice))
-                    if out_mp3.exists() and out_mp3.stat().st_size > 400:
-                        duration = self._probe_audio_duration(out_mp3)
-                        if not word_timings:
-                            word_timings = self._estimate_word_timings(clean_text, duration)
-                        return duration, word_timings
-                except Exception as v_exc:
-                    log.debug(f"Voz {voice} falló ({v_exc}), probando siguiente voz...")
+                        word_timings = run_async_safe(_synth_stream(voice))
+                        if out_mp3.exists() and out_mp3.stat().st_size > 400:
+                            duration = self._probe_audio_duration(out_mp3)
+                            if not word_timings:
+                                word_timings = self._estimate_word_timings(clean_text, duration)
+                            return duration, word_timings
+                    except Exception as v_exc:
+                        log.debug(f"Voz {voice} (intento {attempt}/2) falló ({v_exc})...")
+                        time.sleep(0.4)
         except ImportError:
             log.warning("edge-tts no está instalado; usando síntesis de respaldo.")
 
@@ -2900,6 +3182,53 @@ class SiliconValleyVideoStudio:
             })
         return timings
 
+    def build_lesson_thumbnail(
+        self,
+        *,
+        course_title: str,
+        lesson_num: int,
+        lesson_title: str,
+        first_scene: Dict[str, Any],
+        thumb_out: Path,
+        work_dir: Path,
+    ) -> Optional[Path]:
+        html_path = work_dir / "studio_2d_thumb.html"
+        html_path.write_text(_2D_MASCOT_STUDIO_TEMPLATE, encoding="utf-8")
+        thumb_payload = {
+            "courseTitle": course_title,
+            "lessonNumber": lesson_num,
+            "lessonTitle": lesson_title,
+            "sceneIndex": 1,
+            "totalScenes": 1,
+            "topTag": f"TEMA {lesson_num:02d} · TECNOCORE",
+            "boardTitle": lesson_title,
+            "boardSubtitle": course_title,
+            "visualType": "impacto_alerta",
+            "highlightStat": f"Tema {lesson_num:02d} · Clase Práctica + Apuntes",
+            "bottomBanner": first_scene.get("banner_inferior") or "Aprende paso a paso con Profe Byte en TecnoCore Academia",
+            "items": first_scene.get("elementos") or [{"dibujo": "cohete"}],
+            "words": [],
+            "duration": 10.0,
+            "thumbnailMode": True,
+        }
+        try:
+            context, page = self.browser_mgr.new_page(viewport={"width": 1280, "height": 720})
+            try:
+                page.goto(html_path.as_uri(), wait_until="domcontentloaded", timeout=15000)
+                page.wait_for_function("typeof window.renderAt === 'function'", timeout=15000)
+                page.evaluate("(payload) => window.initScene(payload)", thumb_payload)
+                page.evaluate("(t) => window.renderAt(t)", 2.2)
+                page.screenshot(path=str(thumb_out), type="png")
+                return thumb_out if thumb_out.exists() else None
+            finally:
+                try:
+                    context.close()
+                except Exception:
+                    pass
+        except Exception as exc:
+            log.warning(f"⚠️ No se pudo generar miniatura HD (no crítico): {exc}")
+            return None
+
     def _render_2d_segment_clip(
         self,
         *,
@@ -2912,111 +3241,139 @@ class SiliconValleyVideoStudio:
         on_second_tick: Optional[Callable[[int, int, float], None]] = None,
     ) -> float:
         html_path.write_text(_2D_MASCOT_STUDIO_TEMPLATE, encoding="utf-8")
-        context, page = self.browser_mgr.new_page(viewport={"width": 1280, "height": 720})
-        page_errors: List[str] = []
 
-        page.on("pageerror", lambda err: page_errors.append(str(err)))
-        page.on(
-            "console",
-            lambda msg: page_errors.append(msg.text) if msg.type == "error" else None,
-        )
+        def _attempt_render() -> float:
+            context, page = self.browser_mgr.new_page(viewport={"width": 1280, "height": 720})
+            page_errors: List[str] = []
 
-        try:
-            t_wall_start = time.monotonic()
-            page.goto(html_path.as_uri(), wait_until="domcontentloaded", timeout=15000)
-            page.wait_for_function("typeof window.renderAt === 'function'", timeout=15000)
-            page.evaluate("(payload) => window.initScene(payload)", scene_payload)
-
-            total_frames = max(1, int(math.ceil(duration * self.fps)))
-            total_video_secs = max(1, int(math.ceil(duration)))
-            log.info(
-                f"   🎞️ {scene_label} Iniciando render 2D ({total_video_secs}s de vídeo · {total_frames} fotogramas a {self.fps} fps)..."
+            page.on("pageerror", lambda err: page_errors.append(str(err)))
+            page.on(
+                "console",
+                lambda msg: page_errors.append(msg.text) if msg.type == "error" else None,
             )
 
-            ffmpeg_cmd = [
-                "ffmpeg",
-                "-y",
-                "-f",
-                "image2pipe",
-                "-vcodec",
-                "png",
-                "-r",
-                str(self.fps),
-                "-i",
-                "-",
-                "-i",
-                str(audio_path),
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "22",
-                "-pix_fmt",
-                "yuv420p",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "128k",
-                "-shortest",
-                str(clip_out),
-            ]
-
-            proc = subprocess.Popen(
-                ffmpeg_cmd,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-            )
-
-            assert proc.stdin is not None
-            last_reported_sec = 0
-
-            for frame_idx in range(total_frames):
-                t_sec = frame_idx / float(self.fps)
-                page.evaluate("(t) => window.renderAt(t)", t_sec)
-                png_bytes = page.screenshot(type="png")
-                proc.stdin.write(png_bytes)
-
-                current_num = frame_idx + 1
-                rendered_video_sec = min(total_video_secs, int(current_num // self.fps))
-                if rendered_video_sec > last_reported_sec or current_num == total_frames:
-                    last_reported_sec = max(1, rendered_video_sec)
-                    elapsed_wall = max(0.05, time.monotonic() - t_wall_start)
-                    real_fps = current_num / elapsed_wall
-                    rem_frames = max(0, total_frames - current_num)
-                    eta_s = rem_frames / max(0.5, real_fps)
-                    pct_scene = int(round((current_num / total_frames) * 100))
-
-                    log.info(
-                        f"      ⏱️ {scene_label} Segundo {last_reported_sec:02d}s/{total_video_secs:02d}s "
-                        f"({pct_scene:>3}%) · Frame {current_num}/{total_frames} · "
-                        f"Vel: {real_fps:.1f} fps · ETA escena: {eta_s:.1f}s"
-                    )
-                    if callable(on_second_tick):
-                        on_second_tick(last_reported_sec, total_video_secs, eta_s)
-
-            proc.stdin.close()
-            stderr_bytes = proc.stderr.read() if proc.stderr else b""
-            ret_code = proc.wait(timeout=120)
-            if ret_code != 0:
-                err_tail = stderr_bytes.decode("utf-8", errors="ignore")[-400:]
-                raise RuntimeError(f"FFmpeg falló al codificar clip 2D ({ret_code}): {err_tail}")
-
-            total_wall = time.monotonic() - t_wall_start
-            log.info(
-                f"   ✅ {scene_label} Escena completada en {total_wall:.1f}s reales ({total_video_secs}s de vídeo)."
-            )
-            return duration
-        except Exception as exc:
-            if page_errors:
-                log.error(f"Errores JS detectados en pizarra 2D: {page_errors}")
-            raise exc
-        finally:
+            proc = None
             try:
-                context.close()
-            except Exception:
-                pass
+                t_wall_start = time.monotonic()
+                page.goto(html_path.as_uri(), wait_until="domcontentloaded", timeout=15000)
+                page.wait_for_function("typeof window.renderAt === 'function'", timeout=15000)
+                page.evaluate("(payload) => window.initScene(payload)", scene_payload)
+
+                total_frames = max(1, int(math.ceil(duration * self.fps)))
+                total_video_secs = max(1, int(math.ceil(duration)))
+                log.info(
+                    f"   🎞️ {scene_label} Iniciando render 2D ({total_video_secs}s de vídeo · {total_frames} fotogramas a {self.fps} fps)..."
+                )
+
+                ffmpeg_cmd = [
+                    "ffmpeg",
+                    "-y",
+                    "-f",
+                    "image2pipe",
+                    "-vcodec",
+                    "png",
+                    "-r",
+                    str(self.fps),
+                    "-i",
+                    "-",
+                    "-i",
+                    str(audio_path),
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-crf",
+                    "21",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "128k",
+                    "-shortest",
+                    str(clip_out),
+                ]
+
+                proc = subprocess.Popen(
+                    ffmpeg_cmd,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
+                )
+
+                assert proc.stdin is not None
+                last_reported_sec = 0
+
+                for frame_idx in range(total_frames):
+                    t_sec = frame_idx / float(self.fps)
+                    page.evaluate("(t) => window.renderAt(t)", t_sec)
+                    png_bytes = page.screenshot(type="png")
+                    try:
+                        proc.stdin.write(png_bytes)
+                    except BrokenPipeError as bp_err:
+                        stderr_tail = (proc.stderr.read() if proc.stderr else b"").decode("utf-8", errors="ignore")[-400:]
+                        raise RuntimeError(f"Tubería FFmpeg cerrada prematuramente: {stderr_tail}") from bp_err
+
+                    current_num = frame_idx + 1
+                    rendered_video_sec = min(total_video_secs, int(current_num // self.fps))
+                    if rendered_video_sec > last_reported_sec or current_num == total_frames:
+                        last_reported_sec = max(1, rendered_video_sec)
+                        elapsed_wall = max(0.05, time.monotonic() - t_wall_start)
+                        real_fps = current_num / elapsed_wall
+                        rem_frames = max(0, total_frames - current_num)
+                        eta_s = rem_frames / max(0.5, real_fps)
+                        pct_scene = int(round((current_num / total_frames) * 100))
+
+                        log.info(
+                            f"      ⏱️ {scene_label} Segundo {last_reported_sec:02d}s/{total_video_secs:02d}s "
+                            f"({pct_scene:>3}%) · Frame {current_num}/{total_frames} · "
+                            f"Vel: {real_fps:.1f} fps · ETA escena: {eta_s:.1f}s"
+                        )
+                        if callable(on_second_tick):
+                            try:
+                                on_second_tick(last_reported_sec, total_video_secs, eta_s)
+                            except Exception as tick_exc:
+                                log.debug(f"Aviso no crítico en callback de progreso 2D: {tick_exc}")
+
+                proc.stdin.close()
+                stderr_bytes = proc.stderr.read() if proc.stderr else b""
+                ret_code = proc.wait(timeout=120)
+                if ret_code != 0:
+                    err_tail = stderr_bytes.decode("utf-8", errors="ignore")[-400:]
+                    raise RuntimeError(f"FFmpeg falló al codificar clip 2D ({ret_code}): {err_tail}")
+
+                total_wall = time.monotonic() - t_wall_start
+                log.info(
+                    f"   ✅ {scene_label} Escena completada en {total_wall:.1f}s reales ({total_video_secs}s de vídeo)."
+                )
+                return duration
+            except Exception as exc:
+                if proc is not None and proc.poll() is None:
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
+                if page_errors:
+                    log.error(f"Errores JS detectados en pizarra 2D: {page_errors}")
+                raise exc
+            finally:
+                try:
+                    context.close()
+                except Exception:
+                    pass
+
+        for render_attempt in range(1, 3):
+            try:
+                return _attempt_render()
+            except Exception as r_exc:
+                if render_attempt == 2:
+                    raise
+                log.warning(
+                    f"⚠️ Reiniciando navegador y reintentando render de {scene_label} tras fallo: {r_exc}"
+                )
+                self.browser_mgr.close()
+                time.sleep(1.0)
+        return duration
 
     def build_lesson_video(
         self,
@@ -3027,7 +3384,7 @@ class SiliconValleyVideoStudio:
         script_data: Dict[str, Any],
         work_dir: Path,
         on_scene_progress: Optional[Callable[[int, int, str, int, int], None]] = None,
-    ) -> Tuple[Path, str]:
+    ) -> Tuple[Path, str, Optional[Path]]:
         work_dir.mkdir(parents=True, exist_ok=True)
         escenas = script_data.get("escenas") or []
         if not escenas:
@@ -3081,11 +3438,12 @@ class SiliconValleyVideoStudio:
                 "codeBlock": esc_item.get("bloque_codigo") or "",
                 "words": word_timings,
                 "duration": padded_dur,
+                "thumbnailMode": False,
             }
 
-            def _tick(sec_now: int, sec_tot: int, _eta: float) -> None:
+            def _tick(sec_now: int, sec_tot: int, _eta: float, s_i=idx, b_t=board_title) -> None:
                 if callable(on_scene_progress):
-                    on_scene_progress(idx, total_scenes, board_title, sec_now, sec_tot)
+                    on_scene_progress(s_i, total_scenes, b_t, sec_now, sec_tot)
 
             clip_dur = self._render_2d_segment_clip(
                 scene_payload=scene_payload,
@@ -3128,11 +3486,20 @@ class SiliconValleyVideoStudio:
                 check=True,
             )
 
+        thumb_png = self.build_lesson_thumbnail(
+            course_title=course_title,
+            lesson_num=lesson_num,
+            lesson_title=lesson_title,
+            first_scene=escenas[0],
+            thumb_out=work_dir / f"miniatura_tema_{lesson_num:02d}.png",
+            work_dir=work_dir,
+        )
+
         size_mb = final_mp4.stat().st_size / (1024 * 1024)
         log.info(
             f"📦 Vídeo MP4 final listo: {final_mp4.name} ({size_mb:.1f} MB · duración {format_timestamp(elapsed)})"
         )
-        return final_mp4, "\n".join(chapters_lines)
+        return final_mp4, "\n".join(chapters_lines), thumb_png
 
 
 # ==============================================================================
@@ -3209,28 +3576,36 @@ class DocumentPublisher:
         temp_html.write_text(clean_doc, encoding="utf-8")
         header_tpl, footer_tpl = self._build_pdf_running_headers(course_title, lesson_num)
 
-        context, page = self.browser_mgr.new_page(viewport={"width": 1200, "height": 1600})
-        try:
-            page.goto(temp_html.as_uri(), wait_until="load", timeout=20000)
-            page.pdf(
-                path=str(pdf_out),
-                format="A4",
-                print_background=True,
-                display_header_footer=True,
-                header_template=header_tpl,
-                footer_template=footer_tpl,
-                margin={"top": "20mm", "bottom": "18mm", "left": "14mm", "right": "14mm"},
-            )
-            return pdf_out
-        finally:
+        for attempt in range(1, 3):
+            context, page = self.browser_mgr.new_page(viewport={"width": 1200, "height": 1600})
             try:
-                context.close()
-            except Exception:
-                pass
-            try:
-                temp_html.unlink(missing_ok=True)
-            except Exception:
-                pass
+                page.goto(temp_html.as_uri(), wait_until="load", timeout=25000)
+                page.pdf(
+                    path=str(pdf_out),
+                    format="A4",
+                    print_background=True,
+                    display_header_footer=True,
+                    header_template=header_tpl,
+                    footer_template=footer_tpl,
+                    margin={"top": "20mm", "bottom": "18mm", "left": "14mm", "right": "14mm"},
+                )
+                return pdf_out
+            except Exception as pdf_exc:
+                if attempt == 2:
+                    raise
+                log.warning(f"⚠️ Reintentando exportación PDF tras aviso de Chromium: {pdf_exc}")
+                self.browser_mgr.close()
+            finally:
+                try:
+                    context.close()
+                except Exception:
+                    pass
+                if attempt == 2 or pdf_out.exists():
+                    try:
+                        temp_html.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+        return pdf_out
 
     def build_notes_pdf(
         self,
@@ -3263,7 +3638,7 @@ class DocumentPublisher:
 <head>
 <meta charset="UTF-8" />
 <style>
-  body {{ font-family: 'Segoe UI', system-ui, sans-serif; color: #1e293b; line-height: 1.6; font-size: 11pt; position: relative; }}
+  body {{ font-family: 'Segoe UI', system-ui, sans-serif; color: #1e293b; line-height: 1.62; font-size: 11pt; position: relative; }}
   .watermark {{
     position: fixed;
     top: 50%;
@@ -3273,20 +3648,21 @@ class DocumentPublisher:
     z-index: -1;
     pointer-events: none;
   }}
-  .hero {{ background: linear-gradient(135deg, #060b19, #0f294a); color: #fff; padding: 20px 24px; border-radius: 14px; margin-bottom: 18px; border: 2px solid #f59e0b; }}
+  .hero {{ background: linear-gradient(135deg, #060b19, #0f294a); color: #fff; padding: 22px 24px; border-radius: 14px; margin-bottom: 18px; border: 2px solid #f59e0b; }}
   .hero-top {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid rgba(251,191,36,0.3); padding-bottom: 10px; }}
   .hero-pill {{ background: rgba(251,191,36,0.16); border: 1px solid #fbbf24; color: #fbbf24; padding: 4px 12px; border-radius: 999px; font-size: 8.5pt; font-weight: 700; }}
   .hero h1 {{ margin: 4px 0 4px; font-size: 18.5pt; color: #ffffff; }}
   .hero p {{ margin: 0; color: #cbd5e1; font-size: 10pt; }}
-  h2 {{ color: #091224; border-bottom: 2px solid #0284c7; padding-bottom: 4px; margin-top: 20px; font-size: 13.5pt; }}
-  h3 {{ color: #0369a1; margin-top: 14px; font-size: 11.5pt; }}
-  pre {{ background: #091224; color: #f8fafc; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 9.5pt; border-left: 4px solid #fbbf24; }}
-  table {{ width: 100%; border-collapse: collapse; margin: 14px 0; }}
+  h2 {{ color: #091224; border-bottom: 2px solid #0284c7; padding-bottom: 4px; margin-top: 20px; font-size: 13.5pt; page-break-after: avoid; }}
+  h3 {{ color: #0369a1; margin-top: 14px; font-size: 11.5pt; page-break-after: avoid; }}
+  pre {{ background: #091224; color: #f8fafc; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 9.5pt; border-left: 4px solid #fbbf24; page-break-inside: avoid; }}
+  code {{ font-family: Consolas, 'Courier New', monospace; }}
+  table {{ width: 100%; border-collapse: collapse; margin: 14px 0; page-break-inside: avoid; }}
   th {{ background: #091224; color: #fbbf24; text-align: left; padding: 8px 10px; font-size: 10pt; }}
   td {{ border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 9.8pt; }}
   tr:nth-child(even) td {{ background: #f8fafc; }}
-  .tip-box {{ background: #ecfeff; border-left: 4px solid #06b6d4; padding: 10px 14px; border-radius: 6px; margin: 12px 0; }}
-  .warning-box {{ background: #fffbeb; border-left: 4px solid #f59e0b; padding: 10px 14px; border-radius: 6px; margin: 12px 0; }}
+  .tip-box {{ background: #ecfeff; border-left: 4px solid #06b6d4; padding: 11px 14px; border-radius: 6px; margin: 12px 0; page-break-inside: avoid; }}
+  .warning-box {{ background: #fffbeb; border-left: 4px solid #f59e0b; padding: 11px 14px; border-radius: 6px; margin: 12px 0; page-break-inside: avoid; }}
   .closing-seal {{ margin-top: 26px; background: #091224; color: #fff; padding: 14px 18px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; border: 1.5px solid #38bdf8; page-break-inside: avoid; }}
   a {{ color: #0284c7; text-decoration: underline; word-break: break-all; }}
 </style>
@@ -3301,10 +3677,10 @@ class DocumentPublisher:
     <h1>Tema {lesson_num}: {esc(lesson_title)}</h1>
     <p>{esc(course_title)}</p>
   </div>
-  <div class="tip-box"><strong>Resumen rápido:</strong> {clean_html_and_urls(esc(notes_data.get('resumen_ejecutivo', '')), allow_html_tags=False)}</div>
+  <div class="tip-box"><strong>💡 Resumen rápido:</strong> {clean_html_and_urls(esc(notes_data.get('resumen_ejecutivo', '')), allow_html_tags=False)}</div>
   {body_html}
-  {"<h2>Ideas clave para recordar</h2><ul>" + puntos_html + "</ul>" if puntos_html else ""}
-  {"<h2>Glosario esencial</h2><table><thead><tr><th>Concepto</th><th>Definición</th></tr></thead><tbody>" + glosario_html + "</tbody></table>" if glosario_html else ""}
+  {"<h2>🎯 Ideas clave para recordar</h2><ul>" + puntos_html + "</ul>" if puntos_html else ""}
+  {"<h2>📖 Glosario esencial</h2><table><thead><tr><th>Concepto</th><th>Definición</th></tr></thead><tbody>" + glosario_html + "</tbody></table>" if glosario_html else ""}
   <div class="closing-seal">
     {_TECNOCORE_LOGO_SVG}
     <div style="text-align:right;font-size:9pt;color:#cbd5e1;">
@@ -3344,10 +3720,10 @@ class DocumentPublisher:
                 <span class="diff">{dif} · TecnoCore</span>
               </div>
               <p><strong>Enunciado:</strong> {enun}</p>
-              {"<p class='hint'><strong>Pista:</strong> " + pista + "</p>" if pista else ""}
+              {"<p class='hint'><strong>💡 Pista:</strong> " + pista + "</p>" if pista else ""}
               <div class="sol">
-                <p><strong>Solución paso a paso:</strong> {sol}</p>
-                <p><strong>Respuesta final:</strong> {resp}</p>
+                <p><strong>✅ Solución paso a paso:</strong> {sol}</p>
+                <p><strong>🎯 Respuesta final:</strong> {resp}</p>
               </div>
             </div>
             """)
@@ -3371,7 +3747,7 @@ class DocumentPublisher:
   .hero-top {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid rgba(251,191,36,0.3); padding-bottom: 10px; }}
   .hero-pill {{ background: rgba(251,191,36,0.16); border: 1px solid #fbbf24; color: #fbbf24; padding: 4px 12px; border-radius: 999px; font-size: 8.5pt; font-weight: 700; }}
   .hero h1 {{ margin: 4px 0; font-size: 18pt; }}
-  .card {{ border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; page-break-inside: avoid; background: rgba(255,255,255,0.92); }}
+  .card {{ border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; page-break-inside: avoid; background: rgba(255,255,255,0.94); }}
   .card-head {{ display: flex; justify-content: space-between; margin-bottom: 6px; }}
   .badge {{ background: #091224; color: #fbbf24; padding: 2px 10px; border-radius: 999px; font-weight: 700; font-size: 9pt; }}
   .diff {{ color: #0284c7; font-weight: 700; font-size: 9pt; }}
@@ -3404,12 +3780,13 @@ class DocumentPublisher:
 
 
 # ==============================================================================
-# 7. SUBIDA A YOUTUBE CON PROGRESO POR BLOQUES Y DESCRIPCIÓN LIMPIA
+# 7. SUBIDA A YOUTUBE RESILIENTE CON MINIATURA HD Y FALLBACK NO-FATAL
 # ==============================================================================
 
 class YouTubeUploader:
     def __init__(self, cfg: Config):
         self.cfg = cfg
+        self._quota_exhausted = False
 
     def upload_video(
         self,
@@ -3418,71 +3795,94 @@ class YouTubeUploader:
         title: str,
         description: str,
         tags: List[str],
+        thumbnail_path: Optional[Path] = None,
     ) -> Optional[str]:
-        if not self.cfg.has_youtube:
+        if not self.cfg.has_youtube or self._quota_exhausted:
             return None
 
-        from google.oauth2.credentials import Credentials
-        from google.auth.transport.requests import Request
-        from googleapiclient.discovery import build
-        from googleapiclient.http import MediaFileUpload
+        try:
+            from google.oauth2.credentials import Credentials
+            from google.auth.transport.requests import Request
+            from googleapiclient.discovery import build
+            from googleapiclient.http import MediaFileUpload
 
-        if self.cfg.youtube_token_json:
-            info = json.loads(self.cfg.youtube_token_json)
-            creds = Credentials.from_authorized_user_info(info)
-        else:
-            creds = Credentials(
-                token=None,
-                refresh_token=self.cfg.youtube_refresh_token,
-                token_uri="https://oauth2.googleapis.com/token",
-                client_id=self.cfg.youtube_client_id,
-                client_secret=self.cfg.youtube_client_secret,
-            )
+            if self.cfg.youtube_token_json:
+                info = json.loads(self.cfg.youtube_token_json)
+                creds = Credentials.from_authorized_user_info(info)
+            else:
+                creds = Credentials(
+                    token=None,
+                    refresh_token=self.cfg.youtube_refresh_token,
+                    token_uri="https://oauth2.googleapis.com/token",
+                    client_id=self.cfg.youtube_client_id,
+                    client_secret=self.cfg.youtube_client_secret,
+                )
 
-        if not creds.valid:
-            creds.refresh(Request())
+            if not creds.valid:
+                creds.refresh(Request())
 
-        youtube = build("youtube", "v3", credentials=creds, cache_discovery=False)
-        clean_desc = clean_html_and_urls(description, allow_html_tags=False)
+            youtube = build("youtube", "v3", credentials=creds, cache_discovery=False)
+            clean_desc = clean_html_and_urls(description, allow_html_tags=False)
 
-        body = {
-            "snippet": {
-                "title": title[:98],
-                "description": clean_desc[:4900],
-                "tags": [str(t)[:30] for t in (tags or ["TecnoCore"])][:15],
-                "categoryId": "27",
-                "defaultLanguage": "es",
-            },
-            "status": {
-                "privacyStatus": "unlisted",
-                "selfDeclaredMadeForKids": False,
-            },
-        }
+            body = {
+                "snippet": {
+                    "title": title[:98],
+                    "description": clean_desc[:4900],
+                    "tags": [str(t)[:30] for t in (tags or ["TecnoCore"])][:15],
+                    "categoryId": "27",
+                    "defaultLanguage": "es",
+                },
+                "status": {
+                    "privacyStatus": os.getenv("YOUTUBE_PRIVACY_STATUS", "unlisted").strip() or "unlisted",
+                    "selfDeclaredMadeForKids": False,
+                },
+            }
 
-        media = MediaFileUpload(str(video_path), chunksize=4 * 1024 * 1024, resumable=True, mimetype="video/mp4")
-        request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
+            media = MediaFileUpload(str(video_path), chunksize=4 * 1024 * 1024, resumable=True, mimetype="video/mp4")
+            request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
 
-        log.info(f"📤 Subiendo '{video_path.name}' a YouTube...")
-        response = None
-        last_pct = -1
-        while response is None:
-            status, response = request.next_chunk()
-            if status:
-                pct = int(status.progress() * 100)
-                if pct != last_pct:
-                    last_pct = pct
-                    log.info(f"   ☁️ Subida YouTube: {pct}%")
+            log.info(f"📤 Subiendo '{video_path.name}' a YouTube...")
+            response = None
+            last_pct = -1
+            while response is None:
+                status, response = request.next_chunk()
+                if status:
+                    pct = int(status.progress() * 100)
+                    if pct != last_pct:
+                        last_pct = pct
+                        log.info(f"   ☁️ Subida YouTube: {pct}%")
 
-        video_id = response.get("id")
-        if video_id:
-            yt_url = f"https://www.youtube.com/watch?v={video_id}"
-            log.info(f"📺 Vídeo publicado en YouTube: {yt_url}")
-            return yt_url
-        return None
+            video_id = response.get("id")
+            if video_id:
+                yt_url = f"https://www.youtube.com/watch?v={video_id}"
+                log.info(f"📺 Vídeo publicado en YouTube: {yt_url}")
+
+                if thumbnail_path and thumbnail_path.exists():
+                    try:
+                        thumb_media = MediaFileUpload(str(thumbnail_path), mimetype="image/png")
+                        youtube.thumbnails().set(videoId=video_id, media_body=thumb_media).execute()
+                        log.info("🖼️ Miniatura HD personalizada aplicada en YouTube.")
+                    except Exception as thumb_exc:
+                        log.debug(f"Miniatura personalizada de YouTube omitida (no crítico): {thumb_exc}")
+
+                return yt_url
+            return None
+        except Exception as yt_exc:
+            err_str = redact_secrets(str(yt_exc))
+            if "quotaExceeded" in err_str or "uploadLimitExceeded" in err_str:
+                self._quota_exhausted = True
+                log.warning(
+                    "⚠️ Cuota diaria de YouTube alcanzada; se usará el MP4 de Supabase Storage sin detener el curso."
+                )
+            else:
+                log.warning(
+                    f"⚠️ Subida a YouTube omitida tras fallo ({err_str[:220]}); se usará el MP4 en Storage."
+                )
+            return None
 
 
 # ==============================================================================
-# 8. ORQUESTADOR PRINCIPAL DEL CURSO
+# 8. ORQUESTADOR PRINCIPAL DEL CURSO CON REANUDACIÓN INTELIGENTE
 # ==============================================================================
 
 class CourseOrchestrator:
@@ -3494,6 +3894,24 @@ class CourseOrchestrator:
         self.studio = SiliconValleyVideoStudio(cfg, self.browser_mgr)
         self.publisher = DocumentPublisher(self.browser_mgr)
         self.yt = YouTubeUploader(cfg)
+
+    def _fetch_existing_lessons_map(self) -> Dict[int, Dict[str, Any]]:
+        if self.cfg.dry_run:
+            return {}
+        try:
+            rows = self.db.select("lecciones", {"curso_id": f"eq.{self.cfg.curso_id}"})
+            by_num: Dict[int, Dict[str, Any]] = {}
+            for r in rows:
+                n = r.get("numero") or r.get("orden_leccion") or r.get("orden")
+                if n is not None:
+                    try:
+                        by_num[int(n)] = r
+                    except (TypeError, ValueError):
+                        pass
+            return by_num
+        except Exception as exc:
+            log.debug(f"No se pudieron consultar lecciones previas para checkpoint: {exc}")
+            return {}
 
     def _normalize_input_lessons(self) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
         raw = dict(self.cfg.curso_data or {})
@@ -3574,6 +3992,8 @@ class CourseOrchestrator:
         profesor = self.db.resolve_profesor(profesor_hint)
         profesor_id = profesor.get("id") if isinstance(profesor, dict) else None
 
+        existing_map = self._fetch_existing_lessons_map()
+
         self.db.report_telemetry(5, "Preparando la hoja de ruta del curso con mucho cariño...")
         roadmap = self.architect.plan_course_roadmap(course_meta, raw_lessons)
         lessons = roadmap.get("lecciones") or raw_lessons
@@ -3601,6 +4021,25 @@ class CourseOrchestrator:
 
                 title = str(lesson.get("titulo") or f"Lección {num}")
                 base_pct = 10 + int(((idx - 1) / max(1, total)) * 85)
+                prev_row = existing_map.get(num, {})
+
+                # Reanudación inteligente: si la lección ya está completa y no se pidió --force, se reutiliza
+                already_done = (
+                    not self.cfg.force_regenerate
+                    and str(prev_row.get("estado", "")).lower() in ("completado", "publicado")
+                    and bool(prev_row.get("apuntes_url") or prev_row.get("pdf_url"))
+                    and (self.cfg.skip_video or bool(prev_row.get("video_url") or prev_row.get("youtube_url")))
+                )
+                if already_done:
+                    log.info(
+                        f"⏭️ [{idx}/{total}] Tema {num} ('{title}') ya estaba completado en Supabase; saltando..."
+                    )
+                    self.db.report_telemetry(
+                        base_pct + 5,
+                        f"[{idx}/{total}] Tema {num} ya completado previamente. Continuando...",
+                    )
+                    continue
+
                 lesson_dir = self.cfg.work_root / f"curso_{self.cfg.curso_id}_lec_{num:02d}"
                 lesson_dir.mkdir(parents=True, exist_ok=True)
 
@@ -3649,6 +4088,9 @@ class CourseOrchestrator:
                 )
 
                 video_url = None
+                youtube_url = None
+                thumbnail_url = None
+
                 if not self.cfg.skip_video:
                     self.db.report_telemetry(
                         base_pct + 4,
@@ -3656,16 +4098,24 @@ class CourseOrchestrator:
                     )
                     last_db_ping = [0.0]
 
-                    def _notify_scene(s_idx: int, s_total: int, s_title: str, sec_now: int, sec_tot: int) -> None:
+                    def _notify_scene(
+                        s_idx: int,
+                        s_total: int,
+                        s_title: str,
+                        sec_now: int,
+                        sec_tot: int,
+                        b_pct=base_pct,
+                        l_idx=idx,
+                    ) -> None:
                         now_mono = time.monotonic()
-                        if sec_now == 1 or sec_now == sec_tot or (now_mono - last_db_ping[0]) >= 6.0:
+                        if sec_now == 1 or sec_now == sec_tot or (now_mono - last_db_ping[0]) >= 8.0:
                             last_db_ping[0] = now_mono
                             self.db.report_telemetry(
-                                base_pct + 4,
-                                f"[{idx}/{total}] Escena {s_idx}/{s_total} ({sec_now}s/{sec_tot}s) · '{s_title[:36]}'...",
+                                b_pct + 4,
+                                f"[{l_idx}/{total}] Escena {s_idx}/{s_total} ({sec_now}s/{sec_tot}s) · '{s_title[:36]}'...",
                             )
 
-                    video_mp4, chapters_text = self.studio.build_lesson_video(
+                    video_mp4, chapters_text, thumb_png = self.studio.build_lesson_video(
                         course_title=roadmap.get("titulo") or course_meta["titulo"],
                         lesson_num=num,
                         lesson_title=title,
@@ -3673,6 +4123,29 @@ class CourseOrchestrator:
                         work_dir=lesson_dir,
                         on_scene_progress=_notify_scene,
                     )
+
+                    # Subida de respaldo del MP4 y miniatura HD a Supabase Storage
+                    try:
+                        storage_video_url = self.db.upload_file(
+                            self.cfg.bucket_videos,
+                            f"curso_{self.cfg.curso_id}/{video_mp4.name}",
+                            video_mp4,
+                            "video/mp4",
+                        )
+                        video_url = storage_video_url
+                    except Exception as vid_up_exc:
+                        log.warning(f"⚠️ Subida de MP4 a Storage omitida: {vid_up_exc}")
+
+                    if thumb_png and thumb_png.exists():
+                        try:
+                            thumbnail_url = self.db.upload_file(
+                                self.cfg.bucket_apuntes,
+                                f"curso_{self.cfg.curso_id}/{thumb_png.name}",
+                                thumb_png,
+                                "image/png",
+                            )
+                        except Exception as th_up_exc:
+                            log.debug(f"Subida de miniatura a Storage omitida: {th_up_exc}")
 
                     if self.cfg.has_youtube:
                         self.db.report_telemetry(
@@ -3685,12 +4158,15 @@ class CourseOrchestrator:
                             f"Boletín de ejercicios PDF: {boletin_url}\n\n"
                             f"Capítulos:\n{chapters_text}"
                         )
-                        video_url = self.yt.upload_video(
+                        youtube_url = self.yt.upload_video(
                             video_path=video_mp4,
                             title=f"Tema {num}: {title} | {roadmap.get('titulo', 'TecnoCore Academia')}",
                             description=yt_desc,
                             tags=script_data.get("etiquetas_youtube") or ["TecnoCore"],
+                            thumbnail_path=thumb_png,
                         )
+                        if youtube_url:
+                            video_url = youtube_url
 
                 clean_html_notes = clean_html_and_urls(
                     str(notes_data.get("contenido_html") or ""),
@@ -3722,7 +4198,9 @@ class CourseOrchestrator:
                     "boletin_pdf_url": boletin_url,
                     "ejercicios_json": exercises_data.get("ejercicios") or [],
                     "video_url": video_url,
-                    "youtube_url": video_url,
+                    "youtube_url": youtube_url or video_url,
+                    "miniatura_url": thumbnail_url,
+                    "thumbnail_url": thumbnail_url,
                     "profesor_id": profesor_id,
                     "estado": "completado",
                     "updated_at": datetime.now(timezone.utc).isoformat(),
@@ -3742,7 +4220,7 @@ def main() -> None:
     try:
         cfg = Config.from_cli_and_env()
         log.info("====================================================================")
-        log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v7.0 (MOTION GRAPHICS 2D)")
+        log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v8.0 (BLINDADO + 2D PRO)")
         log.info(f"  Curso ID: {cfg.curso_id}")
         log.info("====================================================================")
         cfg.preflight_check()

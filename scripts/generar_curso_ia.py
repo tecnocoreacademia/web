@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -42,6 +43,8 @@ CHROMIUM_ARGS = [
     "--disable-gpu",
 ]
 
+TTS_CUOTA_AGOTADA = False
+
 
 def crear_sesion_http() -> requests.Session:
     sesion = requests.Session()
@@ -50,7 +53,7 @@ def crear_sesion_http() -> requests.Session:
         connect=3,
         read=3,
         backoff_factor=1.5,
-        status_forcelist=(429, 500, 502, 503, 504),
+        status_forcelist=(500, 502, 503, 504),
         allowed_methods=frozenset(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]),
         raise_on_status=False,
     )
@@ -88,12 +91,25 @@ def formatear_texto_rico(texto: object) -> str:
 
 
 def actualizar_progreso_tiempo_real(estado_job: dict) -> None:
-    """Guarda el estado en vivo en public.configuracion para el monitor de admin.html."""
-    url = f"{SUPABASE_URL}/rest/v1/configuracion?on_conflict=clave"
-    payload = [{"clave": "curso_job_actual", "valor": estado_job}]
+    """Actualiza (o crea si no existe) curso_job_actual en public.configuracion sin provocar 409."""
+    url_patch = f"{SUPABASE_URL}/rest/v1/configuracion?clave=eq.curso_job_actual"
     try:
-        r = HTTP.post(url, headers=sb_headers(), json=payload, timeout=20)
-        if not r.ok:
+        r = HTTP.patch(url_patch, headers=sb_headers("return=representation"), json={"valor": estado_job}, timeout=20)
+        if r.ok:
+            filas = r.json() if r.text else []
+            if isinstance(filas, list) and len(filas) > 0:
+                return
+            # Si aún no existía la fila, la insertamos con upsert seguro
+            url_upsert = f"{SUPABASE_URL}/rest/v1/configuracion?on_conflict=clave"
+            r_ins = HTTP.post(
+                url_upsert,
+                headers=sb_headers("resolution=merge-duplicates,return=minimal"),
+                json=[{"clave": "curso_job_actual", "valor": estado_job}],
+                timeout=20,
+            )
+            if not r_ins.ok:
+                print(f"⚠️ Aviso insertando progreso en Supabase ({r_ins.status_code}): {r_ins.text[:200]}")
+        else:
             print(f"⚠️ Aviso actualizando progreso en Supabase ({r.status_code}): {r.text[:200]}")
     except requests.RequestException as exc:
         print(f"⚠️ Error de red actualizando progreso en Supabase: {exc}")
@@ -177,8 +193,44 @@ def obtener_token_youtube() -> str | None:
         return None
 
 
+def sanitizar_texto_youtube(texto: str, max_len: int, permitir_saltos: bool = False) -> str:
+    """Limpia caracteres prohibidos por YouTube Data API v3 (<, >, caracteres de control)."""
+    limpio = str(texto or "")
+    limpio = limpio.replace("<", "‹").replace(">", "›")
+    if permitir_saltos:
+        limpio = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", limpio)
+    else:
+        limpio = re.sub(r"[\x00-\x1f\x7f]+", " ", limpio)
+        limpio = re.sub(r"\s+", " ", limpio)
+    return limpio.strip()[:max_len].strip()
+
+
+def sanitizar_tags_youtube(tags: list[str]) -> list[str]:
+    """Valida etiquetas para que nunca superen los 500 chars totales ni lleven símbolos inválidos."""
+    resultado: list[str] = []
+    vistas: set[str] = set()
+    total_chars = 0
+    for raw in tags or []:
+        t = re.sub(r'[<>"#&\\/\x00-\x1f\x7f]', " ", str(raw or ""))
+        t = re.sub(r"\s+", " ", t).strip()[:30]
+        if len(t) < 2:
+            continue
+        clave = t.lower()
+        if clave in vistas:
+            continue
+        costo = len(t) + 3
+        if total_chars + costo > 420:
+            break
+        vistas.add(clave)
+        resultado.append(t)
+        total_chars += costo
+    return resultado
+
+
 def crear_playlist_youtube(token: str, titulo_curso: str, descripcion: str, es_gratis: bool) -> str | None:
     privacidad = "public" if es_gratis else "unlisted"
+    titulo_limpio = sanitizar_texto_youtube(f"{titulo_curso} · TecnoCore Academia", 145) or "Curso TecnoCore Academia"
+    desc_limpia = sanitizar_texto_youtube(descripcion, 4800, permitir_saltos=True)
     try:
         r = HTTP.post(
             "https://www.googleapis.com/youtube/v3/playlists?part=snippet,status",
@@ -188,9 +240,8 @@ def crear_playlist_youtube(token: str, titulo_curso: str, descripcion: str, es_g
             },
             json={
                 "snippet": {
-                    "title": f"{titulo_curso} · TecnoCore Academia"[:150],
-                    "description": descripcion[:4900],
-                    "defaultLanguage": "es",
+                    "title": titulo_limpio,
+                    "description": desc_limpia,
                 },
                 "status": {"privacyStatus": privacidad},
             },
@@ -198,11 +249,6 @@ def crear_playlist_youtube(token: str, titulo_curso: str, descripcion: str, es_g
         )
         if not r.ok:
             print(f"⚠️ No se pudo crear la playlist ({r.status_code}): {r.text[:350]}")
-            if r.status_code == 403:
-                print(
-                    "   💡 Verifica que YOUTUBE_REFRESH_TOKEN tenga el scope "
-                    "'https://www.googleapis.com/auth/youtube' y esté autorizado sobre el canal de TecnoCore."
-                )
             return None
         return r.json().get("id")
     except requests.RequestException as exc:
@@ -247,17 +293,20 @@ def subir_video_youtube(
         return None
 
     privacidad = "public" if es_gratis else "unlisted"
-    tags_limpios = [str(t).strip()[:30] for t in (tags or []) if str(t).strip()][:18]
+    titulo_limpio = sanitizar_texto_youtube(titulo, 95) or "Clase TecnoCore Academia"
+    desc_limpia = sanitizar_texto_youtube(descripcion, 4800, permitir_saltos=True)
+    tags_limpios = sanitizar_tags_youtube(tags)
+
+    snippet: dict = {
+        "title": titulo_limpio,
+        "description": desc_limpia,
+        "categoryId": "27",
+    }
+    if tags_limpios:
+        snippet["tags"] = tags_limpios
 
     metadata = {
-        "snippet": {
-            "title": (titulo or "Clase TecnoCore")[:100],
-            "description": (descripcion or "")[:4900],
-            "tags": tags_limpios,
-            "categoryId": "27",
-            "defaultLanguage": "es",
-            "defaultAudioLanguage": "es",
-        },
+        "snippet": snippet,
         "status": {
             "privacyStatus": privacidad,
             "selfDeclaredMadeForKids": False,
@@ -277,7 +326,10 @@ def subir_video_youtube(
             timeout=30,
         )
         if not init_resp.ok:
-            print(f"⚠️ Error iniciando subida a YouTube ({init_resp.status_code}): {init_resp.text[:300]}")
+            print(
+                f"⚠️ Error iniciando subida a YouTube ({init_resp.status_code}) "
+                f"[título='{titulo_limpio}']: {init_resp.text[:300]}"
+            )
             return None
 
         upload_uri = init_resp.headers.get("Location")
@@ -439,29 +491,22 @@ def render_miniatura_1280x720(
         context.close()
 
 
-def dividir_texto_locucion(texto: str, max_chars: int = 1600, max_bloques: int = 3) -> list[str]:
-    """Divide el guion en bloques naturales por frases sin cortar palabras."""
+def preparar_texto_locucion(texto: str, max_chars: int = 2600) -> str:
+    """Limpia el guion y corta por frase completa para enviarlo en una sola llamada TTS."""
     limpio = re.sub(r"[#*_`]+", "", texto or "")
     limpio = limpio.replace("€", " euros").replace("%", " por ciento")
     limpio = re.sub(r"\s+", " ", limpio).strip()
-    if not limpio:
-        return []
+    if len(limpio) <= max_chars:
+        return limpio
 
     frases = re.split(r"(?<=[.!?])\s+", limpio)
-    bloques: list[str] = []
-    actual = ""
+    acumulado = ""
     for frase in frases:
-        if len(actual) + len(frase) + 1 <= max_chars:
-            actual = f"{actual} {frase}".strip()
+        if len(acumulado) + len(frase) + 1 <= max_chars:
+            acumulado = f"{acumulado} {frase}".strip()
         else:
-            if actual:
-                bloques.append(actual)
-            if len(bloques) >= max_bloques:
-                break
-            actual = frase[:max_chars]
-    if actual and len(bloques) < max_bloques:
-        bloques.append(actual)
-    return bloques
+            break
+    return acumulado or limpio[:max_chars]
 
 
 def extraer_pcm_de_audio_gemini(raw_bytes: bytes) -> bytes:
@@ -472,62 +517,104 @@ def extraer_pcm_de_audio_gemini(raw_bytes: bytes) -> bytes:
     return raw_bytes
 
 
+def sintetizar_audio_respaldo_local(guion_limpio: str, wav_salida: Path) -> bool:
+    """Respaldo gratuito con edge-tts o espeak-ng si la cuota diaria de Gemini TTS se agota."""
+    if shutil.which("edge-tts"):
+        mp3_tmp = wav_salida.with_suffix(".mp3")
+        res = subprocess.run(
+            ["edge-tts", "--voice", "es-ES-AlvaroNeural", "--text", guion_limpio, "--write-media", str(mp3_tmp)],
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode == 0 and mp3_tmp.exists() and mp3_tmp.stat().st_size > 2000:
+            conv = subprocess.run(
+                ["ffmpeg", "-y", "-i", str(mp3_tmp), "-ar", "24000", "-ac", "1", str(wav_salida)],
+                capture_output=True,
+                text=True,
+            )
+            mp3_tmp.unlink(missing_ok=True)
+            if conv.returncode == 0 and wav_salida.exists() and wav_salida.stat().st_size > 2000:
+                return True
+
+    if shutil.which("espeak-ng"):
+        res = subprocess.run(
+            ["espeak-ng", "-v", "es", "-s", "155", "-w", str(wav_salida), guion_limpio],
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode == 0 and wav_salida.exists() and wav_salida.stat().st_size > 2000:
+            return True
+
+    return False
+
+
 def sintetizar_wav_gemini(texto: str, voz: str, wav_salida: Path) -> bool:
-    bloques = dividir_texto_locucion(texto)
-    if not bloques:
+    global TTS_CUOTA_AGOTADA
+    guion_limpio = preparar_texto_locucion(texto)
+    if not guion_limpio:
         return False
 
-    pcm_total = bytearray()
-    for bloque in bloques:
-        try:
-            r = HTTP.post(
-                "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",
-                params={"key": GEMINI_API_KEY},
-                json={
-                    "contents": [
-                        {
-                            "parts": [
-                                {
-                                    "text": (
-                                        "Habla en español de España con tono cercano, didáctico, "
-                                        f"amigable y natural: {bloque}"
-                                    )
-                                }
-                            ]
-                        }
-                    ],
-                    "generationConfig": {
-                        "responseModalities": ["AUDIO"],
-                        "speechConfig": {
-                            "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voz or "Aoede"}}
+    if not TTS_CUOTA_AGOTADA:
+        for intento in range(1, 3):
+            try:
+                r = HTTP.post(
+                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",
+                    params={"key": GEMINI_API_KEY},
+                    json={
+                        "contents": [
+                            {
+                                "parts": [
+                                    {
+                                        "text": (
+                                            "Habla en español de España con tono cercano, didáctico, "
+                                            f"amigable y natural: {guion_limpio}"
+                                        )
+                                    }
+                                ]
+                            }
+                        ],
+                        "generationConfig": {
+                            "responseModalities": ["AUDIO"],
+                            "speechConfig": {
+                                "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voz or "Aoede"}}
+                            },
                         },
                     },
-                },
-                timeout=90,
-            )
-            if not r.ok:
-                print(f"   ⚠️ Gemini TTS respondió {r.status_code}: {r.text[:200]}")
+                    timeout=90,
+                )
+                if r.status_code == 429:
+                    detalle = r.text
+                    if "PerDay" in detalle or "exceeded your current quota" in detalle and intento == 2:
+                        print("   ℹ️ Cuota de Gemini TTS alcanzada; usando respaldo de voz local/silencio.")
+                        TTS_CUOTA_AGOTADA = True
+                        break
+                    print("   ⏳ Pausa de 15s por límite de ritmo en Gemini TTS...")
+                    time.sleep(15)
+                    continue
+
+                if not r.ok:
+                    print(f"   ⚠️ Gemini TTS respondió {r.status_code}: {r.text[:200]}")
+                    break
+
+                candidates = r.json().get("candidates") or []
+                parts = (candidates[0].get("content") or {}).get("parts") or [] if candidates else []
+                inline = parts[0].get("inlineData") if parts else None
+                if inline and inline.get("data"):
+                    raw = base64.b64decode(inline["data"])
+                    pcm = extraer_pcm_de_audio_gemini(raw)
+                    if len(pcm) >= 2000:
+                        with wave.open(str(wav_salida), "wb") as wf:
+                            wf.setnchannels(1)
+                            wf.setsampwidth(2)
+                            wf.setframerate(24000)
+                            wf.writeframes(pcm)
+                        return True
+                break
+            except Exception as exc:
+                print(f"   ⚠️ Fallo generando TTS con Gemini: {exc}")
                 break
 
-            candidates = r.json().get("candidates") or []
-            parts = (candidates[0].get("content") or {}).get("parts") or [] if candidates else []
-            inline = parts[0].get("inlineData") if parts else None
-            if inline and inline.get("data"):
-                raw = base64.b64decode(inline["data"])
-                pcm_total.extend(extraer_pcm_de_audio_gemini(raw))
-        except Exception as exc:
-            print(f"   ⚠️ Fallo generando tramo TTS: {exc}")
-            break
-
-    if len(pcm_total) < 2000:
-        return False
-
-    with wave.open(str(wav_salida), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(24000)
-        wf.writeframes(bytes(pcm_total))
-    return True
+    return sintetizar_audio_respaldo_local(guion_limpio, wav_salida)
 
 
 def ejecutar_ffmpeg(cmd: list[str]) -> None:
@@ -545,7 +632,7 @@ def generar_voz_y_video_16x9(
     mp4_salida: Path,
     tmp_dir: Path,
 ) -> None:
-    """Genera locución con Gemini TTS (o silencio de respaldo) y compone vídeo 1920x1080 en 16:9 con FFmpeg."""
+    """Genera locución con Gemini TTS (o respaldo) y compone vídeo 1920x1080 en 16:9 con FFmpeg."""
     wav_path = tmp_dir / f"voz_{mp4_salida.stem}.wav"
     tiene_voz = sintetizar_wav_gemini(guion, voz, wav_path)
 
@@ -902,7 +989,8 @@ def main() -> None:
                         "Listo y publicado" if video_url or not token_yt else "PDF publicado (vídeo omitido)"
                     )
                     actualizar_progreso_tiempo_real(estado_job)
-                    time.sleep(1)
+                    if not TTS_CUOTA_AGOTADA:
+                        time.sleep(5)
             finally:
                 browser.close()
 

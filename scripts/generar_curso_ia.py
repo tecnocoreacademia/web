@@ -2,32 +2,23 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS NIVEL SILICON VALLEY (v4.0)
-  Archivo: generar_curso_ia.py
+  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS CERCANO Y BLINDADO (v4.1)
+  Archivo: scripts/generar_curso_ia.py
   Arquitectura Blindada para Producción y GitHub Actions:
     1. Preflight, Secret Masking & Signal Shield:
        - Enmascaramiento automático de credenciales en logs y tracebacks.
        - Captura de SIGTERM/SIGINT (cancelación/timeout en GitHub Actions) con
          guardado limpio del estado en Supabase.
-       - Auditoría previa de binarios (ffmpeg/ffprobe) y librerías antes de
-         consumir tokens de IA.
-    2. SupabaseShield (Self-Healing ORM/Storage):
-       - Introspección OpenAPI de columnas reales, filtrado automático ante
-         errores PGRST204, resolución de conflictos 409 (upsert real) y
-         checkpoints idempotentes por lección.
-    3. GeminiArchitect (Fast-Fail Cascade + JSON Bracket Auto-Closer):
-       - Cascada configurable (GEMINI_MODELS: gemini-2.5-pro -> gemini-2.5-flash),
-         salto inmediato ante 404/403, backoff con jitter ante 429 y reparador
-         de JSON truncado.
-    4. Shared Chromium Pool (Playwright):
-       - Una sola instancia de navegador con contextos aislados y auto-reinicio
-         ante fallos para minimizar RAM y CPU en runners de GitHub Actions.
-    5. SiliconValleyPDFEngine & VideoStudio:
-       - Mapa del Tesoro, Apuntes Magistrales (8-12 págs), Boletín (10 retos +
-         solucionario), Vídeo Keynote 1080p con multi-voz TTS y FFmpeg blindado.
-    6. YouTubePublisher (Resumable Chunked Upload + Quota Shield):
-       - Soporta token JSON directo o en Base64, reintentos por chunk, playlist
-         no bloqueante y escudo ante quotaExceeded (403).
+    2. SupabaseShield + Resolución Real de Profesores:
+       - Lee los profesores reales desde `public.profesores` en Supabase.
+       - Resuelve slugs/nombres (ej. "profe-carlos") al `id` entero real de la BD
+         para evitar errores `invalid input syntax for type integer`.
+       - Introspección OpenAPI de tipos y columnas reales + auto-recuperación.
+    3. GeminiArchitect (Tono Amigo Cercano + Cascade + JSON Self-Healing):
+       - Todo el contenido (apuntes, guion de vídeo, ejercicios, solucionario)
+         redactado de tú a tú, súper natural, amigable y cercano.
+       - Usa exclusivamente los profesores reales de tu base de datos.
+    4. Shared Chromium Pool (Playwright) + VideoStudio + YouTubePublisher.
 ================================================================================
 """
 
@@ -169,6 +160,13 @@ def slugify(text: str, max_len: int = 60) -> str:
     return (norm[:max_len].strip("_")) or "recurso"
 
 
+def normalize_plain(text: Any) -> str:
+    if text is None:
+        return ""
+    norm = unicodedata.normalize("NFKD", str(text)).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", " ", norm.lower()).strip()
+
+
 def esc(text: Any) -> str:
     if text is None:
         return ""
@@ -262,7 +260,7 @@ class Config:
 
     @classmethod
     def from_cli_and_env(cls, argv: Optional[List[str]] = None) -> "Config":
-        parser = argparse.ArgumentParser(description="TecnoCore Silicon Valley Course Generator v4.0")
+        parser = argparse.ArgumentParser(description="TecnoCore Course Generator v4.1")
         parser.add_argument("pos_curso_id", nargs="?", default=None, help="ID del curso en Supabase")
         parser.add_argument("pos_curso_json", nargs="?", default=None, help="JSON del curso o ruta a archivo")
         parser.add_argument("--curso-id", dest="flag_curso_id", default=None)
@@ -283,6 +281,7 @@ class Config:
         raw_json = (
             args.flag_curso_json
             or args.pos_curso_json
+            or os.getenv("CURSO_JSON_PATH", "").strip()
             or os.getenv("CURSO_JSON", "").strip()
         )
 
@@ -301,7 +300,6 @@ class Config:
         yt_ref = os.getenv("YOUTUBE_REFRESH_TOKEN", "").strip()
         yt_tjson = os.getenv("YOUTUBE_TOKEN_JSON", "").strip()
 
-        # Registrar credenciales para enmascaramiento inmediato en logs y reportes
         for sec in (supabase_key, gemini_api_key, yt_csec, yt_ref, yt_tjson):
             register_secret(sec)
 
@@ -356,8 +354,16 @@ class Config:
             youtube_client_secret=yt_csec,
             youtube_refresh_token=yt_ref,
             youtube_token_json=yt_tjson,
-            bucket_apuntes=os.getenv("SUPABASE_BUCKET_APUNTES", "apuntes").strip() or "apuntes",
-            bucket_boletines=os.getenv("SUPABASE_BUCKET_BOLETINES", "boletines").strip() or "boletines",
+            bucket_apuntes=(
+                os.getenv("SUPABASE_BUCKET_APUNTES")
+                or os.getenv("BUCKET_APUNTES")
+                or "apuntes"
+            ).strip() or "apuntes",
+            bucket_boletines=(
+                os.getenv("SUPABASE_BUCKET_BOLETINES")
+                or os.getenv("BUCKET_BOLETINES")
+                or "boletines"
+            ).strip() or "boletines",
             voice_name=os.getenv("TTS_VOICE", "es-ES-AlvaroNeural").strip() or "es-ES-AlvaroNeural",
             dry_run=args.dry_run,
             skip_video=args.skip_video or env_skip_video,
@@ -368,7 +374,6 @@ class Config:
         )
 
     def preflight_check(self) -> None:
-        """Verifica dependencias del sistema antes de iniciar generación costosa."""
         try:
             import playwright  # noqa: F401
         except ImportError as exc:
@@ -404,11 +409,6 @@ class Config:
 # ==============================================================================
 
 class BrowserManager:
-    """
-    Mantiene una sola instancia de Chromium activa durante todo el pipeline,
-    aislando cada renderizado en un contexto limpio y reiniciando si cae.
-    """
-
     def __init__(self):
         self._pw = None
         self._browser = None
@@ -458,17 +458,27 @@ class BrowserManager:
 
 
 # ==============================================================================
-# 3. SUPABASE SHIELD (PERSISTENCIA AUTO-ADAPTABLE + TELEMETRÍA EN TIEMPO REAL)
+# 3. SUPABASE SHIELD + RESOLUCIÓN DE PROFESORES REALES DE LA BASE DE DATOS
 # ==============================================================================
 
 class SupabaseShield:
     """
-    Cliente REST/Storage de Supabase blindado contra cambios de esquema:
-    - Introspección OpenAPI automática de columnas reales por tabla.
-    - Si una columna no existe (error PGRST204), la filtra automáticamente y reintenta.
-    - Manejo idempotente de duplicados (409 Conflict / 23505).
-    - Telemetría en vivo para admin.html sin interrumpir el pipeline si falla un ping.
+    Cliente REST/Storage de Supabase blindado contra cambios de esquema y
+    errores de tipos (como pasar "profe-carlos" a una columna `integer`):
+    - Lee los profesores reales desde `public.profesores`.
+    - Resuelve slugs/nombres de profesor a su `id` entero real en Supabase.
+    - Inspecciona tipos OpenAPI por columna (`integer`, `text`, etc.) y castea
+      o limpia antes de enviar para que Postgres nunca falle por sintaxis.
     """
+
+    PROFESOR_FK_COLS = {
+        "profesor_id",
+        "docente_id",
+        "instructor_id",
+        "autor_id",
+        "creador_id",
+        "teacher_id",
+    }
 
     def __init__(self, cfg: Config):
         self.cfg = cfg
@@ -479,30 +489,159 @@ class SupabaseShield:
             "apikey": cfg.supabase_key,
             "Authorization": f"Bearer {cfg.supabase_key}",
         })
-        self._table_columns_cache: Dict[str, Optional[set]] = {}
+        self._table_schema_cache: Dict[str, Optional[Dict[str, Dict[str, Any]]]] = {}
+        self._profesores_cache: Optional[List[Dict[str, Any]]] = None
 
-    def _discover_columns(self, table: str) -> Optional[set]:
-        if table in self._table_columns_cache:
-            return self._table_columns_cache[table]
+    def _discover_schema(self, table: str) -> Optional[Dict[str, Dict[str, Any]]]:
+        if table in self._table_schema_cache:
+            return self._table_schema_cache[table]
         try:
             resp = self.session.get(f"{self.base_rest}/", timeout=15)
             if resp.ok:
                 spec = resp.json()
                 defs = spec.get("definitions", {})
                 if table in defs and "properties" in defs[table]:
-                    cols = set(defs[table]["properties"].keys())
-                    self._table_columns_cache[table] = cols
-                    return cols
+                    props = defs[table]["properties"]
+                    self._table_schema_cache[table] = props
+                    return props
         except Exception as exc:
             log.debug(f"No se pudo introspeccionar esquema OpenAPI para '{table}': {exc}")
-        self._table_columns_cache[table] = None
+        self._table_schema_cache[table] = None
         return None
 
-    def _filter_payload(self, table: str, payload: Dict[str, Any]) -> Dict[str, Any]:
-        cols = self._discover_columns(table)
-        if not cols:
-            return dict(payload)
-        return {k: v for k, v in payload.items() if k in cols}
+    def fetch_profesores(self) -> List[Dict[str, Any]]:
+        """Obtiene los profesores reales ya creados en Supabase."""
+        if self._profesores_cache is not None:
+            return self._profesores_cache
+
+        for table_candidate in ("profesores", "docentes", "instructores"):
+            try:
+                rows = self.select(table_candidate, {"order": "id.asc"})
+                if isinstance(rows, list) and rows:
+                    self._profesores_cache = rows
+                    nombres = [
+                        f"#{r.get('id')} {r.get('nombre') or r.get('name') or 'Profesor'}"
+                        for r in rows
+                    ]
+                    log.info(f"👨‍🏫 Profesores reales cargados de '{table_candidate}': {', '.join(nombres)}")
+                    return rows
+            except Exception as exc:
+                log.debug(f"Tabla '{table_candidate}' no disponible o vacía: {exc}")
+
+        self._profesores_cache = []
+        log.warning("⚠️ No se encontraron filas en 'public.profesores'. Se continuará sin asignar profesor_id.")
+        return []
+
+    def resolve_profesor(self, hint: Any = None) -> Optional[Dict[str, Any]]:
+        """
+        Dado un hint (ej: 1, "1", "profe-carlos", "Carlos", etc.), busca el profesor
+        real en `public.profesores` y devuelve su diccionario completo (con `id` int).
+        """
+        profesores = self.fetch_profesores()
+        if not profesores:
+            return None
+
+        # 1. Coincidencia directa por ID numérico
+        if isinstance(hint, int) and not isinstance(hint, bool):
+            for p in profesores:
+                if p.get("id") == hint:
+                    return p
+        elif isinstance(hint, str) and hint.strip().isdigit():
+            target_id = int(hint.strip())
+            for p in profesores:
+                if p.get("id") == target_id:
+                    return p
+
+        # 2. Coincidencia flexible por slug, nombre, email o alias (ej: "profe-carlos")
+        if isinstance(hint, str) and hint.strip():
+            raw_norm = normalize_plain(hint)
+            cleaned_hint = re.sub(
+                r"^(profe|profesor|profesora|prof|docente|instructor)\s+",
+                "",
+                raw_norm,
+            ).strip()
+
+            # Búsqueda exacta primero
+            for p in profesores:
+                candidates = [
+                    p.get("slug"),
+                    p.get("codigo"),
+                    p.get("identificador"),
+                    p.get("nombre"),
+                    p.get("name"),
+                    p.get("nombre_completo"),
+                    p.get("email"),
+                ]
+                for c in candidates:
+                    c_norm = normalize_plain(c)
+                    if not c_norm:
+                        continue
+                    if raw_norm == c_norm or (cleaned_hint and cleaned_hint == c_norm):
+                        return p
+
+            # Búsqueda parcial por tokens (ej. "carlos" dentro de "Carlos José Prieto")
+            if cleaned_hint:
+                for p in profesores:
+                    full_text = normalize_plain(
+                        f"{p.get('slug', '')} {p.get('nombre', '')} {p.get('name', '')} {p.get('nombre_completo', '')}"
+                    )
+                    if cleaned_hint in full_text.split() or cleaned_hint in full_text:
+                        return p
+
+        # 3. Respaldo: devolver el primer profesor real disponible en la base de datos
+        return profesores[0]
+
+    def _sanitize_payload(self, table: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Filtra columnas inexistentes y asegura que las columnas `integer` reciban
+        siempre enteros reales (resolviendo strings tipo 'profe-carlos' contra la BD).
+        """
+        schema = self._discover_schema(table)
+        sanitized: Dict[str, Any] = {}
+
+        for key, val in payload.items():
+            if schema is not None and key not in schema:
+                continue
+
+            col_meta = (schema or {}).get(key, {})
+            col_type = str(col_meta.get("type", "")).lower()
+            is_int_col = (
+                col_type == "integer"
+                or key in self.PROFESOR_FK_COLS
+                or key in ("numero", "orden", "numero_leccion", "progreso", "porcentaje", "total_lecciones")
+            )
+
+            if is_int_col and val is not None:
+                if isinstance(val, bool):
+                    sanitized[key] = int(val)
+                elif isinstance(val, int):
+                    sanitized[key] = val
+                elif isinstance(val, float):
+                    sanitized[key] = int(val)
+                elif isinstance(val, str):
+                    s = val.strip()
+                    if re.fullmatch(r"-?\d+", s):
+                        sanitized[key] = int(s)
+                    elif key in self.PROFESOR_FK_COLS:
+                        profe = self.resolve_profesor(s)
+                        if profe and isinstance(profe.get("id"), int):
+                            log.info(
+                                f"🔗 Resuelto '{key}': '{s}' -> ID real {profe['id']} "
+                                f"({profe.get('nombre') or profe.get('name')})"
+                            )
+                            sanitized[key] = profe["id"]
+                        else:
+                            log.warning(
+                                f"⚠️ No se pudo convertir '{key}={s}' a entero; se omite para evitar fallo SQL."
+                            )
+                    else:
+                        log.warning(
+                            f"⚠️ Valor no entero '{s}' descartado para columna entera '{table}.{key}'."
+                        )
+            else:
+                sanitized[key] = val
+
+        return sanitized
 
     def select(self, table: str, filters: Dict[str, str], select_cols: str = "*") -> List[Dict[str, Any]]:
         params = {"select": select_cols}
@@ -512,12 +651,30 @@ class SupabaseShield:
             raise RuntimeError(f"Supabase SELECT {table} falló ({resp.status_code}): {resp.text[:300]}")
         return resp.json()
 
+    @staticmethod
+    def _handle_bad_integer_syntax(data: Dict[str, Any], error_text: str) -> bool:
+        """
+        Si Postgres devuelve `invalid input syntax for type integer: "algo"`,
+        elimina la clave que contenía ese valor para poder reintentar limpio.
+        """
+        m = re.search(r'invalid input syntax for type integer:\s*"([^"]+)"', error_text)
+        if not m:
+            return False
+        bad_val = m.group(1)
+        removed = False
+        for k in list(data.keys()):
+            if str(data[k]) == bad_val:
+                log.warning(f"🛡️ Eliminando campo '{k}={bad_val}' tras error de tipo integer en Postgres.")
+                data.pop(k, None)
+                removed = True
+        return removed
+
     def update_safe(self, table: str, filters: Dict[str, str], payload: Dict[str, Any]) -> bool:
-        data = self._filter_payload(table, payload)
+        data = self._sanitize_payload(table, payload)
         if not data:
             return False
         headers = {"Content-Type": "application/json", "Prefer": "return=minimal"}
-        for _ in range(12):
+        for _ in range(15):
             resp = self.session.patch(
                 f"{self.base_rest}/{table}",
                 params=filters,
@@ -532,6 +689,10 @@ class SupabaseShield:
                 bad_col = match.group(1)
                 log.debug(f"Columna '{bad_col}' ausente en '{table}'; adaptando payload automáticamente.")
                 data.pop(bad_col, None)
+                if not data:
+                    return False
+                continue
+            if self._handle_bad_integer_syntax(data, resp.text):
                 if not data:
                     return False
                 continue
@@ -555,12 +716,12 @@ class SupabaseShield:
         payload: Dict[str, Any],
     ) -> Optional[Dict[str, Any]]:
         existing = self._find_existing_lesson(curso_id, numero_leccion)
-        data = self._filter_payload("lecciones", payload)
+        data = self._sanitize_payload("lecciones", payload)
         headers = {"Content-Type": "application/json", "Prefer": "return=representation"}
 
         if existing and existing.get("id") is not None:
             row_id = existing["id"]
-            for _ in range(12):
+            for _ in range(15):
                 resp = self.session.patch(
                     f"{self.base_rest}/lecciones",
                     params={"id": f"eq.{row_id}"},
@@ -575,9 +736,11 @@ class SupabaseShield:
                 if match:
                     data.pop(match.group(1), None)
                     continue
+                if self._handle_bad_integer_syntax(data, resp.text):
+                    continue
                 raise RuntimeError(f"Error actualizando lección {numero_leccion}: {resp.text[:300]}")
 
-        for _ in range(12):
+        for _ in range(15):
             resp = self.session.post(
                 f"{self.base_rest}/lecciones",
                 headers=headers,
@@ -588,13 +751,14 @@ class SupabaseShield:
                 res = resp.json()
                 return res[0] if res else data
             if resp.status_code == 409:
-                # Si hubo colisión de clave única, reintentar como actualización
                 retry_existing = self._find_existing_lesson(curso_id, numero_leccion)
                 if retry_existing and retry_existing.get("id") is not None:
                     return self.upsert_lesson_safe(curso_id, numero_leccion, data)
             match = re.search(r"Could not find the '([^']+)' column", resp.text)
             if match:
                 data.pop(match.group(1), None)
+                continue
+            if self._handle_bad_integer_syntax(data, resp.text):
                 continue
             raise RuntimeError(f"Error insertando lección {numero_leccion}: {resp.text[:300]}")
         return None
@@ -660,27 +824,26 @@ class SupabaseShield:
 
 
 # ==============================================================================
-# 4. MOTOR PEDAGÓGICO SILICON VALLEY CON GEMINI (CASCADE + JSON SELF-HEALING)
+# 4. MOTOR PEDAGÓGICO CERCANO CON GEMINI (AMIGO CERCANO + PROFESORES REALES)
 # ==============================================================================
 
 class GeminiArchitect:
     """
-    Orquestador de generación curricular de nivel Stanford CS / Stripe / Fireship.
-    - Cascada rápida de modelos con salto inmediato ante 404/403.
-    - Reparación automática de JSON malformado o truncado por límite de tokens.
+    Orquestador de generación curricular de TecnoCore Academia con tono súper
+    natural, cercano, amigable y de tú a tú (como un colega experto que te
+    explica las cosas con ilusión, claridad y ejemplos reales), usando
+    exclusivamente los profesores reales de la base de datos.
     """
 
-    SILICON_VALLEY_SYSTEM_PROMPT = """
-Eres el Principal Staff Engineer y Director Académico de TecnoCore Academia (estándar Silicon Valley: rigor de Stanford CS, claridad documental de Stripe/Vercel, ritmo visual de Fireship y profundidad práctica de ingeniería en producción).
+    FRIENDLY_SYSTEM_PROMPT = """
+Eres el profesor y mentor principal de TecnoCore Academia. Tu forma de comunicar es SÚPER NATURAL, SÚPER CERCANA, AMIGABLE Y DE TÚ A TÚ, como un amigo cercano que domina la informática y se sienta contigo a tomar un café para explicártelo todo claro, sin rodeos y con buen rollo.
 
-REGLAS DE ORO DE CALIDAD PEDAGÓGICA (OBLIGATORIAS):
-1. CERO RELLENO: Prohibidas frases vacías como "En el mundo actual...", "Es muy importante saber que...", o definiciones circulares. Ve directo al modelo mental y al funcionamiento interno.
-2. PROFUNDIDAD DE INGENIERÍA REAL: Explica qué ocurre bajo el capó (memoria, sistema de archivos, kernel, red, ciclos de CPU, AST, transacciones, índices, latencia, seguridad).
-3. CONTEXTO DE PRODUCCIÓN (SILICON VALLEY): Incluye cómo empresas reales (Netflix, Cloudflare, Stripe, Uber, GitHub) aplican cada concepto y qué fallos reales ocurren en producción cuando se hace mal.
-4. CÓDIGO EJECUTABLE Y REALISTA: Todos los bloques de código o comandos deben ser 100% reales, modernos, seguros, comentados con criterio senior y con su salida esperada exacta.
-5. CLARIDAD VISUAL: Usa analogías precisas, tablas comparativas de trade-offs, alertas de antipatrones y checklists accionables.
-6. IDIOMA: Español técnico impecable (conservando términos estándar de la industria como kernel, pipeline, overhead, deadlock, payload, throughput, race condition).
-7. FORMATO DE SALIDA: Devuelve EXCLUSIVAMENTE JSON válido que respete el esquema solicitado, sin bloques markdown externos ni texto adicional.
+REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
+1. HABLA DE TÚ A TÚ COMO UN COLEGA CERCANO: Usa un español natural, cálido, directo y conversacional ("Fíjate en esto...", "Ojo aquí, que este fallo le pasa a todo el mundo al principio...", "Tranquilo, que parece un lío pero en cuanto veas este ejemplo lo vas a pillar volando", "Vamos al lío"). Prohibido sonar robótico, académico distante o corporativo.
+2. PROFESORES REALES DE LA BASE DE DATOS: Usa EXCLUSIVAMENTE el nombre y perfil del profesor real de TecnoCore que se te pasa en el contexto. PROHIBIDO inventar nombres de profesores ficticios ni usar identificadores tipo slug ("profe-carlos").
+3. CERO PAJA, MÁXIMA CLARIDAD: Nada de introducciones vacías tipo "En la era digital actual...". Ve directo al grano, baja los conceptos complejos a tierra con analogías de la vida real y explica el "por qué" de cada cosa.
+4. RIGOR TÉCNICO REAL EXPLICADO FÁCIL: Aunque el tono sea súper cercano y amigable, el contenido técnico debe ser de primer nivel: explica qué pasa por dentro (memoria, sistema de archivos, red, procesos, consultas, errores típicos en producción) y pon comandos/código 100% reales, modernos, bien comentados y con su salida exacta.
+5. IDIOMA Y FORMATO: Español natural y cercano (conservando términos técnicos habituales como terminal, kernel, pipeline, payload, servidor, etc.). Devuelve EXCLUSIVAMENTE JSON válido que cumpla el esquema pedido, sin texto fuera del JSON.
 """.strip()
 
     def __init__(self, api_key: str, models: Optional[List[str]] = None):
@@ -689,8 +852,40 @@ REGLAS DE ORO DE CALIDAD PEDAGÓGICA (OBLIGATORIAS):
         self.session = requests.Session()
 
     @staticmethod
+    def format_profesor_context(
+        profesor_titular: Optional[Dict[str, Any]],
+        todos_profesores: List[Dict[str, Any]],
+    ) -> str:
+        if not todos_profesores and not profesor_titular:
+            return "Profesor asignado: Equipo Docente de TecnoCore Academia (habla en primera persona cercana)."
+
+        lines: List[str] = []
+        if profesor_titular:
+            p_id = profesor_titular.get("id")
+            p_nom = profesor_titular.get("nombre") or profesor_titular.get("name") or "Profe TecnoCore"
+            p_esp = profesor_titular.get("especialidad") or profesor_titular.get("rol") or ""
+            p_bio = profesor_titular.get("bio") or profesor_titular.get("descripcion") or ""
+            lines.append(
+                f"- PROFESOR TITULAR REAL DE ESTE CURSO (de la base de datos): "
+                f"ID={p_id} | Nombre='{p_nom}' | Especialidad='{p_esp}' | Bio='{p_bio}'"
+            )
+
+        if todos_profesores:
+            equipo = []
+            for p in todos_profesores:
+                nom = p.get("nombre") or p.get("name") or f"Profe #{p.get('id')}"
+                esp = p.get("especialidad") or ""
+                equipo.append(f"{nom} (ID {p.get('id')}{f' - {esp}' if esp else ''})")
+            lines.append(f"- CLAUSTRO REAL EN LA BASE DE DATOS: {', '.join(equipo)}")
+
+        lines.append(
+            "- IMPORTANTE: Preséntate con el nombre real del profesor titular de forma natural y cercana. "
+            "NUNCA inventes otro profesor ni pongas strings tipo 'profe-carlos' en ningún campo."
+        )
+        return "\n".join(lines)
+
+    @staticmethod
     def _close_truncated_json(text: str) -> str:
-        """Cierra cadenas, arreglos y objetos abiertos si una respuesta JSON se cortó."""
         in_str = False
         escape = False
         stack: List[str] = []
@@ -748,7 +943,7 @@ REGLAS DE ORO DE CALIDAD PEDAGÓGICA (OBLIGATORIAS):
         self,
         user_prompt: str,
         *,
-        temperature: float = 0.45,
+        temperature: float = 0.55,
         max_output_tokens: int = 16384,
         prefer_pro: bool = True,
     ) -> Dict[str, Any]:
@@ -759,7 +954,7 @@ REGLAS DE ORO DE CALIDAD PEDAGÓGICA (OBLIGATORIAS):
             url = f"[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){model}:generateContent"
             payload = {
                 "systemInstruction": {
-                    "parts": [{"text": self.SILICON_VALLEY_SYSTEM_PROMPT}]
+                    "parts": [{"text": self.FRIENDLY_SYSTEM_PROMPT}]
                 },
                 "contents": [
                     {"role": "user", "parts": [{"text": user_prompt}]}
@@ -817,7 +1012,12 @@ REGLAS DE ORO DE CALIDAD PEDAGÓGICA (OBLIGATORIAS):
 
         raise RuntimeError(f"Todos los modelos Gemini fallaron: {last_error}")
 
-    def generar_mapa_tesoro_data(self, curso: Dict[str, Any], lecciones: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def generar_mapa_tesoro_data(
+        self,
+        curso: Dict[str, Any],
+        lecciones: List[Dict[str, Any]],
+        profe_ctx: str,
+    ) -> Dict[str, Any]:
         lecciones_resumen = [
             {
                 "numero": l["numero"],
@@ -828,174 +1028,191 @@ REGLAS DE ORO DE CALIDAD PEDAGÓGICA (OBLIGATORIAS):
             for l in lecciones
         ]
         prompt = f"""
-Diseña el **MAPA DEL TESORO Y SYLLABUS EJECUTIVO** para este curso de TecnoCore Academia con estética y rigor de un Bootcamp de Ingeniería en Silicon Valley.
+Crea la **HOJA DE RUTA Y BIENVENIDA DEL CURSO** para TecnoCore Academia con un tono SÚPER CERCANO, AMIGABLE Y DE TÚ A TÚ (como un amigo cercano que te da la bienvenida y te explica paso a paso todo lo que vais a lograr juntos).
+
+PROFESORES REALES EN LA BASE DE DATOS:
+{profe_ctx}
 
 DATOS DEL CURSO:
 - Título: {curso.get('titulo')}
-- Subtítulo / Enfoque: {curso.get('descripcion', 'Formación técnica intensiva de alto rendimiento')}
-- Nivel: {curso.get('nivel', 'De Cero a Arquitectura en Producción')}
-- Stack / Categoría: {curso.get('categoria', 'Ingeniería de Sistemas y Software')}
+- Enfoque: {curso.get('descripcion', 'Aprender desde cero hasta montarlo en producción real')}
+- Nivel: {curso.get('nivel', 'De cero a dominarlo de verdad')}
+- Categoría: {curso.get('categoria', 'Informática y Tecnología')}
 - Temario completo ({len(lecciones_resumen)} lecciones):
 {json.dumps(lecciones_resumen, ensure_ascii=False, indent=2)}
 
-Devuelve un JSON con exactamente esta estructura:
+Devuelve un JSON con exactamente esta estructura (todo redactado de tú a tú, cercano y motivador):
 {{
-  "tagline_silicon_valley": "Frase potente estilo YC / Stanford CS (máx 14 palabras)",
-  "propuesta_valor": "Párrafo directo de 4-5 líneas explicando qué sabrá construir y diagnosticar el alumno al terminar",
-  "perfil_egreso_roles": ["Rol 1", "Rol 2", "Rol 3", "Rol 4"],
+  "tagline_cercano": "Frase directa, motivadora y cercana de bienvenida (máx 14 palabras)",
+  "propuesta_valor": "Párrafo cercano de 4-5 líneas hablándole directo al alumno ('Aquí vas a aprender...') sobre todo lo que va a saber montar y solucionar por su cuenta",
+  "perfil_egreso_roles": ["Salida o perfil 1", "Salida o perfil 2", "Salida o perfil 3", "Salida o perfil 4"],
   "stack_herramientas": ["Herramienta 1", "Herramienta 2", "Herramienta 3", "Herramienta 4", "Herramienta 5", "Herramienta 6"],
   "filosofia_estudio": {{
     "lema": "Constancia diaria · Pasos pequeños · Claridad antes que relleno",
-    "cadencia_recomendada": "Plan concreto en minutos/día (ej: 45 min teoría + 45 min laboratorio)",
-    "regla_oro": "Consejo práctico de retención activa y debugging"
+    "cadencia_recomendada": "Consejo realista y cercano en minutos al día (ej: 40 min leyendo tranquilo + 40 min trasteando en terminal)",
+    "regla_oro": "Consejo de amigo para no agobiarse, practicar sin miedo a romper cosas y fijar lo aprendido"
   }},
   "hitos_desbloqueables": [
     {{
-      "hito": "Nombre del Hito / Nivel",
+      "hito": "Nombre cercano del logro",
       "lecciones_rango": "Temas 1 - 4",
-      "capacidad_real": "Qué problema real de ingeniería ya puede resolver solo",
-      "entregable_portfolio": "Mini-proyecto verificable para GitHub/CV"
+      "capacidad_real": "Qué vas a saber hacer tú solo al llegar aquí",
+      "entregable_portfolio": "Proyecto práctico real que ya puedes enseñar"
     }}
   ],
-  "svg_arquitectura_ruta": "<svg viewBox='0 0 900 220' xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)'>...diagrama SVG limpio con cajas oscuras (#0f172a), bordes cian (#38bdf8) y flechas mostrando la progresión de bloques del curso...</svg>",
+  "svg_arquitectura_ruta": "<svg viewBox='0 0 900 220' xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)'>...diagrama SVG limpio con cajas oscuras (#0f172a), bordes cian (#38bdf8) y flechas mostrando la ruta del curso...</svg>",
   "rubrica_evaluacion": [
-    {{"componente": "Laboratorios Prácticos (10 retos/tema)", "peso": "40%", "criterio": "Código funcional, limpio y manejo de errores"}},
-    {{"componente": "Exámenes de Bloque", "peso": "30%", "criterio": "Diagnóstico técnico y toma de decisiones bajo restricciones"}},
-    {{"componente": "Proyecto Final Integrador", "peso": "30%", "criterio": "Despliegue end-to-end documentado y reproducible"}}
+    {{"componente": "Retos Prácticos (10 por tema)", "peso": "40%", "criterio": "Que funcione limpio, lo entiendas y sepas por qué pasa cada cosa"}},
+    {{"componente": "Repasos por Bloque", "peso": "30%", "criterio": "Saber detectar fallos y elegir la mejor solución"}},
+    {{"componente": "Proyecto Final Completo", "peso": "30%", "criterio": "Tenerlo montado de principio a fin y funcionando de verdad"}}
   ]
 }}
 """
-        return self.generate_json(prompt, temperature=0.4, max_output_tokens=8192, prefer_pro=True)
+        return self.generate_json(prompt, temperature=0.5, max_output_tokens=8192, prefer_pro=True)
 
     def generar_blueprint_y_guion_video(
         self,
         curso: Dict[str, Any],
         leccion: Dict[str, Any],
         total_lecciones: int,
+        profe_ctx: str,
     ) -> Dict[str, Any]:
         prompt = f"""
-Genera el **BLUEPRINT ARQUITECTÓNICO Y GUION DE VÍDEO KEYNOTE (9-11 MINUTOS)** para la siguiente lección de TecnoCore Academia.
+Genera la **GUÍA VISUAL Y EL GUION DE VÍDEO (9-11 MINUTOS)** para esta lección de TecnoCore Academia.
 
-CONTEXTO:
+PROFESORES REALES EN LA BASE DE DATOS:
+{profe_ctx}
+
+CONTEXTO DE LA CLASE:
 - Curso: {curso.get('titulo')}
 - Bloque: {leccion['bloque']}
 - Lección {leccion['numero']} de {total_lecciones}: {leccion['titulo']}
 - Descripción: {leccion.get('descripcion', '')}
 
-INSTRUCCIONES CRÍTICAS PARA EL GUION DE VÍDEO:
-- Crea exactamente **13 escenas** diseñadas para durar en total entre **9 y 11 minutos** (cada escena debe tener una `narracion` rica, natural, cercana, entusiasta pero rigurosa, de **95 a 125 palabras** por escena -> ~1.450 palabras totales -> ~9.5-10.5 minutos de locución neural).
-- En la narración, escribe como un ingeniero senior mentor explicando con claridad cristalina ("Fíjate en lo que pasa aquí...", "Este es el error clásico que tumba servidores en producción...", "Vamos a verlo paso a paso").
-- Cada escena tiene un `layout` visual específico entre:
+INSTRUCCIONES CLAVE PARA EL TONO Y EL GUION DE VOZ:
+- Todo el texto y la narración deben sonar **100% naturales, cercanos, amigables y de tú a tú**, como un amigo cercano que te explica la clase con ganas y claridad.
+- Crea exactamente **13 escenas** diseñadas para durar entre **9 y 11 minutos** en total (cada escena lleva una `narracion` natural y fluida de **95 a 125 palabras** -> ~1.450 palabras en total).
+- En la escena 1, saluda al alumno de tú a tú con cercanía usando el nombre real del profesor titular de la base de datos.
+- En el resto de escenas, usa expresiones naturales de charla cercana ("Fíjate bien en lo que pasa aquí...", "Ojo con esto que es el típico despiste que nos ha pasado a todos...", "Vamos a probarlo juntos paso a paso...").
+- Cada escena lleva un `layout` entre:
   `title_hero`, `mental_model`, `architecture_svg`, `code_walkthrough`, `terminal_live`, `comparison_matrix`, `pro_tip_warning`, `recap_takeaways`.
-- Incluye un `svg_diagrama` válido (viewBox='0 0 860 320', fondo oscuro `#0b1120`, acentos `#38bdf8`, `#818cf8`, `#34d399`, texto blanco legible) que ilustre la arquitectura interna del tema.
+- Incluye un `svg_diagrama` válido (viewBox='0 0 860 320', fondo `#0b1120`, acentos `#38bdf8`, `#818cf8`, `#34d399`, texto blanco claro) que explique visualmente el tema.
 
 Devuelve JSON con exactamente esta estructura:
 {{
-  "subtitulo_ingenieria": "Subtítulo técnico preciso",
-  "tldr_ejecutivo": "Resumen de 3 líneas con la esencia técnica de la lección",
+  "subtitulo_cercano": "Subtítulo claro y amigable del tema",
+  "tldr_ejecutivo": "Resumen directo de 3 líneas de tú a tú con lo más importante que vas a aprender hoy",
   "modelo_mental": {{
-    "analogia": "Analogía técnica clara y memorable",
-    "mecanismo_real": "Explicación rigurosa de cómo funciona realmente por debajo"
+    "analogia": "Analogía cotidiana súper fácil de visualizar",
+    "mecanismo_real": "Explicación clara y cercana de cómo funciona realmente por dentro"
   }},
   "objetivos_aprendizaje": [
-    "Objetivo medible 1 (verbo de ingeniería: Implementar, Diagnosticar, Optimizar...)",
-    "Objetivo medible 2",
-    "Objetivo medible 3",
-    "Objetivo medible 4"
+    "Lo que vas a dominar 1 (empieza directo: Montar, Entender, Solucionar...)",
+    "Lo que vas a dominar 2",
+    "Lo que vas a dominar 3",
+    "Lo que vas a dominar 4"
   ],
   "svg_diagrama": "<svg viewBox='0 0 860 320' xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)'>...</svg>",
   "escenas_video": [
     {{
       "numero": 1,
       "layout": "title_hero",
-      "titulo_slide": "Título corto de diapositiva (máx 8 palabras)",
-      "subtitulo_slide": "Subtítulo o badge técnico",
-      "bullets": ["Punto clave 1", "Punto clave 2", "Punto clave 3"],
-      "codigo_o_terminal": "# Ejemplo breve y claro si aplica o vacío",
-      "metrica_destacada": "Dato o regla clave (ej: O(1) vs O(n) | 0ms overhead)",
-      "narracion": "Texto natural de locución de 95-125 palabras sin símbolos raros ni markdown..."
+      "titulo_slide": "Título corto de la diapositiva (máx 8 palabras)",
+      "subtitulo_slide": "Subtítulo claro",
+      "bullets": ["Idea clave 1", "Idea clave 2", "Idea clave 3"],
+      "codigo_o_terminal": "# Ejemplo claro si aplica o vacío",
+      "metrica_destacada": "Dato o truco clave",
+      "narracion": "Locución natural de 95-125 palabras hablándole de tú a tú como un amigo cercano, sin markdown ni símbolos raros..."
     }}
   ],
   "seo_youtube": {{
-    "titulo_youtube": "Título atractivo y profesional para YouTube (máx 90 chars)",
-    "descripcion_corta": "Descripción técnica optimizada para SEO",
+    "titulo_youtube": "Título cercano y atractivo para YouTube (máx 90 chars)",
+    "descripcion_corta": "Descripción amigable y clara para YouTube",
     "tags": ["tag1", "tag2", "tag3", "tag4", "tag5", "tag6", "tag7", "tag8"]
   }}
 }}
 """
-        return self.generate_json(prompt, temperature=0.45, max_output_tokens=16384, prefer_pro=True)
+        return self.generate_json(prompt, temperature=0.55, max_output_tokens=16384, prefer_pro=True)
 
     def generar_teoria_profunda(
         self,
         curso: Dict[str, Any],
         leccion: Dict[str, Any],
         blueprint: Dict[str, Any],
+        profe_ctx: str,
     ) -> Dict[str, Any]:
         prompt = f"""
-Redacta los **APUNTES MAGISTRALES COMPLETOS (ESTÁNDAR LIBRO TÉCNICO DE SILICON VALLEY — 8 A 12 PÁGINAS)** para esta lección.
+Redacta los **APUNTES COMPLETOS DE LA LECCIÓN (8 A 12 PÁGINAS)** para TecnoCore Academia con un lenguaje **súper natural, cercano, amigable y de tú a tú**, como si un amigo que sabe muchísimo te hubiera preparado unos apuntes impecables para que lo entiendas todo a la primera sin agobiarte.
+
+PROFESORES REALES EN LA BASE DE DATOS:
+{profe_ctx}
 
 CONTEXTO:
 - Curso: {curso.get('titulo')}
 - Bloque: {leccion['bloque']}
 - Lección {leccion['numero']}: {leccion['titulo']}
-- Modelo Mental: {json.dumps(blueprint.get('modelo_mental', {}), ensure_ascii=False)}
+- Idea base: {json.dumps(blueprint.get('modelo_mental', {}), ensure_ascii=False)}
 
-REQUISITOS DE PROFUNDIDAD (MUY IMPORTANTE):
-- Desarrolla **6 secciones magistrales exhaustivas**, cada una con múltiples párrafos técnicos densos, ejemplos reales comentados, salida de terminal, tablas comparativas de decisiones y alertas de producción.
-- No resumas ni acortes explicaciones: queremos un documento digno de un máster de ingeniería en Stanford o la documentación oficial de Stripe.
+REQUISITOS DE CALIDAD Y CERCANÍA:
+- Desarrolla **6 secciones completas y bien explicadas**, con párrafos claros, ejemplos reales comentados paso a paso, salida exacta de terminal, tablas comparativas fáciles de leer y consejos prácticos de amigo.
+- Mantén toda la profundidad técnica real (qué ocurre por debajo, cómo evitar fallos reales, buenas prácticas), pero explicado siempre de tú a tú, con cercanía y cero pedantería.
 
 Devuelve JSON con exactamente esta estructura:
 {{
   "secciones": [
     {{
       "numero": 1,
-      "titulo": "Título de la sección",
-      "badge": "FUNDAMENTOS | ARQUITECTURA | PRODUCCIÓN | DEBUGGING | SEGURIDAD | MAESTRÍA",
+      "titulo": "Título claro de la sección",
+      "badge": "BASE | POR DENTRO | EN LA PRÁCTICA | ERRORES TÍPICOS | SEGURIDAD | NIVEL PRO",
       "parrafos": [
-        "Párrafo técnico detallado 1 (mínimo 65 palabras)...",
-        "Párrafo técnico detallado 2 (mínimo 65 palabras)...",
-        "Párrafo técnico detallado 3 (mínimo 65 palabras)..."
+        "Párrafo explicativo cercano y detallado 1 (mínimo 65 palabras)...",
+        "Párrafo explicativo cercano y detallado 2 (mínimo 65 palabras)...",
+        "Párrafo explicativo cercano y detallado 3 (mínimo 65 palabras)..."
       ],
       "bloque_codigo": {{
         "lenguaje": "bash | python | sql | yaml | c | json",
         "archivo": "nombre_archivo_real.sh",
-        "codigo": "# Código completo, limpio y bien comentado...",
-        "salida_esperada": "$ salida exacta de ejecución..."
+        "codigo": "# Código real, limpio y comentado de forma cercana...",
+        "salida_esperada": "$ salida exacta al ejecutarlo..."
       }},
       "tabla_comparativa": {{
-        "columnas": ["Criterio / Enfoque", "Ventajas en Producción", "Riesgos / Trade-offs", "Cuándo elegirlo"],
+        "columnas": ["Opción / Enfoque", "Lo bueno", "Ojo con esto", "Cuándo usarlo"],
         "filas": [
-          ["Enfoque A", "...", "...", "..."],
-          ["Enfoque B", "...", "...", "..."]
+          ["Opción A", "...", "...", "..."],
+          ["Opción B", "...", "...", "..."]
         ]
       }},
       "callout": {{
         "tipo": "pro_tip | warning | war_story",
-        "titulo": "Título del recuadro técnico",
-        "contenido": "Caso real de producción o consejo senior accionable..."
+        "titulo": "Título cercano del consejo o aviso",
+        "contenido": "Consejo práctico de tú a tú o anécdota real de lo que pasa cuando esto falla..."
       }}
     }}
   ],
   "cheatsheet_rapido": [
-    {{"comando_o_patron": "Sintaxis / Patrón", "proposito": "Qué hace exactamente", "ejemplo": "Ejemplo listo para copiar"}}
+    {{"comando_o_patron": "Comando / Patrón", "proposito": "Para qué sirve explicado fácil", "ejemplo": "Ejemplo listo para usar"}}
   ],
   "preguntas_entrevista": [
     {{
-      "pregunta": "Pregunta real de entrevista técnica nivel Mid/Senior sobre este tema",
-      "respuesta_ideal": "Respuesta estructurada que impresionaría a un Staff Engineer"
+      "pregunta": "Pregunta típica que te pueden hacer en una prueba o entrevista sobre este tema",
+      "respuesta_ideal": "Cómo responderla con seguridad, claridad y naturalidad"
     }}
   ]
 }}
 """
-        return self.generate_json(prompt, temperature=0.35, max_output_tokens=16384, prefer_pro=True)
+        return self.generate_json(prompt, temperature=0.45, max_output_tokens=16384, prefer_pro=True)
 
     def generar_boletin_laboratorio(
         self,
         curso: Dict[str, Any],
         leccion: Dict[str, Any],
+        profe_ctx: str,
     ) -> Dict[str, Any]:
         prompt = f"""
-Diseña el **BOLETÍN DE LABORATORIO PRÁCTICO (10 RETOS DE INGENIERÍA REAL + SOLUCIONARIO COMENTADO)** para esta lección de TecnoCore Academia.
+Diseña el **BOLETÍN DE PRÁCTICAS (10 RETOS PASO A PASO + SOLUCIONARIO EXPLICADO)** para esta lección de TecnoCore Academia, escrito con un tono **súper cercano, amigable, motivador y de tú a tú**.
+
+PROFESORES REALES EN LA BASE DE DATOS:
+{profe_ctx}
 
 CONTEXTO:
 - Curso: {curso.get('titulo')}
@@ -1003,63 +1220,57 @@ CONTEXTO:
 - Lección {leccion['numero']}: {leccion['titulo']}
 - Descripción: {leccion.get('descripcion', '')}
 
-ESTRUCTURA OBLIGATORIA DE LOS 10 EJERCICIOS:
-- Ejercicios 1, 2, 3 -> Nivel `1 · Calentamiento y Diagnóstico`
-- Ejercicios 4, 5, 6 -> Nivel `2 · Implementación en Producción`
-- Ejercicios 7, 8 -> Nivel `3 · Debugging y Optimización`
-- Ejercicios 9, 10 -> Nivel `4 · Reto Arquitectónico Silicon Valley`
+ESTRUCTURA DE LOS 10 RETOS:
+- Retos 1, 2, 3 -> Nivel `1 · Para calentar motores`
+- Retos 4, 5, 6 -> Nivel `2 · Casos reales del día a día`
+- Retos 7, 8 -> Nivel `3 · Caza de fallos y mejora`
+- Retos 9, 10 -> Nivel `4 · Reto completo para lucirte`
 
-Cada ejercicio debe incluir:
-- Contexto realista de empresa/infraestructura.
-- Enunciado cristalino y sin ambigüedades.
-- Criterios de aceptación verificables (checklist).
-- Pista técnica sutil (sin regalar la solución).
-- Solución completa, óptima y comentada paso a paso para el solucionario final.
+Cada reto debe tener:
+- Una situación cotidiana y realista contada de tú a tú.
+- Lo que tienes que conseguir explicado súper claro.
+- Checklist de comprobación para que sepas que te ha salido bien.
+- Una pista amigable por si te atascaste.
+- La solución completa, limpia y explicada paso a paso como te la explicaría un colega.
 
 Devuelve JSON con exactamente esta estructura:
 {{
-  "introduccion_lab": "Instrucciones de entorno de laboratorio y buenas prácticas antes de empezar",
+  "introduccion_lab": "Mensaje cercano de ánimo y consejos rápidos antes de ponerte a practicar",
   "ejercicios": [
     {{
       "numero": 1,
-      "nivel": "1 · Calentamiento y Diagnóstico",
+      "nivel": "1 · Para calentar motores",
       "tiempo_estimado": "10 min",
-      "titulo": "Título profesional del reto",
-      "escenario": "Contexto realista de producción...",
-      "enunciado": "Tarea exacta que debe realizar el alumno...",
-      "criterios_aceptacion": ["Criterio verificable 1", "Criterio verificable 2"],
-      "pista": "Pista técnica concreta",
-      "solucion_codigo": "# Código o comandos exactos de la solución óptima...",
-      "explicacion_solucion": "Por qué esta solución es la mejor y qué errores evita..."
+      "titulo": "Título cercano del reto",
+      "escenario": "Situación práctica contada de tú a tú...",
+      "enunciado": "Lo que tienes que montar o resolver...",
+      "criterios_aceptacion": ["Comprobación 1", "Comprobación 2"],
+      "pista": "Pista amigable para desbloquearte",
+      "solucion_codigo": "# Código o comandos exactos de la solución...",
+      "explicacion_solucion": "Explicación cercana paso a paso de por qué funciona así..."
     }}
   ]
 }}
 """
-        return self.generate_json(prompt, temperature=0.35, max_output_tokens=16384, prefer_pro=True)
+        return self.generate_json(prompt, temperature=0.45, max_output_tokens=16384, prefer_pro=True)
 
 
 # ==============================================================================
-# 5. FÁBRICA EDITORIAL SILICON VALLEY (HTML5/CSS3/SVG -> PDF VÍA PLAYWRIGHT)
+# 5. FÁBRICA EDITORIAL PDF (HTML5/CSS3/SVG -> PDF VÍA PLAYWRIGHT)
 # ==============================================================================
 
 class SiliconValleyPDFEngine:
-    """
-    Convierte estructuras pedagógicas en documentos PDF de calidad editorial
-    (tipografía técnica, diagramas SVG vectoriales, bloques de código tipo macOS,
-    cabeceras y pies de página dinámicos con numeración automática).
-    """
-
     BASE_CSS = """
     @page {
       size: A4;
       margin: 18mm 16mm 18mm 16mm;
       @top-left {
-        content: "TECNOCORE ACADEMIA · SILICON VALLEY ENGINEERING STANDARD";
+        content: "TECNOCORE ACADEMIA · APRENDE PASO A PASO";
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         font-size: 7.5pt;
         font-weight: 700;
         color: #64748b;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.06em;
       }
       @top-right {
         content: "CONSTANCIA DIARIA · CLARIDAD ANTES QUE RELLENO";
@@ -1067,10 +1278,10 @@ class SiliconValleyPDFEngine:
         font-size: 7pt;
         font-weight: 600;
         color: #0284c7;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.04em;
       }
       @bottom-left {
-        content: "© TecnoCore Academia · Material Oficial de Ingeniería";
+        content: "© TecnoCore Academia · Tu guía práctica";
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         font-size: 7.5pt;
         color: #64748b;
@@ -1095,7 +1306,7 @@ class SiliconValleyPDFEngine:
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       color: #0f172a;
       font-size: 10pt;
-      line-height: 1.58;
+      line-height: 1.6;
       margin: 0;
       padding: 0;
       background: #ffffff;
@@ -1140,7 +1351,7 @@ class SiliconValleyPDFEngine:
       font-weight: 700;
       padding: 4px 10px;
       border-radius: 999px;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
     }
 
@@ -1187,7 +1398,7 @@ class SiliconValleyPDFEngine:
       font-weight: 800;
       color: #0369a1;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.06em;
       margin-bottom: 4px;
     }
 
@@ -1213,7 +1424,7 @@ class SiliconValleyPDFEngine:
       color: #0f172a;
       margin: 0 0 6px 0;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.03em;
     }
 
     .svg-container {
@@ -1275,7 +1486,7 @@ class SiliconValleyPDFEngine:
 
     p {
       margin: 0 0 10px 0;
-      text-align: justify;
+      text-align: left;
     }
 
     .code-window {
@@ -1370,7 +1581,7 @@ class SiliconValleyPDFEngine:
       font-size: 9pt;
       margin-bottom: 4px;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.03em;
     }
 
     .exercise-card {
@@ -1408,13 +1619,13 @@ class SiliconValleyPDFEngine:
     <svg viewBox="0 0 860 140" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)">
       <rect width="860" height="140" rx="12" fill="#0f172a"/>
       <rect x="40" y="40" width="220" height="60" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
-      <text x="150" y="75" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">1. Modelo Mental</text>
+      <text x="150" y="75" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">1. Idea Clave</text>
       <line x1="260" y1="70" x2="320" y2="70" stroke="#38bdf8" stroke-width="2"/>
       <rect x="320" y="40" width="220" height="60" rx="8" fill="#1e293b" stroke="#818cf8" stroke-width="2"/>
-      <text x="430" y="75" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">2. Arquitectura</text>
+      <text x="430" y="75" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">2. Cómo funciona</text>
       <line x1="540" y1="70" x2="600" y2="70" stroke="#818cf8" stroke-width="2"/>
       <rect x="600" y="40" width="220" height="60" rx="8" fill="#1e293b" stroke="#34d399" stroke-width="2"/>
-      <text x="710" y="75" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">3. Producción</text>
+      <text x="710" y="75" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">3. A practicar</text>
     </svg>
     """
 
@@ -1458,6 +1669,7 @@ class SiliconValleyPDFEngine:
         mapa_data: Dict[str, Any],
         output_pdf: Path,
         browser_mgr: BrowserManager,
+        profesor_nombre: str = "Equipo TecnoCore",
     ) -> Path:
         hitos_html = ""
         for h in mapa_data.get("hitos_desbloqueables", []):
@@ -1467,8 +1679,8 @@ class SiliconValleyPDFEngine:
                 <strong style="color:#0284c7; font-size:10.5pt;">{esc(h.get('hito'))}</strong>
                 <span class="section-badge">{esc(h.get('lecciones_rango'))}</span>
               </div>
-              <p style="margin-bottom:4px;"><strong>Capacidad técnica:</strong> {esc(h.get('capacidad_real'))}</p>
-              <p style="margin:0; color:#334155;"><strong>Entregable Portfolio:</strong> {esc(h.get('entregable_portfolio'))}</p>
+              <p style="margin-bottom:4px;"><strong>Lo que vas a dominar:</strong> {esc(h.get('capacidad_real'))}</p>
+              <p style="margin:0; color:#334155;"><strong>Práctica real:</strong> {esc(h.get('entregable_portfolio'))}</p>
             </div>
             """
 
@@ -1496,6 +1708,7 @@ class SiliconValleyPDFEngine:
         roles = ", ".join(esc(r) for r in mapa_data.get("perfil_egreso_roles", []))
         stack = " · ".join(esc(s) for s in mapa_data.get("stack_herramientas", []))
         svg_ruta = cls.sanitize_svg(mapa_data.get("svg_arquitectura_ruta", ""))
+        tagline = mapa_data.get("tagline_cercano") or mapa_data.get("tagline_silicon_valley") or ""
 
         html_doc = f"""<!DOCTYPE html>
 <html lang="es">
@@ -1506,44 +1719,44 @@ class SiliconValleyPDFEngine:
 <body>
   <div class="hero-banner">
     <div class="brand-row">
-      <span class="brand-pill">TECNOCORE ACADEMIA · MAPA DEL TESORO</span>
-      <span class="meta-pill">{len(lecciones)} LECCIONES · SILICON VALLEY TRACK</span>
+      <span class="brand-pill">TECNOCORE ACADEMIA · TU HOJA DE RUTA</span>
+      <span class="meta-pill">{len(lecciones)} TEMAS · PROFE: {esc(profesor_nombre)}</span>
     </div>
-    <h1 class="hero-title">{esc(curso.get('titulo', 'Programa Intensivo TecnoCore'))}</h1>
-    <p class="hero-subtitle">{esc(mapa_data.get('tagline_silicon_valley', ''))}</p>
+    <h1 class="hero-title">{esc(curso.get('titulo', 'Curso TecnoCore'))}</h1>
+    <p class="hero-subtitle">{esc(tagline)}</p>
   </div>
 
   <div class="tldr-box">
-    <div class="tldr-label">Misión del Programa & Propuesta de Valor</div>
+    <div class="tldr-label">¡Bienvenido! Esto es lo que vamos a conseguir juntos</div>
     <p style="margin:0;">{esc(mapa_data.get('propuesta_valor', curso.get('descripcion', '')))}</p>
   </div>
 
   <div class="grid-2">
     <div class="card">
-      <div class="card-title">Roles Objetivo & Proyección</div>
+      <div class="card-title">Para qué te va a servir esto</div>
       <p style="margin:0;">{roles}</p>
     </div>
     <div class="card">
-      <div class="card-title">Stack & Herramientas Reales</div>
+      <div class="card-title">Herramientas que vas a tocar</div>
       <p style="margin:0; font-family:'JetBrains Mono',monospace; font-size:8.5pt; color:#0369a1;">{stack}</p>
     </div>
   </div>
 
   <div class="svg-container">
     {svg_ruta}
-    <div class="svg-caption">FIGURA 01 · ARQUITECTURA CURRICULAR Y PROGRESIÓN DE COMPETENCIAS</div>
+    <div class="svg-caption">TU CAMINO PASO A PASO EN ESTE CURSO</div>
   </div>
 
   <div class="callout callout-pro_tip">
-    <div class="callout-title">Sistema de Alto Rendimiento · {esc(filosofia.get('lema', 'Constancia diaria'))}</div>
-    <p style="margin-bottom:4px;"><strong>Cadencia diaria:</strong> {esc(filosofia.get('cadencia_recomendada', '1 tema/día con resumen y laboratorio'))}</p>
-    <p style="margin:0;"><strong>Regla de oro:</strong> {esc(filosofia.get('regla_oro', 'Practica cada comando en terminal real antes de pasar al siguiente bloque.'))}</p>
+    <div class="callout-title">Consejo de amigo · {esc(filosofia.get('lema', 'Constancia diaria'))}</div>
+    <p style="margin-bottom:4px;"><strong>Ritmo recomendado:</strong> {esc(filosofia.get('cadencia_recomendada', 'Un tema al día con calma, leyendo primero y practicando después'))}</p>
+    <p style="margin:0;"><strong>La clave:</strong> {esc(filosofia.get('regla_oro', 'Prueba cada ejemplo en tu propio equipo sin miedo a romper nada.'))}</p>
   </div>
 
   <div class="section-block">
     <div class="section-header">
-      <h2 class="section-title">Hitos Desbloqueables & Portfolio</h2>
-      <span class="section-badge">ROADMAP</span>
+      <h2 class="section-title">Tus logros paso a paso</h2>
+      <span class="section-badge">HOJA DE RUTA</span>
     </div>
     {hitos_html}
   </div>
@@ -1552,7 +1765,7 @@ class SiliconValleyPDFEngine:
 
   <div class="section-block">
     <div class="section-header">
-      <h2 class="section-title">Syllabus Oficial Completo</h2>
+      <h2 class="section-title">Todos los temas del curso</h2>
       <span class="section-badge">{len(lecciones)} TEMAS</span>
     </div>
     <table>
@@ -1560,7 +1773,7 @@ class SiliconValleyPDFEngine:
         <tr>
           <th>Tema</th>
           <th>Bloque</th>
-          <th>Contenido y Enfoque Técnico</th>
+          <th>Qué vas a ver en cada clase</th>
         </tr>
       </thead>
       <tbody>{temario_rows}</tbody>
@@ -1569,15 +1782,15 @@ class SiliconValleyPDFEngine:
 
   <div class="section-block">
     <div class="section-header">
-      <h2 class="section-title">Rúbrica de Evaluación & Certificación</h2>
-      <span class="section-badge">ESTÁNDAR TECNOCORE</span>
+      <h2 class="section-title">Cómo vas a ponerlo a prueba</h2>
+      <span class="section-badge">PRÁCTICA REAL</span>
     </div>
     <table>
       <thead>
         <tr>
-          <th>Componente</th>
+          <th>Bloque de práctica</th>
           <th>Peso</th>
-          <th>Criterio de Ingeniería</th>
+          <th>Qué buscamos que domines</th>
         </tr>
       </thead>
       <tbody>{rubrica_rows}</tbody>
@@ -1596,10 +1809,12 @@ class SiliconValleyPDFEngine:
         teoria: Dict[str, Any],
         output_pdf: Path,
         browser_mgr: BrowserManager,
+        profesor_nombre: str = "Equipo TecnoCore",
     ) -> Path:
         objetivos_li = "".join(f"<li>{esc(o)}</li>" for o in blueprint.get("objetivos_aprendizaje", []))
         modelo = blueprint.get("modelo_mental") or {}
         svg_diag = cls.sanitize_svg(blueprint.get("svg_diagrama", ""))
+        subtitulo = blueprint.get("subtitulo_cercano") or blueprint.get("subtitulo_ingenieria") or curso.get("titulo", "")
 
         secciones_html = ""
         for idx_s, sec in enumerate(teoria.get("secciones", []), 1):
@@ -1641,7 +1856,7 @@ class SiliconValleyPDFEngine:
                     ctype = "pro_tip"
                 callout_html = f"""
                 <div class="callout callout-{ctype}">
-                  <div class="callout-title">{esc(co.get('titulo', 'Nota Técnica'))}</div>
+                  <div class="callout-title">{esc(co.get('titulo', 'Consejo práctico'))}</div>
                   <p style="margin:0;">{esc(co.get('contenido'))}</p>
                 </div>
                 """
@@ -1650,7 +1865,7 @@ class SiliconValleyPDFEngine:
             <div class="section-block">
               <div class="section-header">
                 <h2 class="section-title">{sec.get('numero', idx_s)}. {esc(sec.get('titulo'))}</h2>
-                <span class="section-badge">{esc(sec.get('badge', 'INGENIERÍA'))}</span>
+                <span class="section-badge">{esc(sec.get('badge', 'CLAVE'))}</span>
               </div>
               {parrafos_html}
               {code_html}
@@ -1673,7 +1888,7 @@ class SiliconValleyPDFEngine:
         for idx, q in enumerate(teoria.get("preguntas_entrevista", []), 1):
             entrevista_html += f"""
             <div class="card" style="margin-bottom:10px;">
-              <div class="card-title" style="color:#0284c7;">Pregunta Técnica #{idx}: {esc(q.get('pregunta'))}</div>
+              <div class="card-title" style="color:#0284c7;">Pregunta típica #{idx}: {esc(q.get('pregunta'))}</div>
               <p style="margin:0;">{esc(q.get('respuesta_ideal'))}</p>
             </div>
             """
@@ -1687,33 +1902,33 @@ class SiliconValleyPDFEngine:
 <body>
   <div class="hero-banner">
     <div class="brand-row">
-      <span class="brand-pill">TEMA {leccion['numero']:02d} · APUNTES MAGISTRALES</span>
-      <span class="meta-pill">{esc(leccion['bloque'])}</span>
+      <span class="brand-pill">TEMA {leccion['numero']:02d} · APUNTES CLAROS</span>
+      <span class="meta-pill">{esc(leccion['bloque'])} · {esc(profesor_nombre)}</span>
     </div>
     <h1 class="hero-title">{esc(leccion['titulo'])}</h1>
-    <p class="hero-subtitle">{esc(blueprint.get('subtitulo_ingenieria', curso.get('titulo', '')))}</p>
+    <p class="hero-subtitle">{esc(subtitulo)}</p>
   </div>
 
   <div class="tldr-box">
-    <div class="tldr-label">TL;DR Ejecutivo · Esencia de Ingeniería</div>
+    <div class="tldr-label">En resumen · Lo esencial de esta clase</div>
     <p style="margin:0;">{esc(blueprint.get('tldr_ejecutivo', ''))}</p>
   </div>
 
   <div class="grid-2">
     <div class="card">
-      <div class="card-title">Modelo Mental & Analogía</div>
-      <p style="margin-bottom:6px;"><strong>Analogía:</strong> {esc(modelo.get('analogia', ''))}</p>
-      <p style="margin:0;"><strong>Bajo el capó:</strong> {esc(modelo.get('mecanismo_real', ''))}</p>
+      <div class="card-title">Para entenderlo a la primera</div>
+      <p style="margin-bottom:6px;"><strong>Ejemplo cotidiano:</strong> {esc(modelo.get('analogia', ''))}</p>
+      <p style="margin:0;"><strong>Cómo funciona por dentro:</strong> {esc(modelo.get('mecanismo_real', ''))}</p>
     </div>
     <div class="card">
-      <div class="card-title">Objetivos de Dominio Técnico</div>
+      <div class="card-title">Qué vas a dominar hoy</div>
       <ul style="margin:0; padding-left:18px;">{objetivos_li}</ul>
     </div>
   </div>
 
   <div class="svg-container">
     {svg_diag}
-    <div class="svg-caption">DIAGRAMA DE ARQUITECTURA INTERNA · TEMA {leccion['numero']:02d}</div>
+    <div class="svg-caption">ESQUEMA VISUAL · TEMA {leccion['numero']:02d}</div>
   </div>
 
   {secciones_html}
@@ -1722,15 +1937,15 @@ class SiliconValleyPDFEngine:
 
   <div class="section-block">
     <div class="section-header">
-      <h2 class="section-title">Cheatsheet de Referencia Rápida</h2>
-      <span class="section-badge">PRODUCCIÓN</span>
+      <h2 class="section-title">Chuleta rápida para tener a mano</h2>
+      <span class="section-badge">RESUMEN</span>
     </div>
     <table>
       <thead>
         <tr>
-          <th>Patrón / Comando</th>
-          <th>Propósito</th>
-          <th>Ejemplo Listo</th>
+          <th>Comando / Patrón</th>
+          <th>Para qué sirve</th>
+          <th>Ejemplo listo</th>
         </tr>
       </thead>
       <tbody>{cheat_rows}</tbody>
@@ -1739,8 +1954,8 @@ class SiliconValleyPDFEngine:
 
   <div class="section-block">
     <div class="section-header">
-      <h2 class="section-title">Simulacro de Entrevista Técnica (Silicon Valley)</h2>
-      <span class="section-badge">STAFF LEVEL</span>
+      <h2 class="section-title">Preguntas típicas que te pueden hacer</h2>
+      <span class="section-badge">REPASO</span>
     </div>
     {entrevista_html}
   </div>
@@ -1756,6 +1971,7 @@ class SiliconValleyPDFEngine:
         boletin: Dict[str, Any],
         output_pdf: Path,
         browser_mgr: BrowserManager,
+        profesor_nombre: str = "Equipo TecnoCore",
     ) -> Path:
         ejercicios = boletin.get("ejercicios", [])
         enunciados_html = ""
@@ -1773,21 +1989,21 @@ class SiliconValleyPDFEngine:
                 </div>
                 <span class="section-badge">{esc(ex.get('nivel'))} · {esc(ex.get('tiempo_estimado', '15 min'))}</span>
               </div>
-              <p style="margin-bottom:6px; color:#334155;"><strong>Escenario:</strong> {esc(ex.get('escenario'))}</p>
-              <p style="margin-bottom:8px;"><strong>Objetivo:</strong> {esc(ex.get('enunciado'))}</p>
+              <p style="margin-bottom:6px; color:#334155;"><strong>Situación:</strong> {esc(ex.get('escenario'))}</p>
+              <p style="margin-bottom:8px;"><strong>Tu misión:</strong> {esc(ex.get('enunciado'))}</p>
               <div style="background:#f8fafc; padding:8px 12px; border-radius:6px; border:1px solid #e2e8f0; margin-bottom:6px;">
-                <strong style="font-size:8.5pt; color:#0f172a;">Criterios de Aceptación:</strong>
+                <strong style="font-size:8.5pt; color:#0f172a;">Cómo comprobar que te ha salido bien:</strong>
                 <ul style="margin:4px 0 0 0; padding-left:16px; list-style:none; font-size:8.8pt;">{criterios_li}</ul>
               </div>
-              <p style="margin:0; font-size:8.5pt; color:#0369a1;"><strong>💡 Pista de Ingeniería:</strong> {esc(ex.get('pista'))}</p>
+              <p style="margin:0; font-size:8.5pt; color:#0369a1;"><strong>💡 Pista:</strong> {esc(ex.get('pista'))}</p>
             </div>
             """
 
             soluciones_html += f"""
             <div class="exercise-card">
               <div class="ex-header">
-                <strong style="color:#0284c7;">Solución Oficial · Reto #{num:02d}: {esc(ex.get('titulo'))}</strong>
-                <span class="section-badge">VERIFICADO</span>
+                <strong style="color:#0284c7;">Solución · Reto #{num:02d}: {esc(ex.get('titulo'))}</strong>
+                <span class="section-badge">EXPLICADO</span>
               </div>
               <div class="code-window" style="margin:8px 0;">
                 <div class="code-topbar">
@@ -1796,7 +2012,7 @@ class SiliconValleyPDFEngine:
                 </div>
                 <pre>{esc(ex.get('solucion_codigo'))}</pre>
               </div>
-              <p style="margin:0; font-size:9pt;"><strong>Análisis técnico:</strong> {esc(ex.get('explicacion_solucion'))}</p>
+              <p style="margin:0; font-size:9pt;"><strong>Por qué funciona así:</strong> {esc(ex.get('explicacion_solucion'))}</p>
             </div>
             """
 
@@ -1809,16 +2025,16 @@ class SiliconValleyPDFEngine:
 <body>
   <div class="hero-banner">
     <div class="brand-row">
-      <span class="brand-pill">TEMA {leccion['numero']:02d} · LABORATORIO PRÁCTICO</span>
-      <span class="meta-pill">{len(ejercicios)} RETOS PROGRESIVOS</span>
+      <span class="brand-pill">TEMA {leccion['numero']:02d} · PRÁCTICA GUIADA</span>
+      <span class="meta-pill">{len(ejercicios)} RETOS · {esc(profesor_nombre)}</span>
     </div>
-    <h1 class="hero-title">Boletín de Ingeniería: {esc(leccion['titulo'])}</h1>
+    <h1 class="hero-title">Boletín de Prácticas: {esc(leccion['titulo'])}</h1>
     <p class="hero-subtitle">{esc(curso.get('titulo', 'TecnoCore Academia'))} · {esc(leccion['bloque'])}</p>
   </div>
 
   <div class="tldr-box">
-    <div class="tldr-label">Protocolo de Laboratorio</div>
-    <p style="margin:0;">{esc(boletin.get('introduccion_lab', 'Resuelve cada reto en tu entorno de laboratorio antes de consultar el solucionario.'))}</p>
+    <div class="tldr-label">Antes de empezar a trastear</div>
+    <p style="margin:0;">{esc(boletin.get('introduccion_lab', 'Intenta resolver cada reto por tu cuenta primero; si te atascas, tira de la pista y luego compara con la solución.'))}</p>
   </div>
 
   {enunciados_html}
@@ -1827,8 +2043,8 @@ class SiliconValleyPDFEngine:
 
   <div class="section-block">
     <div class="section-header">
-      <h2 class="section-title">Solucionario Comentado de Ingeniería</h2>
-      <span class="section-badge">CODE REVIEW</span>
+      <h2 class="section-title">Solucionario explicado paso a paso</h2>
+      <span class="section-badge">SOLUCIONES</span>
     </div>
     {soluciones_html}
   </div>
@@ -1842,13 +2058,6 @@ class SiliconValleyPDFEngine:
 # ==============================================================================
 
 class SiliconValleyVideoStudio:
-    """
-    Produce vídeos educativos de ~10 minutos en Full HD (1920x1080):
-    - Diapositivas estilo Keynote renderizadas en pool compartido Chromium.
-    - Cadena multi-voz neural (edge-tts con fallback de voces -> gTTS -> silencio).
-    - FFmpeg con escape seguro de rutas y timebase uniforme.
-    """
-
     SLIDE_CSS = """
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -1888,7 +2097,7 @@ class SiliconValleyVideoStudio:
       font-size: 20px;
       padding: 8px 16px;
       border-radius: 10px;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.06em;
       box-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
     }
     .chapter-tag {
@@ -2037,9 +2246,8 @@ class SiliconValleyVideoStudio:
         clean_text = re.sub(r"[`*_#<>]", " ", text or "")
         clean_text = re.sub(r"\s+", " ", clean_text).strip()
         if not clean_text:
-            clean_text = "Continuamos con el siguiente bloque técnico de la lección."
+            clean_text = "Seguimos viendo el siguiente punto de la clase."
 
-        # 1. Cadena de voces neuronales con edge-tts
         try:
             import edge_tts
 
@@ -2061,7 +2269,6 @@ class SiliconValleyVideoStudio:
         except ImportError:
             log.warning("edge-tts no instalado; pasando directamente a gTTS.")
 
-        # 2. Respaldo con gTTS
         try:
             from gtts import gTTS
 
@@ -2072,7 +2279,6 @@ class SiliconValleyVideoStudio:
         except Exception as exc:
             log.warning(f"gTTS falló ({exc}); generando pista silenciosa calibrada por palabras...")
 
-        # 3. Respaldo de emergencia determinista (145 palabras/minuto)
         est_seconds = max(8.0, (len(clean_text.split()) / 145.0) * 60.0)
         subprocess.run(
             [
@@ -2099,11 +2305,13 @@ class SiliconValleyVideoStudio:
         blueprint: Dict[str, Any],
         slides_dir: Path,
         browser_mgr: BrowserManager,
+        profesor_nombre: str = "TecnoCore",
     ) -> List[Path]:
         slides_dir.mkdir(parents=True, exist_ok=True)
         escenas = blueprint.get("escenas_video", [])
         total = max(1, len(escenas))
         svg_raw = SiliconValleyPDFEngine.sanitize_svg(blueprint.get("svg_diagrama", ""))
+        subtitulo_def = blueprint.get("subtitulo_cercano") or blueprint.get("subtitulo_ingenieria") or ""
         png_paths: List[Path] = []
 
         context, page = browser_mgr.new_page(viewport={"width": 1920, "height": 1080})
@@ -2126,12 +2334,12 @@ class SiliconValleyVideoStudio:
                 else:
                     right_panel = f"""
                     <div class="glass-card" style="display:flex;flex-direction:column;justify-content:center;gap:18px;">
-                      <div style="font-family:'JetBrains Mono',monospace;color:#38bdf8;font-size:20px;">CLAVE DE INGENIERÍA</div>
+                      <div style="font-family:'JetBrains Mono',monospace;color:#38bdf8;font-size:20px;">QUÉDATE CON ESTO</div>
                       <div style="font-size:28px;font-weight:700;line-height:1.35;color:#f8fafc;">{esc(metrica or blueprint.get('tldr_ejecutivo', ''))}</div>
                     </div>
                     """
 
-                metrica_html = f'<div class="metric-box">⚡ {esc(metrica)}</div>' if metrica else ""
+                metrica_html = f'<div class="metric-box">💡 {esc(metrica)}</div>' if metrica else ""
 
                 slide_html = f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="UTF-8"><style>{self.SLIDE_CSS}</style></head>
@@ -2142,13 +2350,13 @@ class SiliconValleyVideoStudio:
       <span class="logo-badge">TECNOCORE</span>
       <span style="font-size:20px;color:#cbd5e1;font-weight:600;">Tema {leccion['numero']:02d} · {esc(leccion['titulo'])}</span>
     </div>
-    <span class="chapter-tag">ESCENA {idx:02d}/{total:02d} · {esc(leccion['bloque'])}</span>
+    <span class="chapter-tag">PARTE {idx:02d}/{total:02d} · {esc(leccion['bloque'])}</span>
   </div>
 
   <div class="main-stage">
     <div>
       <h1 class="slide-title">{esc(sc.get('titulo_slide', leccion['titulo']))}</h1>
-      <p class="slide-subtitle">{esc(sc.get('subtitulo_slide', blueprint.get('subtitulo_ingenieria', '')))}</p>
+      <p class="slide-subtitle">{esc(sc.get('subtitulo_slide', subtitulo_def))}</p>
     </div>
     <div class="content-grid">
       <div class="{left_card_cls}">
@@ -2162,8 +2370,8 @@ class SiliconValleyVideoStudio:
   <div class="footer-bar">
     <div class="progress-track"><div class="progress-fill" style="width:{pct}%;"></div></div>
     <div class="footer-meta">
-      <span>TECNOCORE ACADEMIA · SILICON VALLEY CURRICULUM</span>
-      <span>{pct}% COMPLETADO</span>
+      <span>TECNOCORE ACADEMIA · CON {esc(profesor_nombre.upper())}</span>
+      <span>{pct}% DE LA CLASE</span>
     </div>
   </div>
 </body></html>"""
@@ -2183,6 +2391,7 @@ class SiliconValleyVideoStudio:
         blueprint: Dict[str, Any],
         out_jpg: Path,
         browser_mgr: BrowserManager,
+        profesor_nombre: str = "TecnoCore",
     ) -> Path:
         out_jpg.parent.mkdir(parents=True, exist_ok=True)
         seo = blueprint.get("seo_youtube") or {}
@@ -2193,8 +2402,8 @@ class SiliconValleyVideoStudio:
                 metrica = sc["metrica_destacada"]
                 break
 
-        tags = seo.get("tags") or ["SILICON VALLEY"]
-        fallback_tag = tags[0] if tags else "SILICON VALLEY"
+        tags = seo.get("tags") or [profesor_nombre]
+        fallback_tag = tags[0] if tags else profesor_nombre
 
         thumb_html = f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="UTF-8"><style>
@@ -2221,7 +2430,7 @@ body {{
   font-size: 24px;
   padding: 10px 22px;
   border-radius: 10px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
 }}
 .num {{
   background: rgba(15,23,42,0.85);
@@ -2264,8 +2473,8 @@ body {{
   </div>
   <h1 class="title">{esc(titulo_thumb)}</h1>
   <div class="bottom">
-    <span class="pill">{esc(curso.get('titulo', 'Ingeniería Real'))}</span>
-    <span class="pill">⚡ {esc(metrica or fallback_tag)}</span>
+    <span class="pill">{esc(curso.get('titulo', 'Curso Práctico'))}</span>
+    <span class="pill">💡 {esc(metrica or fallback_tag)}</span>
   </div>
 </body></html>"""
 
@@ -2289,10 +2498,8 @@ body {{
         blueprint: Dict[str, Any],
         lesson_dir: Path,
         browser_mgr: BrowserManager,
+        profesor_nombre: str = "TecnoCore",
     ) -> Tuple[Path, str]:
-        """
-        Genera el vídeo MP4 completo y devuelve (ruta_mp4, bloques_capitulos_youtube).
-        """
         escenas = blueprint.get("escenas_video", [])
         if not escenas:
             raise ValueError("El blueprint no contiene escenas de vídeo.")
@@ -2302,7 +2509,9 @@ body {{
         clips_dir = lesson_dir / "clips"
         clips_dir.mkdir(parents=True, exist_ok=True)
 
-        pngs = self.render_slides_batch(leccion, blueprint, slides_dir, browser_mgr)
+        pngs = self.render_slides_batch(
+            leccion, blueprint, slides_dir, browser_mgr, profesor_nombre=profesor_nombre
+        )
 
         clip_paths: List[Path] = []
         chapters_lines: List[str] = []
@@ -2396,14 +2605,6 @@ body {{
 # ==============================================================================
 
 class YouTubePublisher:
-    """
-    Sube clases a YouTube con:
-    - Soporte para YOUTUBE_TOKEN_JSON crudo o codificado en Base64.
-    - Reutilización o creación no bloqueante de Playlist del curso.
-    - Subida resumable por bloques de 8MB con reintentos ante cortes de red.
-    - Escudo ante cuota diaria excedida (quotaExceeded 403): nunca aborta el curso.
-    """
-
     def __init__(self, cfg: Config):
         self.cfg = cfg
         self._service = None
@@ -2506,10 +2707,10 @@ class YouTubePublisher:
             description = (
                 f"{seo.get('descripcion_corta', blueprint.get('tldr_ejecutivo', ''))}\n\n"
                 f"📚 Curso: {curso.get('titulo', 'TecnoCore Academia')}\n"
-                f"🧩 Bloque: {leccion['bloque']} · Lección {leccion['numero']:02d}\n\n"
-                f"⏱️ CAPÍTULOS DE LA CLASE:\n{chapters_text}\n\n"
-                f"🚀 Accede a los apuntes PDF y los 10 retos de laboratorio en TecnoCore Academia.\n"
-                f"#TecnoCore #Programacion #Sistemas #IngenieriaSoftware"
+                f"🧩 Bloque: {leccion['bloque']} · Tema {leccion['numero']:02d}\n\n"
+                f"⏱️ PARTES DE LA CLASE:\n{chapters_text}\n\n"
+                f"🚀 Tienes los apuntes en PDF y los 10 retos prácticos listos en TecnoCore Academia.\n"
+                f"#TecnoCore #Programacion #Sistemas #AprendePasoAPaso"
             )[:4900]
 
             tags = [str(t)[:30] for t in seo.get("tags", ["TecnoCore", "Informatica", "Tutorial"])][:15]
@@ -2587,11 +2788,6 @@ class YouTubePublisher:
 # ==============================================================================
 
 def normalize_lessons(curso_data: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """
-    Acepta múltiples estructuras de curso_json (envuelta en 'curso'/'data',
-    lista plana de lecciones, o estructura jerárquica por bloques -> temas)
-    y garantiza numeración secuencial limpia.
-    """
     if not isinstance(curso_data, dict):
         return []
 
@@ -2649,7 +2845,6 @@ def normalize_lessons(curso_data: Dict[str, Any]) -> List[Dict[str, Any]]:
                 })
             counter += 1
 
-    # Si hay números duplicados (ej. cada bloque empieza en 1), renumerar secuencialmente
     nums = [x["numero"] for x in normalized]
     if len(nums) != len(set(nums)):
         for idx, item in enumerate(normalized, 1):
@@ -2709,6 +2904,31 @@ class CoursePipelineOrchestrator:
             log.warning(f"No se pudo hidratar metadatos extra desde Supabase: {redact_secrets(str(exc))}")
         return curso
 
+    def _resolve_course_profesor(self, curso: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
+        """
+        Carga los profesores reales de Supabase y resuelve el profesor titular del curso,
+        normalizando cualquier string (ej. 'profe-carlos') a su ID entero real.
+        """
+        if not self.db:
+            return None, []
+
+        todos_profesores = self.db.fetch_profesores()
+        hint = (
+            curso.get("profesor_id")
+            or curso.get("docente_id")
+            or curso.get("instructor_id")
+            or curso.get("profesor")
+            or curso.get("docente")
+        )
+        titular = self.db.resolve_profesor(hint)
+        if titular and isinstance(titular.get("id"), int):
+            curso["profesor_id"] = titular["id"]
+            log.info(
+                f"👨‍🏫 Profesor titular asignado desde Supabase: "
+                f"ID={titular['id']} ({titular.get('nombre') or titular.get('name')})"
+            )
+        return titular, todos_profesores
+
     def _get_existing_lesson_row(self, numero: int) -> Optional[Dict[str, Any]]:
         if not self.db:
             return None
@@ -2745,7 +2965,7 @@ class CoursePipelineOrchestrator:
     def run(self) -> None:
         start_ts = time.time()
         log.info("====================================================================")
-        log.info("  TECNOCORE ACADEMIA · SILICON VALLEY COURSE ENGINE v4.0")
+        log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v4.1")
         log.info(f"  Curso ID: {self.cfg.curso_id}")
         log.info("====================================================================")
 
@@ -2757,7 +2977,7 @@ class CoursePipelineOrchestrator:
                 self.cfg.curso_data
                 or {
                     "titulo": "Curso Prueba",
-                    "bloques": [{"titulo": "Bloque 1", "temas": ["Arquitectura Kernel"]}],
+                    "bloques": [{"titulo": "Bloque 1", "temas": ["Primeros pasos"]}],
                 }
             )
             log.info(f"Dry-run OK. Lecciones detectadas: {len(sample)}")
@@ -2766,6 +2986,15 @@ class CoursePipelineOrchestrator:
         assert self.db and self.ai
         self.course_dir.mkdir(parents=True, exist_ok=True)
         curso = self._hydrate_course_from_supabase()
+        profesor_titular, todos_profesores = self._resolve_course_profesor(curso)
+        profe_ctx = GeminiArchitect.format_profesor_context(profesor_titular, todos_profesores)
+        profesor_nombre = (
+            (profesor_titular or {}).get("nombre")
+            or (profesor_titular or {}).get("name")
+            or "Equipo TecnoCore"
+        )
+        profesor_id_int = (profesor_titular or {}).get("id")
+
         lecciones = normalize_lessons(curso)
 
         if not lecciones:
@@ -2776,19 +3005,19 @@ class CoursePipelineOrchestrator:
 
         with BrowserManager() as browser_mgr:
             # ------------------------------------------------------------------
-            # FASE 1: MAPA DEL TESORO EJECUTIVO DEL CURSO
+            # FASE 1: HOJA DE RUTA / MAPA DEL TESORO DEL CURSO
             # ------------------------------------------------------------------
             mapa_url = curso.get("mapa_tesoro_url") or curso.get("guia_url") or ""
             if not mapa_url or self.cfg.force_regenerate:
                 self.db.report_progress(
                     self.cfg.curso_id,
                     5,
-                    "Diseñando Mapa del Tesoro y Arquitectura Curricular Silicon Valley...",
+                    "Preparando la hoja de ruta del curso con mucho cariño...",
                 )
-                mapa_data = self.ai.generar_mapa_tesoro_data(curso, lecciones)
+                mapa_data = self.ai.generar_mapa_tesoro_data(curso, lecciones, profe_ctx)
                 mapa_pdf = self.course_dir / f"Mapa_del_Tesoro_{curso_slug}.pdf"
                 SiliconValleyPDFEngine.build_mapa_tesoro_pdf(
-                    curso, lecciones, mapa_data, mapa_pdf, browser_mgr
+                    curso, lecciones, mapa_data, mapa_pdf, browser_mgr, profesor_nombre=profesor_nombre
                 )
                 mapa_url = self.db.upload_file(
                     self.cfg.bucket_apuntes,
@@ -2796,17 +3025,20 @@ class CoursePipelineOrchestrator:
                     mapa_pdf,
                     "application/pdf",
                 )
+                extra_mapa: Dict[str, Any] = {"mapa_tesoro_url": mapa_url, "guia_url": mapa_url}
+                if isinstance(profesor_id_int, int):
+                    extra_mapa["profesor_id"] = profesor_id_int
                 self.db.report_progress(
                     self.cfg.curso_id,
                     10,
-                    "Mapa del Tesoro desplegado en la nube. Iniciando fábrica de lecciones...",
-                    extra={"mapa_tesoro_url": mapa_url, "guia_url": mapa_url},
+                    "Hoja de ruta lista en la nube. ¡Empezamos con los temas!",
+                    extra=extra_mapa,
                 )
             else:
                 self.db.report_progress(
                     self.cfg.curso_id,
                     10,
-                    "Mapa del Tesoro existente reutilizado. Iniciando fábrica de lecciones...",
+                    "Hoja de ruta lista. ¡Empezamos con los temas!",
                 )
 
             # ------------------------------------------------------------------
@@ -2835,30 +3067,38 @@ class CoursePipelineOrchestrator:
                 lesson_dir.mkdir(parents=True, exist_ok=True)
 
                 try:
-                    # 2.1 Blueprint & Guion Keynote
+                    # 2.1 Blueprint & Guion cercano
                     self.db.report_progress(
                         self.cfg.curso_id,
                         base_pct + 1,
-                        f"[{idx}/{total_lecciones}] Ingeniando arquitectura y guion de '{titulo_lec}'...",
+                        f"[{idx}/{total_lecciones}] Preparando esquema y guion cercano de '{titulo_lec}'...",
                     )
-                    blueprint = self.ai.generar_blueprint_y_guion_video(curso, leccion, total_lecciones)
+                    blueprint = self.ai.generar_blueprint_y_guion_video(
+                        curso, leccion, total_lecciones, profe_ctx
+                    )
 
                     existing_teoria = (existing_row or {}).get("pdf_teoria_url") or (existing_row or {}).get("apuntes_url")
                     existing_boletin = (existing_row or {}).get("pdf_ejercicios_url") or (existing_row or {}).get("boletin_url")
 
-                    # 2.2 Apuntes Magistrales (PDF 8-12 páginas)
+                    # 2.2 Apuntes completos
                     if self.cfg.retry_videos and existing_teoria:
                         teoria_url = existing_teoria
                     else:
                         self.db.report_progress(
                             self.cfg.curso_id,
                             base_pct + 2,
-                            f"[{idx}/{total_lecciones}] Redactando Apuntes Magistrales y Diagramas SVG...",
+                            f"[{idx}/{total_lecciones}] Escribiendo apuntes claros y ejemplos de '{titulo_lec}'...",
                         )
-                        teoria = self.ai.generar_teoria_profunda(curso, leccion, blueprint)
+                        teoria = self.ai.generar_teoria_profunda(curso, leccion, blueprint, profe_ctx)
                         teoria_pdf = lesson_dir / f"T{num:02d}_Teoria_{lec_slug}.pdf"
                         SiliconValleyPDFEngine.build_teoria_pdf(
-                            curso, leccion, blueprint, teoria, teoria_pdf, browser_mgr
+                            curso,
+                            leccion,
+                            blueprint,
+                            teoria,
+                            teoria_pdf,
+                            browser_mgr,
+                            profesor_nombre=profesor_nombre,
                         )
                         teoria_url = self.db.upload_file(
                             self.cfg.bucket_apuntes,
@@ -2867,19 +3107,24 @@ class CoursePipelineOrchestrator:
                             "application/pdf",
                         )
 
-                    # 2.3 Boletín de Laboratorio (10 retos + Solucionario)
+                    # 2.3 Boletín de 10 retos + Solucionario
                     if self.cfg.retry_videos and existing_boletin:
                         boletin_url = existing_boletin
                     else:
                         self.db.report_progress(
                             self.cfg.curso_id,
                             base_pct + 3,
-                            f"[{idx}/{total_lecciones}] Generando Boletín de Laboratorio (10 retos + solucionario)...",
+                            f"[{idx}/{total_lecciones}] Creando los 10 retos prácticos y soluciones de '{titulo_lec}'...",
                         )
-                        boletin = self.ai.generar_boletin_laboratorio(curso, leccion)
+                        boletin = self.ai.generar_boletin_laboratorio(curso, leccion, profe_ctx)
                         boletin_pdf = lesson_dir / f"T{num:02d}_Ejercicios_{lec_slug}.pdf"
                         SiliconValleyPDFEngine.build_boletin_pdf(
-                            curso, leccion, boletin, boletin_pdf, browser_mgr
+                            curso,
+                            leccion,
+                            boletin,
+                            boletin_pdf,
+                            browser_mgr,
+                            profesor_nombre=profesor_nombre,
                         )
                         boletin_url = self.db.upload_file(
                             self.cfg.bucket_boletines,
@@ -2888,7 +3133,7 @@ class CoursePipelineOrchestrator:
                             "application/pdf",
                         )
 
-                    # 2.4 Vídeo Keynote Full HD + Miniatura + YouTube
+                    # 2.4 Vídeo Full HD + Miniatura + YouTube
                     video_url = (existing_row or {}).get("video_url") or ""
                     youtube_id = (existing_row or {}).get("youtube_id") or ""
                     youtube_status = (existing_row or {}).get("youtube_estado") or "omitido"
@@ -2897,19 +3142,30 @@ class CoursePipelineOrchestrator:
                         self.db.report_progress(
                             self.cfg.curso_id,
                             base_pct + 4,
-                            f"[{idx}/{total_lecciones}] Renderizando vídeo 1080p y locución neuronal...",
+                            f"[{idx}/{total_lecciones}] Montando vídeo 1080p y voz natural de '{titulo_lec}'...",
                         )
                         thumb_jpg = lesson_dir / f"T{num:02d}_Thumb_{lec_slug}.jpg"
-                        self.studio.render_thumbnail(curso, leccion, blueprint, thumb_jpg, browser_mgr)
+                        self.studio.render_thumbnail(
+                            curso,
+                            leccion,
+                            blueprint,
+                            thumb_jpg,
+                            browser_mgr,
+                            profesor_nombre=profesor_nombre,
+                        )
                         video_mp4, chapters_text = self.studio.build_lesson_video(
-                            leccion, blueprint, lesson_dir, browser_mgr
+                            leccion,
+                            blueprint,
+                            lesson_dir,
+                            browser_mgr,
+                            profesor_nombre=profesor_nombre,
                         )
 
                         if self.yt:
                             self.db.report_progress(
                                 self.cfg.curso_id,
                                 base_pct + 5,
-                                f"[{idx}/{total_lecciones}] Publicando clase en YouTube Studio...",
+                                f"[{idx}/{total_lecciones}] Subiendo clase a YouTube...",
                             )
                             yt_res = self.yt.upload_lesson_video(
                                 video_path=video_mp4,
@@ -2925,8 +3181,8 @@ class CoursePipelineOrchestrator:
                             if yt_res.get("playlist_url"):
                                 playlist_url_global = yt_res["playlist_url"]
 
-                    # 2.5 Persistencia en tabla `lecciones`
-                    lesson_payload = {
+                    # 2.5 Persistencia en tabla `lecciones` (con `profesor_id` entero real si existe)
+                    lesson_payload: Dict[str, Any] = {
                         "curso_id": self.cfg.curso_id,
                         "numero": num,
                         "orden": num,
@@ -2944,8 +3200,11 @@ class CoursePipelineOrchestrator:
                         "estado": "completado",
                         "updated_at": datetime.now(timezone.utc).isoformat(),
                     }
+                    if isinstance(profesor_id_int, int):
+                        lesson_payload["profesor_id"] = profesor_id_int
+
                     self.db.upsert_lesson_safe(self.cfg.curso_id, num, lesson_payload)
-                    log.info(f"✅ Lección {num:02d} ('{titulo_lec}') desplegada con éxito.")
+                    log.info(f"✅ Lección {num:02d} ('{titulo_lec}') lista y publicada.")
 
                 finally:
                     shutil.rmtree(lesson_dir, ignore_errors=True)
@@ -2958,13 +3217,15 @@ class CoursePipelineOrchestrator:
             "mapa_tesoro_url": mapa_url,
             "total_lecciones": total_lecciones,
         }
+        if isinstance(profesor_id_int, int):
+            final_extra["profesor_id"] = profesor_id_int
         if playlist_url_global:
             final_extra["playlist_youtube_url"] = playlist_url_global
 
         self.db.report_progress(
             self.cfg.curso_id,
             100,
-            f"¡Curso completado al 100% en {format_timestamp(elapsed)}! Todos los PDFs y vídeos están activos.",
+            f"¡Curso completado al 100% en {format_timestamp(elapsed)}! Ya tienes todos los apuntes, retos y vídeos listos.",
             estado="completado",
             extra=final_extra,
         )
@@ -2984,7 +3245,7 @@ def _install_signal_handlers() -> None:
         pct = _RUNTIME_STATE.get("last_progress", 0)
         emergency_report_status(
             "interrumpido",
-            f"Ejecución detenida ({sig_name}) en progreso {pct}%. Relanza el workflow para continuar desde el checkpoint.",
+            f"Ejecución detenida ({sig_name}) en progreso {pct}%. Relanza el workflow para continuar desde donde se quedó.",
         )
         sys.exit(143 if signum == signal.SIGTERM else 130)
 

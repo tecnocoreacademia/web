@@ -3639,9 +3639,9 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
 
   const state = {
     paso: 1,
-    profesor: {
+profesor: {
       nombre: "Carlos Prieto",
-      id: "profe-carlos",
+      id: null,
       rol: "Coord. TIC y Sistemas (ASIR)"
     },
     numTemas: 8,
@@ -3734,6 +3734,10 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
     document.getElementById("tca-cfg-bucket-bo").value = localStorage.getItem("tc_cur_bucket_boletines") || "boletines";
     document.getElementById("tca-cfg-wf-name").value = localStorage.getItem("tc_cur_wf_nombre") || "TecnoCore Curso Completo IA";
 
+if (typeof window.tcaRenderProfesoresReales === "function") {
+      window.tcaRenderProfesoresReales();
+    }
+
     const grid = document.getElementById("tca-ideas-grid");
     if (grid && !grid.innerHTML.trim()) {
       window.tcaRenderIdeasBase();
@@ -3819,14 +3823,66 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
     }
   };
 
+window.tcaRenderProfesoresReales = function () {
+    const grid = document.getElementById("tca-persona-grid");
+    if (!grid) return;
+
+    const docentes = (Array.isArray(globalUsuarios) ? globalUsuarios : [])
+      .filter(u => u.rol === "profesor" || u.rol === "admin");
+
+    if (!docentes.length && window.currentUser?.id) {
+      docentes.push({
+        id: window.currentUser.id,
+        nombre_completo: window.currentUser.nombre_completo || "Carlos Prieto",
+        rol: window.currentUser.rol || "admin"
+      });
+    }
+
+    const colores = [
+      "linear-gradient(135deg,#0284c7,#4f46e5)",
+      "linear-gradient(135deg,#059669,#0284c7)",
+      "linear-gradient(135deg,#7c3aed,#db2777)"
+    ];
+
+    const cardsHtml = docentes.map((d, idx) => {
+      const nombre = d.nombre_completo || `Docente #${d.id}`;
+      const iniciales = nombre.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join("") || "TC";
+      const subrol = d.rol === "admin" ? "Administrador · Docente" : "Profesor TecnoCore";
+      const selected = idx === 0 ? " selected" : "";
+      return `
+        <button type="button" class="tca-persona-card${selected}" data-prof="${esc(nombre)}|${Number(d.id)}|${esc(subrol)}" onclick="tcaElegirProfesor(this)">
+          <div class="tca-avatar" style="background:${colores[idx % colores.length]}">${esc(iniciales)}</div>
+          <div>
+            <div style="font-weight:800;font-size:13px">${esc(nombre)}</div>
+            <div style="font-size:11px;color:#94a3b8">${esc(subrol)} (ID #${Number(d.id)})</div>
+          </div>
+        </button>`;
+    }).join("");
+
+    grid.innerHTML = cardsHtml + `
+      <button type="button" class="tca-persona-card" data-prof="__custom__|${Number(window.currentUser?.id) || ""}|Docente Invitado TecnoCore" onclick="tcaElegirProfesor(this)">
+        <div class="tca-avatar" style="background:linear-gradient(135deg,#d97706,#b45309)">✍️</div>
+        <div>
+          <div style="font-weight:800;font-size:13px">Otro Docente</div>
+          <div style="font-size:11px;color:#94a3b8">Personalizar nombre</div>
+        </div>
+      </button>`;
+
+    state.profesor = resolverProfesorActual();
+  };
+
   function resolverProfesorActual() {
     const sel = document.querySelector("#tca-persona-grid .tca-persona-card.selected");
-    const [nombre, id, rol] = (sel?.dataset.prof || "Carlos Prieto|profe-carlos|Coord. TIC y Sistemas").split("|");
+    const fallbackId = Number(window.currentUser?.id) || null;
+    const [nombre, rawId, rol] = (sel?.dataset.prof || `Carlos Prieto|${fallbackId || ""}|Coord. TIC y Sistemas`).split("|");
+    const parsedId = parseInt(rawId, 10);
+    const idEntero = Number.isInteger(parsedId) && parsedId > 0 ? parsedId : fallbackId;
+
     if (nombre === "__custom__") {
       const customVal = (document.getElementById("tca-custom-prof-input")?.value || "").trim() || "Docente TecnoCore";
-      return { nombre: customVal, id: `prof-${slugify(customVal).slice(0, 24)}`, rol: "Docente Especialista · TecnoCore" };
+      return { nombre: customVal, id: idEntero, rol: "Docente Especialista · TecnoCore" };
     }
-    return { nombre, id, rol };
+    return { nombre, id: idEntero, rol };
   }
 
   window.tcaSelectPill = function (btn) {
@@ -4291,7 +4347,9 @@ Asegúrate de que la suma total de lecciones entre todos los bloques sea exactam
         peso_ejercicios: tieneEj ? (tieneEx ? 30 : 100) : 0,
         peso_examenes_bloque: tieneEx ? (tieneEj ? 40 : 70) : 0,
         peso_proyecto_final: tieneEx ? (tieneEj ? 30 : 30) : 0,
-        profesor_id: bp.profesor?.id || window.currentUser?.id || undefined,
+profesor_id: Number.isInteger(Number(bp.profesor?.id)) && Number(bp.profesor?.id) > 0
+          ? Number(bp.profesor.id)
+          : (Number(window.currentUser?.id) || undefined),
         profesor_nombre: bp.profesor?.nombre || undefined,
         estado: "publicado",
         destacado: true

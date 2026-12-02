@@ -446,6 +446,17 @@ class BrowserManager:
         page = context.new_page()
         return context, page
 
+    def render_html_to_png(self, html_str: str, out_png: Path, width: int = 1920, height: int = 1080) -> Path:
+        out_png.parent.mkdir(parents=True, exist_ok=True)
+        context, page = self.new_page(viewport={"width": width, "height": height})
+        try:
+            page.set_content(html_str, wait_until="domcontentloaded", timeout=45000)
+            page.wait_for_timeout(120)
+            page.screenshot(path=str(out_png), type="png")
+        finally:
+            context.close()
+        return out_png
+    
     def close(self) -> None:
         try:
             if self._browser:
@@ -1891,10 +1902,12 @@ class SiliconValleyPDFEngine:
 <style>{cls.BASE_CSS}</style>
 </head>
 <body>
+{fixed_logo_html}
   <div class="hero-banner">
     <div class="brand-row">
       <span class="brand-pill">TECNOCORE ACADEMIA · TU HOJA DE RUTA</span>
       <span class="meta-pill">{len(lecciones)} TEMAS · PROFE: {esc(profesor_nombre)}</span>
+      {cover_logo_html}
     </div>
     <h1 class="hero-title">{esc(curso.get('titulo', 'Curso TecnoCore'))}</h1>
     <p class="hero-subtitle">{esc(tagline)}</p>
@@ -1931,6 +1944,7 @@ class SiliconValleyPDFEngine:
     <div class="section-header">
       <h2 class="section-title">Tus logros paso a paso</h2>
       <span class="section-badge">HOJA DE RUTA</span>
+      {inline_logo_html}
     </div>
     {hitos_html}
   </div>
@@ -1941,6 +1955,7 @@ class SiliconValleyPDFEngine:
     <div class="section-header">
       <h2 class="section-title">Todos los temas del curso</h2>
       <span class="section-badge">{len(lecciones)} TEMAS</span>
+      {inline_logo_html}
     </div>
     <table>
       <thead>
@@ -1958,6 +1973,7 @@ class SiliconValleyPDFEngine:
     <div class="section-header">
       <h2 class="section-title">Cómo vas a ponerlo a prueba</h2>
       <span class="section-badge">PRÁCTICA REAL</span>
+      {inline_logo_html}
     </div>
     <table>
       <thead>
@@ -2044,6 +2060,7 @@ class SiliconValleyPDFEngine:
               <div class="section-header">
                 <h2 class="section-title">{sec.get('numero', idx_s)}. {esc(sec.get('titulo'))}</h2>
                 <span class="section-badge">{esc(sec.get('badge', 'CLAVE'))}</span>
+                {inline_logo_html}
               </div>
               {parrafos_html}
               {code_html}
@@ -2078,10 +2095,12 @@ class SiliconValleyPDFEngine:
 <style>{cls.BASE_CSS}</style>
 </head>
 <body>
+{fixed_logo_html}
   <div class="hero-banner">
     <div class="brand-row">
       <span class="brand-pill">TEMA {leccion['numero']:02d} · APUNTES CLAROS</span>
       <span class="meta-pill">{esc(leccion['bloque'])} · {esc(profesor_nombre)}</span>
+      {cover_logo_html}
     </div>
     <h1 class="hero-title">{esc(leccion['titulo'])}</h1>
     <p class="hero-subtitle">{esc(subtitulo)}</p>
@@ -2117,6 +2136,7 @@ class SiliconValleyPDFEngine:
     <div class="section-header">
       <h2 class="section-title">Chuleta rápida para tener a mano</h2>
       <span class="section-badge">RESUMEN</span>
+      {inline_logo_html}
     </div>
     <table>
       <thead>
@@ -2134,6 +2154,7 @@ class SiliconValleyPDFEngine:
     <div class="section-header">
       <h2 class="section-title">Preguntas típicas que te pueden hacer</h2>
       <span class="section-badge">REPASO</span>
+      {inline_logo_html}
     </div>
     {entrevista_html}
   </div>
@@ -2205,10 +2226,12 @@ class SiliconValleyPDFEngine:
 <style>{cls.BASE_CSS}</style>
 </head>
 <body>
+{fixed_logo_html}
   <div class="hero-banner">
     <div class="brand-row">
       <span class="brand-pill">TEMA {leccion['numero']:02d} · PRÁCTICA GUIADA</span>
       <span class="meta-pill">{len(ejercicios)} RETOS · {esc(profesor_nombre)}</span>
+    {cover_logo_html}  
     </div>
     <h1 class="hero-title">Boletín de Prácticas: {esc(leccion['titulo'])}</h1>
     <p class="hero-subtitle">{esc(curso.get('titulo', 'TecnoCore Academia'))} · {esc(leccion['bloque'])}</p>
@@ -2227,6 +2250,7 @@ class SiliconValleyPDFEngine:
     <div class="section-header">
       <h2 class="section-title">Solucionario explicado paso a paso</h2>
       <span class="section-badge">SOLUCIONES</span>
+      {inline_logo_html}
     </div>
     {soluciones_html}
   </div>
@@ -2502,6 +2526,13 @@ class SiliconValleyVideoStudio:
         subtitulo_def = blueprint.get("subtitulo_cercano") or blueprint.get("subtitulo_ingenieria") or ""
         png_paths: List[Path] = []
 
+        logo_uri = SiliconValleyPDFEngine.get_logo_data_uri()
+        slide_logo_html = (
+          f'<img src="{logo_uri}" alt="TecnoCore" '
+          f'style="height:48px;width:auto;object-fit:contain;background:rgba(255,255,255,0.96);'
+          f'padding:5px 12px;border-radius:10px;" />'
+          if logo_uri else ""
+      )
         context, page = browser_mgr.new_page(viewport={"width": 1920, "height": 1080})
         try:
             for idx, sc in enumerate(escenas, 1):
@@ -2538,6 +2569,7 @@ class SiliconValleyVideoStudio:
       <span class="logo-badge">TECNOCORE</span>
       <span style="font-size:20px;color:#cbd5e1;font-weight:600;">Tema {leccion['numero']:02d} · {esc(leccion['titulo'])}</span>
     </div>
+    {slide_logo_html}
     <span class="chapter-tag">PARTE {idx:02d}/{total:02d} · {esc(leccion['bloque'])}</span>
   </div>
 
@@ -2657,7 +2689,9 @@ body {{
 <body>
   <div class="badge-row">
     <span class="brand">TECNOCORE ACADEMIA</span>
+    {thumb_logo_html}
     <span class="num">TEMA {leccion['numero']:02d}</span>
+
   </div>
   <h1 class="title">{esc(titulo_thumb)}</h1>
   <div class="bottom">
@@ -2665,7 +2699,13 @@ body {{
     <span class="pill">💡 {esc(metrica or fallback_tag)}</span>
   </div>
 </body></html>"""
-
+        logo_uri = SiliconValleyPDFEngine.get_logo_data_uri()
+        thumb_logo_html = (
+          f'<img src="{logo_uri}" alt="TecnoCore" '
+          f'style="height:44px;width:auto;object-fit:contain;background:rgba(255,255,255,0.96);'
+          f'padding:4px 10px;border-radius:8px;" />'
+          if logo_uri else ""
+      )
         context, page = browser_mgr.new_page(viewport={"width": 1280, "height": 720})
         try:
             page.set_content(thumb_html, wait_until="domcontentloaded")
@@ -2679,6 +2719,252 @@ body {{
         res = subprocess.run(cmd, capture_output=True, text=True)
         if res.returncode != 0:
             raise RuntimeError(f"FFmpeg error ({res.returncode}): {res.stderr[-500:]}")
+
+
+
+    @staticmethod
+    def _build_3d_scene_html(
+        title: str,
+        subtitle: str,
+        mood: str = "turbo",
+        logo_uri: str = "",
+        phase_progress: float = 0.5,
+    ) -> str:
+        safe_title = html.escape(title or "Clase TecnoCore 3D")
+        safe_sub = html.escape(subtitle or "Aprendizaje visual paso a paso")
+        mood_colors = {
+            "turbo": ("#38bdf8", "#818cf8", "⚡ MODO TURBO 3D", "¡A darle caña con cabeza!"),
+            "bug": ("#fb923c", "#f43f5e", "🐛 CAZA DE BUGS 3D", "¡Aquí es donde se esconde la trampa!"),
+            "cafe": ("#c084fc", "#38bdf8", "☕ MODO CALMA 3D", "Despacito y con buena base"),
+            "exito": ("#4ade80", "#2dd4bf", "🚀 NIVEL DESBLOQUEADO", "Esto ya lo tienes dominado"),
+        }
+        primary_hex, secondary_hex, badge_txt, joke_txt = mood_colors.get(mood, mood_colors["turbo"])
+        p = max(0.0, min(1.0, float(phase_progress)))
+        logo_block = (
+            f'<img src="{logo_uri}" alt="TecnoCore" '
+            f'style="height:52px;width:auto;object-fit:contain;background:rgba(255,255,255,0.96);'
+            f'padding:6px 14px;border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,0.35);" />'
+            if logo_uri else ""
+        )
+
+        return f"""<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  body {{
+    width: 1920px; height: 1080px; overflow: hidden;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background: #050816; color: #f8fafc; position: relative;
+  }}
+  #webgl-canvas {{
+    position: absolute; inset: 0; width: 1920px; height: 1080px; display: block;
+  }}
+  .hud {{
+    position: relative; z-index: 10; width: 100%; height: 100%;
+    padding: 54px 72px; display: flex; flex-direction: column; justify-content: space-between;
+    pointer-events: none;
+  }}
+  .top-row {{
+    display: flex; align-items: center; justify-content: space-between;
+  }}
+  .pill {{
+    background: rgba(15, 23, 42, 0.78);
+    border: 2px solid {primary_hex};
+    color: #f8fafc; padding: 12px 24px; border-radius: 999px;
+    font-size: 24px; font-weight: 800; backdrop-filter: blur(8px);
+  }}
+  .bottom-card {{
+    max-width: 1120px;
+    background: rgba(15, 23, 42, 0.74);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-left: 8px solid {primary_hex};
+    border-radius: 24px; padding: 28px 36px;
+    backdrop-filter: blur(10px);
+    transform: perspective(1200px) rotateY({(p - 0.5) * 4:.2f}deg);
+  }}
+  .joke-tag {{
+    display: inline-block; font-size: 22px; font-weight: 800; color: {primary_hex};
+    margin-bottom: 10px;
+  }}
+  .scene-title {{
+    font-size: 52px; font-weight: 900; line-height: 1.12; margin-bottom: 12px;
+  }}
+  .scene-sub {{
+    font-size: 28px; color: #cbd5e1; line-height: 1.35;
+  }}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+</head>
+<body>
+  <canvas id="webgl-canvas" width="1920" height="1080"></canvas>
+  <div class="hud">
+    <div class="top-row">
+      <div class="pill">{badge_txt}</div>
+      {logo_block}
+    </div>
+    <div class="bottom-card">
+      <div class="joke-tag">{html.escape(joke_txt)}</div>
+      <div class="scene-title">{safe_title}</div>
+      <div class="scene-sub">{safe_sub}</div>
+    </div>
+  </div>
+  <script>
+    (function() {{
+      const progress = {p:.4f};
+      const canvas = document.getElementById("webgl-canvas");
+      const renderer = new THREE.WebGLRenderer({{ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true }});
+      renderer.setSize(1920, 1080, false);
+      renderer.setPixelRatio(1);
+      renderer.shadowMap.enabled = true;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x070b19);
+      scene.fog = new THREE.FogExp2(0x070b19, 0.035);
+
+      const camera = new THREE.PerspectiveCamera(45, 1920 / 1080, 0.1, 100);
+      const angle = progress * Math.PI * 2;
+      camera.position.set(Math.sin(angle) * 6.5, 2.6 + Math.cos(angle * 0.5) * 0.8, Math.cos(angle) * 6.5);
+      camera.lookAt(0.8, 0.3, 0);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+      const dirLight = new THREE.DirectionalLight(0xffffff, 2.1);
+      dirLight.position.set(6, 10, 7);
+      dirLight.castShadow = true;
+      scene.add(dirLight);
+
+      const rimLight = new THREE.PointLight("{primary_hex}", 3.5, 22);
+      rimLight.position.set(-4, 3, 4);
+      scene.add(rimLight);
+
+      const secondLight = new THREE.PointLight("{secondary_hex}", 2.8, 22);
+      secondLight.position.set(4, -2, -4);
+      scene.add(secondLight);
+
+      const grid = new THREE.GridHelper(24, 24, "{primary_hex}", 0x1e293b);
+      grid.position.y = -2.2;
+      scene.add(grid);
+
+      const coreMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 2.1, 2.1),
+        new THREE.MeshStandardMaterial({{ color: "{primary_hex}", roughness: 0.25, metalness: 0.65 }})
+      );
+      coreMesh.position.set(1.3, 0.4 + Math.sin(progress * Math.PI * 4) * 0.35, 0);
+      coreMesh.rotation.set(progress * Math.PI * 2, progress * Math.PI * 3, 0.3);
+      coreMesh.castShadow = true;
+      scene.add(coreMesh);
+
+      const ringMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(1.75, 0.14, 20, 64),
+        new THREE.MeshStandardMaterial({{ color: "{secondary_hex}", roughness: 0.3, metalness: 0.8 }})
+      );
+      ringMesh.position.copy(coreMesh.position);
+      ringMesh.rotation.set(Math.PI / 3 + progress * 1.5, progress * 2.2, 0);
+      scene.add(ringMesh);
+
+      const orbGeo = new THREE.OctahedronGeometry(0.45, 0);
+      const orbMat = new THREE.MeshStandardMaterial({{ color: 0xf8fafc, roughness: 0.2, metalness: 0.5 }});
+      for (let i = 0; i < 8; i++) {{
+        const orb = new THREE.Mesh(orbGeo, orbMat);
+        const theta = (i / 8) * Math.PI * 2 + progress * Math.PI * 2;
+        const radius = 3.2 + (i % 2) * 0.8;
+        orb.position.set(
+          1.3 + Math.cos(theta) * radius,
+          0.3 + Math.sin(theta * 2) * 1.1,
+          Math.sin(theta) * radius
+        );
+        orb.rotation.set(theta, theta * 1.5, 0);
+        scene.add(orb);
+      }}
+
+      renderer.render(scene, camera);
+    }})();
+  </script>
+</body>
+</html>"""
+
+    def _render_3d_segment_clip(
+        self,
+        still_img: Path,
+        audio_mp3: Path,
+        out_mp4: Path,
+        duration_sec: float,
+        browser_mgr: BrowserManager,
+        scene_title: str = "",
+        scene_sub: str = "",
+        mood: str = "turbo",
+        fps: int = 16,
+    ) -> None:
+        out_mp4.parent.mkdir(parents=True, exist_ok=True)
+        dur = max(1.5, float(duration_sec or 0.0))
+        logo_uri = SiliconValleyPDFEngine.get_logo_data_uri()
+        frames_dir = out_mp4.parent / f"{out_mp4.stem}_3d_frames"
+        frames_dir.mkdir(parents=True, exist_ok=True)
+
+        total_frames = max(12, min(int(round(dur * fps)), 180))
+        rendered_count = 0
+
+        try:
+            for idx in range(total_frames):
+                prog = idx / max(1, total_frames - 1)
+                scene_html = self._build_3d_scene_html(
+                    title=scene_title,
+                    subtitle=scene_sub,
+                    mood=mood,
+                    logo_uri=logo_uri,
+                    phase_progress=prog,
+                )
+                frame_path = frames_dir / f"frame_{idx:04d}.png"
+                browser_mgr.render_html_to_png(scene_html, frame_path, width=1920, height=1080)
+                if frame_path.exists() and frame_path.stat().st_size > 1000:
+                    rendered_count += 1
+        except Exception as exc:
+            log.warning(f"⚠️ Renderizado 3D parcial ({exc}), usando respaldo animado con diapositiva.")
+
+        if rendered_count >= 6:
+            input_fps = max(6.0, rendered_count / dur)
+            self._run_ffmpeg(
+                [
+                    "ffmpeg", "-y",
+                    "-framerate", f"{input_fps:.4f}",
+                    "-i", str(frames_dir / "frame_%04d.png"),
+                    "-i", str(audio_mp3),
+                    "-t", f"{dur:.3f}",
+                    "-vf", "fps=24,format=yuv420p",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+                    "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+                    "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
+                    "-shortest", str(out_mp4),
+                ]
+            )
+        else:
+            self._run_ffmpeg(
+                [
+                    "ffmpeg", "-y", "-loop", "1", "-i", str(still_img), "-i", str(audio_mp3),
+                    "-t", f"{dur:.3f}",
+                    "-vf", (
+                        "scale=2048:1152,"
+                        "zoompan=z='min(zoom+0.0007,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=24,"
+                        "format=yuv420p"
+                    ),
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+                    "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+                    "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
+                    "-shortest", str(out_mp4),
+                ]
+            )
+
+        for f in frames_dir.glob("*.png"):
+            try:
+                f.unlink()
+            except Exception:
+                pass
+        try:
+            frames_dir.rmdir()
+        except Exception:
+            pass
+
 
     def build_lesson_video(
         self,
@@ -2716,44 +3002,18 @@ body {{
             current_time += padded_duration
 
             clip_mp4 = clips_dir / f"seg_{idx:03d}.mp4"
-            cmd = [
-                "ffmpeg",
-                "-y",
-                "-loop",
-                "1",
-                "-i",
-                str(png_path),
-                "-i",
-                str(mp3_path),
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "23",
-                "-tune",
-                "stillimage",
-                "-r",
-                "24",
-                "-video_track_timescale",
-                "24000",
-                "-pix_fmt",
-                "yuv420p",
-                "-af",
-                "loudnorm=I=-16:TP=-1.5:LRA=11",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "128k",
-                "-ar",
-                "44100",
-                "-ac",
-                "2",
-                "-t",
-                f"{padded_duration:.2f}",
-                str(clip_mp4),
-            ]
-            self._run_ffmpeg(cmd)
+            moods = ["turbo", "bug", "cafe", "exito"]
+            mood = moods[(idx - 1) % len(moods)]
+            self._render_3d_segment_clip(
+                still_img=png_path,
+                audio_mp3=mp3_path,
+                out_mp4=clip_mp4,
+                duration_sec=padded_duration,
+                browser_mgr=browser_mgr,
+                scene_title=sc.get("titulo_slide", leccion["titulo"]),
+                scene_sub=sc.get("narracion", "")[:150],
+                mood=mood,
+            )
             clip_paths.append(clip_mp4)
 
         concat_txt = lesson_dir / "concat.txt"

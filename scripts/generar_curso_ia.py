@@ -99,7 +99,6 @@ def actualizar_progreso_tiempo_real(estado_job: dict) -> None:
             filas = r.json() if r.text else []
             if isinstance(filas, list) and len(filas) > 0:
                 return
-            # Si aún no existía la fila, la insertamos con upsert seguro
             url_upsert = f"{SUPABASE_URL}/rest/v1/configuracion?on_conflict=clave"
             r_ins = HTTP.post(
                 url_upsert,
@@ -194,15 +193,19 @@ def obtener_token_youtube() -> str | None:
 
 
 def sanitizar_texto_youtube(texto: str, max_len: int, permitir_saltos: bool = False) -> str:
-    """Limpia caracteres prohibidos por YouTube Data API v3 (<, >, caracteres de control)."""
+    """Limpia caracteres prohibidos por YouTube Data API v3 (<, >, control) y recorta sin cortar palabras."""
     limpio = str(texto or "")
     limpio = limpio.replace("<", "‹").replace(">", "›")
     if permitir_saltos:
-        limpio = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", limpio)
+        limpio = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", limpio).strip()
     else:
         limpio = re.sub(r"[\x00-\x1f\x7f]+", " ", limpio)
-        limpio = re.sub(r"\s+", " ", limpio)
-    return limpio.strip()[:max_len].strip()
+        limpio = re.sub(r"\s+", " ", limpio).strip()
+
+    if len(limpio) <= max_len:
+        return limpio
+    recortado = limpio[:max_len].rsplit(" ", 1)[0].strip()
+    return recortado if len(recortado) >= max_len // 2 else limpio[:max_len].strip()
 
 
 def sanitizar_tags_youtube(tags: list[str]) -> list[str]:
@@ -314,8 +317,9 @@ def subir_video_youtube(
     }
 
     try:
+        # OJO: El endpoint de subida resumable en YouTube Data API v3 lleva /upload/ en la ruta
         init_resp = HTTP.post(
-            "https://www.googleapis.com/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+            "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
             headers={
                 "Authorization": f"Bearer {token}",
                 "Content-Type": "application/json; charset=UTF-8",
@@ -584,7 +588,7 @@ def sintetizar_wav_gemini(texto: str, voz: str, wav_salida: Path) -> bool:
                 )
                 if r.status_code == 429:
                     detalle = r.text
-                    if "PerDay" in detalle or "exceeded your current quota" in detalle and intento == 2:
+                    if "PerDay" in detalle or "limit: 0" in detalle or intento == 2:
                         print("   ℹ️ Cuota de Gemini TTS alcanzada; usando respaldo de voz local/silencio.")
                         TTS_CUOTA_AGOTADA = True
                         break

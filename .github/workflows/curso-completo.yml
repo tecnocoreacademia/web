@@ -115,18 +115,18 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-tecnocore-v5-${{ hashFiles('scripts/generar_curso_ia.py') }}
+          key: ${{ runner.os }}-pip-tecnocore-v6-${{ hashFiles('scripts/generar_curso_ia.py') }}
           restore-keys: |
-            ${{ runner.os }}-pip-tecnocore-v5-
+            ${{ runner.os }}-pip-tecnocore-v6-
 
       - name: Caché de binarios Playwright Chromium
         id: playwright-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-v5-${{ hashFiles('scripts/generar_curso_ia.py') }}
+          key: ${{ runner.os }}-playwright-chromium-v6-${{ hashFiles('scripts/generar_curso_ia.py') }}
           restore-keys: |
-            ${{ runner.os }}-playwright-chromium-v5-
+            ${{ runner.os }}-playwright-chromium-v6-
 
       - name: Instalar FFmpeg, dependencias Python y Chromium
         shell: bash
@@ -140,6 +140,7 @@ jobs:
 
           python -m pip install --upgrade pip
           pip install --retries 3 --timeout 30 \
+            google-genai \
             requests \
             pillow \
             playwright \
@@ -159,7 +160,7 @@ jobs:
             playwright install chromium
           fi
 
-      - name: Validar entradas, secretos y sintaxis del generador
+      - name: Validar entradas, secretos, librerías y sintaxis
         shell: bash
         env:
           CURSO_ID: ${{ inputs.curso_id }}
@@ -191,8 +192,9 @@ jobs:
           fi
 
           python -m py_compile scripts/generar_curso_ia.py
+          python -c "import google.genai, requests, PIL, edge_tts, playwright"
           python scripts/generar_curso_ia.py --help > /dev/null
-          echo "✅ Sintaxis e imports de scripts/generar_curso_ia.py validados."
+          echo "✅ Sintaxis, dependencias y CLI de scripts/generar_curso_ia.py validados."
 
           mkdir -p /tmp/tecnocore_job
           if [ -n "${CURSO_JSON// }" ]; then
@@ -229,7 +231,7 @@ jobs:
           set -euo pipefail
 
           if [ "$MODO_EJECUCION" = "dry-run" ]; then
-            echo "✅ Modo dry-run completado: entorno, secretos y sintaxis verificados sin generar recursos."
+            echo "✅ Modo dry-run completado: entorno, secretos y dependencias verificados sin generar recursos."
             exit 0
           fi
 

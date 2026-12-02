@@ -2,19 +2,20 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v10.1 (BLINDADO + YOUTUBE + >4 MIN)
+  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v10.2 (AUTODISCOVERY + YOUTUBE + >4M)
   Autor: Carlos José Prieto Delgado (TecnoCore Academia)
   Motor visual: HTML5 + CSS3 + GSAP + SVG Articulado + Playwright + FFmpeg
 ================================================================================
-Flujo de publicación blindado:
-  1. Carga 'logo.png' desde la carpeta del script y lo estampa en el pecho de
-     Alex, la cabecera de los vídeos, los PDFs y las miniaturas.
-  2. Genera vídeos Motion 2D 1080p de MÍNIMO 4 MINUTOS (245s+) con 12 escenas
-     coreografiadas y subtítulos karaoke.
-  3. Sube el vídeo MP4 + su miniatura directamente a YouTube Data API v3
-     (OAuth2 con auto-refresco de token y subida resumable por bloques).
-  4. Sube únicamente los PDFs (Apuntes y Boletín 10 Retos) y la Miniatura PNG
-     a Supabase Storage, y guarda el enlace de YouTube + URLs en public.temas.
+Blindajes incluidos en v10.2:
+  1. Autodescubrimiento dinámico de modelos Gemini reales (v1beta + v1) mediante
+     models.list() sobre tu API Key + rotación inteligente ante 429/503/400.
+  2. Inicialización OAuth2 de YouTube sin forzar scopes extra (elimina el error
+     'invalid_scope: Bad Request') y con doble fallback (TOKEN_JSON -> REFRESH).
+  3. Carga garantizada de 'logo.png' desde la carpeta del script (pecho de Alex,
+     cabecera/cierre del vídeo, Apuntes PDF, Boletín 10 Retos PDF y Miniatura).
+  4. Vídeos Motion 2D 1080p de MÍNIMO 4 MINUTOS (245s+) con 12 escenas y guardián
+     automático de duración.
+  5. Subida del MP4 a YouTube y solo PDFs/Miniatura ligera a Supabase Storage.
 """
 
 import argparse
@@ -42,7 +43,6 @@ BASE_DIR = Path(__file__).resolve().parent
 LOGO_PATH = BASE_DIR / "logo.png"
 OUTPUT_ROOT = BASE_DIR / "cursos_generados"
 
-# Cargar variables de entorno desde .env si existe
 ENV_FILE = BASE_DIR / ".env"
 if ENV_FILE.exists():
     for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
@@ -51,57 +51,37 @@ if ENV_FILE.exists():
             k, v = line.split("=", 1)
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
-SUPABASE_KEY = (
-    os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or ""
-).strip()
 
-BUCKET_APUNTES = os.getenv("SUPABASE_BUCKET_APUNTES", "apuntes").strip() or "apuntes"
-BUCKET_BOLETINES = os.getenv("SUPABASE_BUCKET_BOLETINES", "boletines").strip() or "boletines"
+def _clean_env(name: str, default: str = "") -> str:
+    val = os.getenv(name, default).strip()
+    if len(val) >= 2 and ((val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")):
+        val = val[1:-1].strip()
+    return val
 
-# Credenciales YouTube Data API v3
-YOUTUBE_CLIENT_ID = os.getenv("YOUTUBE_CLIENT_ID", "").strip()
-YOUTUBE_CLIENT_SECRET = os.getenv("YOUTUBE_CLIENT_SECRET", "").strip()
-YOUTUBE_REFRESH_TOKEN = os.getenv("YOUTUBE_REFRESH_TOKEN", "").strip()
-YOUTUBE_TOKEN_JSON = os.getenv("YOUTUBE_TOKEN_JSON", "").strip()
-YOUTUBE_PRIVACY = os.getenv("YOUTUBE_PRIVACY", "unlisted").strip() or "unlisted"
+
+GEMINI_API_KEY = _clean_env("GEMINI_API_KEY")
+SUPABASE_URL = _clean_env("SUPABASE_URL")
+SUPABASE_KEY = _clean_env("SUPABASE_SERVICE_ROLE_KEY") or _clean_env("SUPABASE_KEY")
+
+BUCKET_APUNTES = _clean_env("SUPABASE_BUCKET_APUNTES", "apuntes") or "apuntes"
+BUCKET_BOLETINES = _clean_env("SUPABASE_BUCKET_BOLETINES", "boletines") or "boletines"
+
+YOUTUBE_CLIENT_ID = _clean_env("YOUTUBE_CLIENT_ID")
+YOUTUBE_CLIENT_SECRET = _clean_env("YOUTUBE_CLIENT_SECRET")
+YOUTUBE_REFRESH_TOKEN = _clean_env("YOUTUBE_REFRESH_TOKEN")
+YOUTUBE_TOKEN_JSON = _clean_env("YOUTUBE_TOKEN_JSON")
+YOUTUBE_PRIVACY = _clean_env("YOUTUBE_PRIVACY", "unlisted") or "unlisted"
 
 TTS_VOICE = (
-    os.getenv("TTS_VOICE")
-    or os.getenv("TECNOCORE_TTS_VOICE")
+    _clean_env("TTS_VOICE")
+    or _clean_env("TECNOCORE_TTS_VOICE")
     or "es-ES-AlvaroNeural"
-).strip()
+)
 
-VIDEO_FPS = int(os.getenv("TECNOCORE_FPS", "24"))
+VIDEO_FPS = int(_clean_env("TECNOCORE_FPS", "24") or "24")
 VIDEO_WIDTH = 1920
 VIDEO_HEIGHT = 1080
 MIN_VIDEO_SECONDS = 245.0  # Mínimo 4 minutos y 5 segundos garantizados
-
-
-def construir_pool_modelos() -> List[str]:
-    """Combina los modelos recibidos por entorno con el pool estable verificado."""
-    env_models = [
-        m.strip()
-        for m in os.getenv("GEMINI_MODELS", "").split(",")
-        if m.strip()
-    ]
-    base_models = [
-        "gemini-2.5-flash",
-        "gemini-2.5-pro",
-        "gemini-2.5-flash-lite",
-        "gemini-2.0-flash",
-        "gemini-3-flash-preview",
-        "gemini-3.1-pro-preview",
-    ]
-    pool: List[str] = []
-    for m in env_models + base_models:
-        if m not in pool:
-            pool.append(m)
-    return pool
-
-
-MODELOS_GEMINI = construir_pool_modelos()
 
 logging.basicConfig(
     level=logging.INFO,
@@ -127,10 +107,6 @@ def esc(texto: Any) -> str:
 # ==============================================================================
 
 def cargar_logo_base64() -> str:
-    """
-    Carga 'logo.png' desde la misma carpeta que generar_curso_ia.py y lo devuelve
-    como Data URI base64 listo para incrustar en HTML/SVG/PDF/Miniaturas.
-    """
     if LOGO_PATH.exists() and LOGO_PATH.stat().st_size > 0:
         raw = LOGO_PATH.read_bytes()
         b64 = base64.b64encode(raw).decode("ascii")
@@ -153,60 +129,182 @@ def cargar_logo_base64() -> str:
 
 
 # ==============================================================================
-# 2. ROTADOR BLINDADO DE MODELOS GEMINI (ANTI 429 / 503 / 404 / JSON ROTO)
+# 2. ROTADOR BLINDADO DE MODELOS GEMINI CON AUTODISCOVERY (v1beta + v1)
 # ==============================================================================
 
 class GeminiRotatorBlindado:
-    def __init__(self, api_key: str, modelos: List[str]):
+    EXCLUIR_PATRONES = (
+        "embedding",
+        "imagen",
+        "veo",
+        "tts",
+        "whisper",
+        "lyria",
+        "audio",
+        "robotics",
+        "computer-use",
+        "deep-research",
+        "aqa",
+        "bisociative",
+    )
+
+    PRIORIDAD_MODELOS = [
+        "gemini-3.5-flash",
+        "gemini-3.6-flash",
+        "gemini-3.7-flash",
+        "gemini-3.8-flash",
+        "gemini-flash-latest",
+        "gemini-2.5-flash",
+        "gemini-2.5-pro",
+        "gemini-pro-latest",
+        "gemini-3-flash-preview",
+        "gemini-3.1-pro-preview",
+        "gemini-2.0-flash",
+        "gemini-2.5-flash-lite",
+    ]
+
+    def __init__(self, api_key: str):
         self.api_key = api_key
-        self.modelos = list(modelos)
+        self.clients: Dict[str, Any] = {}
+        self.sdk_nuevo = False
+        self.genai_legacy = None
         self.cooldowns: Dict[str, float] = {}
         self.deshabilitados: set = set()
-        self.modelo_actual: Optional[str] = None
+        self.sin_json_mime: set = set()
+        self.candidatos: List[Tuple[str, str]] = []
+        self.actual: Optional[Tuple[str, str]] = None
+
+        if not api_key:
+            return
 
         try:
             from google import genai
-            self.client = genai.Client(api_key=api_key) if api_key else None
+            from google.genai import types
+
+            self.clients["v1beta"] = genai.Client(
+                api_key=api_key,
+                http_options=types.HttpOptions(api_version="v1beta"),
+            )
+            self.clients["v1"] = genai.Client(
+                api_key=api_key,
+                http_options=types.HttpOptions(api_version="v1"),
+            )
             self.sdk_nuevo = True
         except ImportError:
-            self.client = None
-            self.sdk_nuevo = False
             try:
                 import google.generativeai as genai_legacy
-                if api_key:
-                    genai_legacy.configure(api_key=api_key)
+                genai_legacy.configure(api_key=api_key)
                 self.genai_legacy = genai_legacy
             except ImportError:
-                self.genai_legacy = None
+                pass
 
-    def _siguiente_modelo(self) -> str:
+        self.candidatos = self._descubrir_candidatos()
+
+    def _es_modelo_texto_valido(self, nombre: str) -> bool:
+        low = nombre.lower()
+        if "gemini" not in low:
+            return False
+        return not any(p in low for p in self.EXCLUIR_PATRONES)
+
+    def _puntuar_modelo(self, nombre: str, env_list: List[str]) -> int:
+        if nombre in env_list:
+            return -100 + env_list.index(nombre)
+        for idx, pref in enumerate(self.PRIORIDAD_MODELOS):
+            if nombre == pref or nombre.startswith(pref):
+                return idx
+        if "flash" in nombre:
+            return 50
+        if "pro" in nombre:
+            return 60
+        return 90
+
+    def _descubrir_candidatos(self) -> List[Tuple[str, str]]:
+        """
+        Consulta models.list() en v1beta y v1 para obtener los IDs reales que
+        existen en la cuenta del usuario, eliminando los 404 a ciegas.
+        """
+        env_models = [
+            m.strip()
+            for m in _clean_env("GEMINI_MODELS").split(",")
+            if m.strip()
+        ]
+        encontrados: List[Tuple[str, str]] = []
+
+        if self.sdk_nuevo:
+            for ver in ("v1beta", "v1"):
+                cli = self.clients.get(ver)
+                if not cli:
+                    continue
+                try:
+                    modelos_ver: List[str] = []
+                    for m in cli.models.list():
+                        raw_name = getattr(m, "name", "") or ""
+                        clean_name = raw_name.replace("models/", "").strip()
+                        if not clean_name or not self._es_modelo_texto_valido(clean_name):
+                            continue
+                        acciones = getattr(m, "supported_actions", None) or getattr(
+                            m, "supported_generation_methods", None
+                        )
+                        if acciones and not any("generateContent" in str(a) for a in acciones):
+                            continue
+                        if clean_name not in modelos_ver:
+                            modelos_ver.append(clean_name)
+
+                    modelos_ver.sort(key=lambda x: self._puntuar_modelo(x, env_models))
+                    for m_name in modelos_ver:
+                        encontrados.append((ver, m_name))
+                except Exception as e:
+                    log.warning(f"⚠️ No se pudo listar modelos en {ver}: {e}")
+
+        # Respaldo por si models.list() viniera vacío
+        if not encontrados:
+            base_fallback = list(dict.fromkeys(env_models + self.PRIORIDAD_MODELOS))
+            for ver in ("v1beta", "v1"):
+                for m_name in base_fallback:
+                    encontrados.append((ver, m_name))
+
+        # Deduplicar manteniendo orden
+        vistos = set()
+        unicos: List[Tuple[str, str]] = []
+        for par in encontrados:
+            if par not in vistos:
+                vistos.add(par)
+                unicos.append(par)
+
+        preview_str = ", ".join(f"{m}@{v}" for v, m in unicos[:5])
+        log.info(f"🔎 Pool Gemini real descubierto ({len(unicos)} rutas): {preview_str}...")
+        return unicos
+
+    def _key_par(self, par: Tuple[str, str]) -> str:
+        return f"{par[0]}:{par[1]}"
+
+    def _siguiente_par(self) -> Tuple[str, str]:
         ahora = time.time()
-        if (
-            self.modelo_actual
-            and self.modelo_actual not in self.deshabilitados
-            and self.cooldowns.get(self.modelo_actual, 0) <= ahora
-        ):
-            return self.modelo_actual
+        if self.actual:
+            k = self._key_par(self.actual)
+            if k not in self.deshabilitados and self.cooldowns.get(k, 0) <= ahora:
+                return self.actual
 
-        for m in self.modelos:
-            if m in self.deshabilitados:
+        for par in self.candidatos:
+            k = self._key_par(par)
+            if k in self.deshabilitados:
                 continue
-            if self.cooldowns.get(m, 0) <= ahora:
-                self.modelo_actual = m
-                log.info(f"✅ Modelo activo enganchado sin saturación: {m}")
-                return m
+            if self.cooldowns.get(k, 0) <= ahora:
+                self.actual = par
+                log.info(f"✅ Modelo activo enganchado: {par[1]} ({par[0]})")
+                return par
 
-        disponibles = [m for m in self.modelos if m not in self.deshabilitados]
+        disponibles = [p for p in self.candidatos if self._key_par(p) not in self.deshabilitados]
         if not disponibles:
             raise RuntimeError(
-                "Todos los modelos Gemini devolvieron 404 o fueron deshabilitados. "
-                "Revisa tu GEMINI_API_KEY o la variable GEMINI_MODELS."
+                "Ningún modelo Gemini aceptó la petición en esta cuenta. "
+                "Verifica que tu GEMINI_API_KEY tenga la Generative Language API habilitada."
             )
-        proximo = min(disponibles, key=lambda m: self.cooldowns.get(m, 0))
-        espera = max(1.0, min(65.0, self.cooldowns.get(proximo, ahora) - ahora))
-        log.warning(f"⏳ Todos los modelos en cooldown. Esperando {espera:.1f}s para {proximo}...")
+        proximo = min(disponibles, key=lambda p: self.cooldowns.get(self._key_par(p), 0))
+        espera = max(1.0, min(60.0, self.cooldowns.get(self._key_par(proximo), ahora) - ahora))
+        log.warning(f"⏳ Todos los modelos en cooldown. Esperando {espera:.1f}s para {proximo[1]}...")
         time.sleep(espera)
-        self.modelo_actual = proximo
+        self.actual = proximo
         return proximo
 
     @staticmethod
@@ -223,39 +321,39 @@ class GeminiRotatorBlindado:
                 return json.loads(recorte)
             raise
 
-    def generar_json(self, prompt: str, temperatura: float = 0.65, max_reintentos: int = 24) -> Dict[str, Any]:
+    def generar_json(self, prompt: str, temperatura: float = 0.65, max_reintentos: int = 30) -> Dict[str, Any]:
         if not self.api_key:
             raise RuntimeError("Falta GEMINI_API_KEY en el entorno o archivo .env.")
 
         ultimo_error = None
         for intento in range(1, max_reintentos + 1):
-            modelo = self._siguiente_modelo()
+            par = self._siguiente_par()
+            ver, modelo = par
+            k = self._key_par(par)
+
             try:
-                if self.sdk_nuevo and self.client is not None:
+                if self.sdk_nuevo:
                     from google.genai import types
-                    resp = self.client.models.generate_content(
+                    cli = self.clients[ver]
+                    cfg_kwargs: Dict[str, Any] = {"temperature": temperatura}
+                    if k not in self.sin_json_mime:
+                        cfg_kwargs["response_mime_type"] = "application/json"
+
+                    resp = cli.models.generate_content(
                         model=modelo,
                         contents=prompt,
-                        config=types.GenerateContentConfig(
-                            temperature=temperatura,
-                            response_mime_type="application/json",
-                        ),
+                        config=types.GenerateContentConfig(**cfg_kwargs),
                     )
                     texto = resp.text or ""
                 elif self.genai_legacy is not None:
-                    m_obj = self.genai_legacy.GenerativeModel(
-                        modelo,
-                        generation_config={
-                            "temperature": temperatura,
-                            "response_mime_type": "application/json",
-                        },
-                    )
+                    gen_cfg: Dict[str, Any] = {"temperature": temperatura}
+                    if k not in self.sin_json_mime:
+                        gen_cfg["response_mime_type"] = "application/json"
+                    m_obj = self.genai_legacy.GenerativeModel(modelo, generation_config=gen_cfg)
                     resp = m_obj.generate_content(prompt)
                     texto = resp.text or ""
                 else:
-                    raise RuntimeError(
-                        "No está instalado 'google-genai'. Ejecuta: pip install google-genai"
-                    )
+                    raise RuntimeError("No está instalado 'google-genai'. Ejecuta: pip install google-genai")
 
                 if not texto.strip():
                     raise ValueError("Respuesta vacía recibida desde Gemini.")
@@ -267,37 +365,39 @@ class GeminiRotatorBlindado:
                 msg = str(e)
                 if "API_KEY_INVALID" in msg or "API key not valid" in msg:
                     raise RuntimeError("La GEMINI_API_KEY no es válida. Revisa tus Secrets.") from e
+
+                # Si un modelo no soporta response_mime_type, reintentarlo en texto plano JSON
+                if ("400" in msg or "INVALID_ARGUMENT" in msg) and k not in self.sin_json_mime:
+                    log.warning(f"⚠️ {modelo} ({ver}) rechazó JSON MIME; reintentando sin MIME estricto...")
+                    self.sin_json_mime.add(k)
+                    continue
+
                 if "429" in msg or "RESOURCE_EXHAUSTED" in msg or "quota" in msg.lower():
-                    log.warning(f"⚠️ HTTP 429 en {modelo} -> rotación inmediata (cooldown 90s).")
-                    self.cooldowns[modelo] = time.time() + 90
-                    self.modelo_actual = None
+                    log.warning(f"⚠️ HTTP 429 en {modelo} ({ver}) -> rotación inmediata (cooldown 90s).")
+                    self.cooldowns[k] = time.time() + 90
+                    self.actual = None
                 elif "503" in msg or "UNAVAILABLE" in msg or "overloaded" in msg.lower():
-                    log.warning(f"⚠️ HTTP 503 en {modelo} -> rotación inmediata (cooldown 45s).")
-                    self.cooldowns[modelo] = time.time() + 45
-                    self.modelo_actual = None
+                    log.warning(f"⚠️ HTTP 503 en {modelo} ({ver}) -> rotación inmediata (cooldown 45s).")
+                    self.cooldowns[k] = time.time() + 45
+                    self.actual = None
                 elif "404" in msg or "NOT_FOUND" in msg:
-                    log.warning(f"Modelo {modelo} no disponible (HTTP 404); deshabilitando en esta sesión...")
-                    self.deshabilitados.add(modelo)
-                    self.modelo_actual = None
+                    log.warning(f"Modelo {modelo} ({ver}) no disponible (HTTP 404); deshabilitando ruta...")
+                    self.deshabilitados.add(k)
+                    self.actual = None
                 else:
-                    log.warning(f"⚠️ Error transitorio en {modelo} (intento {intento}): {msg[:150]}")
-                    self.cooldowns[modelo] = time.time() + 10
-                    self.modelo_actual = None
+                    log.warning(f"⚠️ Error transitorio en {modelo} ({ver}) [intento {intento}]: {msg[:150]}")
+                    self.cooldowns[k] = time.time() + 10
+                    self.actual = None
                     time.sleep(1.5)
 
         raise RuntimeError(f"No se pudo obtener respuesta JSON válida tras {max_reintentos} intentos: {ultimo_error}")
 
 
 # ==============================================================================
-# 3. SUBIDA BLINDADA A YOUTUBE DATA API V3 (OAUTH2 + RESUMABLE + MINIATURA)
+# 3. SUBIDA BLINDADA A YOUTUBE DATA API V3 (SIN INVALID_SCOPE + RESUMABLE)
 # ==============================================================================
 
 class YouTubeUploaderBlindado:
-    SCOPES = [
-        "https://www.googleapis.com/auth/youtube.upload",
-        "https://www.googleapis.com/auth/youtube",
-    ]
-
     def __init__(
         self,
         client_id: str,
@@ -317,37 +417,45 @@ class YouTubeUploaderBlindado:
             from google.oauth2.credentials import Credentials
             from googleapiclient.discovery import build
 
-            creds = None
+            creds_validas = None
+            errores_auth: List[str] = []
 
-            # Opción A: Token JSON completo en Secret
+            # Intento 1: YOUTUBE_TOKEN_JSON (sin pasar scopes para no provocar invalid_scope)
             if token_json:
                 try:
                     info = json.loads(token_json)
-                    creds = Credentials.from_authorized_user_info(info, scopes=self.SCOPES)
+                    c_json = Credentials.from_authorized_user_info(info)
+                    if not c_json.valid or c_json.expired or not c_json.token:
+                        c_json.refresh(Request())
+                    creds_validas = c_json
                 except Exception as e:
-                    log.warning(f"⚠️ No se pudo parsear YOUTUBE_TOKEN_JSON ({e}); probando refresh_token...")
+                    errores_auth.append(f"TOKEN_JSON: {e}")
 
-            # Opción B: Client ID + Client Secret + Refresh Token
-            if creds is None and refresh_token:
+            # Intento 2: CLIENT_ID + CLIENT_SECRET + REFRESH_TOKEN (sin scopes para heredar los del token)
+            if creds_validas is None and refresh_token:
                 cid, csec = self._resolver_client_id_secret(client_id, client_secret)
                 if cid and csec:
-                    creds = Credentials(
-                        token=None,
-                        refresh_token=refresh_token,
-                        token_uri="https://oauth2.googleapis.com/token",
-                        client_id=cid,
-                        client_secret=csec,
-                        scopes=self.SCOPES,
-                    )
+                    try:
+                        c_ref = Credentials(
+                            token=None,
+                            refresh_token=refresh_token,
+                            token_uri="https://oauth2.googleapis.com/token",
+                            client_id=cid,
+                            client_secret=csec,
+                        )
+                        c_ref.refresh(Request())
+                        creds_validas = c_ref
+                    except Exception as e:
+                        errores_auth.append(f"REFRESH_TOKEN: {e}")
+                else:
+                    errores_auth.append("Faltan client_id o client_secret válidos.")
 
-            if creds is None:
-                log.warning("⚠️ Credenciales de YouTube no configuradas; el vídeo quedará solo en local.")
+            if creds_validas is None:
+                detalle = " | ".join(errores_auth) if errores_auth else "Credenciales vacías"
+                log.warning(f"⚠️ YouTube no disponible ({detalle}). Se continuará sin subir a YouTube.")
                 return
 
-            if not creds.valid or creds.expired or not creds.token:
-                creds.refresh(Request())
-
-            self.service = build("youtube", "v3", credentials=creds, cache_discovery=False)
+            self.service = build("youtube", "v3", credentials=creds_validas, cache_discovery=False)
             self.enabled = True
             log.info(f"📺 YouTube Data API v3 conectada correctamente (privacidad: {self.privacy_status}).")
 
@@ -396,7 +504,7 @@ class YouTubeUploaderBlindado:
                 "title": titulo_yt,
                 "description": descripcion[:4900],
                 "tags": tags_limpios,
-                "categoryId": "27",  # Educación
+                "categoryId": "27",
                 "defaultLanguage": "es",
                 "defaultAudioLanguage": "es",
             },
@@ -438,7 +546,6 @@ class YouTubeUploaderBlindado:
                 url_yt = f"https://www.youtube.com/watch?v={video_id}"
                 log.info(f"   ✅ Vídeo publicado en YouTube: {url_yt}")
 
-                # Intentar establecer la miniatura 1280x720 en YouTube
                 if ruta_miniatura and ruta_miniatura.exists():
                     try:
                         thumb_media = MediaFileUpload(str(ruta_miniatura), mimetype="image/png")
@@ -449,7 +556,7 @@ class YouTubeUploaderBlindado:
                         log.info("   🖼️ Miniatura oficial aplicada en YouTube.")
                     except Exception as e_thumb:
                         log.warning(
-                            f"   ⚠️ YouTube subió el vídeo pero no permitió poner miniatura custom "
+                            f"   ⚠️ Vídeo subido, pero YouTube no permitió miniatura custom "
                             f"(¿cuenta sin verificar teléfono?): {e_thumb}"
                         )
 
@@ -480,7 +587,6 @@ class SupabaseTecnoCore:
                 self.enabled = False
 
     def obtener_profesor_id(self) -> Optional[int]:
-        """Consulta public.usuarios buscando usuarios aprobados con rol 'profesor' o 'admin'."""
         if not self.enabled or not self.client:
             return None
         try:
@@ -534,10 +640,6 @@ class SupabaseTecnoCore:
         ruta_remota: str,
         content_type: str,
     ) -> str:
-        """
-        Sube únicamente documentos ligeros (PDF de apuntes, PDF de boletín o PNG
-        de miniatura) a Supabase Storage y devuelve su URL pública.
-        """
         if not self.enabled or not self.client or not ruta_local.exists():
             return str(ruta_local)
 
@@ -612,11 +714,6 @@ def svg_alex_estatico(
     expresion: str = "sonrisa",
     uid: str = "a1",
 ) -> str:
-    """
-    Genera el SVG vectorial nítido de Alex (estilo Neo-Editorial limpio y el logo
-    oficial 'logo.png' estampado en el pecho de su camiseta oscura) para PDFs,
-    Boletines y Miniaturas.
-    """
     if pose == "senalando_izquierda":
         brazo_izq = "rotate(58 78 134)"
         antebrazo_izq = "rotate(22 52 162)"
@@ -766,10 +863,6 @@ def _generar_escenas_extra_duracion(
     numero_inicial: int,
     cantidad: int = 2,
 ) -> List[Dict[str, Any]]:
-    """
-    Si la suma de audios de las 12 escenas quedara por debajo de 245 segundos
-    (4 minutos), genera escenas extra de caso práctico en vivo hasta superarlo.
-    """
     prompt = f"""
 Eres Profe Alex de TecnoCore Academia. Necesitamos ampliar la clase del tema "{tema['titulo']}"
 con {cantidad} escenas extra de profundización práctica y casos reales para que la lección supere los 4 minutos.
@@ -850,12 +943,6 @@ def generar_paquete_leccion(
     curso: Dict[str, Any],
     tema: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """
-    Genera en una sola estructura coherente:
-      1. Apuntes teóricos completos.
-      2. Boletín de 10 retos prácticos graduados con soluciones comentadas.
-      3. Guion de 12 escenas animadas para el Estudio Motion 2D (> 4 minutos).
-    """
     prompt = f"""
 Eres Profe Alex, el presentador 2D de TecnoCore Academia. Tu estilo es cercano, claro, visual, con analogías cotidianas inolvidables y rigor técnico impecable.
 
@@ -1462,7 +1549,6 @@ def html_miniatura_png(
     paquete: Dict[str, Any],
     logo_uri: str,
 ) -> str:
-    """Miniatura 1280x720 estilo Neo-Editorial luminoso con logo oficial y Alex."""
     alex_thumb = svg_alex_estatico(logo_uri, pose="senalando_izquierda", expresion="entusiasta", uid="thumb")
     titulo_corto = paquete.get("titulo_corto_miniatura") or tema["titulo"]
     etiqueta = paquete.get("etiqueta_miniatura") or f"TEMA {tema['numero']} · TECNOCORE"
@@ -1584,11 +1670,6 @@ def html_escena_video_2d(
     fps: int,
     logo_uri: str,
 ) -> str:
-    """
-    Construye el HTML5 + CSS3 + GSAP determinista (controlado por window.seekToFrame)
-    con animaciones proporcionales a la duración real de la escena (20-26s),
-    escape seguro contra XSS/script-break, doble CDN GSAP y subtítulos karaoke.
-    """
     num_escena = int(escena.get("numero", 1))
     titulo_tema_corto = str(tema["titulo"])
     if len(titulo_tema_corto) > 46:
@@ -2172,10 +2253,6 @@ def _obtener_duracion_ffprobe(ruta_mp3: Path) -> float:
 
 
 def generar_audio_escena(texto: str, ruta_mp3: Path, voz: str = TTS_VOICE) -> float:
-    """
-    Sintetiza la locución con edge-tts (con reintentos ante cortes de red) y, si
-    edge-tts falla, usa gTTS en español como respaldo automático.
-    """
     texto_limpio = re.sub(r"[*_`#]+", "", str(texto)).strip()
     if not texto_limpio:
         texto_limpio = "Continuamos explicando paso a paso los conceptos clave de esta lección en TecnoCore Academia."
@@ -2205,7 +2282,6 @@ def generar_audio_escena(texto: str, ruta_mp3: Path, voz: str = TTS_VOICE) -> fl
 
 
 def detectar_codec_video() -> str:
-    """Detecta si FFmpeg soporta aceleración AMD AMF (h264_amf) o usa libx264."""
     try:
         res = subprocess.run(["ffmpeg", "-encoders"], capture_output=True, text=True)
         if "h264_amf" in res.stdout:
@@ -2216,10 +2292,6 @@ def detectar_codec_video() -> str:
 
 
 def renderizar_escena_worker(args: Tuple[int, str, str, str, float, int]) -> Tuple[int, str]:
-    """
-    Worker aislado que abre Chromium headless con Playwright, captura los
-    fotogramas a FPS constante y los une con su audio MP3 mediante FFmpeg.
-    """
     idx, html_str, ruta_mp3_str, ruta_mp4_escena_str, duracion, fps = args
     from playwright.sync_api import sync_playwright
 
@@ -2288,7 +2360,6 @@ def renderizar_html_a_pdf_y_png(
     html_miniatura: str,
     ruta_miniatura_png: Path,
 ) -> None:
-    """Renderiza los dos PDFs vectoriales y la miniatura 1280x720 en una sola sesión Chromium."""
     from playwright.sync_api import sync_playwright
 
     with tempfile.TemporaryDirectory(prefix="tc_docs_") as tmp_dir:
@@ -2366,7 +2437,7 @@ def procesar_curso(
     curso_json_path: Optional[str] = None,
 ) -> None:
     log.info("====================================================================")
-    log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v10.1 (YOUTUBE + >4 MIN)")
+    log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v10.2 (YOUTUBE + >4 MIN)")
     log.info(f"  Curso ID: {curso_id} | Duración mínima vídeo: {min_duracion:.0f}s")
     log.info("====================================================================")
 
@@ -2375,8 +2446,9 @@ def procesar_curso(
     default_workers = 2 if es_ci else min(4, max(1, (os.cpu_count() or 4) // 2))
     max_workers = workers or default_workers
 
+    rotator = GeminiRotatorBlindado(GEMINI_API_KEY)
     log.info(
-        f"Preflight OK · Modelos pool: {len(MODELOS_GEMINI)} ({MODELOS_GEMINI[0]}) | "
+        f"Preflight OK · Modelos activos: {len(rotator.candidatos)} | "
         f"Estudio 2D: ON | FPS: {fps} | Workers: {max_workers}"
     )
 
@@ -2388,7 +2460,6 @@ def procesar_curso(
         token_json=YOUTUBE_TOKEN_JSON,
         privacy_status=YOUTUBE_PRIVACY,
     )
-    rotator = GeminiRotatorBlindado(GEMINI_API_KEY, MODELOS_GEMINI)
 
     profesor_id = db.obtener_profesor_id()
     if curso_json_path and Path(curso_json_path).exists():
@@ -2465,7 +2536,6 @@ def procesar_curso(
 
                 _procesar_lista_escenas(escenas)
 
-                # Guardián de duración mínima de 4 minutos (245 segundos)
                 rondas_extra = 0
                 while duracion_total_video < min_duracion and rondas_extra < 3:
                     rondas_extra += 1
@@ -2516,7 +2586,6 @@ def procesar_curso(
                 peso_mb = ruta_video.stat().st_size / (1024 * 1024)
                 log.info(f"   🎬 Vídeo final montado: {ruta_video.name} ({peso_mb:.1f} MB · {duracion_total_video / 60:.2f} min)")
 
-            # Subir vídeo directamente a YouTube (sin tocar Supabase Storage)
             apartados_str = "\n".join(f"• {a}" for a in tema.get("apartados_clave", []))
             desc_youtube = (
                 f"{tema.get('resumen', '')}\n\n"
@@ -2532,7 +2601,6 @@ def procesar_curso(
                 ruta_miniatura=ruta_miniatura,
             )
 
-        # Subir únicamente PDFs y Miniatura ligera a Supabase Storage
         prefix_storage = f"curso_{curso_id}/tema_{num_t}"
         url_apuntes = db.subir_documento_storage(
             ruta_apuntes, BUCKET_APUNTES, f"{prefix_storage}_apuntes.pdf", "application/pdf"
@@ -2563,7 +2631,7 @@ def procesar_curso(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="TecnoCore Academia · Generador de Cursos v10.1 (YouTube + > 4 min)"
+        description="TecnoCore Academia · Generador de Cursos v10.2 (Autodiscovery + YouTube + >4 min)"
     )
     parser.add_argument("--curso-id", type=int, help="ID del curso en Supabase (o modo local)")
     parser.add_argument("--tema", type=int, default=None, help="Generar solo un número de tema concreto")
@@ -2577,11 +2645,12 @@ def main() -> None:
 
     if args.dry_run:
         cargar_logo_base64()
+        rot = GeminiRotatorBlindado(GEMINI_API_KEY)
         yt_test = YouTubeUploaderBlindado(
             YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_REFRESH_TOKEN, YOUTUBE_TOKEN_JSON, YOUTUBE_PRIVACY
         )
         log.info(
-            f"✅ Dry-run OK | Modelos: {MODELOS_GEMINI[:3]} | "
+            f"✅ Dry-run OK | Modelos descubiertos: {len(rot.candidatos)} | "
             f"Supabase: {bool(SUPABASE_URL and SUPABASE_KEY)} | YouTube: {yt_test.enabled}"
         )
         sys.exit(0)

@@ -2,19 +2,19 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS CERCANO Y BLINDADO (v6.1)
+  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS CERCANO Y BLINDADO (v6.2)
   Archivo: scripts/generar_curso_ia.py
   Arquitectura Blindada para Producción y GitHub Actions:
     1. Preflight, Secret Masking & Signal Shield:
        - Enmascaramiento automático de credenciales en logs y tracebacks.
        - Captura de SIGTERM/SIGINT con guardado limpio del estado en Supabase.
-    2. SupabaseShield + Resolución Real de Profesores + Upsert Posicional:
+    2. SupabaseShield + Resolución Real de Profesores + Auto-Curación SQL:
        - Resuelve profesores reales de `public.profesores` a su `id` entero.
        - Maneja `(curso_id, bloque_numero, orden_leccion)` con merge-duplicates
          y auto-curación ante errores 23505, 23502, 23514 y columnas dinámicas.
-    3. GeminiArchitect (Tono Cercano + Director de Escenas 2D + Limpieza URL):
-       - Descubrimiento filtrado y ordenado de modelos Gemini activos.
-       - Sanitización estricta de HTML y URLs sin corchetes `[ ]` ni paréntesis `( )`.
+    3. GeminiArchitect (Descubrimiento Verificado + Reparación JSON + URLs limpias):
+       - Filtra solo modelos activos reales de generateContent sin modelos image.
+       - Sanitización estricta de HTML y URLs sin corchetes [ ] ni paréntesis ( ).
     4. Estudio 2D Ultra Ligero (Sin WebGL) + Mascota TecnoCore + Sync Audio/Subtítulos.
 ================================================================================
 """
@@ -83,23 +83,34 @@ def emergency_report_status(estado: str, mensaje: str) -> None:
     if not (cid and surl and skey):
         return
     safe_msg = redact_secrets(mensaje)[:240]
+    headers = {
+        "apikey": skey,
+        "Authorization": f"Bearer {skey}",
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal",
+    }
+    payload = {
+        "estado": estado,
+        "mensaje_estado": safe_msg,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
     try:
-        requests.patch(
+        resp = requests.patch(
             f"{surl}/rest/v1/cursos",
             params={"id": f"eq.{cid}"},
-            headers={
-                "apikey": skey,
-                "Authorization": f"Bearer {skey}",
-                "Content-Type": "application/json",
-                "Prefer": "return=minimal",
-            },
-            data=json.dumps({
-                "estado": estado,
-                "mensaje_estado": safe_msg,
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            }, ensure_ascii=False),
+            headers=headers,
+            data=json.dumps(payload, ensure_ascii=False),
             timeout=12,
         )
+        if not resp.ok and "23514" in resp.text:
+            payload.pop("estado", None)
+            requests.patch(
+                f"{surl}/rest/v1/cursos",
+                params={"id": f"eq.{cid}"},
+                headers=headers,
+                data=json.dumps(payload, ensure_ascii=False),
+                timeout=12,
+            )
     except Exception:
         pass
 
@@ -203,7 +214,6 @@ def clean_html_and_urls(text: str, *, allow_html_tags: bool = True) -> str:
 
     out = text
 
-    # 1. Enlaces Markdown: [etiqueta](https://...) o [etiqueta](www....)
     def _md_link_repl(match: re.Match) -> str:
         label = match.group(1).strip()
         url = match.group(2).strip().strip("[]()")
@@ -224,7 +234,6 @@ def clean_html_and_urls(text: str, *, allow_html_tags: bool = True) -> str:
         flags=re.IGNORECASE,
     )
 
-    # 2. Etiquetas <a ...> envueltas en [ ] o ( )
     out = re.sub(
         r"[\[\(]\s*(<a\b[^>]*>.*?</a>)\s*[\]\)]",
         r"\1",
@@ -232,7 +241,6 @@ def clean_html_and_urls(text: str, *, allow_html_tags: bool = True) -> str:
         flags=re.IGNORECASE | re.DOTALL,
     )
 
-    # 3. Atributos href="[https://...]" o href="(https://...)"
     out = re.sub(
         r"""(href\s*=\s*["'])\s*[\[\(]\s*((?:https?://|www\.)[^"'\s\]\)]+)\s*[\]\)]\s*(["'])""",
         r"\1\2\3",
@@ -240,7 +248,6 @@ def clean_html_and_urls(text: str, *, allow_html_tags: bool = True) -> str:
         flags=re.IGNORECASE,
     )
 
-    # 4. Direcciones web sueltas envueltas en [https://...] o (https://...) o [www....] o (www....)
     out = re.sub(
         r"[\[\(]\s*((?:https?://|www\.)[^\s<>\[\]\(\)\"']+)\s*[\]\)]",
         r"\1",
@@ -321,7 +328,7 @@ class Config:
     supabase_key: str
     gemini_api_key: str
     gemini_models: List[str] = field(
-        default_factory=lambda: ["gemini-3.5-pro", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
+        default_factory=lambda: ["gemini-3.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite"]
     )
     youtube_client_id: str = ""
     youtube_client_secret: str = ""
@@ -348,7 +355,7 @@ class Config:
 
     @classmethod
     def from_cli_and_env(cls, argv: Optional[List[str]] = None) -> "Config":
-        parser = argparse.ArgumentParser(description="TecnoCore Course Generator v6.1 (2D Studio)")
+        parser = argparse.ArgumentParser(description="TecnoCore Course Generator v6.2 (2D Studio)")
         parser.add_argument("pos_curso_id", nargs="?", default=None, help="ID del curso en Supabase")
         parser.add_argument("pos_curso_json", nargs="?", default=None, help="JSON del curso o ruta a archivo")
         parser.add_argument("--curso-id", dest="flag_curso_id", default=None)
@@ -431,7 +438,7 @@ class Config:
             models = []
 
         if not models:
-            models = ["gemini-3.5-pro", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
+            models = ["gemini-3.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite"]
 
         env_skip_video = os.getenv("SKIP_VIDEO", "").strip().lower() in ("1", "true", "yes")
         env_skip_yt = os.getenv("SKIP_YOUTUBE", "").strip().lower() in ("1", "true", "yes")
@@ -493,7 +500,7 @@ class Config:
                 ) from exc
 
         log.info(
-            f"Preflight OK · Modelos Gemini: {self.gemini_models} | "
+            f"Preflight OK · Modelos base: {self.gemini_models} | "
             f"Vídeo 2D: {'OFF' if self.skip_video else 'ON'} | "
             f"YouTube: {'ON' if self.has_youtube else 'OFF'}"
         )
@@ -589,6 +596,7 @@ class SupabaseShield:
         })
         self._table_schema_cache: Dict[str, Optional[Dict[str, Dict[str, Any]]]] = {}
         self._profesores_cache: Optional[List[Dict[str, Any]]] = None
+        self._valid_curso_estados: Dict[str, Optional[str]] = {}
 
     def _discover_schema(self, table: str) -> Optional[Dict[str, Dict[str, Any]]]:
         if table in self._table_schema_cache:
@@ -762,12 +770,51 @@ class SupabaseShield:
                 removed = True
         return removed
 
+    def _handle_check_constraint_23514(self, table: str, data: Dict[str, Any], error_text: str) -> bool:
+        if "23514" not in error_text and "violates check constraint" not in error_text.lower():
+            return False
+        if "estado" not in data:
+            return False
+
+        cur_estado = str(data.get("estado") or "")
+        alternatives_map = {
+            "generando": ["procesando", "en_progreso", "pendiente", "borrador"],
+            "procesando": ["en_progreso", "pendiente", "borrador"],
+            "en_progreso": ["pendiente", "borrador"],
+            "completado": ["publicado", "activo", "finalizado"],
+            "publicado": ["activo", "finalizado"],
+            "error": ["fallido", "borrador"],
+        }
+        candidates = alternatives_map.get(cur_estado, [])
+        if candidates:
+            next_val = candidates[0]
+            log.debug(f"🛡️ Restricción CHECK 23514 en '{table}.estado={cur_estado}'; probando '{next_val}'.")
+            data["estado"] = next_val
+            return True
+
+        log.debug(f"🛡️ Omitiendo '{table}.estado' por restricción CHECK 23514.")
+        data.pop("estado", None)
+        return True
+
     def update_safe(self, table: str, filters: Dict[str, str], payload: Dict[str, Any]) -> bool:
         data = self._sanitize_payload(table, payload)
         if not data:
             return False
 
-        for _ in range(8):
+        if table == "cursos" and "estado" in data:
+            orig_estado = str(data["estado"])
+            if orig_estado in self._valid_curso_estados:
+                mapped = self._valid_curso_estados[orig_estado]
+                if mapped is None:
+                    data.pop("estado", None)
+                else:
+                    data["estado"] = mapped
+
+        requested_estado = str(payload.get("estado")) if "estado" in payload else None
+
+        for _ in range(10):
+            if not data:
+                return False
             resp = self.session.patch(
                 f"{self.base_rest}/{table}",
                 params=filters,
@@ -776,6 +823,8 @@ class SupabaseShield:
                 timeout=20,
             )
             if resp.ok:
+                if table == "cursos" and requested_estado:
+                    self._valid_curso_estados[requested_estado] = data.get("estado")
                 return True
 
             err = resp.text
@@ -783,13 +832,12 @@ class SupabaseShield:
             if missing_col and missing_col in data:
                 log.warning(f"🛡️ Columna '{table}.{missing_col}' inexistente; omitiendo y reintentando PATCH.")
                 data.pop(missing_col, None)
-                if not data:
-                    return False
                 continue
 
             if self._handle_bad_integer_syntax(data, err):
-                if not data:
-                    return False
+                continue
+
+            if self._handle_check_constraint_23514(table, data, err):
                 continue
 
             log.warning(f"Supabase PATCH {table} falló ({resp.status_code}): {err[:320]}")
@@ -806,7 +854,7 @@ class SupabaseShield:
 
         for on_conflict in conflict_targets:
             attempt_data = dict(data)
-            for _ in range(8):
+            for _ in range(10):
                 resp = self.session.post(
                     f"{self.base_rest}/lecciones",
                     params={"on_conflict": on_conflict},
@@ -832,13 +880,15 @@ class SupabaseShield:
                 if self._handle_bad_integer_syntax(attempt_data, err):
                     continue
 
+                if self._handle_check_constraint_23514("lecciones", attempt_data, err):
+                    continue
+
                 if "42P10" in err or "no unique or exclusion constraint matching" in err.lower():
                     break
 
                 log.warning(f"Upsert en lecciones ({on_conflict}) devolvió {resp.status_code}: {err[:280]}")
                 break
 
-        # Fallback manual: buscar si ya existe la fila y hacer PATCH o INSERT directo
         cid = str(data.get("curso_id", ""))
         num = data.get("numero") or data.get("orden_leccion") or data.get("orden")
         existing = []
@@ -859,7 +909,7 @@ class SupabaseShield:
             return merged
 
         insert_data = dict(data)
-        for _ in range(8):
+        for _ in range(10):
             resp = self.session.post(
                 f"{self.base_rest}/lecciones",
                 headers={"Content-Type": "application/json", "Prefer": "return=representation"},
@@ -876,6 +926,8 @@ class SupabaseShield:
                 insert_data.pop(missing_col, None)
                 continue
             if self._handle_bad_integer_syntax(insert_data, err):
+                continue
+            if self._handle_check_constraint_23514("lecciones", insert_data, err):
                 continue
             raise RuntimeError(f"No se pudo guardar lección en Supabase ({resp.status_code}): {err[:350]}")
 
@@ -946,6 +998,7 @@ class GeminiArchitect:
         "customtools",
         "tts",
         "imagen",
+        "image",
         "veo",
         "embedding",
         "aqa",
@@ -971,21 +1024,27 @@ class GeminiArchitect:
     @classmethod
     def _model_priority(cls, model_name: str) -> Tuple[int, str]:
         m = model_name.lower()
-        if m == "gemini-3.5-pro":
-            return (0, m)
         if m == "gemini-3.5-flash":
-            return (1, m)
-        if m == "gemini-pro-latest":
-            return (2, m)
+            return (0, m)
         if m == "gemini-flash-latest":
-            return (3, m)
-        if "pro" in m and "lite" not in m:
-            return (4, m)
+            return (1, m)
+        if m == "gemini-3-flash-preview":
+            return (2, m)
         if "flash" in m and "lite" not in m:
+            return (3, m)
+        if m in ("gemini-3.1-pro-preview", "gemini-pro-latest", "gemini-3.5-pro"):
+            return (4, m)
+        if "pro" in m and "lite" not in m:
             return (5, m)
-        if "lite" in m:
+        if m.startswith("gemini-4"):
+            return (6, m)
+        if m == "gemini-3.5-flash-lite":
+            return (7, m)
+        if m == "gemini-flash-lite-latest":
             return (8, m)
-        return (6, m)
+        if "lite" in m:
+            return (9, m)
+        return (10, m)
 
     def _discover_active_models(self) -> List[str]:
         if self.cfg.dry_run:
@@ -1016,8 +1075,21 @@ class GeminiArchitect:
 
         merged: List[str] = []
         seen = set()
-        for m in list(self.cfg.gemini_models) + sorted(discovered, key=self._model_priority):
-            clean_m = re.sub(r"^models/", "", m).strip()
+
+        if discovered:
+            # Si la API nos devolvió los modelos reales activos, solo aceptamos los verificados
+            discovered_set = set(discovered)
+            preferred = [
+                re.sub(r"^models/", "", m).strip()
+                for m in self.cfg.gemini_models
+                if re.sub(r"^models/", "", m).strip() in discovered_set
+            ]
+            pool = preferred + sorted(discovered, key=self._model_priority)
+        else:
+            pool = list(self.cfg.gemini_models)
+
+        for clean_m in pool:
+            clean_m = re.sub(r"^models/", "", clean_m).strip()
             if not clean_m or clean_m in seen:
                 continue
             if any(tok in clean_m.lower() for tok in self.EXCLUDED_MODEL_TOKENS):
@@ -1026,7 +1098,7 @@ class GeminiArchitect:
             merged.append(clean_m)
 
         merged.sort(key=self._model_priority)
-        final_models = merged[:8] if merged else list(self.cfg.gemini_models)
+        final_models = merged[:16] if merged else list(self.cfg.gemini_models)
         log.info(f"🤖 Modelos Gemini activos verificados: {final_models}")
         return final_models
 
@@ -1044,7 +1116,6 @@ class GeminiArchitect:
             raise ValueError("No se encontró objeto JSON '{' en la respuesta.")
         candidate = cleaned[start_idx:]
 
-        # Intento 1: parseo directo
         try:
             parsed = json.loads(candidate)
             if isinstance(parsed, dict):
@@ -1052,7 +1123,6 @@ class GeminiArchitect:
         except json.JSONDecodeError:
             pass
 
-        # Intento 2: recortar hasta la última llave de cierre y eliminar comas finales
         last_brace = candidate.rfind("}")
         if last_brace != -1:
             trimmed = candidate[: last_brace + 1]
@@ -1064,7 +1134,6 @@ class GeminiArchitect:
             except json.JSONDecodeError:
                 pass
 
-        # Intento 3: reparación de JSON truncado cerrando comillas y delimitadores abiertos
         repaired = re.sub(r",\s*$", "", candidate.rstrip())
         in_str = False
         escape_next = False
@@ -1140,8 +1209,14 @@ class GeminiArchitect:
                         json=payload,
                         timeout=(15, 240),
                     )
+                    if resp.status_code == 404:
+                        last_error = RuntimeError(f"Modelo {model} no disponible (HTTP 404)")
+                        log.warning(f"Modelo {model} no disponible (HTTP 404); pasando al siguiente...")
+                        break
+
                     if resp.status_code in (429, 500, 502, 503, 504):
-                        wait_s = round(3.8 * attempt + random.uniform(0.1, 0.8), 1)
+                        last_error = RuntimeError(f"Saturación HTTP {resp.status_code} en {model}")
+                        wait_s = round(3.0 * attempt + random.uniform(0.1, 0.7), 1)
                         log.warning(
                             f"Saturación HTTP {resp.status_code} en {model} (intento {attempt}/2). "
                             f"Esperando {wait_s}s..."
@@ -1166,7 +1241,7 @@ class GeminiArchitect:
                     last_error = exc
                     log.warning(f"Fallo en {model} (intento {attempt}/2): {redact_secrets(str(exc))}")
                     if attempt < 2:
-                        time.sleep(2.5)
+                        time.sleep(2.0)
 
             log.warning(f"Escalando al siguiente modelo tras finalizar intentos en {model}...")
 
@@ -1423,7 +1498,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    // Rejilla tecnológica sutil
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.05)';
     ctx.lineWidth = 1;
     const step = 48;
@@ -1441,7 +1515,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.stroke();
     }
 
-    // Halos ambientales
     const glow1 = ctx.createRadialGradient(210, 340, 20, 210, 340, 270);
     glow1.addColorStop(0, 'rgba(14, 165, 233, 0.18)');
     glow1.addColorStop(1, 'rgba(14, 165, 233, 0)');
@@ -1456,7 +1529,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
   }
 
   function drawHeader(t) {
-    // Barra superior
     roundRect(32, 20, W - 64, 56, 14);
     ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
     ctx.fill();
@@ -1464,7 +1536,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Píldora marca
     roundRect(46, 31, 186, 34, 9);
     const badgeGrad = ctx.createLinearGradient(46, 31, 232, 65);
     badgeGrad.addColorStop(0, '#0284c7');
@@ -1476,13 +1547,11 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.font = 'bold 14px Segoe UI, sans-serif';
     ctx.fillText('⚡ TECNOCORE ACADEMIA', 58, 53);
 
-    // Título curso y lección
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '600 16px Segoe UI, sans-serif';
     const titleStr = 'Tema ' + SCENE.lessonNumber + ' · ' + String(SCENE.lessonTitle || '');
     ctx.fillText(titleStr.slice(0, 68), 250, 53);
 
-    // Indicador de escena
     const pillText = 'Escena ' + SCENE.sceneIndex + ' / ' + SCENE.totalScenes;
     roundRect(W - 180, 32, 134, 32, 9);
     ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
@@ -1499,13 +1568,11 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
 
     ctx.save();
 
-    // Sombra suelo
     ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
     ctx.beginPath();
     ctx.ellipse(cx, 535, 72 - bob * 0.6, 14, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Antena
     const antWave = Math.sin(t * 4.5) * 5;
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 4;
@@ -1519,7 +1586,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.arc(cx + antWave, cy - 156, 9, 0, Math.PI * 2);
     ctx.fill();
 
-    // Cuerpo robot
     roundRect(cx - 56, cy + 16, 112, 108, 28);
     const bodyGrad = ctx.createLinearGradient(cx - 56, cy + 16, cx + 56, cy + 124);
     bodyGrad.addColorStop(0, '#1e293b');
@@ -1530,7 +1596,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // Núcleo pecho
     roundRect(cx - 28, cy + 44, 56, 40, 12);
     ctx.fillStyle = 'rgba(14, 165, 233, 0.16)';
     ctx.fill();
@@ -1538,7 +1603,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Barras ecualizador en pecho
     for (let b = 0; b < 4; b++) {
       const amp = isSpeaking ? (8 + Math.abs(Math.sin(t * 14 + b * 1.7)) * 18) : 6;
       ctx.fillStyle = '#38bdf8';
@@ -1546,7 +1610,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.fill();
     }
 
-    // Brazo izquierdo
     ctx.strokeStyle = '#64748b';
     ctx.lineWidth = 10;
     ctx.lineCap = 'round';
@@ -1555,7 +1618,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.lineTo(cx - 86, cy + 82 + Math.sin(t * 2.5) * 6);
     ctx.stroke();
 
-    // Brazo derecho señalando hacia la pizarra
     const pointLift = isSpeaking ? Math.sin(t * 5.2) * 10 : 0;
     ctx.beginPath();
     ctx.moveTo(cx + 60, cy + 36);
@@ -1567,7 +1629,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.arc(cx + 108, cy + 10 + pointLift, 9, 0, Math.PI * 2);
     ctx.fill();
 
-    // Cabeza
     roundRect(cx - 74, cy - 118, 148, 122, 34);
     const headGrad = ctx.createLinearGradient(cx - 74, cy - 118, cx + 74, cy + 4);
     headGrad.addColorStop(0, '#1e293b');
@@ -1578,7 +1639,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Visor pantalla
     roundRect(cx - 56, cy - 98, 112, 82, 20);
     ctx.fillStyle = '#040812';
     ctx.fill();
@@ -1586,7 +1646,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Ojos expresivos con parpadeo periódico
     const blinkCycle = t % 4.2;
     const isBlinking = blinkCycle > 4.02;
     ctx.fillStyle = '#38bdf8';
@@ -1608,7 +1667,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.fill();
     }
 
-    // Boca animada sincronizada con voz
     ctx.fillStyle = '#22d3ee';
     if (isSpeaking) {
       const mouthH = 6 + Math.abs(Math.sin(t * 18)) * 12;
@@ -1622,7 +1680,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.stroke();
     }
 
-    // Etiqueta mascota
     roundRect(cx - 64, 548, 128, 28, 8);
     ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
     ctx.fill();
@@ -1642,7 +1699,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     const bw = 878;
     const bh = 482;
 
-    // Marco pizarra
     roundRect(bx, by, bw, bh, 20);
     ctx.fillStyle = 'rgba(13, 21, 38, 0.94)';
     ctx.fill();
@@ -1650,7 +1706,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Cabecera de pizarra
     roundRect(bx + 24, by + 22, bw - 48, 86, 14);
     const topGrad = ctx.createLinearGradient(bx + 24, by + 22, bx + bw - 24, by + 108);
     topGrad.addColorStop(0, 'rgba(14, 165, 233, 0.16)');
@@ -1671,7 +1726,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     const items = SCENE.items || [];
     const progressRatio = Math.min(1, Math.max(0, t / Math.max(0.1, SCENE.duration)));
 
-    // Si hay bloque de código y tipo_visual es codigo_terminal
     if (SCENE.visualType === 'codigo_terminal' && SCENE.codeBlock) {
       roundRect(bx + 24, by + 124, bw - 48, 148, 12);
       ctx.fillStyle = '#030712';
@@ -1691,7 +1745,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
         ctx.fillText(codeLines[i], bx + 40, by + 174 + i * 21);
       }
 
-      // Tarjetas inferiores debajo del código
       const subItems = items.slice(0, 2);
       const colW = (bw - 64) / 2;
       for (let i = 0; i < subItems.length; i++) {
@@ -1718,7 +1771,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       return;
     }
 
-    // Tarjetas visuales generales (hasta 4 tarjetas)
     const visibleItems = items.slice(0, 4);
     const count = Math.max(1, visibleItems.length);
     const cardH = count <= 2 ? 156 : (count === 3 ? 104 : 78);
@@ -1778,7 +1830,6 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Barra de progreso de escena
     const pct = Math.min(1, Math.max(0, t / Math.max(0.1, SCENE.duration)));
     roundRect(barX + 16, barY + barH - 10, (barW - 32) * pct, 4, 2);
     ctx.fillStyle = '#38bdf8';
@@ -1930,7 +1981,6 @@ class SiliconValleyVideoStudio:
         except ImportError:
             log.warning("edge-tts no está instalado; usando síntesis de respaldo.")
 
-        # Respaldo con gTTS o pista silenciosa temporizada si falla la red de TTS
         words = clean_text.split()
         fallback_dur = max(4.0, len(words) * 0.36)
         try:
@@ -2408,7 +2458,6 @@ class CourseOrchestrator:
         raw = dict(self.cfg.curso_data or {})
         course_meta = dict(raw.get("curso") or raw)
 
-        # Si el JSON vino vacío, cargar metadatos desde Supabase
         if not course_meta.get("titulo") and not self.cfg.dry_run:
             rows = self.db.select("cursos", {"id": f"eq.{self.cfg.curso_id}"})
             if rows:
@@ -2514,14 +2563,12 @@ class CourseOrchestrator:
                 lesson_dir = self.cfg.work_root / f"curso_{self.cfg.curso_id}_lec_{num:02d}"
                 lesson_dir.mkdir(parents=True, exist_ok=True)
 
-                # 1. Guion y pizarra 2D
                 self.db.report_telemetry(
                     base_pct + 1,
                     f"[{idx}/{total}] Diseñando guion cercano y pizarra 2D de '{title}'...",
                 )
                 script_data = self.architect.generate_lesson_script(roadmap, lesson)
 
-                # 2. Apuntes HTML + PDF
                 self.db.report_telemetry(
                     base_pct + 2,
                     f"[{idx}/{total}] Escribiendo apuntes claros y ejemplos de '{title}'...",
@@ -2541,7 +2588,6 @@ class CourseOrchestrator:
                     "application/pdf",
                 )
 
-                # 3. Boletín de 10 retos prácticos + PDF
                 self.db.report_telemetry(
                     base_pct + 3,
                     f"[{idx}/{total}] Creando los 10 retos prácticos y soluciones de '{title}'...",
@@ -2561,7 +2607,6 @@ class CourseOrchestrator:
                     "application/pdf",
                 )
 
-                # 4. Vídeo 2D con Mascota TecnoCore + YouTube
                 video_url = None
                 if not self.cfg.skip_video:
                     self.db.report_telemetry(
@@ -2590,7 +2635,6 @@ class CourseOrchestrator:
                             tags=script_data.get("etiquetas_youtube") or ["TecnoCore"],
                         )
 
-                # 5. Guardado de la lección en Supabase
                 clean_html_notes = clean_html_and_urls(
                     str(notes_data.get("contenido_html") or ""),
                     allow_html_tags=True,
@@ -2633,7 +2677,7 @@ def main() -> None:
     try:
         cfg = Config.from_cli_and_env()
         log.info("====================================================================")
-        log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v6.1 (2D + MASCOTA)")
+        log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v6.2 (2D + MASCOTA)")
         log.info(f"  Curso ID: {cfg.curso_id}")
         log.info("====================================================================")
         cfg.preflight_check()

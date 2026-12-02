@@ -2,23 +2,24 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS CERCANO Y BLINDADO (v4.1)
+  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS CERCANO Y BLINDADO (v4.2)
   Archivo: scripts/generar_curso_ia.py
   Arquitectura Blindada para Producción y GitHub Actions:
     1. Preflight, Secret Masking & Signal Shield:
        - Enmascaramiento automático de credenciales en logs y tracebacks.
        - Captura de SIGTERM/SIGINT (cancelación/timeout en GitHub Actions) con
          guardado limpio del estado en Supabase.
-    2. SupabaseShield + Resolución Real de Profesores:
+    2. SupabaseShield + Resolución Real de Profesores + Auto-Curación SQL:
        - Lee los profesores reales desde `public.profesores` en Supabase.
        - Resuelve slugs/nombres (ej. "profe-carlos") al `id` entero real de la BD
          para evitar errores `invalid input syntax for type integer`.
-       - Introspección OpenAPI de tipos y columnas reales + auto-recuperación.
+       - Introspección OpenAPI de tipos y columnas reales + auto-recuperación
+         ante errores NOT NULL (23502) y CHECK constraints (23514).
     3. GeminiArchitect (Tono Amigo Cercano + Cascade + JSON Self-Healing):
        - Todo el contenido (apuntes, guion de vídeo, ejercicios, solucionario)
          redactado de tú a tú, súper natural, amigable y cercano.
        - Usa exclusivamente los profesores reales de tu base de datos.
-    4. Shared Chromium Pool (Playwright) + VideoStudio + YouTubePublisher.
+    4. Shared Chromium Pool (Playwright) + VideoStudio 3D + YouTubePublisher.
 ================================================================================
 """
 
@@ -262,7 +263,7 @@ class Config:
 
     @classmethod
     def from_cli_and_env(cls, argv: Optional[List[str]] = None) -> "Config":
-        parser = argparse.ArgumentParser(description="TecnoCore Course Generator v4.1")
+        parser = argparse.ArgumentParser(description="TecnoCore Course Generator v4.2")
         parser.add_argument("pos_curso_id", nargs="?", default=None, help="ID del curso en Supabase")
         parser.add_argument("pos_curso_json", nargs="?", default=None, help="JSON del curso o ruta a archivo")
         parser.add_argument("--curso-id", dest="flag_curso_id", default=None)
@@ -333,7 +334,6 @@ class Config:
                 missing.append("GEMINI_API_KEY")
             if missing:
                 raise EnvironmentError(f"Faltan variables de entorno críticas: {', '.join(missing)}")
-
 
         env_models = os.getenv("GEMINI_MODELS", "").strip()
         if env_models:
@@ -456,7 +456,7 @@ class BrowserManager:
         finally:
             context.close()
         return out_png
-    
+
     def close(self) -> None:
         try:
             if self._browser:
@@ -479,17 +479,14 @@ class BrowserManager:
 
 
 # ==============================================================================
-# 3. SUPABASE SHIELD + RESOLUCIÓN DE PROFESORES REALES DE LA BASE DE DATOS
+# 3. SUPABASE SHIELD + RESOLUCIÓN DE PROFESORES REALES + AUTO-CURACIÓN SQL
 # ==============================================================================
 
 class SupabaseShield:
     """
-    Cliente REST/Storage de Supabase blindado contra cambios de esquema y
-    errores de tipos (como pasar "profe-carlos" a una columna `integer`):
-    - Lee los profesores reales desde `public.profesores`.
-    - Resuelve slugs/nombres de profesor a su `id` entero real en Supabase.
-    - Inspecciona tipos OpenAPI por columna (`integer`, `text`, etc.) y castea
-      o limpia antes de enviar para que Postgres nunca falle por sintaxis.
+    Cliente REST/Storage de Supabase blindado contra cambios de esquema,
+    errores de tipos (como pasar "profe-carlos" a una columna `integer`),
+    violaciones NOT NULL (23502) y restricciones CHECK (23514).
     """
 
     PROFESOR_FK_COLS = {
@@ -562,7 +559,6 @@ class SupabaseShield:
         if not profesores:
             return None
 
-        # 1. Coincidencia directa por ID numérico
         if isinstance(hint, int) and not isinstance(hint, bool):
             for p in profesores:
                 if p.get("id") == hint:
@@ -573,7 +569,6 @@ class SupabaseShield:
                 if p.get("id") == target_id:
                     return p
 
-        # 2. Coincidencia flexible por slug, nombre, email o alias (ej: "profe-carlos")
         if isinstance(hint, str) and hint.strip():
             raw_norm = normalize_plain(hint)
             cleaned_hint = re.sub(
@@ -582,7 +577,6 @@ class SupabaseShield:
                 raw_norm,
             ).strip()
 
-            # Búsqueda exacta primero
             for p in profesores:
                 candidates = [
                     p.get("slug"),
@@ -600,7 +594,6 @@ class SupabaseShield:
                     if raw_norm == c_norm or (cleaned_hint and cleaned_hint == c_norm):
                         return p
 
-            # Búsqueda parcial por tokens (ej. "carlos" dentro de "Carlos José Prieto")
             if cleaned_hint:
                 for p in profesores:
                     full_text = normalize_plain(
@@ -609,7 +602,6 @@ class SupabaseShield:
                     if cleaned_hint in full_text.split() or cleaned_hint in full_text:
                         return p
 
-        # 3. Respaldo: devolver el primer profesor real disponible en la base de datos
         return profesores[0]
 
     def _sanitize_payload(self, table: str, payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -674,10 +666,6 @@ class SupabaseShield:
 
     @staticmethod
     def _handle_bad_integer_syntax(data: Dict[str, Any], error_text: str) -> bool:
-        """
-        Si Postgres devuelve `invalid input syntax for type integer: "algo"`,
-        elimina la clave que contenía ese valor para poder reintentar limpio.
-        """
         m = re.search(r'invalid input syntax for type integer:\s*"([^"]+)"', error_text)
         if not m:
             return False
@@ -755,7 +743,7 @@ class SupabaseShield:
                 "orden": numero_leccion,
                 "bloque": "Bloque 1",
                 "tipo": "leccion",
-                "estado": "completado",
+                "estado": "publicado",
             }
 
             if target_col:
@@ -771,7 +759,6 @@ class SupabaseShield:
                         return True
                 return False
 
-            # Si PostgreSQL no indica el nombre de columna explícito, rellenar huecos típicos nulos/vacíos
             changed = False
             for k, fallback_val in defaults.items():
                 if k in row and (row[k] is None or (isinstance(row[k], str) and not row[k].strip())):
@@ -779,9 +766,32 @@ class SupabaseShield:
                     changed = True
             return changed
 
+        estado_candidates = ["publicado", "disponible", "activo", "listo", "borrador", "pendiente"]
+        estado_tried = {str(data.get("estado") or "").lower()}
+
+        def _apply_check_constraint_fallback(row: Dict[str, Any], err_text: str) -> bool:
+            if "estado" in err_text.lower() and "estado" in row:
+                for cand in estado_candidates:
+                    if cand not in estado_tried:
+                        estado_tried.add(cand)
+                        row["estado"] = cand
+                        log.warning(f"⚠️ Restricción CHECK en 'estado'; probando valor válido '{cand}'...")
+                        return True
+                log.warning("⚠️ Ningún alias de 'estado' coincidió con el CHECK; omitiendo 'estado' para usar DEFAULT de Supabase.")
+                row.pop("estado", None)
+                return True
+            chk_match = re.search(r'check constraint "lecciones_([a-zA-Z0-9_]+)_check"', err_text)
+            if chk_match:
+                col_name = chk_match.group(1)
+                if col_name in row:
+                    log.warning(f"⚠️ Restricción CHECK en '{col_name}'; omitiendo campo para usar DEFAULT de Supabase.")
+                    row.pop(col_name, None)
+                    return True
+            return False
+
         if existing and existing.get("id") is not None:
             row_id = existing["id"]
-            for attempt in range(15):
+            for attempt in range(20):
                 resp = self.session.patch(
                     f"{self.base_rest}/lecciones",
                     params={"id": f"eq.{row_id}"},
@@ -800,9 +810,11 @@ class SupabaseShield:
                     continue
                 if '"23502"' in resp.text and _apply_not_null_fallbacks(data, resp.text, attempt):
                     continue
+                if '"23514"' in resp.text and _apply_check_constraint_fallback(data, resp.text):
+                    continue
                 raise RuntimeError(f"Error actualizando lección {numero_leccion}: {resp.text}")
 
-        for attempt in range(15):
+        for attempt in range(20):
             resp = self.session.post(
                 f"{self.base_rest}/lecciones",
                 headers=headers,
@@ -823,6 +835,8 @@ class SupabaseShield:
             if self._handle_bad_integer_syntax(data, resp.text):
                 continue
             if '"23502"' in resp.text and _apply_not_null_fallbacks(data, resp.text, attempt):
+                continue
+            if '"23514"' in resp.text and _apply_check_constraint_fallback(data, resp.text):
                 continue
             raise RuntimeError(f"Error insertando lección {numero_leccion}: {resp.text}")
         return None
@@ -1386,6 +1400,7 @@ Devuelve JSON con exactamente esta estructura:
 """
         return self.generate_json(prompt, temperature=0.45, max_output_tokens=16384, prefer_pro=True)
 
+
 # ==============================================================================
 # 5. FÁBRICA EDITORIAL PDF (HTML5/CSS3/SVG -> PDF VÍA PLAYWRIGHT)
 # ==============================================================================
@@ -1804,6 +1819,7 @@ class SiliconValleyPDFEngine:
         if start == -1 or end == -1 or end <= start:
             return cls.DEFAULT_SVG
         return cleaned[start : end + 6]
+
     @staticmethod
     def get_logo_data_uri() -> str:
         repo_root = Path(__file__).resolve().parent.parent
@@ -1820,7 +1836,7 @@ class SiliconValleyPDFEngine:
             except Exception:
                 continue
         return ""
-    
+
     @classmethod
     def render_html_to_pdf(cls, html_content: str, output_pdf: Path, browser_mgr: BrowserManager) -> Path:
         output_pdf.parent.mkdir(parents=True, exist_ok=True)
@@ -1843,7 +1859,6 @@ class SiliconValleyPDFEngine:
 
     @classmethod
     def build_mapa_tesoro_pdf(
-
         cls,
         curso: Dict[str, Any],
         lecciones: List[Dict[str, Any]],
@@ -2231,7 +2246,7 @@ class SiliconValleyPDFEngine:
     <div class="brand-row">
       <span class="brand-pill">TEMA {leccion['numero']:02d} · PRÁCTICA GUIADA</span>
       <span class="meta-pill">{len(ejercicios)} RETOS · {esc(profesor_nombre)}</span>
-    {cover_logo_html}  
+    {cover_logo_html}
     </div>
     <h1 class="hero-title">Boletín de Prácticas: {esc(leccion['titulo'])}</h1>
     <p class="hero-subtitle">{esc(curso.get('titulo', 'TecnoCore Academia'))} · {esc(leccion['bloque'])}</p>
@@ -2260,7 +2275,7 @@ class SiliconValleyPDFEngine:
 
 
 # ==============================================================================
-# 6. ESTUDIO DE VÍDEO KEYNOTE 1080P (SLIDES PLAYWRIGHT + MULTI-TTS + FFMPEG)
+# 6. ESTUDIO DE VÍDEO KEYNOTE 1080P + ESCENAS 3D DINÁMICAS + MULTI-TTS + FFMPEG
 # ==============================================================================
 
 class SiliconValleyVideoStudio:
@@ -2510,7 +2525,6 @@ class SiliconValleyVideoStudio:
         )
         return est_seconds
 
-
     def render_slides_batch(
         self,
         leccion: Dict[str, Any],
@@ -2528,11 +2542,11 @@ class SiliconValleyVideoStudio:
 
         logo_uri = SiliconValleyPDFEngine.get_logo_data_uri()
         slide_logo_html = (
-          f'<img src="{logo_uri}" alt="TecnoCore" '
-          f'style="height:48px;width:auto;object-fit:contain;background:rgba(255,255,255,0.96);'
-          f'padding:5px 12px;border-radius:10px;" />'
-          if logo_uri else ""
-      )
+            f'<img src="{logo_uri}" alt="TecnoCore" '
+            f'style="height:48px;width:auto;object-fit:contain;background:rgba(255,255,255,0.96);'
+            f'padding:5px 12px;border-radius:10px;" />'
+            if logo_uri else ""
+        )
         context, page = browser_mgr.new_page(viewport={"width": 1920, "height": 1080})
         try:
             for idx, sc in enumerate(escenas, 1):
@@ -2714,13 +2728,12 @@ body {{
         finally:
             context.close()
         return out_jpg
+
     @staticmethod
     def _run_ffmpeg(cmd: List[str]) -> None:
         res = subprocess.run(cmd, capture_output=True, text=True)
         if res.returncode != 0:
             raise RuntimeError(f"FFmpeg error ({res.returncode}): {res.stderr[-500:]}")
-
-
 
     @staticmethod
     def _build_3d_scene_html(
@@ -2757,8 +2770,9 @@ body {{
             if logo_uri else ""
         )
 
+        effective_bullets = safe_bullets if safe_bullets else [safe_sub]
         bullets_items = "".join(
-            f'<li><span class="b-arrow">▸</span><span>{b}</span></li>' for b in safe_bullets
+            f'<li><span class="b-arrow">▸</span><span>{b}</span></li>' for b in effective_bullets
         )
         left_panel = f"""
         <div class="glass-box {'glass-warn' if layout == 'pro_tip_warning' else ''}">
@@ -2853,7 +2867,7 @@ body {{
     color: #34d399; white-space: pre-wrap;
   }}
   .svg-box {{ display: flex; align-items: center; justify-content: center; }}
-  .svg-box svg {{ max-width: 100%; max-height: 360px; }}
+  .svg-box svg {{ width: 100%; height: auto; max-width: 100%; max-height: 380px; }}
   .prog-track {{
     width: 100%; height: 7px; background: rgba(148, 163, 184, 0.2); border-radius: 999px; overflow: hidden;
   }}
@@ -2933,6 +2947,7 @@ body {{
   </script>
 </body>
 </html>"""
+
     def _render_3d_segment_clip(
         self,
         still_img: Path,
@@ -3024,7 +3039,6 @@ body {{
         except Exception:
             pass
 
-
     def build_lesson_video(
         self,
         leccion: Dict[str, Any],
@@ -3080,7 +3094,7 @@ body {{
                 mood=mood,
                 fps=8,
             )
-            
+
             clip_paths.append(clip_mp4)
 
         concat_txt = lesson_dir / "concat.txt"
@@ -3471,14 +3485,14 @@ class CoursePipelineOrchestrator:
             if has_pdfs and has_video:
                 return True, row
             return False, row
-        if row.get("estado") == "completado" and has_pdfs:
+        if str(row.get("estado") or "").lower() in ("completado", "publicado", "disponible", "activo", "listo") and has_pdfs:
             return True, row
         return False, row
 
     def run(self) -> None:
         start_ts = time.time()
         log.info("====================================================================")
-        log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v4.1")
+        log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v4.2")
         log.info(f"  Curso ID: {self.cfg.curso_id}")
         log.info("====================================================================")
 
@@ -3712,7 +3726,7 @@ class CoursePipelineOrchestrator:
                         "video_url": video_url,
                         "youtube_id": youtube_id,
                         "youtube_estado": youtube_status,
-                        "estado": "completado",
+                        "estado": "publicado",
                         "updated_at": datetime.now(timezone.utc).isoformat(),
                     }
                     if isinstance(profesor_id_int, int):

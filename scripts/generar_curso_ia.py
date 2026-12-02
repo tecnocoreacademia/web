@@ -2942,8 +2942,13 @@ body {{
         browser_mgr: BrowserManager,
         scene_title: str = "",
         scene_sub: str = "",
+        layout: str = "mental_model",
+        bullets: Optional[List[str]] = None,
+        code_text: str = "",
+        metric_text: str = "",
+        svg_html: str = "",
         mood: str = "turbo",
-        fps: int = 16,
+        fps: int = 8,
     ) -> None:
         out_mp4.parent.mkdir(parents=True, exist_ok=True)
         dur = max(1.5, float(duration_sec or 0.0))
@@ -2960,6 +2965,11 @@ body {{
                 scene_html = self._build_3d_scene_html(
                     title=scene_title,
                     subtitle=scene_sub,
+                    layout=layout,
+                    bullets=bullets,
+                    code_text=code_text,
+                    metric_text=metric_text,
+                    svg_html=svg_html,
                     mood=mood,
                     logo_uri=logo_uri,
                     phase_progress=prog,

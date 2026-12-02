@@ -2,20 +2,10 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v10.2 (AUTODISCOVERY + YOUTUBE + >4M)
+  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v11.2 (PROFE CARLOS + ESCENOGRAFÍA A MEDIDA)
   Autor: Carlos José Prieto Delgado (TecnoCore Academia)
-  Motor visual: HTML5 + CSS3 + GSAP + SVG Articulado + Playwright + FFmpeg
+  Motor visual: HTML5 + CSS3 + GSAP + SVG Generativo + Playwright + FFmpeg
 ================================================================================
-Blindajes incluidos en v10.2:
-  1. Autodescubrimiento dinámico de modelos Gemini reales (v1beta + v1) mediante
-     models.list() sobre tu API Key + rotación inteligente ante 429/503/400.
-  2. Inicialización OAuth2 de YouTube sin forzar scopes extra (elimina el error
-     'invalid_scope: Bad Request') y con doble fallback (TOKEN_JSON -> REFRESH).
-  3. Carga garantizada de 'logo.png' desde la carpeta del script (pecho de Alex,
-     cabecera/cierre del vídeo, Apuntes PDF, Boletín 10 Retos PDF y Miniatura).
-  4. Vídeos Motion 2D 1080p de MÍNIMO 4 MINUTOS (245s+) con 12 escenas y guardián
-     automático de duración.
-  5. Subida del MP4 a YouTube y solo PDFs/Miniatura ligera a Supabase Storage.
 """
 
 import argparse
@@ -31,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -65,6 +56,8 @@ SUPABASE_KEY = _clean_env("SUPABASE_SERVICE_ROLE_KEY") or _clean_env("SUPABASE_K
 
 BUCKET_APUNTES = _clean_env("SUPABASE_BUCKET_APUNTES", "apuntes") or "apuntes"
 BUCKET_BOLETINES = _clean_env("SUPABASE_BUCKET_BOLETINES", "boletines") or "boletines"
+BUCKET_MINIATURAS = _clean_env("SUPABASE_BUCKET_MINIATURAS", "miniaturas") or "miniaturas"
+TABLA_TEMAS_ENV = _clean_env("SUPABASE_TABLA_TEMAS", "")
 
 YOUTUBE_CLIENT_ID = _clean_env("YOUTUBE_CLIENT_ID")
 YOUTUBE_CLIENT_SECRET = _clean_env("YOUTUBE_CLIENT_SECRET")
@@ -82,6 +75,7 @@ VIDEO_FPS = int(_clean_env("TECNOCORE_FPS", "24") or "24")
 VIDEO_WIDTH = 1920
 VIDEO_HEIGHT = 1080
 MIN_VIDEO_SECONDS = 245.0  # Mínimo 4 minutos y 5 segundos garantizados
+MAX_TEMAS_PERMITIDOS = 12
 
 logging.basicConfig(
     level=logging.INFO,
@@ -96,7 +90,6 @@ def telemetria(pct: int, mensaje: str) -> None:
 
 
 def esc(texto: Any) -> str:
-    """Escapa caracteres HTML de forma segura para evitar roturas en plantillas."""
     if texto is None:
         return ""
     return html.escape(str(texto), quote=True)
@@ -129,7 +122,7 @@ def cargar_logo_base64() -> str:
 
 
 # ==============================================================================
-# 2. ROTADOR BLINDADO DE MODELOS GEMINI CON AUTODISCOVERY (v1beta + v1)
+# 2. ROTADOR BLINDADO DE MODELOS GEMINI CON AUTODISCOVERY + REPARADOR JSON
 # ==============================================================================
 
 class GeminiRotatorBlindado:
@@ -149,18 +142,18 @@ class GeminiRotatorBlindado:
     )
 
     PRIORIDAD_MODELOS = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash",
         "gemini-3.5-flash",
         "gemini-3.6-flash",
         "gemini-3.7-flash",
-        "gemini-3.8-flash",
         "gemini-flash-latest",
-        "gemini-2.5-flash",
-        "gemini-2.5-pro",
         "gemini-pro-latest",
         "gemini-3-flash-preview",
         "gemini-3.1-pro-preview",
+        "gemini-2.5-flash",
+        "gemini-2.5-pro",
         "gemini-2.0-flash",
-        "gemini-2.5-flash-lite",
     ]
 
     def __init__(self, api_key: str):
@@ -219,10 +212,6 @@ class GeminiRotatorBlindado:
         return 90
 
     def _descubrir_candidatos(self) -> List[Tuple[str, str]]:
-        """
-        Consulta models.list() en v1beta y v1 para obtener los IDs reales que
-        existen en la cuenta del usuario, eliminando los 404 a ciegas.
-        """
         env_models = [
             m.strip()
             for m in _clean_env("GEMINI_MODELS").split(",")
@@ -256,14 +245,12 @@ class GeminiRotatorBlindado:
                 except Exception as e:
                     log.warning(f"⚠️ No se pudo listar modelos en {ver}: {e}")
 
-        # Respaldo por si models.list() viniera vacío
         if not encontrados:
             base_fallback = list(dict.fromkeys(env_models + self.PRIORIDAD_MODELOS))
             for ver in ("v1beta", "v1"):
                 for m_name in base_fallback:
                     encontrados.append((ver, m_name))
 
-        # Deduplicar manteniendo orden
         vistos = set()
         unicos: List[Tuple[str, str]] = []
         for par in encontrados:
@@ -310,22 +297,25 @@ class GeminiRotatorBlindado:
     @staticmethod
     def _extraer_json_limpio(texto: str) -> Dict[str, Any]:
         limpio = re.sub(r"^```(?:json)?\s*|\s*```$", "", texto.strip(), flags=re.IGNORECASE)
+        inicio = limpio.find("{")
+        fin = limpio.rfind("}")
+        if inicio != -1 and fin != -1 and fin > inicio:
+            limpio = limpio[inicio : fin + 1]
         try:
             return json.loads(limpio)
         except json.JSONDecodeError:
-            inicio = limpio.find("{")
-            fin = limpio.rfind("}")
-            if inicio != -1 and fin != -1 and fin > inicio:
-                recorte = limpio[inicio : fin + 1]
-                recorte = re.sub(r",\s*([}\]])", r"\1", recorte)
-                return json.loads(recorte)
-            raise
+            reparado = re.sub(r",\s*([}\]])", r"\1", limpio)
+            reparado = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", reparado)
+            reparado = re.sub(r'([\{\[,]\s*)([A-Za-z_][A-Za-z0-9_]*)(\s*:)', r'\1"\2"\3', reparado)
+            return json.loads(reparado)
 
-    def generar_json(self, prompt: str, temperatura: float = 0.65, max_reintentos: int = 30) -> Dict[str, Any]:
+    def generar_json(self, prompt: str, temperatura: float = 0.6, max_reintentos: int = 36) -> Dict[str, Any]:
         if not self.api_key:
             raise RuntimeError("Falta GEMINI_API_KEY en el entorno o archivo .env.")
 
         ultimo_error = None
+        fallos_json_seguidos = 0
+
         for intento in range(1, max_reintentos + 1):
             par = self._siguiente_par()
             ver, modelo = par
@@ -360,13 +350,25 @@ class GeminiRotatorBlindado:
 
                 return self._extraer_json_limpio(texto)
 
+            except json.JSONDecodeError as je:
+                ultimo_error = je
+                fallos_json_seguidos += 1
+                log.warning(
+                    f"⚠️ JSON malformado en {modelo} ({ver}) [reintento {fallos_json_seguidos}/2]: {str(je)[:110]}"
+                )
+                if fallos_json_seguidos >= 2:
+                    fallos_json_seguidos = 0
+                    self.cooldowns[k] = time.time() + 10
+                    self.actual = None
+                time.sleep(0.6)
+
             except Exception as e:
                 ultimo_error = e
+                fallos_json_seguidos = 0
                 msg = str(e)
                 if "API_KEY_INVALID" in msg or "API key not valid" in msg:
                     raise RuntimeError("La GEMINI_API_KEY no es válida. Revisa tus Secrets.") from e
 
-                # Si un modelo no soporta response_mime_type, reintentarlo en texto plano JSON
                 if ("400" in msg or "INVALID_ARGUMENT" in msg) and k not in self.sin_json_mime:
                     log.warning(f"⚠️ {modelo} ({ver}) rechazó JSON MIME; reintentando sin MIME estricto...")
                     self.sin_json_mime.add(k)
@@ -388,13 +390,13 @@ class GeminiRotatorBlindado:
                     log.warning(f"⚠️ Error transitorio en {modelo} ({ver}) [intento {intento}]: {msg[:150]}")
                     self.cooldowns[k] = time.time() + 10
                     self.actual = None
-                    time.sleep(1.5)
+                    time.sleep(1.2)
 
         raise RuntimeError(f"No se pudo obtener respuesta JSON válida tras {max_reintentos} intentos: {ultimo_error}")
 
 
 # ==============================================================================
-# 3. SUBIDA BLINDADA A YOUTUBE DATA API V3 (SIN INVALID_SCOPE + RESUMABLE)
+# 3. SUBIDA BLINDADA A YOUTUBE DATA API V3 + URL DE MINIATURA HD
 # ==============================================================================
 
 class YouTubeUploaderBlindado:
@@ -420,7 +422,6 @@ class YouTubeUploaderBlindado:
             creds_validas = None
             errores_auth: List[str] = []
 
-            # Intento 1: YOUTUBE_TOKEN_JSON (sin pasar scopes para no provocar invalid_scope)
             if token_json:
                 try:
                     info = json.loads(token_json)
@@ -431,7 +432,6 @@ class YouTubeUploaderBlindado:
                 except Exception as e:
                     errores_auth.append(f"TOKEN_JSON: {e}")
 
-            # Intento 2: CLIENT_ID + CLIENT_SECRET + REFRESH_TOKEN (sin scopes para heredar los del token)
             if creds_validas is None and refresh_token:
                 cid, csec = self._resolver_client_id_secret(client_id, client_secret)
                 if cid and csec:
@@ -465,7 +465,6 @@ class YouTubeUploaderBlindado:
 
     @staticmethod
     def _resolver_client_id_secret(raw_id: str, raw_secret: str) -> Tuple[str, str]:
-        """Acepta tanto strings puros como el JSON completo descargado de Google Cloud."""
         cid = raw_id.strip()
         csec = raw_secret.strip()
         for blob in (csec, cid):
@@ -486,13 +485,10 @@ class YouTubeUploaderBlindado:
         descripcion: str,
         tags: List[str],
         ruta_miniatura: Optional[Path] = None,
-    ) -> str:
-        """
-        Sube el vídeo a YouTube con subida resumable por bloques de 8 MB y
-        reintentos ante fallos transitorios. Devuelve la URL de YouTube o la ruta local.
-        """
+    ) -> Tuple[str, str]:
+        """Devuelve (url_video, url_miniatura_yt)."""
         if not self.enabled or not self.service or not ruta_mp4.exists():
-            return str(ruta_mp4)
+            return str(ruta_mp4), str(ruta_miniatura or "")
 
         from googleapiclient.http import MediaFileUpload
 
@@ -544,6 +540,7 @@ class YouTubeUploaderBlindado:
                     raise RuntimeError(f"YouTube no devolvió video ID: {response}")
 
                 url_yt = f"https://www.youtube.com/watch?v={video_id}"
+                url_thumb_yt = f"https://i.ytimg.com/vi/{video_id}/maxresdefault.jpg"
                 log.info(f"   ✅ Vídeo publicado en YouTube: {url_yt}")
 
                 if ruta_miniatura and ruta_miniatura.exists():
@@ -556,28 +553,43 @@ class YouTubeUploaderBlindado:
                         log.info("   🖼️ Miniatura oficial aplicada en YouTube.")
                     except Exception as e_thumb:
                         log.warning(
-                            f"   ⚠️ Vídeo subido, pero YouTube no permitió miniatura custom "
-                            f"(¿cuenta sin verificar teléfono?): {e_thumb}"
+                            f"   ⚠️ Vídeo subido, pero YouTube no permitió miniatura custom: {e_thumb}"
                         )
 
-                return url_yt
+                return url_yt, url_thumb_yt
 
             except Exception as e:
                 log.warning(f"   ⚠️ Error subiendo a YouTube en intento {intento}/3: {e}")
                 time.sleep(3 * intento)
 
         log.warning("   ⚠️ No se pudo completar la subida a YouTube; se guarda ruta local de respaldo.")
-        return str(ruta_mp4)
+        return str(ruta_mp4), str(ruta_miniatura or "")
 
 
 # ==============================================================================
-# 4. CONEXIÓN A SUPABASE (SOLO PDFs/MINIATURAS EN STORAGE + PUBLIC.TEMAS)
+# 4. CONEXIÓN INTELIGENTE A SUPABASE (AUTODETECCIÓN DE TABLA Y COLUMNAS)
 # ==============================================================================
 
 class SupabaseTecnoCore:
+    CANDIDATAS_TABLA_TEMAS = [
+        "lecciones",
+        "modulos",
+        "temas_curso",
+        "curso_temas",
+        "clases",
+        "unidades",
+        "temas",
+    ]
+
     def __init__(self, url: str, key: str):
+        self.url = url.rstrip("/")
+        self.key = key
         self.enabled = bool(url and key)
         self.client = None
+        self.tabla_temas_resuelta: Optional[str] = None
+        self.columnas_temas: set = set()
+        self.columnas_cursos: set = set()
+
         if self.enabled:
             try:
                 from supabase import create_client
@@ -585,6 +597,45 @@ class SupabaseTecnoCore:
             except ImportError:
                 log.warning("⚠️ Librería 'supabase' no instalada. Se trabajará en modo local.")
                 self.enabled = False
+                return
+            self._descubrir_esquema_rest()
+
+    def _descubrir_esquema_rest(self) -> None:
+        if not self.url or not self.key:
+            return
+        try:
+            req = urllib.request.Request(
+                f"{self.url}/rest/v1/",
+                headers={
+                    "apikey": self.key,
+                    "Authorization": f"Bearer {self.key}",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                spec = json.loads(resp.read().decode("utf-8"))
+            defs = spec.get("definitions") or {}
+            if "cursos" in defs and isinstance(defs["cursos"].get("properties"), dict):
+                self.columnas_cursos = set(defs["cursos"]["properties"].keys())
+
+            orden_candidatas = ([TABLA_TEMAS_ENV] if TABLA_TEMAS_ENV else []) + self.CANDIDATAS_TABLA_TEMAS
+            for t_name in orden_candidatas:
+                if t_name and t_name in defs:
+                    self.tabla_temas_resuelta = t_name
+                    props = defs[t_name].get("properties") or {}
+                    self.columnas_temas = set(props.keys())
+                    log.info(
+                        f"🗄️ Tabla de temas detectada en Supabase: 'public.{t_name}' "
+                        f"({len(self.columnas_temas)} columnas)"
+                    )
+                    break
+
+            if not self.tabla_temas_resuelta:
+                tablas_visibles = [k for k in defs.keys() if not k.startswith("_")]
+                log.warning(
+                    f"⚠️ No se halló tabla de temas estándar en Supabase. Tablas disponibles: {tablas_visibles}"
+                )
+        except Exception as e:
+            log.warning(f"⚠️ No se pudo inspeccionar /rest/v1/ de Supabase: {e}")
 
     def obtener_profesor_id(self) -> Optional[int]:
         if not self.enabled or not self.client:
@@ -606,7 +657,6 @@ class SupabaseTecnoCore:
                     f"(ID: {prof['id']} · Rol: {prof['rol']})"
                 )
                 return prof["id"]
-            log.warning("⚠️ No se encontraron usuarios aprobados con rol profesor/admin en public.usuarios.")
         except Exception as e:
             log.warning(f"⚠️ No se pudo consultar public.usuarios: {e}")
         return None
@@ -618,7 +668,7 @@ class SupabaseTecnoCore:
                 "titulo": "Informática Básica desde Cero: Domina tu Ordenador",
                 "descripcion": "Curso práctico y visual para entender cómo funciona un ordenador por dentro y por fuera.",
                 "nivel": "Iniciación",
-                "num_temas": 4,
+                "num_temas": 6,
             }
         res = self.client.table("cursos").select("*").eq("id", curso_id).limit(1).execute()
         if not res.data:
@@ -660,6 +710,84 @@ class SupabaseTecnoCore:
             log.warning(f"   ⚠️ No se pudo subir '{ruta_remota}' al bucket '{bucket}': {e}")
             return str(ruta_local)
 
+    def guardar_miniatura_inteligente(
+        self,
+        ruta_miniatura: Path,
+        prefix_storage: str,
+        url_thumb_yt: str,
+    ) -> str:
+        """Evita subir PNG a buckets que solo aceptan PDF (error 415); usa bucket de imágenes o URL HD de YouTube."""
+        if url_thumb_yt and url_thumb_yt.startswith("http"):
+            # Intentar también subir al bucket de miniaturas si existe y acepta image/png
+            if self.enabled and self.client and ruta_miniatura.exists():
+                for b_img in dict.fromkeys([BUCKET_MINIATURAS, "portadas", "imagenes"]):
+                    try:
+                        datos = ruta_miniatura.read_bytes()
+                        self.client.storage.from_(b_img).upload(
+                            path=f"{prefix_storage}_miniatura.png",
+                            file=datos,
+                            file_options={"content-type": "image/png", "upsert": "true"},
+                        )
+                        return self.client.storage.from_(b_img).get_public_url(f"{prefix_storage}_miniatura.png")
+                    except Exception:
+                        continue
+            return url_thumb_yt
+
+        return self.subir_documento_storage(
+            ruta_miniatura, BUCKET_MINIATURAS, f"{prefix_storage}_miniatura.png", "image/png"
+        )
+
+    def _mapear_payload_a_tabla(
+        self,
+        cols: set,
+        curso_id: int,
+        numero_tema: int,
+        titulo: str,
+        resumen: str,
+        rutas: Dict[str, str],
+    ) -> Tuple[str, Dict[str, Any]]:
+        """Adapta automáticamente los nombres de columnas a la tabla real detectada."""
+        candidato_fk = next(
+            (c for c in ("curso_id", "id_curso", "course_id", "modulo_id") if c in cols),
+            "curso_id",
+        )
+        candidato_orden = next(
+            (c for c in ("orden", "numero", "numero_tema", "posicion", "indice") if c in cols),
+            "orden",
+        )
+        candidato_desc = next(
+            (c for c in ("descripcion", "resumen", "contenido", "summary") if c in cols),
+            "descripcion",
+        )
+        candidato_video = next(
+            (c for c in ("url_video", "video_url", "youtube_url", "video") if c in cols),
+            "url_video",
+        )
+        candidato_apuntes = next(
+            (c for c in ("url_apuntes_pdf", "apuntes_url", "url_apuntes", "apuntes_pdf") if c in cols),
+            "url_apuntes_pdf",
+        )
+        candidato_boletin = next(
+            (c for c in ("url_boletin_pdf", "boletin_url", "url_boletin", "boletin_pdf") if c in cols),
+            "url_boletin_pdf",
+        )
+        candidato_mini = next(
+            (c for c in ("url_miniatura", "miniatura_url", "thumbnail_url", "miniatura") if c in cols),
+            "url_miniatura",
+        )
+
+        payload: Dict[str, Any] = {
+            candidato_fk: curso_id,
+            candidato_orden: numero_tema,
+            "titulo": titulo,
+            candidato_desc: resumen,
+            candidato_video: rutas.get("video", ""),
+            candidato_apuntes: rutas.get("apuntes_pdf", ""),
+            candidato_boletin: rutas.get("boletin_pdf", ""),
+            candidato_mini: rutas.get("miniatura", ""),
+        }
+        return candidato_orden, payload
+
     def guardar_tema_bd(
         self,
         curso_id: int,
@@ -670,49 +798,76 @@ class SupabaseTecnoCore:
     ) -> None:
         if not self.enabled or not self.client:
             return
-        payload = {
-            "curso_id": curso_id,
-            "orden": numero_tema,
-            "titulo": titulo,
-            "descripcion": resumen,
-            "url_video": rutas.get("video", ""),
-            "url_apuntes_pdf": rutas.get("apuntes_pdf", ""),
-            "url_boletin_pdf": rutas.get("boletin_pdf", ""),
-            "url_miniatura": rutas.get("miniatura", ""),
-        }
-        try:
-            self.client.table("temas").upsert(payload, on_conflict="curso_id,orden").execute()
-            log.info(f"   🗄️ Tema {numero_tema} sincronizado en public.temas.")
-        except Exception as e:
-            log.warning(f"   ⚠️ Upsert directo falló ({e}); intentando select + insert/update...")
+
+        tablas_a_probar = (
+            [self.tabla_temas_resuelta] if self.tabla_temas_resuelta else []
+        ) + [t for t in self.CANDIDATAS_TABLA_TEMAS if t != self.tabla_temas_resuelta]
+
+        for tabla in tablas_a_probar:
+            if not tabla:
+                continue
+            col_orden, payload = self._mapear_payload_a_tabla(
+                self.columnas_temas if tabla == self.tabla_temas_resuelta else set(),
+                curso_id,
+                numero_tema,
+                titulo,
+                resumen,
+                rutas,
+            )
             try:
                 existente = (
-                    self.client.table("temas")
+                    self.client.table(tabla)
                     .select("id")
                     .eq("curso_id", curso_id)
-                    .eq("orden", numero_tema)
+                    .eq(col_orden, numero_tema)
                     .limit(1)
                     .execute()
                 )
                 if existente.data:
-                    tema_row_id = existente.data[0]["id"]
-                    self.client.table("temas").update(payload).eq("id", tema_row_id).execute()
+                    row_id = existente.data[0]["id"]
+                    self.client.table(tabla).update(payload).eq("id", row_id).execute()
                 else:
-                    self.client.table("temas").insert(payload).execute()
-                log.info(f"   🗄️ Tema {numero_tema} guardado mediante fallback en public.temas.")
-            except Exception as e2:
-                log.warning(f"   ⚠️ Aviso al sincronizar tema {numero_tema} en Supabase: {e2}")
+                    self.client.table(tabla).insert(payload).execute()
+                self.tabla_temas_resuelta = tabla
+                log.info(f"   🗄️ Tema {numero_tema} guardado en 'public.{tabla}'.")
+                return
+            except Exception as e:
+                msg = str(e)
+                if "PGRST205" in msg or "Could not find the table" in msg:
+                    continue
+                if "column" in msg.lower():
+                    # Reintento mínimo con columnas esenciales
+                    min_payload = {
+                        "curso_id": curso_id,
+                        "titulo": titulo,
+                        "url_video": rutas.get("video", ""),
+                        "url_apuntes_pdf": rutas.get("apuntes_pdf", ""),
+                        "url_boletin_pdf": rutas.get("boletin_pdf", ""),
+                    }
+                    try:
+                        self.client.table(tabla).insert(min_payload).execute()
+                        self.tabla_temas_resuelta = tabla
+                        log.info(f"   🗄️ Tema {numero_tema} guardado en 'public.{tabla}' (esquema esencial).")
+                        return
+                    except Exception:
+                        pass
+                log.warning(f"   ⚠️ Aviso en tabla '{tabla}': {msg[:140]}")
+
+        log.warning(
+            f"   ⚠️ Ninguna tabla de temas coincide aún en Supabase para el tema {numero_tema} "
+            "(los archivos ya están en YouTube y Storage)."
+        )
 
 
 # ==============================================================================
-# 5. SVG DE ALEX (EL PRESENTADOR 2D ARTICULADO CON LOGO OFICIAL EN EL PECHO)
+# 5. SVG DE PROFE CARLOS (PRESENTADOR 2D ARTICULADO CON LOGO EN EL PECHO)
 # ==============================================================================
 
-def svg_alex_estatico(
+def svg_carlos_estatico(
     logo_data_uri: str,
     pose: str = "senalando_derecha",
     expresion: str = "sonrisa",
-    uid: str = "a1",
+    uid: str = "c1",
 ) -> str:
     if pose == "senalando_izquierda":
         brazo_izq = "rotate(58 78 134)"
@@ -825,19 +980,52 @@ def svg_alex_estatico(
 
 
 # ==============================================================================
-# 6. GENERACIÓN DE CONTENIDO PEDAGÓGICO CON GEMINI (GUION >4 MIN + APUNTES + RETOS)
+# 6. DETECCIÓN DE CANTIDAD REAL DE TEMAS (HASTA 12) Y GENERACIÓN A MEDIDA
 # ==============================================================================
 
-def planificar_temario_curso(rotator: GeminiRotatorBlindado, curso: Dict[str, Any]) -> List[Dict[str, Any]]:
-    num_temas = int(curso.get("num_temas") or 4)
+def resolver_cantidad_temas(curso: Dict[str, Any], override_temas: Optional[int] = None) -> int:
+    if override_temas is not None and override_temas > 0:
+        return min(MAX_TEMAS_PERMITIDOS, max(1, int(override_temas)))
+
+    posibles_claves = (
+        "num_temas",
+        "numero_temas",
+        "total_temas",
+        "cantidad_temas",
+        "temas_count",
+        "temas",
+    )
+    for k in posibles_claves:
+        val = curso.get(k)
+        if isinstance(val, int) and val > 0:
+            return min(MAX_TEMAS_PERMITIDOS, val)
+        if isinstance(val, str) and val.strip().isdigit() and int(val.strip()) > 0:
+            return min(MAX_TEMAS_PERMITIDOS, int(val.strip()))
+        if isinstance(val, list) and len(val) > 0:
+            return min(MAX_TEMAS_PERMITIDOS, len(val))
+
+    return 4
+
+
+def planificar_temario_curso(
+    rotator: GeminiRotatorBlindado,
+    curso: Dict[str, Any],
+    num_temas: int,
+) -> List[Dict[str, Any]]:
+    num_temas = min(MAX_TEMAS_PERMITIDOS, max(1, num_temas))
+    log.info(f"📚 Planificando temario completo de EXACTAMENTE {num_temas} temas (máx permitido: {MAX_TEMAS_PERMITIDOS})...")
+
     prompt = f"""
-Eres el director pedagógico de TecnoCore Academia (fundada por Carlos Prieto).
-Diseña una hoja de ruta de {num_temas} temas progresivos, divertidos, claros y muy visuales para el curso:
+Eres Carlos Prieto, director pedagógico de TecnoCore Academia.
+Diseña una hoja de ruta de EXACTAMENTE {num_temas} temas progresivos, divertidos, claros y muy visuales para el curso:
 - Título: {curso.get('titulo')}
 - Descripción: {curso.get('descripcion', '')}
 - Nivel: {curso.get('nivel', 'Iniciación')}
 
-Devuelve EXCLUSIVAMENTE un JSON con esta estructura:
+REGLA CRÍTICA: La lista "temas" DEBE contener EXACTAMENTE {num_temas} objetos numerados del 1 al {num_temas}, ni uno menos.
+Para cada tema inventa un "concepto_objeto" libre y descriptivo (por ejemplo: "torre_pc_y_monitor", "rack_servidores_led", "robot_inteligencia", "cilindros_base_datos", "escudo_cortafuegos", "mapa_red_nodos", "llave_cifrado", "motor_procesador", o cualquier objeto concreto que encaje con el tema).
+
+Devuelve EXCLUSIVAMENTE un JSON válido con comillas dobles estándar:
 {{
   "temas": [
     {{
@@ -845,15 +1033,80 @@ Devuelve EXCLUSIVAMENTE un JSON con esta estructura:
       "titulo": "Título llamativo y claro del tema",
       "subtitulo": "Frase gancho corta de 6-10 palabras",
       "resumen": "Resumen de 2 frases de lo que aprenderá el alumno",
+      "concepto_objeto": "torre_pc_y_monitor",
       "apartados_clave": ["Apartado 1", "Apartado 2", "Apartado 3", "Apartado 4"]
     }}
   ]
 }}
 """
-    data = rotator.generar_json(prompt, temperatura=0.6)
-    temas = data.get("temas", [])[:num_temas]
-    if not temas:
-        raise RuntimeError("Gemini devolvió un temario vacío para el curso.")
+    data = rotator.generar_json(prompt, temperatura=0.55)
+    temas = list(data.get("temas", []))
+
+    intentos_completar = 0
+    while len(temas) < num_temas and intentos_completar < 3:
+        intentos_completar += 1
+        faltan = num_temas - len(temas)
+        inicio_n = len(temas) + 1
+        titulos_previos = [t.get("titulo", "") for t in temas]
+        prompt_extra = f"""
+Continúa la hoja de ruta del curso "{curso.get('titulo')}".
+Ya tenemos los temas 1 a {len(temas)}: {json.dumps(titulos_previos, ensure_ascii=False)}.
+Genera EXACTAMENTE los {faltan} temas siguientes numerados del {inicio_n} al {num_temas}.
+
+Devuelve EXCLUSIVAMENTE un JSON válido:
+{{
+  "temas": [
+    {{
+      "numero": {inicio_n},
+      "titulo": "Título del tema {inicio_n}",
+      "subtitulo": "Frase gancho corta",
+      "resumen": "Resumen de 2 frases",
+      "concepto_objeto": "motor_procesador",
+      "apartados_clave": ["Apartado 1", "Apartado 2", "Apartado 3", "Apartado 4"]
+    }}
+  ]
+}}
+"""
+        try:
+            extra_data = rotator.generar_json(prompt_extra, temperatura=0.6)
+            nuevos = extra_data.get("temas", [])
+            if not nuevos:
+                break
+            temas.extend(nuevos)
+        except Exception as e:
+            log.warning(f"⚠️ No se pudieron completar temas extra vía IA ({e}); rellenando progresión...")
+            break
+
+    objetos_pool = [
+        "torre_pc_y_monitor",
+        "rack_servidores_led",
+        "robot_inteligencia",
+        "cilindros_base_datos",
+        "escudo_cortafuegos",
+        "mapa_red_nodos",
+        "motor_procesador",
+    ]
+    while len(temas) < num_temas:
+        n = len(temas) + 1
+        temas.append({
+            "numero": n,
+            "titulo": f"Módulo {n}: Profundización Práctica en {curso.get('titulo', 'Tecnología')[:32]}",
+            "subtitulo": "Aplicación real, arquitectura y casos avanzados paso a paso",
+            "resumen": f"En este tema {n} dominaremos técnicas prácticas, arquitectura real y resolución de problemas avanzados.",
+            "concepto_objeto": objetos_pool[(n - 1) % len(objetos_pool)],
+            "apartados_clave": [
+                "Arquitectura y fundamentos",
+                "Implementación paso a paso",
+                "Optimización y rendimiento",
+                "Caso práctico profesional",
+            ],
+        })
+
+    temas = temas[:num_temas]
+    for i, t in enumerate(temas, start=1):
+        t["numero"] = i
+        t.setdefault("concepto_objeto", objetos_pool[(i - 1) % len(objetos_pool)])
+
     return temas
 
 
@@ -864,27 +1117,27 @@ def _generar_escenas_extra_duracion(
     cantidad: int = 2,
 ) -> List[Dict[str, Any]]:
     prompt = f"""
-Eres Profe Alex de TecnoCore Academia. Necesitamos ampliar la clase del tema "{tema['titulo']}"
-con {cantidad} escenas extra de profundización práctica y casos reales para que la lección supere los 4 minutos.
+Eres Profe Carlos de TecnoCore Academia. Amplía la clase del tema "{tema['titulo']}"
+con {cantidad} escenas extra de caso práctico para que el vídeo supere los 4 minutos.
+En cada escena crea una lista libre "elementos_escena" (de 3 a 5 elementos a medida del tema) con:
+- "etiqueta": nombre corto del elemento o pieza
+- "detalle": explicación breve de 4-8 palabras
+- "color": color hex llamativo (ej. "#2563EB", "#059669", "#D97706", "#7C3AED")
+- "cae_del_cielo": true o false
 
-Devuelve EXCLUSIVAMENTE un JSON válido con:
+Devuelve EXCLUSIVAMENTE un JSON válido:
 {{
   "escenas_extra": [
     {{
       "numero": {numero_inicial},
-      "tipo_escena": "terminal_viva",
+      "tipo_escena": "escena_generativa",
+      "coreografia_carlos": "paso_urbano_flow",
+      "concepto_objeto": "{tema.get('concepto_objeto', 'torre_pc_y_monitor')}",
       "titulo_escena": "Caso práctico en vivo",
       "subtitulo_escena": "Aplicando lo aprendido paso a paso",
-      "narracion": "Explicación natural, amena y detallada de entre 85 y 100 palabras en español de España sin emojis ni asteriscos.",
-      "pieza_arrastre": "LABORATORIO PRO",
-      "etiqueta_izq": "ESCENARIO REAL",
-      "detalle_izq": "Situación habitual en el día a día",
-      "etiqueta_der": "SOLUCIÓN ÓPTIMA",
-      "detalle_der": "Cómo resolverlo con buena práctica",
-      "nodos": [
-        {{"titulo": "1. Diagnóstico", "desc": "Revisamos el punto de partida"}},
-        {{"titulo": "2. Ejecución", "desc": "Aplicamos la técnica clave"}},
-        {{"titulo": "3. Verificación", "desc": "Comprobamos que todo responde"}}
+      "narracion": "Explicación natural y detallada de entre 85 y 100 palabras en español de España sin emojis ni asteriscos.",
+      "elementos_escena": [
+        {{"etiqueta": "Componente clave", "detalle": "Qué aporta al sistema", "color": "#2563EB", "cae_del_cielo": true}}
       ],
       "lineas_codigo": [
         "# Laboratorio práctico TecnoCore",
@@ -908,26 +1161,23 @@ Devuelve EXCLUSIVAMENTE un JSON válido con:
             n = numero_inicial + idx
             fallbacks.append({
                 "numero": n,
-                "tipo_escena": "flujo_conectado" if idx % 2 == 0 else "terminal_viva",
+                "tipo_escena": "escena_generativa",
+                "coreografia_carlos": "paso_urbano_flow",
+                "concepto_objeto": tema.get("concepto_objeto", "torre_pc_y_monitor"),
                 "titulo_escena": f"Laboratorio práctico #{idx + 1}",
                 "subtitulo_escena": tema["titulo"][:42],
                 "narracion": (
                     f"Vamos a detenernos un momento en un caso práctico real sobre {tema['titulo']}. "
                     "Cuando te enfrentas a este concepto en un entorno profesional o en un examen, "
-                    "el secreto está en dividir el problema en tres fases muy claras: primero analizas "
+                    "el secreto está en dividir el problema en fases muy claras: primero analizas "
                     "qué datos o recursos entran en juego, después aplicas el mecanismo principal con orden "
                     "y finalmente verificas el resultado obtenido. Si dominas este flujo de trabajo paso a paso, "
                     "evitarás los errores más habituales y ganarás muchísima seguridad resolviendo cualquier reto."
                 ),
-                "pieza_arrastre": "CASO REAL",
-                "etiqueta_izq": "SIN MÉTODO",
-                "detalle_izq": "Pruebas a ciegas y bloqueos",
-                "etiqueta_der": "MÉTODO TECNOCORE",
-                "detalle_der": "Pasos ordenados y verificables",
-                "nodos": [
-                    {"titulo": "1. Analizar", "desc": "Identificar entradas"},
-                    {"titulo": "2. Aplicar", "desc": "Ejecutar solución"},
-                    {"titulo": "3. Validar", "desc": "Comprobar salida"},
+                "elementos_escena": [
+                    {"etiqueta": "1. Diagnóstico", "detalle": "Revisamos el punto de partida", "color": "#2563EB", "cae_del_cielo": True},
+                    {"etiqueta": "2. Ejecución", "detalle": "Aplicamos la regla del tema", "color": "#059669", "cae_del_cielo": True},
+                    {"etiqueta": "3. Verificación", "detalle": "Comprobamos que todo funciona", "color": "#D97706", "cae_del_cielo": False},
                 ],
                 "lineas_codigo": [
                     "# Verificación paso a paso",
@@ -938,54 +1188,34 @@ Devuelve EXCLUSIVAMENTE un JSON válido con:
         return fallbacks
 
 
-def generar_paquete_leccion(
+def _generar_apuntes_y_portada(
     rotator: GeminiRotatorBlindado,
     curso: Dict[str, Any],
     tema: Dict[str, Any],
 ) -> Dict[str, Any]:
     prompt = f"""
-Eres Profe Alex, el presentador 2D de TecnoCore Academia. Tu estilo es cercano, claro, visual, con analogías cotidianas inolvidables y rigor técnico impecable.
-
-Genera el material completo para esta lección:
+Eres Profe Carlos de TecnoCore Academia. Redacta los apuntes oficiales (estilo visual, claro y cercano) para:
 - Curso: {curso.get('titulo')}
 - Tema {tema['numero']}: {tema['titulo']}
-- Subtítulo: {tema.get('subtitulo', '')}
-- Apartados obligatorios a cubrir tanto en los apuntes como en las 12 escenas del vídeo: {json.dumps(tema.get('apartados_clave', []), ensure_ascii=False)}
+- Apartados clave: {json.dumps(tema.get('apartados_clave', []), ensure_ascii=False)}
 
-REGLAS ESTRICTAS PARA LAS 12 ESCENAS DEL VÍDEO MOTION 2D (DURACIÓN MÍNIMA 4 MINUTOS):
-- Debe haber EXACTAMENTE 12 escenas numeradas del 1 al 12 para que la clase dure más de 4 minutos completos.
-- Usa variedad de 'tipo_escena' en este recorrido didáctico:
-  1. "tienda_intro" (Bienvenida en la Tienda TecnoCore y presentación del tema)
-  2. "analogia_visual" (Gran analogía cotidiana de 3 bloques para entender la idea base)
-  3. "arrastre_componente" (Alex arrastra una pieza o módulo gigante hasta encajarlo)
-  4. "comparativa_abierta" (Comparación clara de dos pilares: usa etiquetas positivas/neutras)
-  5. "flujo_conectado" (Cómo viaja la información en 3 pasos: Entrada -> Proceso -> Salida)
-  6. "terminal_viva" (Primer ejemplo práctico / comandos / código explicado línea a línea)
-  7. "comparativa_abierta" (Segundo contraste clave o profundización técnica)
-  8. "analogia_visual" (Desglose de arquitectura o funcionamiento interno en 3 capas)
-  9. "terminal_viva" (Segundo ejemplo práctico o caso real resuelto paso a paso)
-  10. "arrastre_componente" (Optimización o pieza clave de rendimiento/seguridad)
-  11. "flujo_conectado" (Repaso visual de los 3 puntos de examen del tema)
-  12. "cierre_epico" (Salto triunfal de Alex con el sello oficial de TecnoCore y llamada al boletín de 10 retos)
-- REGLA DE LONGITUD OBLIGATORIA: La 'narracion' de CADA UNA de las 12 escenas debe tener entre 78 y 95 palabras naturales en español de España (sin emojis, sin markdown ni asteriscos, porque la lee un sintetizador de voz).
-
-Devuelve EXCLUSIVAMENTE este JSON válido:
+Devuelve EXCLUSIVAMENTE un JSON válido (todas las claves entre comillas dobles):
 {{
   "titulo_corto_miniatura": "Máximo 5 palabras con gancho para la portada",
   "etiqueta_miniatura": "TEMA {tema['numero']} · TECNOCORE",
   "apuntes": {{
-    "introduccion": "Párrafo claro y motivador de bienvenida al tema.",
+    "introduccion": "Párrafo claro y motivador de bienvenida de Profe Carlos al tema.",
     "analogia_maestra": {{
       "titulo": "Título de la analogía visual",
       "explicacion": "Explicación clara conectando lo cotidiano con la informática",
-      "consejo_alex": "Frase corta que dice Alex señalando este cuadro"
+      "consejo_carlos": "Frase corta y cercana que dice Profe Carlos señalando este cuadro"
     }},
     "secciones": [
       {{
         "titulo": "Título de la sección",
-        "contenido": "Explicación clara paso a paso en 2-3 párrafos cortos.",
+        "contenido": "Explicación clara paso a paso en 2 párrafos cortos.",
         "puntos_clave": ["Punto 1", "Punto 2", "Punto 3"],
-        "ejemplo_codigo_o_caso": "Ejemplo práctico o pseudocódigo limpio (string vacío si no aplica)"
+        "ejemplo_codigo_o_caso": "Ejemplo práctico corto (o cadena vacía)"
       }}
     ],
     "tabla_resumen": {{
@@ -998,36 +1228,96 @@ Devuelve EXCLUSIVAMENTE este JSON válido:
       ]
     }},
     "chuleta_final": ["Idea clave 1", "Idea clave 2", "Idea clave 3", "Idea clave 4"]
-  }},
+  }}
+}}
+"""
+    return rotator.generar_json(prompt, temperatura=0.55)
+
+
+def _generar_boletin_10_retos(
+    rotator: GeminiRotatorBlindado,
+    curso: Dict[str, Any],
+    tema: Dict[str, Any],
+) -> Dict[str, Any]:
+    prompt = f"""
+Eres Profe Carlos de TecnoCore Academia. Crea un boletín de 10 retos prácticos graduados con sus soluciones para:
+- Curso: {curso.get('titulo')}
+- Tema {tema['numero']}: {tema['titulo']}
+- Apartados clave: {json.dumps(tema.get('apartados_clave', []), ensure_ascii=False)}
+
+Devuelve EXCLUSIVAMENTE un JSON válido (todas las claves entre comillas dobles) con exactamente 10 retos:
+{{
   "boletin_retos": {{
-    "introduccion": "Mensaje motivador de Alex antes de empezar los 10 retos.",
+    "introduccion": "Mensaje motivador de Profe Carlos antes de empezar los 10 retos.",
     "retos": [
       {{
         "numero": 1,
         "nivel": "Iniciación",
         "titulo": "Título del reto 1",
         "enunciado": "Descripción clara de lo que debe resolver el alumno.",
-        "pista_alex": "Pista breve y simpática de Alex",
+        "pista_carlos": "Pista breve y simpática de Profe Carlos",
         "solucion": "Solución explicada paso a paso"
       }}
     ]
-  }},
+  }}
+}}
+"""
+    data = rotator.generar_json(prompt, temperatura=0.6)
+    retos = data.setdefault("boletin_retos", {}).get("retos", [])
+    while len(retos) < 10:
+        idx = len(retos) + 1
+        retos.append({
+            "numero": idx,
+            "nivel": "Práctica" if idx < 8 else "Jefe Final",
+            "titulo": f"Reto práctico #{idx}: Aplica lo aprendido",
+            "enunciado": f"Explica con tus propias palabras y un ejemplo real el apartado clave #{(idx % 4) + 1} de este tema.",
+            "pista_carlos": "Repasa la tabla resumen de tus apuntes, ¡lo tienes chupado!",
+            "solucion": "Respuesta abierta guiada basada en los conceptos principales de la lección.",
+        })
+    data["boletin_retos"]["retos"] = retos[:10]
+    return data
+
+
+def _generar_guion_12_escenas(
+    rotator: GeminiRotatorBlindado,
+    curso: Dict[str, Any],
+    tema: Dict[str, Any],
+) -> List[Dict[str, Any]]:
+    obj_def = tema.get("concepto_objeto", "torre_pc_y_monitor")
+    prompt = f"""
+Eres Profe Carlos, presentador 2D bailarín y dinámico de TecnoCore Academia.
+Crea el guion de 12 escenas animadas (> 4 minutos totales) para:
+- Curso: {curso.get('titulo')}
+- Tema {tema['numero']}: {tema['titulo']}
+- Concepto visual del tema: {obj_def}
+- Apartados clave: {json.dumps(tema.get('apartados_clave', []), ensure_ascii=False)}
+
+NO te limites a una plantilla fija: en cada escena inventa "elementos_escena" (entre 3 y 6 elementos libres adaptados exactamente a lo que se está explicando en ese momento, por ejemplo piezas, ventanas, nodos, paquetes, capas, herramientas, etc.) con:
+- "etiqueta": título corto del elemento
+- "detalle": frase breve explicativa (4-9 palabras)
+- "color": hex atractivo (ej. "#2563EB", "#059669", "#D97706", "#7C3AED", "#E11D48")
+- "cae_del_cielo": true si entra cayendo desde arriba con rebote, false si aparece flotando/desplegándose
+
+Elige para cada escena una "coreografia_carlos" variada entre:
+"entrada_moonwalk", "paso_urbano_flow", "empuje_epico", "malabares_datos", "robot_tech", "investigador_lupa", "celebracion_estrella".
+Y un "concepto_objeto" libre según la escena (ej. "torre_pc_y_monitor", "rack_servidores_led", "robot_inteligencia", "cilindros_base_datos", "escudo_cortafuegos", "mapa_red_nodos", "motor_procesador", o el que mejor ilustre la escena).
+
+REGLA OBLIGATORIA: Cada 'narracion' debe tener entre 78 y 92 palabras naturales en español de España, sin emojis ni asteriscos ni comillas internas.
+Devuelve EXCLUSIVAMENTE un JSON válido:
+{{
   "escenas_video": [
     {{
       "numero": 1,
-      "tipo_escena": "tienda_intro",
+      "tipo_escena": "escena_generativa",
+      "coreografia_carlos": "entrada_moonwalk",
+      "concepto_objeto": "{obj_def}",
       "titulo_escena": "Título corto (máx 34 caracteres)",
       "subtitulo_escena": "Subtítulo breve de apoyo",
-      "narracion": "Texto natural de 80-95 palabras que locutará Alex en esta escena.",
-      "pieza_arrastre": "RAM 16GB DDR5",
-      "etiqueta_izq": "CONCEPTO A",
-      "detalle_izq": "Explicación corta A",
-      "etiqueta_der": "CONCEPTO B",
-      "detalle_der": "Explicación corta B",
-      "nodos": [
-        {{"titulo": "Paso 1", "desc": "Detalle breve"}},
-        {{"titulo": "Paso 2", "desc": "Detalle breve"}},
-        {{"titulo": "Paso 3", "desc": "Detalle breve"}}
+      "narracion": "Texto natural de 80-92 palabras que locutará Profe Carlos en esta escena.",
+      "elementos_escena": [
+        {{"etiqueta": "Elemento 1", "detalle": "Explicación breve", "color": "#2563EB", "cae_del_cielo": true}},
+        {{"etiqueta": "Elemento 2", "detalle": "Explicación breve", "color": "#059669", "cae_del_cielo": true}},
+        {{"etiqueta": "Elemento 3", "detalle": "Explicación breve", "color": "#D97706", "cae_del_cielo": false}}
       ],
       "lineas_codigo": [
         "# Ejemplo práctico",
@@ -1038,41 +1328,32 @@ Devuelve EXCLUSIVAMENTE este JSON válido:
   ]
 }}
 """
-    data = rotator.generar_json(prompt, temperatura=0.65)
-
-    retos = data.setdefault("boletin_retos", {}).get("retos", [])
-    while len(retos) < 10:
-        idx = len(retos) + 1
-        retos.append({
-            "numero": idx,
-            "nivel": "Práctica" if idx < 8 else "Jefe Final",
-            "titulo": f"Reto práctico #{idx}: Aplica lo aprendido",
-            "enunciado": f"Explica con tus propias palabras y un ejemplo real el apartado clave #{(idx % 4) + 1} de este tema.",
-            "pista_alex": "Repasa la tabla resumen de tus apuntes, ¡lo tienes chupado!",
-            "solucion": "Respuesta abierta guiada basada en los conceptos principales de la lección.",
-        })
-    data["boletin_retos"]["retos"] = retos[:10]
-
+    data = rotator.generar_json(prompt, temperatura=0.68)
     escenas = data.get("escenas_video", [])
-    tipos_12 = [
-        "tienda_intro",
-        "analogia_visual",
-        "arrastre_componente",
-        "comparativa_abierta",
-        "flujo_conectado",
-        "terminal_viva",
-        "comparativa_abierta",
-        "analogia_visual",
-        "terminal_viva",
-        "arrastre_componente",
-        "flujo_conectado",
-        "cierre_epico",
+    coreos_12 = [
+        "entrada_moonwalk",
+        "paso_urbano_flow",
+        "empuje_epico",
+        "investigador_lupa",
+        "malabares_datos",
+        "robot_tech",
+        "paso_urbano_flow",
+        "malabares_datos",
+        "robot_tech",
+        "empuje_epico",
+        "investigador_lupa",
+        "celebracion_estrella",
     ]
+    colores_pool = ["#2563EB", "#059669", "#D97706", "#7C3AED", "#E11D48"]
+    apartados = tema.get("apartados_clave") or ["Fundamentos", "Práctica", "Optimización"]
+
     while len(escenas) < 12:
         idx = len(escenas)
         escenas.append({
             "numero": idx + 1,
-            "tipo_escena": tipos_12[idx % len(tipos_12)],
+            "tipo_escena": "escena_generativa",
+            "coreografia_carlos": coreos_12[idx % len(coreos_12)],
+            "concepto_objeto": obj_def,
             "titulo_escena": f"Clave {idx + 1} del tema",
             "subtitulo_escena": tema["titulo"][:42],
             "narracion": (
@@ -1081,23 +1362,52 @@ Devuelve EXCLUSIVAMENTE este JSON válido:
                 "que hay detrás de este mecanismo, puedes detectar fallos al instante y optimizar cualquier "
                 "configuración sin dudar ni un segundo."
             ),
-            "pieza_arrastre": "MÓDULO CLAVE",
-            "etiqueta_izq": "ENTRADA",
-            "detalle_izq": "Datos iniciales",
-            "etiqueta_der": "RESULTADO",
-            "detalle_der": "Salida procesada",
-            "nodos": [
-                {"titulo": "1. Inicio", "desc": "Recepción"},
-                {"titulo": "2. Proceso", "desc": "Transformación"},
-                {"titulo": "3. Salida", "desc": "Resultado final"},
+            "elementos_escena": [
+                {
+                    "etiqueta": str(apartados[i % len(apartados)]),
+                    "detalle": "Pieza clave en acción dentro del tema",
+                    "color": colores_pool[i % len(colores_pool)],
+                    "cae_del_cielo": True,
+                }
+                for i in range(3)
             ],
             "lineas_codigo": ["# TecnoCore Demo", "estado = 'LISTO'", "print(estado)"],
         })
 
     for i, esc_item in enumerate(escenas[:12], start=1):
         esc_item["numero"] = i
-    data["escenas_video"] = escenas[:12]
-    return data
+        esc_item.setdefault("tipo_escena", "escena_generativa")
+        esc_item.setdefault("coreografia_carlos", coreos_12[(i - 1) % len(coreos_12)])
+        esc_item.setdefault("concepto_objeto", obj_def)
+        if not esc_item.get("elementos_escena"):
+            esc_item["elementos_escena"] = [
+                {
+                    "etiqueta": str(apartados[j % len(apartados)]),
+                    "detalle": "Elemento generado para esta explicación",
+                    "color": colores_pool[j % len(colores_pool)],
+                    "cae_del_cielo": True,
+                }
+                for j in range(3)
+            ]
+    return escenas[:12]
+
+
+def generar_paquete_leccion(
+    rotator: GeminiRotatorBlindado,
+    curso: Dict[str, Any],
+    tema: Dict[str, Any],
+) -> Dict[str, Any]:
+    bloque_ap = _generar_apuntes_y_portada(rotator, curso, tema)
+    bloque_bol = _generar_boletin_10_retos(rotator, curso, tema)
+    escenas = _generar_guion_12_escenas(rotator, curso, tema)
+
+    return {
+        "titulo_corto_miniatura": bloque_ap.get("titulo_corto_miniatura") or tema["titulo"],
+        "etiqueta_miniatura": bloque_ap.get("etiqueta_miniatura") or f"TEMA {tema['numero']} · TECNOCORE",
+        "apuntes": bloque_ap.get("apuntes", {}),
+        "boletin_retos": bloque_bol.get("boletin_retos", {}),
+        "escenas_video": escenas,
+    }
 
 
 # ==============================================================================
@@ -1145,17 +1455,15 @@ def html_apuntes_pdf(
     logo_uri: str,
 ) -> str:
     ap = paquete["apuntes"]
-    alex_header = svg_alex_estatico(logo_uri, pose="senalando_izquierda", expresion="entusiasta", uid="ap-head")
-    alex_analogia = svg_alex_estatico(logo_uri, pose="senalando_derecha", expresion="sonrisa", uid="ap-ana")
-    alex_cierre = svg_alex_estatico(logo_uri, pose="celebrando", expresion="entusiasta", uid="ap-end")
+    carlos_header = svg_carlos_estatico(logo_uri, pose="senalando_izquierda", expresion="entusiasta", uid="ap-head")
+    carlos_analogia = svg_carlos_estatico(logo_uri, pose="senalando_derecha", expresion="sonrisa", uid="ap-ana")
+    carlos_cierre = svg_carlos_estatico(logo_uri, pose="celebrando", expresion="entusiasta", uid="ap-end")
 
     secciones_html = ""
     for i, sec in enumerate(ap.get("secciones", []), start=1):
         puntos = "".join(f"<li>{esc(p)}</li>" for p in sec.get("puntos_clave", []))
         codigo = str(sec.get("ejemplo_codigo_o_caso", "")).strip()
-        bloque_cod = (
-            f'<pre class="code-box mono">{esc(codigo)}</pre>' if codigo else ""
-        )
+        bloque_cod = f'<pre class="code-box mono">{esc(codigo)}</pre>' if codigo else ""
         secciones_html += f"""
         <section class="card section-card">
           <div class="sec-badge mono">APARTADO 0{i}</div>
@@ -1179,6 +1487,7 @@ def html_apuntes_pdf(
     )
 
     analogia = ap.get("analogia_maestra", {})
+    consejo = analogia.get("consejo_carlos") or analogia.get("consejo_alex") or ""
 
     return f"""<!DOCTYPE html>
 <html lang="es">
@@ -1231,7 +1540,7 @@ h1 {{
   font-weight: 800;
 }}
 .subtitle {{ color: var(--ink-soft); font-size: 13.5px; margin: 0; }}
-.alex-box {{ width: 118px; height: 148px; flex-shrink: 0; }}
+.carlos-box {{ width: 118px; height: 148px; flex-shrink: 0; }}
 .analogia-box {{
   background: var(--amber-soft);
   border: 2px solid #FDE68A;
@@ -1243,7 +1552,7 @@ h1 {{
   margin-bottom: 18px;
   page-break-inside: avoid;
 }}
-.alex-mini {{ width: 96px; height: 124px; flex-shrink: 0; }}
+.carlos-mini {{ width: 96px; height: 124px; flex-shrink: 0; }}
 .analogia-tag {{
   font-size: 11px;
   font-weight: 700;
@@ -1347,16 +1656,16 @@ tr:nth-child(even) td {{ background: var(--bg-cream); }}
       <h1>{esc(tema['titulo'])}</h1>
       <p class="subtitle">{esc(ap.get('introduccion', ''))}</p>
     </div>
-    <div class="alex-box">{alex_header}</div>
+    <div class="carlos-box">{carlos_header}</div>
   </header>
 
   <div class="analogia-box">
-    <div class="alex-mini">{alex_analogia}</div>
+    <div class="carlos-mini">{carlos_analogia}</div>
     <div>
-      <div class="analogia-tag mono">💡 ANALOGÍA VISUAL DE PROFE ALEX</div>
+      <div class="analogia-tag mono">💡 ANALOGÍA VISUAL DE PROFE CARLOS</div>
       <h3 class="editorial">{esc(analogia.get('titulo', ''))}</h3>
       <p style="margin:0;font-size:13px;">{esc(analogia.get('explicacion', ''))}</p>
-      <div class="speech-bubble">💬 “{esc(analogia.get('consejo_alex', ''))}”</div>
+      <div class="speech-bubble">💬 “{esc(consejo)}”</div>
     </div>
   </div>
 
@@ -1377,7 +1686,7 @@ tr:nth-child(even) td {{ background: var(--bg-cream); }}
       <h3 style="margin:2px 0 4px;font-size:17px;">Lo que nunca se te puede olvidar</h3>
       <div class="chuleta-grid">{chuleta}</div>
     </div>
-    <div class="alex-mini">{alex_cierre}</div>
+    <div class="carlos-mini">{carlos_cierre}</div>
   </div>
 </body>
 </html>"""
@@ -1390,8 +1699,8 @@ def html_boletin_retos_pdf(
     logo_uri: str,
 ) -> str:
     bol = paquete["boletin_retos"]
-    alex_intro = svg_alex_estatico(logo_uri, pose="senalando_izquierda", expresion="entusiasta", uid="bol-head")
-    alex_tip = svg_alex_estatico(logo_uri, pose="pensando", expresion="sonrisa", uid="bol-tip")
+    carlos_intro = svg_carlos_estatico(logo_uri, pose="senalando_izquierda", expresion="entusiasta", uid="bol-head")
+    carlos_tip = svg_carlos_estatico(logo_uri, pose="pensando", expresion="sonrisa", uid="bol-tip")
 
     retos_html = ""
     soluciones_html = ""
@@ -1399,6 +1708,7 @@ def html_boletin_retos_pdf(
         num = int(r.get("numero", 1))
         nivel = str(r.get("nivel", "Práctica"))
         color_lvl = "#059669" if num <= 3 else ("#2563EB" if num <= 7 else "#D97706")
+        pista = r.get("pista_carlos") or r.get("pista_alex") or ""
         retos_html += f"""
         <div class="reto-card">
           <div class="reto-top">
@@ -1408,8 +1718,8 @@ def html_boletin_retos_pdf(
           <h3>{esc(r.get('titulo', ''))}</h3>
           <p>{esc(r.get('enunciado', ''))}</p>
           <div class="pista-row">
-            <span class="mono" style="font-weight:700;color:#D97706;">💡 Pista de Alex:</span>
-            <span>{esc(r.get('pista_alex', ''))}</span>
+            <span class="mono" style="font-weight:700;color:#D97706;">💡 Pista de Carlos:</span>
+            <span>{esc(pista)}</span>
           </div>
         </div>
         """
@@ -1524,7 +1834,7 @@ h1 {{ margin: 4px 0; font-size: 22px; }}
       <h1>{esc(tema['titulo'])}</h1>
       <p style="margin:0;font-size:13px;color:var(--ink-soft);">{esc(bol.get('introduccion', ''))}</p>
     </div>
-    <div style="width:112px;height:142px;flex-shrink:0;">{alex_intro}</div>
+    <div style="width:112px;height:142px;flex-shrink:0;">{carlos_intro}</div>
   </div>
 
   {retos_html}
@@ -1533,9 +1843,9 @@ h1 {{ margin: 4px 0; font-size: 22px; }}
     <div class="sol-header">
       <div>
         <div class="mono" style="font-size:11px;font-weight:700;color:var(--emerald);">SOLUCIONARIO OFICIAL TECNOCORE</div>
-        <h2 style="margin:2px 0 0;font-size:19px;">Soluciones comentadas por Profe Alex</h2>
+        <h2 style="margin:2px 0 0;font-size:19px;">Soluciones comentadas por Profe Carlos</h2>
       </div>
-      <div style="width:86px;height:110px;">{alex_tip}</div>
+      <div style="width:86px;height:110px;">{carlos_tip}</div>
     </div>
     {soluciones_html}
   </div>
@@ -1549,7 +1859,7 @@ def html_miniatura_png(
     paquete: Dict[str, Any],
     logo_uri: str,
 ) -> str:
-    alex_thumb = svg_alex_estatico(logo_uri, pose="senalando_izquierda", expresion="entusiasta", uid="thumb")
+    carlos_thumb = svg_carlos_estatico(logo_uri, pose="senalando_izquierda", expresion="entusiasta", uid="thumb")
     titulo_corto = paquete.get("titulo_corto_miniatura") or tema["titulo"]
     etiqueta = paquete.get("etiqueta_miniatura") or f"TEMA {tema['numero']} · TECNOCORE"
     apartados = tema.get("apartados_clave", [])[:3]
@@ -1631,7 +1941,7 @@ h1 {{
   padding: 10px 18px;
   border-radius: 12px;
 }}
-.right-alex {{
+.right-carlos {{
   position: absolute;
   right: 36px;
   bottom: -18px;
@@ -1653,13 +1963,13 @@ h1 {{
     <p class="sub">{esc(tema.get('subtitulo', curso.get('titulo', '')))}</p>
     <div class="pills-row">{pills}</div>
   </div>
-  <div class="right-alex">{alex_thumb}</div>
+  <div class="right-carlos">{carlos_thumb}</div>
 </body>
 </html>"""
 
 
 # ==============================================================================
-# 8. ESTUDIO MOTION GRAPHICS 2D (HTML5 + CSS3 + GSAP + RIG ARTICULADO ALEX)
+# 8. ESTUDIO MOTION GRAPHICS 2D (ESCENOGRAFÍA GENERATIVA A MEDIDA + CARLOS)
 # ==============================================================================
 
 def html_escena_video_2d(
@@ -1675,7 +1985,9 @@ def html_escena_video_2d(
     if len(titulo_tema_corto) > 46:
         titulo_tema_corto = titulo_tema_corto[:45].rstrip() + "…"
 
-    escena_json = json.dumps(escena, ensure_ascii=False).replace("</", "<\\/")
+    escena_payload = dict(escena)
+    escena_payload.setdefault("apartados_tema", tema.get("apartados_clave", [])[:4])
+    escena_json = json.dumps(escena_payload, ensure_ascii=False).replace("</", "<\\/")
     total_frames = max(1, int(math.ceil(duracion_seg * fps)))
 
     return f"""<!DOCTYPE html>
@@ -1727,7 +2039,7 @@ html, body {{
   display: flex;
   align-items: center;
   gap: 16px;
-  background: rgba(255,255,255,0.92);
+  background: rgba(255,255,255,0.94);
   border: 2px solid var(--border);
   border-radius: 20px;
   padding: 10px 22px;
@@ -1758,9 +2070,9 @@ html, body {{
 }}
 .kinetic-header {{
   position: absolute;
-  top: 136px;
+  top: 130px;
   left: 84px;
-  max-width: 1120px;
+  max-width: 1180px;
   z-index: 15;
 }}
 .kinetic-kicker {{
@@ -1772,141 +2084,91 @@ html, body {{
   font-weight: 800;
   padding: 6px 16px;
   border-radius: 999px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }}
 .kinetic-h1 {{
   margin: 0;
-  font-size: 54px;
+  font-size: 52px;
   line-height: 1.08;
   font-weight: 800;
   letter-spacing: -0.02em;
+}}
+#ambient-layer {{
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+}}
+.ambient-chip {{
+  position: absolute;
+  background: rgba(255,255,255,0.88);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  box-shadow: 0 6px 16px rgba(20,24,36,0.05);
 }}
 #props-layer {{
   position: absolute;
   inset: 0;
   z-index: 12;
 }}
-.open-card {{
+.center-hero {{
   position: absolute;
-  background: #FFFFFF;
-  border: 2.5px solid var(--border);
-  border-radius: 26px;
-  padding: 28px 32px;
-  box-shadow: 0 18px 40px rgba(20,24,36,0.08);
-}}
-.storefront {{
-  position: absolute;
-  left: 90px;
-  bottom: 195px;
-  width: 560px;
-  height: 430px;
-  background: #FFFFFF;
-  border: 3px solid var(--ink);
-  border-radius: 28px 28px 0 0;
-  box-shadow: 0 20px 45px rgba(20,24,36,0.1);
-  overflow: hidden;
-}}
-.store-awning {{
-  height: 76px;
-  background: repeating-linear-gradient(90deg, #2563EB 0 56px, #1D4ED8 56px 112px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  color: #FFFFFF;
-  font-weight: 800;
-  font-size: 24px;
-  letter-spacing: 0.06em;
-}}
-.store-window {{
-  margin: 28px;
-  height: 285px;
-  background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%);
-  border: 2.5px solid #93C5FD;
-  border-radius: 18px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}}
-.ram-prop {{
-  position: absolute;
-  left: 260px;
-  bottom: 215px;
-  width: 340px;
-  height: 118px;
-  background: linear-gradient(135deg, #059669 0%, #047857 100%);
-  border: 3px solid #064E3B;
-  border-radius: 18px;
-  color: #FFFFFF;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  box-shadow: 0 16px 32px rgba(5,150,105,0.25);
-}}
-.ram-pins {{
-  position: absolute;
-  bottom: -10px;
-  left: 24px;
-  right: 24px;
-  height: 12px;
-  background: repeating-linear-gradient(90deg, #FBBF24 0 14px, transparent 14px 20px);
-}}
-.slot-target {{
-  position: absolute;
-  left: 980px;
+  left: 115px;
   bottom: 205px;
   width: 390px;
-  height: 145px;
-  border: 3.5px dashed #2563EB;
-  background: rgba(37,99,235,0.06);
-  border-radius: 22px;
+  height: 360px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 800;
-  font-size: 22px;
-  color: var(--blue);
 }}
-.terminal-float {{
+.impact-ring {{
   position: absolute;
-  left: 110px;
-  top: 320px;
-  width: 960px;
-  background: #141824;
-  color: #F8FAFC;
-  border-radius: 24px;
-  padding: 28px 34px;
-  box-shadow: 0 24px 50px rgba(20,24,36,0.22);
-}}
-.term-dots {{
-  display: flex;
-  gap: 10px;
-  margin-bottom: 18px;
-}}
-.term-dots span {{
-  width: 14px;
-  height: 14px;
+  bottom: -6px;
+  width: 310px;
+  height: 32px;
   border-radius: 50%;
+  border: 4px solid #38BDF8;
+  background: rgba(56,189,248,0.14);
+  opacity: 0;
 }}
-.code-line {{
-  font-size: 27px;
-  line-height: 1.65;
-  padding: 4px 12px;
-  border-radius: 10px;
-}}
-.code-line.active {{
-  background: rgba(56,189,248,0.18);
-  color: #38BDF8;
-}}
-#alex-actor {{
+.dynamic-grid {{
   position: absolute;
-  left: 1280px;
+  left: 535px;
+  top: 300px;
+  width: 710px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
+}}
+.dyn-card {{
+  background: #FFFFFF;
+  border: 2.5px solid var(--border);
+  border-left-width: 8px;
+  border-radius: 20px;
+  padding: 18px 22px;
+  box-shadow: 0 14px 30px rgba(20,24,36,0.08);
+}}
+.dyn-title {{
+  font-size: 23px;
+  font-weight: 800;
+  margin-bottom: 6px;
+  color: var(--ink);
+}}
+.dyn-desc {{
+  font-size: 17px;
+  color: var(--ink-soft);
+  line-height: 1.35;
+}}
+#carlos-actor {{
+  position: absolute;
+  left: 1310px;
   bottom: 175px;
-  width: 340px;
-  height: 450px;
+  width: 345px;
+  height: 455px;
   z-index: 20;
   transform-origin: 50% 95%;
 }}
@@ -1935,12 +2197,13 @@ html, body {{
 <div id="stage">
   <div class="studio-grid"></div>
   <div class="studio-floor"></div>
+  <div id="ambient-layer"></div>
 
   <div class="hud-top">
     <div class="brand-pill">
       <img src="{logo_uri}" alt="TecnoCore Logo">
       <div>
-        <div class="hud-sub mono">TECNOCORE ACADEMIA · TEMA {tema['numero']}</div>
+        <div class="hud-sub mono">TECNOCORE ACADEMIA · PROFE CARLOS · TEMA {tema['numero']}</div>
         <div class="hud-title">{esc(titulo_tema_corto)}</div>
       </div>
     </div>
@@ -1954,14 +2217,14 @@ html, body {{
 
   <div id="props-layer"></div>
 
-  <div id="alex-actor">
-    <svg id="alex-svg" viewBox="0 0 220 290" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+  <div id="carlos-actor">
+    <svg id="carlos-svg" viewBox="0 0 220 290" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <clipPath id="clip-alex-chest">
+        <clipPath id="clip-carlos-chest">
           <rect x="97" y="143" width="26" height="26" rx="6"/>
         </clipPath>
       </defs>
-      <ellipse id="alex-shadow" cx="110" cy="276" rx="52" ry="9" fill="rgba(20,24,36,0.16)"/>
+      <ellipse id="carlos-shadow" cx="110" cy="276" rx="52" ry="9" fill="rgba(20,24,36,0.16)"/>
 
       <g id="leg-l">
         <rect x="88" y="196" width="17" height="58" rx="8.5" fill="#1E293B"/>
@@ -1975,7 +2238,7 @@ html, body {{
         <line x1="114" y1="262" x2="147" y2="262" stroke="#2563EB" stroke-width="2.5"/>
       </g>
 
-      <g id="alex-torso">
+      <g id="carlos-torso">
         <g id="arm-l">
           <rect x="65" y="128" width="18" height="40" rx="9" fill="#141824"/>
           <g id="forearm-l">
@@ -1988,7 +2251,7 @@ html, body {{
         <path d="M98 120 Q110 131 122 120" stroke="#334155" stroke-width="2.5" fill="none"/>
 
         <rect x="95" y="141" width="30" height="30" rx="7" fill="#FFFFFF" fill-opacity="0.96"/>
-        <image href="{logo_uri}" x="97" y="143" width="26" height="26" preserveAspectRatio="xMidYMid meet" clip-path="url(#clip-alex-chest)"/>
+        <image href="{logo_uri}" x="97" y="143" width="26" height="26" preserveAspectRatio="xMidYMid meet" clip-path="url(#clip-carlos-chest)"/>
 
         <g id="arm-r">
           <rect x="137" y="128" width="18" height="40" rx="9" fill="#141824"/>
@@ -1999,7 +2262,7 @@ html, body {{
           </g>
         </g>
 
-        <g id="alex-head">
+        <g id="carlos-head">
           <rect x="102" y="104" width="16" height="18" rx="7" fill="#E5AE86"/>
           <circle cx="81" cy="82" r="7" fill="#E5AE86"/>
           <circle cx="139" cy="82" r="7" fill="#E5AE86"/>
@@ -2010,13 +2273,13 @@ html, body {{
           <path d="M96 39 C106 29, 126 31, 133 43 C121 40, 107 41, 96 39 Z" fill="#292524"/>
           <path id="brow-l" d="M91 69 Q98 66 104 69" stroke="#1E1B18" stroke-width="3" fill="none" stroke-linecap="round"/>
           <path id="brow-r" d="M116 69 Q122 66 129 69" stroke="#1E1B18" stroke-width="3" fill="none" stroke-linecap="round"/>
-          <g id="alex-eyes">
+          <g id="carlos-eyes">
             <rect x="94" y="73" width="7" height="10" rx="3.5" fill="#141824"/>
             <circle cx="96" cy="75.5" r="1.6" fill="#FFFFFF"/>
             <rect x="119" y="73" width="7" height="10" rx="3.5" fill="#141824"/>
             <circle cx="121" cy="75.5" r="1.6" fill="#FFFFFF"/>
           </g>
-          <ellipse id="alex-mouth" cx="110" cy="94" rx="7" ry="3" fill="#7F1D1D"/>
+          <ellipse id="carlos-mouth" cx="110" cy="94" rx="7" ry="3" fill="#7F1D1D"/>
           <path id="sweat-drop" d="M146 56 C146 56, 152 65, 146 69 C140 65, 146 56, 146 56 Z" fill="#38BDF8" opacity="0"/>
         </g>
       </g>
@@ -2048,127 +2311,151 @@ function escapeHtml(str) {{
 }}
 
 const propsLayer = document.getElementById("props-layer");
+const ambientLayer = document.getElementById("ambient-layer");
 const captionBar = document.getElementById("caption-bar");
 const palabras = String(ESCENA.narracion || "").split(/\\s+/).filter(Boolean);
 
-function construirEscenario() {{
-  const t = ESCENA.tipo_escena;
-  if (t === "tienda_intro") {{
-    propsLayer.innerHTML = `
-      <div class="storefront" id="prop-store">
-        <div class="store-awning">
-          <img src="${{LOGO_URI}}" style="width:36px;height:36px;background:#fff;border-radius:8px;padding:2px;">
-          <span>TIENDA TECNOCORE</span>
-        </div>
-        <div class="store-window">
-          <div style="font-size:28px;font-weight:800;color:#1E3A8A;">¡BIENVENIDO AL TALLER!</div>
-          <div style="font-size:19px;color:#3B82F6;font-weight:600;">Aprende viendo, tocando y creando</div>
-        </div>
-      </div>
-    `;
-  }} else if (t === "arrastre_componente") {{
-    propsLayer.innerHTML = `
-      <div class="slot-target" id="prop-slot">⚡ ENCAJA AQUÍ EL MÓDULO</div>
-      <div class="ram-prop" id="prop-ram">
-        <div style="font-size:26px;font-weight:800;">${{escapeHtml(ESCENA.pieza_arrastre || 'MÓDULO CLAVE')}}</div>
-        <div class="mono" style="font-size:15px;opacity:0.9;">ALTA VELOCIDAD · TECNOCORE</div>
-        <div class="ram-pins"></div>
-      </div>
-    `;
-  }} else if (t === "comparativa_abierta") {{
-    propsLayer.innerHTML = `
-      <div class="open-card" id="card-izq" style="left:110px;top:340px;width:500px;border-color:#2563EB;">
-        <div class="mono" style="color:#2563EB;font-weight:800;font-size:16px;margin-bottom:8px;">BLOQUE A</div>
-        <div style="font-size:32px;font-weight:800;margin-bottom:10px;">${{escapeHtml(ESCENA.etiqueta_izq)}}</div>
-        <div style="font-size:21px;color:#475569;">${{escapeHtml(ESCENA.detalle_izq)}}</div>
-      </div>
-      <div class="open-card" id="card-der" style="left:660px;top:340px;width:500px;border-color:#059669;">
-        <div class="mono" style="color:#059669;font-weight:800;font-size:16px;margin-bottom:8px;">BLOQUE B</div>
-        <div style="font-size:32px;font-weight:800;margin-bottom:10px;">${{escapeHtml(ESCENA.etiqueta_der)}}</div>
-        <div style="font-size:21px;color:#475569;">${{escapeHtml(ESCENA.detalle_der)}}</div>
-      </div>
-    `;
-  }} else if (t === "terminal_viva") {{
-    const lineas = (ESCENA.lineas_codigo || ["# TecnoCore", "listo = True"]).map(
-      (l, i) => `<div class="code-line mono" id="cline-${{i}}">${{escapeHtml(l)}}</div>`
-    ).join("");
-    propsLayer.innerHTML = `
-      <div class="terminal-float" id="prop-term">
-        <div class="term-dots">
-          <span style="background:#EF4444;"></span>
-          <span style="background:#F59E0B;"></span>
-          <span style="background:#10B981;"></span>
-        </div>
-        ${{lineas}}
-      </div>
-    `;
-  }} else if (t === "cierre_epico") {{
-    propsLayer.innerHTML = `
-      <div class="open-card" id="prop-seal" style="left:180px;top:325px;width:940px;display:flex;align-items:center;gap:32px;border-color:#059669;background:#ECFDF5;">
-        <img src="${{LOGO_URI}}" style="width:130px;height:130px;background:#fff;border-radius:24px;padding:12px;border:2px solid #A7F3D0;">
-        <div>
-          <div class="mono" style="color:#059669;font-weight:800;font-size:18px;">🏆 ¡LECCIÓN DOMINADA!</div>
-          <div style="font-size:36px;font-weight:800;margin:6px 0;">Siguiente paso: Boletín de 10 Retos</div>
-          <div style="font-size:21px;color:#065F46;">Pon a prueba lo que acabas de ver con Alex</div>
-        </div>
-      </div>
-    `;
-  }} else {{
-    const nodos = (ESCENA.nodos || []).slice(0, 3);
-    const cards = nodos.map((n, idx) => `
-      <div class="open-card" id="nodo-${{idx}}" style="left:${{100 + idx * 385}}px;top:365px;width:345px;">
-        <div class="mono" style="color:#2563EB;font-weight:800;font-size:16px;margin-bottom:6px;">PASO 0${{idx + 1}}</div>
-        <div style="font-size:26px;font-weight:800;margin-bottom:8px;">${{escapeHtml(n.titulo)}}</div>
-        <div style="font-size:19px;color:#475569;">${{escapeHtml(n.desc)}}</div>
-      </div>
-    `).join("");
-    propsLayer.innerHTML = cards;
+function construirSvgGenerativo(concepto) {{
+  const c = String(concepto || "").toLowerCase();
+  if (c.includes("servidor") || c.includes("rack")) {{
+    return `<svg viewBox="0 0 360 320" width="350" height="310">
+      <rect x="65" y="20" width="230" height="275" rx="22" fill="#141824" stroke="#334155" stroke-width="5"/>
+      <rect x="88" y="45" width="184" height="58" rx="10" fill="#1E293B"/>
+      <circle cx="112" cy="74" r="8" fill="#10B981"/><circle cx="136" cy="74" r="8" fill="#38BDF8"/>
+      <rect x="88" y="120" width="184" height="58" rx="10" fill="#1E293B"/>
+      <circle cx="112" cy="149" r="8" fill="#10B981"/><circle cx="136" cy="149" r="8" fill="#FBBF24"/>
+      <rect x="88" y="195" width="184" height="58" rx="10" fill="#1E293B"/>
+      <circle cx="112" cy="224" r="8" fill="#38BDF8"/><circle cx="136" cy="224" r="8" fill="#10B981"/>
+    </svg>`;
   }}
+  if (c.includes("robot") || c.includes("ia") || c.includes("inteligencia")) {{
+    return `<svg viewBox="0 0 360 320" width="350" height="310">
+      <line x1="180" y1="18" x2="180" y2="58" stroke="#2563EB" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="180" cy="18" r="14" fill="#F59E0B"/>
+      <rect x="85" y="58" width="190" height="145" rx="34" fill="#FFFFFF" stroke="#141824" stroke-width="6"/>
+      <rect x="110" y="92" width="140" height="68" rx="18" fill="#141824"/>
+      <circle cx="148" cy="126" r="15" fill="#38BDF8"/><circle cx="212" cy="126" r="15" fill="#38BDF8"/>
+      <rect x="115" y="214" width="130" height="80" rx="22" fill="#2563EB"/>
+    </svg>`;
+  }}
+  if (c.includes("datos") || c.includes("bd") || c.includes("sql") || c.includes("nube")) {{
+    return `<svg viewBox="0 0 360 320" width="350" height="310">
+      <ellipse cx="180" cy="68" rx="115" ry="34" fill="#38BDF8" stroke="#141824" stroke-width="5"/>
+      <path d="M65 68 v65 c0 19 51 34 115 34 s115 -15 115 -34 V68" fill="#0284C7" stroke="#141824" stroke-width="5"/>
+      <path d="M65 133 v65 c0 19 51 34 115 34 s115 -15 115 -34 v-65" fill="#0369A1" stroke="#141824" stroke-width="5"/>
+      <path d="M65 198 v55 c0 19 51 34 115 34 s115 -15 115 -34 v-55" fill="#1E3A8A" stroke="#141824" stroke-width="5"/>
+    </svg>`;
+  }}
+  if (c.includes("escudo") || c.includes("ciber") || c.includes("seguridad") || c.includes("cifr")) {{
+    return `<svg viewBox="0 0 360 320" width="350" height="310">
+      <path d="M180 26 L285 72 V162 C285 232 240 278 180 300 C120 278 75 232 75 162 V72 Z" fill="#10B981" stroke="#141824" stroke-width="6"/>
+      <path d="M138 158 L168 188 L226 126" stroke="#FFFFFF" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }}
+  if (c.includes("red") || c.includes("nodo")) {{
+    return `<svg viewBox="0 0 360 320" width="350" height="310">
+      <line x1="180" y1="75" x2="85" y2="235" stroke="#2563EB" stroke-width="6"/>
+      <line x1="180" y1="75" x2="275" y2="235" stroke="#2563EB" stroke-width="6"/>
+      <line x1="85" y1="235" x2="275" y2="235" stroke="#059669" stroke-width="6"/>
+      <circle cx="180" cy="75" r="34" fill="#2563EB" stroke="#141824" stroke-width="5"/>
+      <circle cx="85" cy="235" r="30" fill="#F59E0B" stroke="#141824" stroke-width="5"/>
+      <circle cx="275" cy="235" r="30" fill="#10B981" stroke="#141824" stroke-width="5"/>
+    </svg>`;
+  }}
+  return `<svg viewBox="0 0 360 320" width="350" height="310">
+    <rect x="40" y="32" width="210" height="150" rx="18" fill="#141824" stroke="#334155" stroke-width="5"/>
+    <rect x="56" y="48" width="178" height="114" rx="10" fill="#2563EB"/>
+    <rect x="128" y="182" width="34" height="34" fill="#64748B"/>
+    <rect x="105" y="216" width="80" height="12" rx="6" fill="#334155"/>
+    <rect x="268" y="54" width="66" height="236" rx="16" fill="#1E293B" stroke="#141824" stroke-width="5"/>
+    <circle cx="301" cy="92" r="10" fill="#38BDF8"/>
+    <rect x="282" y="122" width="38" height="12" rx="4" fill="#10B981"/>
+    <rect x="282" y="146" width="38" height="12" rx="4" fill="#F59E0B"/>
+  </svg>`;
 }}
 
-construirEscenario();
+function construirEscenaGenerativa() {{
+  const elems = (ESCENA.elementos_escena || []).slice(0, 6);
+  const cardsHtml = elems.map((el, idx) => {{
+    const col = /^#[0-9A-Fa-f]{6}$/.test(String(el.color || "")) ? el.color : "#2563EB";
+    return `
+      <div class="dyn-card" id="dyn-item-${{idx}}" style="border-left-color:${{col}};">
+        <div class="dyn-title">${{escapeHtml(el.etiqueta || 'Elemento')}}</div>
+        <div class="dyn-desc">${{escapeHtml(el.detalle || '')}}</div>
+      </div>`;
+  }}).join("");
+
+  const codeLines = (ESCENA.lineas_codigo || []).slice(0, 3);
+  const codeBox = codeLines.length ? `
+    <div style="grid-column: 1 / -1; background:#141824; color:#E2E8F0; border-radius:18px; padding:16px 22px; font-size:19px;" class="mono">
+      ${{codeLines.map((l, i) => `<div class="code-line" id="cline-${{i}}">${{escapeHtml(l)}}</div>`).join("")}}
+    </div>` : "";
+
+  propsLayer.innerHTML = `
+    <div class="center-hero" id="hero-drop">
+      <div class="impact-ring" id="impact-ring"></div>
+      ${{construirSvgGenerativo(ESCENA.concepto_objeto)}}
+    </div>
+    <div class="dynamic-grid">
+      ${{cardsHtml}}
+      ${{codeBox}}
+    </div>
+  `;
+
+  const chips = (ESCENA.apartados_tema || []).slice(0, 4);
+  ambientLayer.innerHTML = chips.map((ch, idx) => `
+    <div class="ambient-chip mono" id="amb-${{idx}}" style="left:${{120 + idx * 410}}px;top:${{242 + (idx % 2) * 24}}px;">
+      ✦ ${{escapeHtml(ch)}}
+    </div>`).join("");
+}}
+
+construirEscenaGenerativa();
 
 let tl = null;
 if (typeof gsap !== "undefined") {{
   tl = gsap.timeline({{ paused: true }});
-  tl.from("#kinetic-header", {{ y: -28, opacity: 0, duration: 0.8, ease: "power3.out" }}, 0);
+  tl.from("#kinetic-header", {{ y: -26, opacity: 0, duration: 0.7, ease: "power3.out" }}, 0);
 
-  if (ESCENA.tipo_escena === "tienda_intro") {{
-    gsap.set("#alex-actor", {{ left: 1620 }});
-    tl.to("#alex-actor", {{ left: 1180, duration: DURACION * 0.16, ease: "power2.out" }}, 0.2)
-      .to("#arm-l", {{ rotation: 115, svgOrigin: "74 134", duration: 0.5 }}, DURACION * 0.17)
-      .to("#arm-l", {{ rotation: 85, svgOrigin: "74 134", duration: 0.4, yoyo: true, repeat: 5 }}, DURACION * 0.22)
-      .to("#alex-actor", {{ y: -60, duration: 0.35, yoyo: true, repeat: 1, ease: "power2.out" }}, DURACION * 0.52)
-      .to("#arm-l", {{ rotation: 58, svgOrigin: "74 134", duration: 0.5 }}, DURACION * 0.65);
-  }} else if (ESCENA.tipo_escena === "arrastre_componente") {{
-    gsap.set("#alex-actor", {{ left: 580 }});
-    tl.to("#arm-l", {{ rotation: 58, svgOrigin: "74 134", duration: 0.5 }}, 0.4)
-      .to("#sweat-drop", {{ opacity: 1, y: 12, duration: 0.6, repeat: 10, yoyo: true }}, DURACION * 0.12)
-      .to(["#prop-ram", "#alex-actor"], {{ x: 720, duration: DURACION * 0.45, ease: "power1.inOut" }}, DURACION * 0.12)
-      .to("#sweat-drop", {{ opacity: 0, duration: 0.2 }}, DURACION * 0.60)
-      .to("#prop-slot", {{ borderColor: "#059669", backgroundColor: "#ECFDF5", color: "#059669", duration: 0.4 }}, DURACION * 0.60)
-      .to("#alex-actor", {{ y: -68, duration: 0.35, yoyo: true, repeat: 1 }}, DURACION * 0.68);
-  }} else if (ESCENA.tipo_escena === "cierre_epico") {{
-    gsap.set("#alex-actor", {{ left: 1260 }});
-    tl.from("#prop-seal", {{ scale: 0.88, opacity: 0, duration: 0.8, ease: "back.out(1.6)" }}, 0.4)
-      .to("#arm-l", {{ rotation: 125, svgOrigin: "74 134", duration: 0.5 }}, DURACION * 0.15)
-      .to("#arm-r", {{ rotation: -125, svgOrigin: "146 134", duration: 0.5 }}, DURACION * 0.15)
-      .to("#alex-actor", {{ y: -75, duration: 0.4, yoyo: true, repeat: 3, ease: "power2.out" }}, DURACION * 0.35)
-      .to("#alex-actor", {{ y: -75, duration: 0.4, yoyo: true, repeat: 3, ease: "power2.out" }}, DURACION * 0.72);
-  }} else {{
-    gsap.set("#alex-actor", {{ left: 1290 }});
-    tl.to("#arm-l", {{ rotation: 62, svgOrigin: "74 134", duration: 0.5 }}, 0.5)
-      .to("#alex-eyes", {{ x: -4, duration: 0.3 }}, 0.5)
-      .to("#alex-actor", {{ left: 1215, duration: DURACION * 0.18, ease: "sine.inOut" }}, DURACION * 0.35)
-      .to("#arm-l", {{ rotation: 46, svgOrigin: "74 134", duration: 0.45, yoyo: true, repeat: 3 }}, DURACION * 0.55)
-      .to("#alex-actor", {{ y: -38, duration: 0.3, yoyo: true, repeat: 1 }}, DURACION * 0.78);
-  }}
+  // Caída física del objeto central desde arriba con rebote
+  tl.fromTo("#hero-drop",
+      {{ y: -620, rotation: -12, scale: 0.85 }},
+      {{ y: 0, rotation: 0, scale: 1, duration: 1.05, ease: "bounce.out" }},
+      0.15
+    )
+    .to("#impact-ring", {{ opacity: 0.9, scale: 1.25, duration: 0.45 }}, 1.05)
+    .to("#impact-ring", {{ opacity: 0, duration: 0.4 }}, 1.5);
 
-  ["#card-izq", "#card-der", "#nodo-0", "#nodo-1", "#nodo-2", "#prop-term", "#prop-store"].forEach((sel, idx) => {{
-    if (document.querySelector(sel)) {{
-      tl.from(sel, {{ y: 36, opacity: 0, duration: 0.7, ease: "back.out(1.4)" }}, 0.4 + idx * (DURACION * 0.14));
-    }}
+  const elems = ESCENA.elementos_escena || [];
+  elems.slice(0, 6).forEach((el, idx) => {{
+    const sel = `#dyn-item-${{idx}}`;
+    const desdeArriba = el.cae_del_cielo !== false;
+    tl.from(sel, {{
+      y: desdeArriba ? -220 : 32,
+      x: desdeArriba ? 0 : -40,
+      opacity: 0,
+      duration: 0.65,
+      ease: desdeArriba ? "bounce.out" : "back.out(1.4)"
+    }}, 0.55 + idx * 0.28);
   }});
+
+  // Coreografías de Profe Carlos según escena
+  const coreo = String(ESCENA.coreografia_carlos || "paso_urbano_flow");
+  if (coreo === "entrada_moonwalk") {{
+    gsap.set("#carlos-actor", {{ left: 1640 }});
+    tl.to("#carlos-actor", {{ left: 1290, duration: DURACION * 0.2, ease: "power2.out" }}, 0.2)
+      .to("#arm-l", {{ rotation: 118, svgOrigin: "74 134", duration: 0.5 }}, 0.7)
+      .to("#arm-r", {{ rotation: -95, svgOrigin: "146 134", duration: 0.5 }}, 0.7);
+  }} else if (coreo === "celebracion_estrella") {{
+    tl.to("#arm-l", {{ rotation: 132, svgOrigin: "74 134", duration: 0.45 }}, 0.4)
+      .to("#arm-r", {{ rotation: -132, svgOrigin: "146 134", duration: 0.45 }}, 0.4)
+      .to("#carlos-actor", {{ y: -62, duration: 0.35, yoyo: true, repeat: 4, ease: "power2.out" }}, 0.6);
+  }} else if (coreo === "empuje_epico") {{
+    tl.to("#sweat-drop", {{ opacity: 1, y: 12, duration: 0.5, repeat: 8, yoyo: true }}, 0.6)
+      .to("#carlos-actor", {{ x: -55, duration: 0.6, yoyo: true, repeat: 3, ease: "sine.inOut" }}, 0.7);
+  }} else {{
+    tl.to("#arm-l", {{ rotation: 64, svgOrigin: "74 134", duration: 0.45 }}, 0.5)
+      .to("#carlos-actor", {{ x: -35, duration: 0.5, yoyo: true, repeat: 4, ease: "sine.inOut" }}, DURACION * 0.25);
+  }}
 }}
 
 window.seekToFrame = function(frameIdx) {{
@@ -2177,23 +2464,32 @@ window.seekToFrame = function(frameIdx) {{
     tl.seek(t, false);
   }}
 
-  const boca = document.getElementById("alex-mouth");
+  const boca = document.getElementById("carlos-mouth");
   if (boca) {{
     const apertura = 2.5 + Math.abs(Math.sin(t * 14.5)) * 5.2;
     boca.setAttribute("ry", apertura.toFixed(2));
   }}
 
-  const ojos = document.getElementById("alex-eyes");
+  const ojos = document.getElementById("carlos-eyes");
   if (ojos) {{
     const cicloParpadeo = t % 3.6;
     const scaleY = cicloParpadeo > 3.46 ? 0.15 : 1;
-    ojos.setAttribute("transform", `translate(-3, 0) scale(1, ${{scaleY}})`);
+    ojos.setAttribute("transform", `translate(-2, 0) scale(1, ${{scaleY}})`);
   }}
 
-  const torso = document.getElementById("alex-torso");
+  const torso = document.getElementById("carlos-torso");
+  const legL = document.getElementById("leg-l");
+  const legR = document.getElementById("leg-r");
+  const coreo = String(ESCENA.coreografia_carlos || "paso_urbano_flow");
+  const ritmo = coreo === "robot_tech" ? 8.0 : 4.6;
+  const dy = Math.abs(Math.sin(t * ritmo)) * (coreo === "celebracion_estrella" ? 10 : 5);
   if (torso) {{
-    const dy = Math.sin(t * 3.0) * 2.4;
-    torso.setAttribute("transform", `translate(0, ${{dy.toFixed(2)}})`);
+    torso.setAttribute("transform", `translate(0, ${{(-dy).toFixed(2)}})`);
+  }}
+  if (legL && legR) {{
+    const paso = Math.sin(t * ritmo) * 14;
+    legL.setAttribute("transform", `rotate(${{paso.toFixed(1)}} 96 198)`);
+    legR.setAttribute("transform", `rotate(${{(-paso).toFixed(1)}} 123 198)`);
   }}
 
   if (palabras.length > 0) {{
@@ -2202,13 +2498,12 @@ window.seekToFrame = function(frameIdx) {{
     const ventana = 11;
     const bloqueInicio = Math.floor(idxPalabra / ventana) * ventana;
     const trozo = palabras.slice(bloqueInicio, bloqueInicio + ventana);
-    const htmlCaps = trozo.map((w, i) => {{
+    captionBar.innerHTML = trozo.map((w, i) => {{
       const globalIdx = bloqueInicio + i;
       return globalIdx === idxPalabra
         ? `<span class="caption-highlight">${{escapeHtml(w)}}</span>`
         : escapeHtml(w);
     }}).join(" ");
-    captionBar.innerHTML = htmlCaps;
   }}
 
   const codeLines = document.querySelectorAll(".code-line");
@@ -2435,9 +2730,10 @@ def procesar_curso(
     workers: Optional[int] = None,
     min_duracion: float = MIN_VIDEO_SECONDS,
     curso_json_path: Optional[str] = None,
+    override_num_temas: Optional[int] = None,
 ) -> None:
     log.info("====================================================================")
-    log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v10.2 (YOUTUBE + >4 MIN)")
+    log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v11.2 (PROFE CARLOS)")
     log.info(f"  Curso ID: {curso_id} | Duración mínima vídeo: {min_duracion:.0f}s")
     log.info("====================================================================")
 
@@ -2469,12 +2765,13 @@ def procesar_curso(
         curso = db.obtener_curso(curso_id)
 
     db.actualizar_profesor_curso(curso_id, profesor_id)
+    num_temas_objetivo = resolver_cantidad_temas(curso, override_num_temas)
 
     carpeta_curso = OUTPUT_ROOT / f"curso_{curso_id}"
     carpeta_curso.mkdir(parents=True, exist_ok=True)
 
-    telemetria(5, "Preparando la hoja de ruta del curso con mucho cariño...")
-    temas = planificar_temario_curso(rotator, curso)
+    telemetria(5, f"Preparando la hoja de ruta ({num_temas_objetivo} temas) con mucho cariño...")
+    temas = planificar_temario_curso(rotator, curso, num_temas=num_temas_objetivo)
     (carpeta_curso / "hoja_de_ruta.json").write_text(
         json.dumps(temas, ensure_ascii=False, indent=2), encoding="utf-8"
     )
@@ -2512,6 +2809,7 @@ def procesar_curso(
 
         duracion_total_video = 0.0
         url_video_final = ""
+        url_thumb_yt = ""
         if not solo_pdf:
             telemetria(base_pct + 10, f"[{idx_t}/{total_temas}] Sintetizando voces y validando duración mínima (>= {min_duracion:.0f}s)...")
             escenas = list(paquete["escenas_video"])
@@ -2593,7 +2891,7 @@ def procesar_curso(
                 f"📌 Contenidos de esta clase:\n{apartados_str}\n\n"
                 "🚀 Descarga los Apuntes PDF y el Boletín de 10 Retos Prácticos dentro de la plataforma TecnoCore Academia."
             )
-            url_video_final = yt.subir_video(
+            url_video_final, url_thumb_yt = yt.subir_video(
                 ruta_mp4=ruta_video,
                 titulo=f"Tema {num_t}: {tema['titulo']} | TecnoCore Academia",
                 descripcion=desc_youtube,
@@ -2608,8 +2906,10 @@ def procesar_curso(
         url_boletin = db.subir_documento_storage(
             ruta_boletin, BUCKET_BOLETINES, f"{prefix_storage}_boletin_10_retos.pdf", "application/pdf"
         )
-        url_miniatura = db.subir_documento_storage(
-            ruta_miniatura, BUCKET_APUNTES, f"{prefix_storage}_miniatura.png", "image/png"
+        url_miniatura = db.guardar_miniatura_inteligente(
+            ruta_miniatura=ruta_miniatura,
+            prefix_storage=prefix_storage,
+            url_thumb_yt=url_thumb_yt,
         )
 
         db.guardar_tema_bd(
@@ -2631,10 +2931,11 @@ def procesar_curso(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="TecnoCore Academia · Generador de Cursos v10.2 (Autodiscovery + YouTube + >4 min)"
+        description="TecnoCore Academia · Generador de Cursos v11.2 (Profe Carlos + Escenografía a Medida)"
     )
     parser.add_argument("--curso-id", type=int, help="ID del curso en Supabase (o modo local)")
     parser.add_argument("--tema", type=int, default=None, help="Generar solo un número de tema concreto")
+    parser.add_argument("--num-temas", type=int, default=None, help="Forzar número de temas (máx 12)")
     parser.add_argument("--solo-pdf", action="store_true", help="Generar solo Apuntes PDF, Boletín y Miniatura")
     parser.add_argument("--fps", type=int, default=VIDEO_FPS, help="Fotogramas por segundo del vídeo (24 o 30)")
     parser.add_argument("--workers", type=int, default=None, help="Número de procesos paralelos de render")
@@ -2668,6 +2969,7 @@ def main() -> None:
         workers=args.workers,
         min_duracion=args.min_duracion,
         curso_json_path=args.curso_json,
+        override_num_temas=args.num_temas,
     )
 
 

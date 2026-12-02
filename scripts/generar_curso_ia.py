@@ -1349,6 +1349,7 @@ class SiliconValleyPDFEngine:
         color: #64748b;
         letter-spacing: 0.06em;
       }
+
       @top-right {
         content: "CONSTANCIA DIARIA · CLARIDAD ANTES QUE RELLENO";
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -1371,7 +1372,35 @@ class SiliconValleyPDFEngine:
         color: #0f172a;
       }
     }
+    .pdf-fixed-logo {
+      position: fixed;
+      top: -11mm;
+      right: 0mm;
+      height: 9mm;
+      width: auto;
+      object-fit: contain;
+      z-index: 999;
+      pointer-events: none;
+    }
 
+    .pdf-cover-logo {
+      height: 56px;
+      width: auto;
+      object-fit: contain;
+      background: rgba(255, 255, 255, 0.96);
+      padding: 6px 12px;
+      border-radius: 10px;
+    }
+
+    .pdf-inline-logo {
+      height: 22px;
+      width: auto;
+      object-fit: contain;
+      background: rgba(255, 255, 255, 0.96);
+      padding: 2px 7px;
+      border-radius: 6px;
+      vertical-align: middle;
+    }
     @page :first {
       @top-left { content: none; }
       @top-right { content: none; }
@@ -1721,7 +1750,23 @@ class SiliconValleyPDFEngine:
         if start == -1 or end == -1 or end <= start:
             return cls.DEFAULT_SVG
         return cleaned[start : end + 6]
-
+    @staticmethod
+    def get_logo_data_uri() -> str:
+        repo_root = Path(__file__).resolve().parent.parent
+        candidates = [
+            repo_root / "logo.png",
+            Path.cwd() / "logo.png",
+            Path("/home/runner/work/web/web/logo.png"),
+        ]
+        for candidate in candidates:
+            try:
+                if candidate.is_file():
+                    b64 = base64.b64encode(candidate.read_bytes()).decode("ascii")
+                    return f"data:image/png;base64,{b64}"
+            except Exception:
+                continue
+        return ""
+    
     @classmethod
     def render_html_to_pdf(cls, html_content: str, output_pdf: Path, browser_mgr: BrowserManager) -> Path:
         output_pdf.parent.mkdir(parents=True, exist_ok=True)
@@ -1744,6 +1789,7 @@ class SiliconValleyPDFEngine:
 
     @classmethod
     def build_mapa_tesoro_pdf(
+
         cls,
         curso: Dict[str, Any],
         lecciones: List[Dict[str, Any]],
@@ -1752,6 +1798,10 @@ class SiliconValleyPDFEngine:
         browser_mgr: BrowserManager,
         profesor_nombre: str = "Equipo TecnoCore",
     ) -> Path:
+        logo_uri = cls.get_logo_data_uri()
+        fixed_logo_html = f'<img src="{logo_uri}" alt="TecnoCore" class="pdf-fixed-logo" />' if logo_uri else ""
+        cover_logo_html = f'<img src="{logo_uri}" alt="TecnoCore" class="pdf-cover-logo" />' if logo_uri else ""
+        inline_logo_html = f'<img src="{logo_uri}" alt="TecnoCore" class="pdf-inline-logo" />' if logo_uri else ""
         hitos_html = ""
         for h in mapa_data.get("hitos_desbloqueables", []):
             hitos_html += f"""
@@ -1892,6 +1942,10 @@ class SiliconValleyPDFEngine:
         browser_mgr: BrowserManager,
         profesor_nombre: str = "Equipo TecnoCore",
     ) -> Path:
+        logo_uri = cls.get_logo_data_uri()
+        fixed_logo_html = f'<img src="{logo_uri}" alt="TecnoCore" class="pdf-fixed-logo" />' if logo_uri else ""
+        cover_logo_html = f'<img src="{logo_uri}" alt="TecnoCore" class="pdf-cover-logo" />' if logo_uri else ""
+        inline_logo_html = f'<img src="{logo_uri}" alt="TecnoCore" class="pdf-inline-logo" />' if logo_uri else ""
         objetivos_li = "".join(f"<li>{esc(o)}</li>" for o in blueprint.get("objetivos_aprendizaje", []))
         modelo = blueprint.get("modelo_mental") or {}
         svg_diag = cls.sanitize_svg(blueprint.get("svg_diagrama", ""))
@@ -2054,6 +2108,10 @@ class SiliconValleyPDFEngine:
         browser_mgr: BrowserManager,
         profesor_nombre: str = "Equipo TecnoCore",
     ) -> Path:
+        logo_uri = cls.get_logo_data_uri()
+        fixed_logo_html = f'<img src="{logo_uri}" alt="TecnoCore" class="pdf-fixed-logo" />' if logo_uri else ""
+        cover_logo_html = f'<img src="{logo_uri}" alt="TecnoCore" class="pdf-cover-logo" />' if logo_uri else ""
+        inline_logo_html = f'<img src="{logo_uri}" alt="TecnoCore" class="pdf-inline-logo" />' if logo_uri else ""
         ejercicios = boletin.get("ejercicios", [])
         enunciados_html = ""
         soluciones_html = ""

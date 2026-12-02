@@ -2625,6 +2625,14 @@ class SiliconValleyVideoStudio:
         tags = seo.get("tags") or [profesor_nombre]
         fallback_tag = tags[0] if tags else profesor_nombre
 
+        logo_uri = SiliconValleyPDFEngine.get_logo_data_uri()
+        thumb_logo_html = (
+            f'<img src="{logo_uri}" alt="TecnoCore" '
+            f'style="height:44px;width:auto;object-fit:contain;background:rgba(255,255,255,0.96);'
+            f'padding:4px 10px;border-radius:8px;" />'
+            if logo_uri else ""
+        )
+
         thumb_html = f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="UTF-8"><style>
 * {{ box-sizing: border-box; margin: 0; padding: 0; }}
@@ -2691,7 +2699,6 @@ body {{
     <span class="brand">TECNOCORE ACADEMIA</span>
     {thumb_logo_html}
     <span class="num">TEMA {leccion['numero']:02d}</span>
-
   </div>
   <h1 class="title">{esc(titulo_thumb)}</h1>
   <div class="bottom">
@@ -2699,13 +2706,7 @@ body {{
     <span class="pill">💡 {esc(metrica or fallback_tag)}</span>
   </div>
 </body></html>"""
-        logo_uri = SiliconValleyPDFEngine.get_logo_data_uri()
-        thumb_logo_html = (
-          f'<img src="{logo_uri}" alt="TecnoCore" '
-          f'style="height:44px;width:auto;object-fit:contain;background:rgba(255,255,255,0.96);'
-          f'padding:4px 10px;border-radius:8px;" />'
-          if logo_uri else ""
-      )
+
         context, page = browser_mgr.new_page(viewport={"width": 1280, "height": 720})
         try:
             page.set_content(thumb_html, wait_until="domcontentloaded")
@@ -2713,7 +2714,6 @@ body {{
         finally:
             context.close()
         return out_jpg
-
     @staticmethod
     def _run_ffmpeg(cmd: List[str]) -> None:
         res = subprocess.run(cmd, capture_output=True, text=True)

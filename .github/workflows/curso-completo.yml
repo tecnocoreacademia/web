@@ -7,6 +7,11 @@ on:
         description: "ID del curso en public.cursos"
         required: true
         type: string
+      tema:
+        description: "Tema específico del curso (opcional)"
+        required: false
+        default: ""
+        type: string
       curso_json:
         description: "JSON completo del curso (opcional si ya existe en Supabase)"
         required: false
@@ -19,12 +24,23 @@ on:
         type: choice
         options:
           - normal
-          - retry-videos
-          - force
+          - solo-pdf
           - skip-video
           - dry-run
+          - retry-videos
+          - force
+      fps:
+        description: "FPS para renderizado de vídeo (opcional, ej: 30)"
+        required: false
+        default: ""
+        type: string
+      workers:
+        description: "Número de workers en paralelo (opcional, ej: 2)"
+        required: false
+        default: ""
+        type: string
       only_lesson:
-        description: "Procesar solo un número de lección concreto (opcional, ej: 4)"
+        description: "Reservado para compatibilidad con API (opcional)"
         required: false
         default: ""
         type: string
@@ -99,18 +115,18 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-tecnocore-v4-${{ hashFiles('scripts/generar_curso_ia.py') }}
+          key: ${{ runner.os }}-pip-tecnocore-v5-${{ hashFiles('scripts/generar_curso_ia.py') }}
           restore-keys: |
-            ${{ runner.os }}-pip-tecnocore-v4-
+            ${{ runner.os }}-pip-tecnocore-v5-
 
       - name: Caché de binarios Playwright Chromium
         id: playwright-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-v4-${{ hashFiles('scripts/generar_curso_ia.py') }}
+          key: ${{ runner.os }}-playwright-chromium-v5-${{ hashFiles('scripts/generar_curso_ia.py') }}
           restore-keys: |
-            ${{ runner.os }}-playwright-chromium-v4-
+            ${{ runner.os }}-playwright-chromium-v5-
 
       - name: Instalar FFmpeg, dependencias Python y Chromium
         shell: bash
@@ -125,6 +141,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install --retries 3 --timeout 30 \
             requests \
+            pillow \
             playwright \
             edge-tts \
             gTTS \
@@ -142,15 +159,29 @@ jobs:
             playwright install chromium
           fi
 
-      - name: Validar entradas, JSON y sintaxis del generador
+      - name: Validar entradas, secretos y sintaxis del generador
         shell: bash
         env:
           CURSO_ID: ${{ inputs.curso_id }}
           CURSO_JSON: ${{ inputs.curso_json }}
+          GEMINI_API_KEY: ${{ inputs.gemini_api_key || secrets.GEMINI_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           set -euo pipefail
+
           if [ -z "${CURSO_ID// }" ]; then
             echo "❌ Error: curso_id no puede estar vacío." >&2
+            exit 1
+          fi
+
+          if [ -z "${SUPABASE_URL// }" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY// }" ]; then
+            echo "❌ Error: Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en los Secrets del repositorio." >&2
+            exit 1
+          fi
+
+          if [ -z "${GEMINI_API_KEY// }" ]; then
+            echo "❌ Error: Falta GEMINI_API_KEY (ni por input ni en Secrets)." >&2
             exit 1
           fi
 
@@ -160,7 +191,8 @@ jobs:
           fi
 
           python -m py_compile scripts/generar_curso_ia.py
-          python scripts/generar_curso_ia.py --dry-run
+          python scripts/generar_curso_ia.py --help > /dev/null
+          echo "✅ Sintaxis e imports de scripts/generar_curso_ia.py validados."
 
           mkdir -p /tmp/tecnocore_job
           if [ -n "${CURSO_JSON// }" ]; then
@@ -169,7 +201,7 @@ jobs:
             rm -f /tmp/tecnocore_job/curso_raw.json
             echo "✅ CURSO_JSON validado correctamente."
           else
-            echo "ℹ️ CURSO_JSON vacío: el generador hidratará el temario directamente desde Supabase."
+            echo "ℹ️ CURSO_JSON vacío: el generador leerá el temario directamente desde Supabase."
           fi
 
       - name: Ejecutar generador de curso completo con IA
@@ -177,7 +209,10 @@ jobs:
         shell: bash
         env:
           CURSO_ID: ${{ inputs.curso_id }}
+          TEMA: ${{ inputs.tema }}
           MODO_EJECUCION: ${{ inputs.modo_ejecucion || 'normal' }}
+          FPS: ${{ inputs.fps }}
+          WORKERS: ${{ inputs.workers }}
           ONLY_LESSON: ${{ inputs.only_lesson }}
           SUPABASE_BUCKET_APUNTES: ${{ inputs.bucket_apuntes || 'apuntes' }}
           SUPABASE_BUCKET_BOLETINES: ${{ inputs.bucket_boletines || 'boletines' }}
@@ -192,24 +227,39 @@ jobs:
           YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
         run: |
           set -euo pipefail
+
+          if [ "$MODO_EJECUCION" = "dry-run" ]; then
+            echo "✅ Modo dry-run completado: entorno, secretos y sintaxis verificados sin generar recursos."
+            exit 0
+          fi
+
           ARGS=(--curso-id "$CURSO_ID")
 
-          if [ -f "/tmp/tecnocore_job/curso.json" ]; then
-            ARGS+=(--curso-json "/tmp/tecnocore_job/curso.json")
+          if [ -n "${TEMA// }" ]; then
+            ARGS+=(--tema "$TEMA")
           fi
 
           case "$MODO_EJECUCION" in
-            retry-videos) ARGS+=(--retry-videos) ;;
-            force)        ARGS+=(--force) ;;
-            skip-video)   ARGS+=(--skip-video) ;;
-            dry-run)      ARGS+=(--dry-run) ;;
-            normal)       ;;
+            solo-pdf|skip-video)
+              ARGS+=(--solo-pdf)
+              ;;
+            normal|retry-videos|force)
+              ;;
           esac
 
-          if [ -n "${ONLY_LESSON// }" ]; then
-            ARGS+=(--only-lesson "$ONLY_LESSON")
+          if [ -n "${FPS// }" ]; then
+            ARGS+=(--fps "$FPS")
           fi
 
+          if [ -n "${WORKERS// }" ]; then
+            ARGS+=(--workers "$WORKERS")
+          fi
+
+          if [ -n "${ONLY_LESSON// }" ]; then
+            echo "⚠️ Aviso: only_lesson no está implementado aún en generar_curso_ia.py; se procesará el curso completo."
+          fi
+
+          echo "▶️ Ejecutando: python scripts/generar_curso_ia.py ${ARGS[*]}"
           python scripts/generar_curso_ia.py "${ARGS[@]}"
 
       - name: Publicar resumen de ejecución en GitHub Actions
@@ -217,8 +267,10 @@ jobs:
         shell: bash
         env:
           CURSO_ID: ${{ inputs.curso_id }}
+          TEMA: ${{ inputs.tema }}
           MODO_EJECUCION: ${{ inputs.modo_ejecucion || 'normal' }}
-          ONLY_LESSON: ${{ inputs.only_lesson }}
+          FPS: ${{ inputs.fps }}
+          WORKERS: ${{ inputs.workers }}
           JOB_STATUS: ${{ job.status }}
         run: |
           {
@@ -227,8 +279,10 @@ jobs:
             echo "| Parámetro | Valor |"
             echo "| :--- | :--- |"
             echo "| **Curso ID** | \`${CURSO_ID}\` |"
+            echo "| **Tema** | \`${TEMA:-Todos}\` |"
             echo "| **Modo** | \`${MODO_EJECUCION}\` |"
-            echo "| **Lección aislada** | \`${ONLY_LESSON:-Todas}\` |"
+            echo "| **FPS** | \`${FPS:-Por defecto}\` |"
+            echo "| **Workers** | \`${WORKERS:-Por defecto}\` |"
             echo "| **Estado final** | **${JOB_STATUS}** |"
           } >> "$GITHUB_STEP_SUMMARY"
 

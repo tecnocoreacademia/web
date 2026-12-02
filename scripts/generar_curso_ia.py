@@ -729,9 +729,48 @@ class SupabaseShield:
         data = self._sanitize_payload("lecciones", payload)
         headers = {"Content-Type": "application/json", "Prefer": "return=representation"}
 
+        def _apply_not_null_fallbacks(row: Dict[str, Any], err_text: str, attempt_idx: int) -> bool:
+            col_match = re.search(r'null value in column "([^"]+)"', err_text)
+            target_col = col_match.group(1) if col_match else None
+
+            defaults: Dict[str, Any] = {
+                "slug": f"leccion-{numero_leccion}",
+                "resumen": row.get("titulo") or f"Lección {numero_leccion}",
+                "descripcion": row.get("resumen") or row.get("titulo") or f"Lección {numero_leccion}",
+                "objetivo": row.get("titulo") or f"Comprender los conceptos clave de la lección {numero_leccion}",
+                "contenido": row.get("resumen") or row.get("titulo") or "",
+                "contenido_markdown": row.get("resumen") or row.get("titulo") or "",
+                "duracion_minutos": 10,
+                "orden": numero_leccion,
+                "bloque": "Bloque 1",
+                "tipo": "leccion",
+                "estado": "completado",
+            }
+
+            if target_col:
+                current_val = row.get(target_col)
+                if current_val is None or (isinstance(current_val, str) and not current_val.strip()):
+                    if target_col in defaults:
+                        row[target_col] = defaults[target_col]
+                        log.warning(f"⚠️ Columna NOT NULL '{target_col}' venía vacía; aplicando valor por defecto y reintentando...")
+                        return True
+                    if attempt_idx < 3:
+                        row[target_col] = ""
+                        log.warning(f"⚠️ Columna NOT NULL '{target_col}' venía vacía; rellenando '' y reintentando...")
+                        return True
+                return False
+
+            # Si PostgreSQL no indica el nombre de columna explícito, rellenar huecos típicos nulos/vacíos
+            changed = False
+            for k, fallback_val in defaults.items():
+                if k in row and (row[k] is None or (isinstance(row[k], str) and not row[k].strip())):
+                    row[k] = fallback_val
+                    changed = True
+            return changed
+
         if existing and existing.get("id") is not None:
             row_id = existing["id"]
-            for _ in range(15):
+            for attempt in range(15):
                 resp = self.session.patch(
                     f"{self.base_rest}/lecciones",
                     params={"id": f"eq.{row_id}"},
@@ -748,9 +787,11 @@ class SupabaseShield:
                     continue
                 if self._handle_bad_integer_syntax(data, resp.text):
                     continue
-                raise RuntimeError(f"Error actualizando lección {numero_leccion}: {resp.text[:300]}")
+                if '"23502"' in resp.text and _apply_not_null_fallbacks(data, resp.text, attempt):
+                    continue
+                raise RuntimeError(f"Error actualizando lección {numero_leccion}: {resp.text}")
 
-        for _ in range(15):
+        for attempt in range(15):
             resp = self.session.post(
                 f"{self.base_rest}/lecciones",
                 headers=headers,
@@ -770,7 +811,9 @@ class SupabaseShield:
                 continue
             if self._handle_bad_integer_syntax(data, resp.text):
                 continue
-            raise RuntimeError(f"Error insertando lección {numero_leccion}: {resp.text[:300]}")
+            if '"23502"' in resp.text and _apply_not_null_fallbacks(data, resp.text, attempt):
+                continue
+            raise RuntimeError(f"Error insertando lección {numero_leccion}: {resp.text}")
         return None
 
     def ensure_bucket(self, bucket: str) -> None:

@@ -1029,7 +1029,7 @@ REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
 
         for model in models:
             clean_model = re.sub(r"^models/", "", model.strip())
-            url = f"[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){clean_model}:generateContent"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{clean_model}:generateContent"
             payload = {
                 "systemInstruction": {
                     "parts": [{"text": self.FRIENDLY_SYSTEM_PROMPT}]
@@ -1138,7 +1138,7 @@ Devuelve un JSON con exactamente esta estructura (todo redactado de tú a tú, c
       "entregable_portfolio": "Proyecto práctico real que ya puedes enseñar"
     }}
   ],
-  "svg_arquitectura_ruta": "<svg viewBox='0 0 900 220' xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)'>...diagrama SVG limpio con cajas oscuras (#0f172a), bordes cian (#38bdf8) y flechas mostrando la ruta del curso...</svg>",
+  "svg_arquitectura_ruta": "<svg viewBox='0 0 900 220' xmlns='http://www.w3.org/2000/svg'>...diagrama SVG limpio con cajas oscuras (#0f172a), bordes cian (#38bdf8) y flechas mostrando la ruta del curso...</svg>",
   "rubrica_evaluacion": [
     {{"componente": "Retos Prácticos (10 por tema)", "peso": "40%", "criterio": "Que funcione limpio, lo entiendas y sepas por qué pasa cada cosa"}},
     {{"componente": "Repasos por Bloque", "peso": "30%", "criterio": "Saber detectar fallos y elegir la mejor solución"}},
@@ -1190,7 +1190,7 @@ Devuelve JSON con exactamente esta estructura:
     "Lo que vas a dominar 3",
     "Lo que vas a dominar 4"
   ],
-  "svg_diagrama": "<svg viewBox='0 0 860 320' xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)'>...</svg>",
+  "svg_diagrama": "<svg viewBox='0 0 860 320' xmlns='http://www.w3.org/2000/svg'>...</svg>",
   "escenas_video": [
     {{
       "numero": 1,

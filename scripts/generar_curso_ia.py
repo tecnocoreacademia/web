@@ -2334,7 +2334,7 @@ class SiliconValleyPDFEngine:
         soluciones_html = ""
 
         for idx_e, ex in enumerate(ejercicios, 1):
-            num = ex.get("numero", idx_e)
+            num = int(ex.get("numero") or idx_e)
             criterios_li = "".join(f"<li>☐ {esc(c)}</li>" for c in ex.get("criterios_aceptacion", []))
             enunciados_html += f"""
             <div class="exercise-card">
@@ -2766,7 +2766,7 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
         const canvas = document.getElementById("webgl-canvas");
         const renderer = new THREE.WebGLRenderer({
           canvas: canvas,
-          antialias: true,
+          antialias: false,
           alpha: false,
           preserveDrawingBuffer: true
         });
@@ -3616,14 +3616,13 @@ body {{
         duration_sec: float,
         browser_mgr: BrowserManager,
         logo_uri: str,
-        fps: int = 16,
+        fps: int = 10,
     ) -> None:
         out_mp4.parent.mkdir(parents=True, exist_ok=True)
         dur = max(1.5, float(duration_sec or 0.0))
         frames_dir = out_mp4.parent / f"{out_mp4.stem}_3d_frames"
         frames_dir.mkdir(parents=True, exist_ok=True)
-
-        total_frames = max(24, min(int(round(dur * fps)), 480))
+        total_frames = max(20, min(int(round(dur * fps)), 240))
         scene_html = self._build_3d_scene_document(
             scene_index=scene_index,
             total_scenes=total_scenes,
@@ -3656,6 +3655,11 @@ body {{
                 frame_path = frames_dir / f"frame_{idx:04d}.png"
                 page.screenshot(path=str(frame_path), type="png")
                 rendered_count += 1
+
+            log.info(
+                f"   🎬 [Tema {leccion['numero']}] Escena {scene_index}/{total_scenes} "
+                f"renderizada ({rendered_count} frames · {dur:.1f}s)"
+            )
         except Exception as exc:
             log.warning(f"⚠️ Aviso en captura 3D escena {scene_index}: {exc}")
         finally:
@@ -3726,7 +3730,7 @@ body {{
                 duration_sec=padded_duration,
                 browser_mgr=browser_mgr,
                 logo_uri=logo_uri,
-                fps=16,
+                fps=10,
             )
 
             clip_paths.append(clip_mp4)

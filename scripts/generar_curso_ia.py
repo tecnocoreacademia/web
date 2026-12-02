@@ -1056,7 +1056,6 @@ class SupabaseShield:
 # ==============================================================================
 # 4. GEMINI ARCHITECT: DESCUBRIMIENTO DE MODELOS, REPARACIÓN JSON Y CONTENIDO
 # ==============================================================================
-
 class GeminiArchitect:
     EXCLUDED_MODEL_TOKENS = (
         "transcribe",
@@ -1070,13 +1069,11 @@ class GeminiArchitect:
         "aqa",
         "audio",
         "vision",
-        "2.0",
-        "2.5",
         "1.5",
         "1.0",
+        "2.0",
         "exp",
         "learnlm",
-        "gemma",
         "nano",
     )
 
@@ -1085,42 +1082,66 @@ class GeminiArchitect:
         self.api_key = cfg.gemini_api_key
         self.base_url = "https://generativelanguage.googleapis.com/v1beta"
         self.session = requests.Session()
+        self._cooldown_until: Dict[str, float] = {}
+        self._preferred_active_model: Optional[str] = None
+        self._last_call_ts: float = 0.0
         self.models = self._discover_active_models()
 
     @classmethod
     def _model_priority(cls, model_name: str) -> Tuple[int, str]:
         m = model_name.lower()
-        if m == "gemini-3.5-flash":
+        # Priorizamos modelos rápidos con cuota alta y baja saturación 503 primero,
+        # manteniendo toda la familia 2.5, 3, 3.5 y 4 como respaldo automático.
+        if m == "gemini-2.5-flash":
             return (0, m)
-        if m == "gemini-flash-latest":
-            return (1, m)
-        if m == "gemini-3-flash-preview":
-            return (2, m)
-        if "flash" in m and "lite" not in m:
-            return (3, m)
-        if m in ("gemini-3.1-pro-preview", "gemini-pro-latest", "gemini-3.5-pro"):
-            return (4, m)
-        if "pro" in m and "lite" not in m:
-            return (5, m)
-        if m.startswith("gemini-4"):
-            return (6, m)
         if m == "gemini-3.5-flash-lite":
-            return (7, m)
+            return (1, m)
         if m == "gemini-flash-lite-latest":
+            return (2, m)
+        if m == "gemini-2.5-flash-lite":
+            return (3, m)
+        if m == "gemini-3.5-flash":
+            return (4, m)
+        if m == "gemini-flash-latest":
+            return (5, m)
+        if m == "gemini-3-flash-preview":
+            return (6, m)
+        if "flash-lite" in m:
+            return (7, m)
+        if "flash" in m:
             return (8, m)
-        if "lite" in m:
+        if m in ("gemini-2.5-pro", "gemini-3.1-pro-preview", "gemini-pro-latest", "gemini-3.5-pro"):
             return (9, m)
-        return (10, m)
+        if "pro" in m:
+            return (10, m)
+        if m.startswith("gemini-4"):
+            return (11, m)
+        if m.startswith("gemma-3-27b"):
+            return (12, m)
+        if m.startswith("gemma-3"):
+            return (13, m)
+        return (14, m)
 
     def _discover_active_models(self) -> List[str]:
+        default_fallbacks = [
+            "gemini-2.5-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-flash-lite-latest",
+            "gemini-2.5-flash-lite",
+            "gemini-3.5-flash",
+            "gemini-flash-latest",
+            "gemini-3-flash-preview",
+            "gemini-2.5-pro",
+            "gemini-3.1-pro-preview",
+        ]
         if self.cfg.dry_run:
-            return list(self.cfg.gemini_models)
+            return default_fallbacks
 
         discovered: List[str] = []
         try:
             resp = self.session.get(
                 f"{self.base_url}/models",
-                params={"key": self.api_key, "pageSize": 100},
+                params={"key": self.api_key, "pageSize": 150},
                 timeout=15,
             )
             if resp.ok:
@@ -1131,18 +1152,19 @@ class GeminiArchitect:
                         continue
                     short_name = re.sub(r"^models/", "", item.get("name", "")).strip()
                     lower_name = short_name.lower()
-                    if not lower_name.startswith("gemini-"):
+                    if not (lower_name.startswith("gemini-") or lower_name.startswith("gemma-3")):
                         continue
                     if any(tok in lower_name for tok in self.EXCLUDED_MODEL_TOKENS):
                         continue
                     discovered.append(short_name)
         except Exception as exc:
-            log.debug(f"No se pudo listar /v1beta/models ({exc}); usando lista configurada.")
+            log.debug(f"No se pudo listar /v1beta/models ({exc}); usando lista de respaldo.")
 
         merged: List[str] = []
         seen = set()
 
-        if discovered:
+        env_custom = os.getenv("GEMINI_MODELS", "").strip()
+        if env_custom and discovered:
             discovered_set = set(discovered)
             preferred = [
                 re.sub(r"^models/", "", m).strip()
@@ -1150,8 +1172,10 @@ class GeminiArchitect:
                 if re.sub(r"^models/", "", m).strip() in discovered_set
             ]
             pool = preferred + sorted(discovered, key=self._model_priority)
+        elif discovered:
+            pool = sorted(discovered, key=self._model_priority)
         else:
-            pool = list(self.cfg.gemini_models)
+            pool = default_fallbacks
 
         for clean_m in pool:
             clean_m = re.sub(r"^models/", "", clean_m).strip()
@@ -1162,10 +1186,31 @@ class GeminiArchitect:
             seen.add(clean_m)
             merged.append(clean_m)
 
-        merged.sort(key=self._model_priority)
-        final_models = merged[:16] if merged else list(self.cfg.gemini_models)
-        log.info(f"🤖 Modelos Gemini activos verificados: {final_models}")
+        if not env_custom:
+            merged.sort(key=self._model_priority)
+
+        final_models = merged[:20] if merged else default_fallbacks
+        log.info(f"🤖 Pool de modelos activos listos ({len(final_models)}): {final_models}")
         return final_models
+
+    def _ordered_candidate_models(self) -> List[str]:
+        now = time.monotonic()
+        ready: List[str] = []
+        cooling: List[Tuple[float, str]] = []
+
+        for m in self.models:
+            until = self._cooldown_until.get(m, 0.0)
+            if now >= until:
+                ready.append(m)
+            else:
+                cooling.append((until, m))
+
+        if self._preferred_active_model and self._preferred_active_model in ready:
+            ready.remove(self._preferred_active_model)
+            ready.insert(0, self._preferred_active_model)
+
+        cooling.sort(key=lambda pair: pair[0])
+        return ready + [m for _, m in cooling]
 
     @staticmethod
     def _parse_json_resilient(raw_text: str) -> Dict[str, Any]:
@@ -1242,6 +1287,11 @@ class GeminiArchitect:
     ) -> Dict[str, Any]:
         last_error: Optional[Exception] = None
 
+        # Pausa breve anti-ráfaga para no disparar límites por minuto (RPM)
+        elapsed_since_last = time.monotonic() - self._last_call_ts
+        if elapsed_since_last < 1.2:
+            time.sleep(1.2 - elapsed_since_last)
+
         sys_text = (
             (system_instruction.strip() + "\n\n") if system_instruction.strip() else ""
         ) + (
@@ -1250,67 +1300,117 @@ class GeminiArchitect:
             "2. Escapa correctamente todas las comillas dobles internas dentro de strings JSON.\n"
             "3. NUNCA pongas direcciones web ni URLs rodeadas de corchetes [ ] ni de paréntesis ( ). "
             "No uses enlaces Markdown [texto](url). Si incluyes una dirección web o enlace en HTML, "
-            "usa directamente <a href=\"https://...\" target=\"_blank\" rel=\"noopener\">texto</a> "
+            'usa directamente <a href="https://..." target="_blank" rel="noopener">texto</a> '
             "o escribe la URL limpia sin [ ] ni ( )."
         )
 
-        payload = {
-            "systemInstruction": {"parts": [{"text": sys_text}]},
-            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "temperature": temperature,
-                "maxOutputTokens": 32768,
-                "responseMimeType": "application/json",
-            },
-        }
+        candidates_order = self._ordered_candidate_models()
 
-        for model in self.models:
+        for model in candidates_order:
             url = f"{self.base_url}/models/{model}:generateContent"
-            for attempt in range(1, 3):
-                try:
-                    resp = self.session.post(
-                        url,
-                        params={"key": self.api_key},
-                        json=payload,
-                        timeout=(15, 240),
-                    )
-                    if resp.status_code == 404:
-                        last_error = RuntimeError(f"Modelo {model} no disponible (HTTP 404)")
-                        log.warning(f"Modelo {model} no disponible (HTTP 404); pasando al siguiente...")
-                        break
+            is_gemma = model.lower().startswith("gemma-")
 
-                    if resp.status_code in (429, 500, 502, 503, 504):
-                        last_error = RuntimeError(f"Saturación HTTP {resp.status_code} en {model}")
-                        wait_s = round(3.0 * attempt + random.uniform(0.1, 0.7), 1)
-                        log.warning(
-                            f"Saturación HTTP {resp.status_code} en {model} (intento {attempt}/2). "
-                            f"Esperando {wait_s}s..."
-                        )
-                        time.sleep(wait_s)
-                        continue
+            if is_gemma:
+                payload: Dict[str, Any] = {
+                    "contents": [{"role": "user", "parts": [{"text": f"{sys_text}\n\n{prompt}"}]}],
+                    "generationConfig": {
+                        "temperature": temperature,
+                        "maxOutputTokens": 16384,
+                    },
+                }
+            else:
+                payload = {
+                    "systemInstruction": {"parts": [{"text": sys_text}]},
+                    "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                    "generationConfig": {
+                        "temperature": temperature,
+                        "maxOutputTokens": 32768,
+                        "responseMimeType": "application/json",
+                    },
+                }
 
-                    if not resp.ok:
-                        raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:260]}")
+            try:
+                self._last_call_ts = time.monotonic()
+                resp = self.session.post(
+                    url,
+                    params={"key": self.api_key},
+                    json=payload,
+                    timeout=(15, 240),
+                )
 
-                    body = resp.json()
-                    candidates = body.get("candidates") or []
-                    if not candidates:
-                        raise ValueError("Sin candidatos en respuesta de Gemini.")
+                if resp.status_code == 404:
+                    self._cooldown_until[model] = time.monotonic() + 3600.0
+                    last_error = RuntimeError(f"Modelo {model} no disponible (404)")
+                    continue
 
-                    parts = candidates[0].get("content", {}).get("parts", [])
-                    raw_text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
-                    parsed = self._parse_json_resilient(raw_text)
-                    return sanitize_urls_recursive(parsed, allow_html_tags=True)
+                if resp.status_code == 429:
+                    # Cuota/RPM agotada en este modelo: lo apartamos 3 minutos y saltamos al instante
+                    self._cooldown_until[model] = time.monotonic() + 180.0
+                    if self._preferred_active_model == model:
+                        self._preferred_active_model = None
+                    last_error = RuntimeError(f"Cuota 429 en {model}")
+                    log.info(f"⚡ {model} con límite de cuota (429); cambiando al instante a otro modelo disponible...")
+                    continue
 
-                except Exception as exc:
-                    last_error = exc
-                    log.warning(f"Fallo en {model} (intento {attempt}/2): {redact_secrets(str(exc))}")
-                    if attempt < 2:
-                        time.sleep(2.0)
+                if resp.status_code in (500, 502, 503, 504):
+                    # Servidor ocupado: lo apartamos 75s y saltamos al siguiente sin perder tiempo
+                    self._cooldown_until[model] = time.monotonic() + 75.0
+                    if self._preferred_active_model == model:
+                        self._preferred_active_model = None
+                    last_error = RuntimeError(f"Servidor ocupado {resp.status_code} en {model}")
+                    log.info(f"⚡ {model} ocupado ({resp.status_code}); saltando al instante al siguiente modelo...")
+                    continue
 
-            log.warning(f"Escalando al siguiente modelo tras finalizar intentos en {model}...")
+                if not resp.ok:
+                    self._cooldown_until[model] = time.monotonic() + 60.0
+                    last_error = RuntimeError(f"HTTP {resp.status_code} en {model}: {resp.text[:200]}")
+                    continue
 
-        raise RuntimeError(f"Todos los modelos Gemini fallaron: {last_error}")
+                body = resp.json()
+                candidates = body.get("candidates") or []
+                if not candidates:
+                    raise ValueError("Sin candidatos en respuesta de Gemini.")
+
+                parts = candidates[0].get("content", {}).get("parts", [])
+                raw_text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
+                parsed = self._parse_json_resilient(raw_text)
+
+                if self._preferred_active_model != model:
+                    log.info(f"✅ Modelo activo enganchado sin saturación: {model}")
+                    self._preferred_active_model = model
+
+                return sanitize_urls_recursive(parsed, allow_html_tags=True)
+
+            except Exception as exc:
+                last_error = exc
+                self._cooldown_until[model] = time.monotonic() + 45.0
+                log.debug(f"Relevo en {model} por error de formato/red: {redact_secrets(str(exc))}")
+
+        # Si absolutamente todos entraron en cooldown a la vez, esperamos 12s y reintentamos el más cercano
+        log.warning("⏳ Todos los modelos en pausa breve por cuota; esperando 12s y reintentando...")
+        time.sleep(12.0)
+        fallback_model = self.models[0]
+        resp = self.session.post(
+            f"{self.base_url}/models/{fallback_model}:generateContent",
+            params={"key": self.api_key},
+            json={
+                "systemInstruction": {"parts": [{"text": sys_text}]},
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": {
+                    "temperature": temperature,
+                    "maxOutputTokens": 32768,
+                    "responseMimeType": "application/json",
+                },
+            },
+            timeout=(15, 240),
+        )
+        if resp.ok:
+            body = resp.json()
+            parts = (body.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+            raw_text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
+            return sanitize_urls_recursive(self._parse_json_resilient(raw_text), allow_html_tags=True)
+
+        raise RuntimeError(f"Todos los modelos disponibles fallaron: {last_error}")
 
     def plan_course_roadmap(self, course_meta: Dict[str, Any], raw_lessons: List[Dict[str, Any]]) -> Dict[str, Any]:
         if self.cfg.dry_run:
@@ -1470,8 +1570,6 @@ Devuelve un JSON con exactamente 10 ejercicios:
 }}
 """
         return self.generate_json(prompt, temperature=0.55)
-
-
 # ==============================================================================
 # 5. ESTUDIO MOTION GRAPHICS 2D (16:9 HD) + LOGO TECNOCORE + ROBOT PROFE BYTE
 # ==============================================================================

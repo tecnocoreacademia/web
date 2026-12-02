@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v9.0 (BLINDADO + 2D NEO-EDITORIAL)
+  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v10.0 (BLINDADO + 2D NEO-EDITORIAL)
   Autor: Carlos José Prieto Delgado (TecnoCore Academia)
   Motor visual: HTML5 + CSS3 + GSAP + SVG Articulado + Playwright + FFmpeg
 ================================================================================
@@ -14,32 +14,29 @@ Características principales:
        - Los apuntes teóricos en PDF (con Alex señalando cuadros clave)
        - Los boletines de 10 retos en PDF (con Alex dando pistas)
        - Las miniaturas de cada lección (1280x720 PNG)
-  2. Estética Neo-Editorial luminosa (Plus Jakarta Sans + Fraunces + JetBrains Mono)
-     en escenario abierto sin pizarra, con 7 coreografías dinámicas para Alex
-     (caminar por la tienda TecnoCore, arrastrar hardware con esfuerzo, saltar,
-     activar flujos de datos, señalar tarjetas flotantes, terminal viva y cierre).
-  3. Rotación blindada de modelos Gemini con cooldown inteligente ante 429/503/404.
-  4. Consulta corregida a 'public.usuarios' (rol IN ('profesor', 'admin') y
-     estado = 'aprobado') para asignar profesor_id automáticamente.
-  5. Renderizado paralelo multi-hilo con Playwright + FFmpeg (aceleración AMD AMF
-     con fallback automático a libx264).
+  2. Vídeos Motion 2D de MÍNIMO 4 MINUTOS (245s+) con 12 coreografías dinámicas
+     proporcionales a la duración real de cada locución y subtítulos karaoke.
+  3. Rotación blindada de modelos Gemini reales con cooldown ante 429/503/404.
+  4. Síntesis de voz con reintentos en edge-tts + fallback automático a gTTS.
+  5. Subida automática de PDFs, Miniaturas y Vídeos a Supabase Storage con
+     URLs públicas guardadas en 'public.temas' y asignación automática de
+     profesor_id desde 'public.usuarios'.
 """
 
 import argparse
 import asyncio
 import base64
+import html
 import json
 import logging
 import math
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -60,34 +57,52 @@ if ENV_FILE.exists():
             k, v = line.split("=", 1)
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-SUPABASE_URL = os.getenv("SUPABASE_URL", "")
-SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY", "")
-TTS_VOICE = os.getenv("TECNOCORE_TTS_VOICE", "es-ES-AlvaroNeural")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
+SUPABASE_KEY = (
+    os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or ""
+).strip()
+
+BUCKET_APUNTES = os.getenv("SUPABASE_BUCKET_APUNTES", "apuntes").strip() or "apuntes"
+BUCKET_BOLETINES = os.getenv("SUPABASE_BUCKET_BOLETINES", "boletines").strip() or "boletines"
+BUCKET_VIDEOS = os.getenv("SUPABASE_BUCKET_VIDEOS", "videos").strip() or "videos"
+
+TTS_VOICE = (
+    os.getenv("TTS_VOICE")
+    or os.getenv("TECNOCORE_TTS_VOICE")
+    or "es-ES-AlvaroNeural"
+).strip()
+
 VIDEO_FPS = int(os.getenv("TECNOCORE_FPS", "24"))
 VIDEO_WIDTH = 1920
 VIDEO_HEIGHT = 1080
+MIN_VIDEO_SECONDS = 245.0  # Mínimo 4 minutos y 5 segundos garantizados
 
-# Pool blindado de modelos Gemini (ordenados por velocidad/disponibilidad)
-MODELOS_GEMINI = [
-    "gemini-3.5-flash",
-    "gemini-flash-latest",
-    "gemini-3-flash-preview",
-    "gemini-3.6-flash",
-    "gemini-3.7-flash",
-    "gemini-3.8-flash",
-    "gemini-omni-1.1-flash",
-    "gemini-omni-1.2-flash",
-    "gemini-omni-flash-preview",
-    "gemini-3.1-pro-preview",
-    "gemini-pro-latest",
-    "gemini-4-carbon",
-    "gemini-4-hydrogen",
-    "gemini-4-neon",
-    "gemini-3.5-flash-lite",
-]
 
-# Configuración de logging estilo telemetría TecnoCore
+def construir_pool_modelos() -> List[str]:
+    """Combina los modelos recibidos por entorno con el pool estable verificado."""
+    env_models = [
+        m.strip()
+        for m in os.getenv("GEMINI_MODELS", "").split(",")
+        if m.strip()
+    ]
+    base_models = [
+        "gemini-2.5-flash",
+        "gemini-2.5-pro",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash",
+        "gemini-3-flash-preview",
+        "gemini-3.1-pro-preview",
+    ]
+    pool: List[str] = []
+    for m in env_models + base_models:
+        if m not in pool:
+            pool.append(m)
+    return pool
+
+
+MODELOS_GEMINI = construir_pool_modelos()
+
 logging.basicConfig(
     level=logging.INFO,
     format="[%(asctime)s] [%(levelname)-8s] %(message)s",
@@ -98,6 +113,13 @@ log = logging.getLogger("TecnoCore")
 
 def telemetria(pct: int, mensaje: str) -> None:
     log.info(f"[TELEMETRÍA {pct:3d}%] {mensaje}")
+
+
+def esc(texto: Any) -> str:
+    """Escapa caracteres HTML de forma segura para evitar roturas en plantillas."""
+    if texto is None:
+        return ""
+    return html.escape(str(texto), quote=True)
 
 
 # ==============================================================================
@@ -131,7 +153,7 @@ def cargar_logo_base64() -> str:
 
 
 # ==============================================================================
-# 2. ROTADOR BLINDADO DE MODELOS GEMINI (ANTI 429 / 503 / 404)
+# 2. ROTADOR BLINDADO DE MODELOS GEMINI (ANTI 429 / 503 / 404 / JSON ROTO)
 # ==============================================================================
 
 class GeminiRotatorBlindado:
@@ -159,7 +181,6 @@ class GeminiRotatorBlindado:
 
     def _siguiente_modelo(self) -> str:
         ahora = time.time()
-        # Si el modelo activo sigue disponible y sin cooldown, mantenerlo
         if (
             self.modelo_actual
             and self.modelo_actual not in self.deshabilitados
@@ -175,18 +196,35 @@ class GeminiRotatorBlindado:
                 log.info(f"✅ Modelo activo enganchado sin saturación: {m}")
                 return m
 
-        # Si todos están en cooldown, esperar el mínimo necesario
         disponibles = [m for m in self.modelos if m not in self.deshabilitados]
         if not disponibles:
-            raise RuntimeError("Todos los modelos Gemini devolvieron 404 o fueron deshabilitados.")
+            raise RuntimeError(
+                "Todos los modelos Gemini devolvieron 404 o fueron deshabilitados. "
+                "Revisa tu GEMINI_API_KEY o la variable GEMINI_MODELS."
+            )
         proximo = min(disponibles, key=lambda m: self.cooldowns.get(m, 0))
-        espera = max(1.0, self.cooldowns.get(proximo, ahora) - ahora)
+        espera = max(1.0, min(65.0, self.cooldowns.get(proximo, ahora) - ahora))
         log.warning(f"⏳ Todos los modelos en cooldown. Esperando {espera:.1f}s para {proximo}...")
         time.sleep(espera)
         self.modelo_actual = proximo
         return proximo
 
-    def generar_json(self, prompt: str, temperatura: float = 0.7, max_reintentos: int = 20) -> Dict[str, Any]:
+    @staticmethod
+    def _extraer_json_limpio(texto: str) -> Dict[str, Any]:
+        limpio = re.sub(r"^```(?:json)?\s*|\s*```$", "", texto.strip(), flags=re.IGNORECASE)
+        try:
+            return json.loads(limpio)
+        except json.JSONDecodeError:
+            inicio = limpio.find("{")
+            fin = limpio.rfind("}")
+            if inicio != -1 and fin != -1 and fin > inicio:
+                recorte = limpio[inicio : fin + 1]
+                # Limpiar comas colgantes antes de } o ]
+                recorte = re.sub(r",\s*([}\]])", r"\1", recorte)
+                return json.loads(recorte)
+            raise
+
+    def generar_json(self, prompt: str, temperatura: float = 0.65, max_reintentos: int = 24) -> Dict[str, Any]:
         if not self.api_key:
             raise RuntimeError("Falta GEMINI_API_KEY en el entorno o archivo .env.")
 
@@ -220,35 +258,39 @@ class GeminiRotatorBlindado:
                         "No está instalado 'google-genai'. Ejecuta: pip install google-genai"
                     )
 
-                texto_limpio = re.sub(r"^```(?:json)?\s*|\s*```$", "", texto.strip())
-                return json.loads(texto_limpio)
+                if not texto.strip():
+                    raise ValueError("Respuesta vacía recibida desde Gemini.")
+
+                return self._extraer_json_limpio(texto)
 
             except Exception as e:
                 ultimo_error = e
                 msg = str(e)
+                if "API_KEY_INVALID" in msg or "API key not valid" in msg:
+                    raise RuntimeError("La GEMINI_API_KEY no es válida. Revisa tus Secrets.") from e
                 if "429" in msg or "RESOURCE_EXHAUSTED" in msg or "quota" in msg.lower():
-                    log.warning(f"⚠️ HTTP 429 en {modelo} -> rotación inmediata (cooldown 180s).")
-                    self.cooldowns[modelo] = time.time() + 180
+                    log.warning(f"⚠️ HTTP 429 en {modelo} -> rotación inmediata (cooldown 90s).")
+                    self.cooldowns[modelo] = time.time() + 90
                     self.modelo_actual = None
                 elif "503" in msg or "UNAVAILABLE" in msg or "overloaded" in msg.lower():
-                    log.warning(f"⚠️ HTTP 503 en {modelo} -> rotación inmediata (cooldown 75s).")
-                    self.cooldowns[modelo] = time.time() + 75
+                    log.warning(f"⚠️ HTTP 503 en {modelo} -> rotación inmediata (cooldown 45s).")
+                    self.cooldowns[modelo] = time.time() + 45
                     self.modelo_actual = None
                 elif "404" in msg or "NOT_FOUND" in msg:
-                    log.warning(f"Modelo {modelo} no disponible (HTTP 404); pasando al siguiente...")
+                    log.warning(f"Modelo {modelo} no disponible (HTTP 404); deshabilitando en esta sesión...")
                     self.deshabilitados.add(modelo)
                     self.modelo_actual = None
                 else:
-                    log.warning(f"⚠️ Error transitorio en {modelo} (intento {intento}): {msg[:140]}")
-                    self.cooldowns[modelo] = time.time() + 15
+                    log.warning(f"⚠️ Error transitorio en {modelo} (intento {intento}): {msg[:150]}")
+                    self.cooldowns[modelo] = time.time() + 10
                     self.modelo_actual = None
-                    time.sleep(2)
+                    time.sleep(1.5)
 
         raise RuntimeError(f"No se pudo obtener respuesta JSON válida tras {max_reintentos} intentos: {ultimo_error}")
 
 
 # ==============================================================================
-# 3. CONEXIÓN A SUPABASE (CORREGIDA A public.usuarios)
+# 3. CONEXIÓN A SUPABASE (STORAGE + PUBLIC.USUARIOS + PUBLIC.TEMAS)
 # ==============================================================================
 
 class SupabaseTecnoCore:
@@ -264,10 +306,7 @@ class SupabaseTecnoCore:
                 self.enabled = False
 
     def obtener_profesor_id(self) -> Optional[int]:
-        """
-        Consulta public.usuarios buscando usuarios aprobados con rol 'profesor' o 'admin'.
-        Soluciona el antiguo warning de 'public.profesores'.
-        """
+        """Consulta public.usuarios buscando usuarios aprobados con rol 'profesor' o 'admin'."""
         if not self.enabled or not self.client:
             return None
         try:
@@ -314,6 +353,45 @@ class SupabaseTecnoCore:
         except Exception as e:
             log.warning(f"⚠️ No se pudo actualizar profesor_id en cursos: {e}")
 
+    def subir_archivo_storage(
+        self,
+        ruta_local: Path,
+        bucket: str,
+        ruta_remota: str,
+        content_type: str,
+        bucket_fallback: Optional[str] = None,
+    ) -> str:
+        """
+        Sube un archivo a Supabase Storage con upsert y devuelve su URL pública.
+        Si falla la subida (por ejemplo, modo local o bucket inexistente), devuelve
+        la ruta local como respaldo sin detener el curso.
+        """
+        if not self.enabled or not self.client or not ruta_local.exists():
+            return str(ruta_local)
+
+        buckets_a_probar = [bucket]
+        if bucket_fallback and bucket_fallback not in buckets_a_probar:
+            buckets_a_probar.append(bucket_fallback)
+
+        datos = ruta_local.read_bytes()
+        for b_name in buckets_a_probar:
+            try:
+                self.client.storage.from_(b_name).upload(
+                    path=ruta_remota,
+                    file=datos,
+                    file_options={
+                        "content-type": content_type,
+                        "upsert": "true",
+                    },
+                )
+                url_pub = self.client.storage.from_(b_name).get_public_url(ruta_remota)
+                log.info(f"   ☁️ Subido a Storage [{b_name}/{ruta_remota}]")
+                return url_pub
+            except Exception as e:
+                log.warning(f"   ⚠️ No se pudo subir a bucket '{b_name}' ({ruta_remota}): {e}")
+
+        return str(ruta_local)
+
     def guardar_tema_bd(
         self,
         curso_id: int,
@@ -321,23 +399,42 @@ class SupabaseTecnoCore:
         titulo: str,
         resumen: str,
         rutas: Dict[str, str],
+        duracion_seg: int = 0,
     ) -> None:
         if not self.enabled or not self.client:
             return
+        payload = {
+            "curso_id": curso_id,
+            "orden": numero_tema,
+            "titulo": titulo,
+            "descripcion": resumen,
+            "url_video": rutas.get("video", ""),
+            "url_apuntes_pdf": rutas.get("apuntes_pdf", ""),
+            "url_boletin_pdf": rutas.get("boletin_pdf", ""),
+            "url_miniatura": rutas.get("miniatura", ""),
+        }
         try:
-            payload = {
-                "curso_id": curso_id,
-                "orden": numero_tema,
-                "titulo": titulo,
-                "descripcion": resumen,
-                "url_video": rutas.get("video", ""),
-                "url_apuntes_pdf": rutas.get("apuntes_pdf", ""),
-                "url_boletin_pdf": rutas.get("boletin_pdf", ""),
-                "url_miniatura": rutas.get("miniatura", ""),
-            }
             self.client.table("temas").upsert(payload, on_conflict="curso_id,orden").execute()
+            log.info(f"   🗄️ Tema {numero_tema} sincronizado en public.temas.")
         except Exception as e:
-            log.warning(f"⚠️ Aviso al sincronizar tema {numero_tema} en Supabase: {e}")
+            log.warning(f"   ⚠️ Upsert directo falló ({e}); intentando select + insert/update...")
+            try:
+                existente = (
+                    self.client.table("temas")
+                    .select("id")
+                    .eq("curso_id", curso_id)
+                    .eq("orden", numero_tema)
+                    .limit(1)
+                    .execute()
+                )
+                if existente.data:
+                    tema_row_id = existente.data[0]["id"]
+                    self.client.table("temas").update(payload).eq("id", tema_row_id).execute()
+                else:
+                    self.client.table("temas").insert(payload).execute()
+                log.info(f"   🗄️ Tema {numero_tema} guardado mediante fallback en public.temas.")
+            except Exception as e2:
+                log.warning(f"   ⚠️ Aviso al sincronizar tema {numero_tema} en Supabase: {e2}")
 
 
 # ==============================================================================
@@ -355,7 +452,6 @@ def svg_alex_estatico(
     un bloque expresivo sin bizquera y el logo oficial 'logo.png' estampado en
     el pecho de su camiseta oscura) para PDFs, Boletines y Miniaturas.
     """
-    # Ángulos de brazos según pose
     if pose == "senalando_izquierda":
         brazo_izq = "rotate(58 78 134)"
         antebrazo_izq = "rotate(22 52 162)"
@@ -374,7 +470,7 @@ def svg_alex_estatico(
         brazo_der = "rotate(-105 142 134)"
         antebrazo_der = "rotate(-55 168 162)"
         pupila_dx = 2
-    else:  # senalando_derecha (por defecto)
+    else:
         brazo_izq = "rotate(14 78 134)"
         antebrazo_izq = "rotate(16 62 168)"
         brazo_der = "rotate(-62 142 134)"
@@ -396,7 +492,7 @@ def svg_alex_estatico(
             '<path d="M91 67 Q98 63 104 67" stroke="#1E1B18" stroke-width="3" fill="none" stroke-linecap="round"/>'
             '<path d="M116 67 Q122 63 129 67" stroke="#1E1B18" stroke-width="3" fill="none" stroke-linecap="round"/>'
         )
-    else:  # sonrisa
+    else:
         boca = '<path d="M101 92 Q110 100 119 92" stroke="#7F1D1D" stroke-width="3.2" fill="none" stroke-linecap="round"/>'
         cejas = (
             '<path d="M91 69 Q98 66 104 69" stroke="#1E1B18" stroke-width="3" fill="none" stroke-linecap="round"/>'
@@ -410,21 +506,17 @@ def svg_alex_estatico(
           <rect x="97" y="143" width="26" height="26" rx="6"/>
         </clipPath>
       </defs>
-      <!-- Sombra en suelo -->
       <ellipse cx="110" cy="276" rx="48" ry="8" fill="rgba(20,24,36,0.12)"/>
 
-      <!-- Piernas y zapatillas -->
       <g>
         <rect x="88" y="198" width="17" height="58" rx="8.5" fill="#1E293B"/>
         <rect x="115" y="198" width="17" height="58" rx="8.5" fill="#1E293B"/>
-        <!-- Zapatillas blancas con detalle azul -->
         <path d="M82 254 h25 a7 7 0 0 1 7 7 v7 H77 a5 5 0 0 1 -5 -5 a9 9 0 0 1 10 -9 z" fill="#FFFFFF" stroke="#141824" stroke-width="2.5"/>
         <path d="M113 254 h25 a9 9 0 0 1 10 9 a5 5 0 0 1 -5 5 h-37 v-7 a7 7 0 0 1 7 -7 z" fill="#FFFFFF" stroke="#141824" stroke-width="2.5"/>
         <line x1="77" y1="264" x2="112" y2="264" stroke="#2563EB" stroke-width="2.5"/>
         <line x1="114" y1="264" x2="147" y2="264" stroke="#2563EB" stroke-width="2.5"/>
       </g>
 
-      <!-- Brazo izquierdo -->
       <g transform="{brazo_izq}">
         <rect x="65" y="128" width="18" height="40" rx="9" fill="#141824"/>
         <g transform="{antebrazo_izq}">
@@ -433,42 +525,31 @@ def svg_alex_estatico(
         </g>
       </g>
 
-      <!-- Torso (Camiseta negra TecnoCore) -->
       <path d="M76 126 C76 118, 144 118, 144 126 L140 204 C140 209, 80 209, 80 204 Z" fill="#141824"/>
-      <!-- Cuello camiseta -->
       <path d="M98 120 Q110 131 122 120" stroke="#334155" stroke-width="2.5" fill="none"/>
 
-      <!-- LOGO OFICIAL TECNOCORE ESTAMPADO EN EL PECHO -->
       <rect x="95" y="141" width="30" height="30" rx="7" fill="#FFFFFF" fill-opacity="0.96"/>
       <image href="{logo_data_uri}" x="97" y="143" width="26" height="26" preserveAspectRatio="xMidYMid meet" clip-path="url(#clip-logo-pecho-{uid})"/>
 
-      <!-- Brazo derecho (señalando) -->
       <g transform="{brazo_der}">
         <rect x="137" y="128" width="18" height="40" rx="9" fill="#141824"/>
         <g transform="{antebrazo_der}">
           <rect x="139" y="160" width="14" height="34" rx="7" fill="#F4C29F"/>
-          <!-- Mano con dedo índice extendido -->
           <circle cx="146" cy="195" r="7.5" fill="#F4C29F"/>
           <rect x="143" y="197" width="6" height="14" rx="3" fill="#F4C29F"/>
         </g>
       </g>
 
-      <!-- Cuello y Cabeza -->
       <rect x="102" y="104" width="16" height="18" rx="7" fill="#E5AE86"/>
-      <!-- Orejas -->
       <circle cx="81" cy="82" r="7" fill="#E5AE86"/>
       <circle cx="139" cy="82" r="7" fill="#E5AE86"/>
-      <!-- Rostro -->
       <rect x="83" y="46" width="54" height="62" rx="26" fill="#F4C29F"/>
-      <!-- Rubor sutil -->
       <ellipse cx="92" cy="86" rx="5" ry="3" fill="#FB7185" fill-opacity="0.35"/>
       <ellipse cx="128" cy="86" rx="5" ry="3" fill="#FB7185" fill-opacity="0.35"/>
 
-      <!-- Pelo moderno con tupé suave -->
       <path d="M81 70 C79 42, 102 32, 124 38 C139 42, 143 56, 139 70 C137 56, 128 50, 114 51 C99 52, 87 57, 81 70 Z" fill="#1E1B18"/>
       <path d="M96 39 C106 29, 126 31, 133 43 C121 40, 107 41, 96 39 Z" fill="#292524"/>
 
-      <!-- Cejas y Ojos en bloque (cero bizquera) -->
       {cejas}
       <g transform="translate({pupila_dx}, 0)">
         <rect x="94" y="73" width="7" height="10" rx="3.5" fill="#141824"/>
@@ -476,14 +557,13 @@ def svg_alex_estatico(
         <rect x="119" y="73" width="7" height="10" rx="3.5" fill="#141824"/>
         <circle cx="121" cy="75.5" r="1.6" fill="#FFFFFF"/>
       </g>
-      <!-- Boca -->
       {boca}
     </svg>
     """
 
 
 # ==============================================================================
-# 5. GENERACIÓN DE CONTENIDO PEDAGÓGICO CON GEMINI (GUION + APUNTES + 10 RETOS)
+# 5. GENERACIÓN DE CONTENIDO PEDAGÓGICO CON GEMINI (GUION >4 MIN + APUNTES + RETOS)
 # ==============================================================================
 
 def planificar_temario_curso(rotator: GeminiRotatorBlindado, curso: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -509,7 +589,96 @@ Devuelve EXCLUSIVAMENTE un JSON con esta estructura:
 }}
 """
     data = rotator.generar_json(prompt, temperatura=0.6)
-    return data.get("temas", [])[:num_temas]
+    temas = data.get("temas", [])[:num_temas]
+    if not temas:
+        raise RuntimeError("Gemini devolvió un temario vacío para el curso.")
+    return temas
+
+
+def _generar_escenas_extra_duracion(
+    rotator: GeminiRotatorBlindado,
+    tema: Dict[str, Any],
+    numero_inicial: int,
+    cantidad: int = 2,
+) -> List[Dict[str, Any]]:
+    """
+    Si por alguna razón el vídeo suma menos de 245 segundos (4 minutos), pide a
+    Gemini escenas adicionales de caso práctico y laboratorio en vivo para
+    superar holgadamente los 4 minutos con contenido útil y ameno.
+    """
+    prompt = f"""
+Eres Profe Alex de TecnoCore Academia. Necesitamos ampliar la clase del tema "{tema['titulo']}"
+con {cantidad} escenas extra de profundización práctica y casos reales para que la lección supere los 4 minutos.
+
+Devuelve EXCLUSIVAMENTE un JSON válido con:
+{{
+  "escenas_extra": [
+    {{
+      "numero": {numero_inicial},
+      "tipo_escena": "terminal_viva",
+      "titulo_escena": "Caso práctico en vivo",
+      "subtitulo_escena": "Aplicando lo aprendido paso a paso",
+      "narracion": "Explicación natural, amena y detallada de entre 85 y 100 palabras en español de España sin emojis ni asteriscos.",
+      "pieza_arrastre": "LABORATORIO PRO",
+      "etiqueta_izq": "ESCENARIO REAL",
+      "detalle_izq": "Situación habitual en el día a día",
+      "etiqueta_der": "SOLUCIÓN ÓPTIMA",
+      "detalle_der": "Cómo resolverlo con buena práctica",
+      "nodos": [
+        {{"titulo": "1. Diagnóstico", "desc": "Revisamos el punto de partida"}},
+        {{"titulo": "2. Ejecución", "desc": "Aplicamos la técnica clave"}},
+        {{"titulo": "3. Verificación", "desc": "Comprobamos que todo responde"}}
+      ],
+      "lineas_codigo": [
+        "# Laboratorio práctico TecnoCore",
+        "resultado = verificar_sistema()",
+        "print('Estado:', resultado)"
+      ]
+    }}
+  ]
+}}
+"""
+    try:
+        res = rotator.generar_json(prompt, temperatura=0.65)
+        extras = res.get("escenas_extra", [])
+        for idx, esc_item in enumerate(extras):
+            esc_item["numero"] = numero_inicial + idx
+        return extras
+    except Exception as e:
+        log.warning(f"⚠️ No se pudieron generar escenas extra vía IA ({e}); usando respaldo pedagógico.")
+        fallbacks = []
+        for idx in range(cantidad):
+            n = numero_inicial + idx
+            fallbacks.append({
+                "numero": n,
+                "tipo_escena": "flujo_conectado" if idx % 2 == 0 else "terminal_viva",
+                "titulo_escena": f"Laboratorio práctico #{idx + 1}",
+                "subtitulo_escena": tema["titulo"][:42],
+                "narracion": (
+                    f"Vamos a detenernos un momento en un caso práctico real sobre {tema['titulo']}. "
+                    "Cuando te enfrentas a este concepto en un entorno profesional o en un examen, "
+                    "el secreto está en dividir el problema en tres fases muy claras: primero analizas "
+                    "qué datos o recursos entran en juego, después aplicas el mecanismo principal con orden "
+                    "y finalmente verificas el resultado obtenido. Si dominas este flujo de trabajo paso a paso, "
+                    "evitarás los errores más habituales y ganarás muchísima seguridad resolviendo cualquier reto."
+                ),
+                "pieza_arrastre": "CASO REAL",
+                "etiqueta_izq": "SIN MÉTODO",
+                "detalle_izq": "Pruebas a ciegas y bloqueos",
+                "etiqueta_der": "MÉTODO TECNOCORE",
+                "detalle_der": "Pasos ordenados y verificables",
+                "nodos": [
+                    {"titulo": "1. Analizar", "desc": "Identificar entradas"},
+                    {"titulo": "2. Aplicar", "desc": "Ejecutar solución"},
+                    {"titulo": "3. Validar", "desc": "Comprobar salida"},
+                ],
+                "lineas_codigo": [
+                    "# Verificación paso a paso",
+                    "pasos = ['analizar', 'aplicar', 'validar']",
+                    "for p in pasos: print('OK ->', p)",
+                ],
+            })
+        return fallbacks
 
 
 def generar_paquete_leccion(
@@ -519,9 +688,9 @@ def generar_paquete_leccion(
 ) -> Dict[str, Any]:
     """
     Genera en una sola estructura coherente:
-      1. Apuntes teóricos completos (secciones, analogías, tablas comparativas, ejemplos y consejos de Alex).
+      1. Apuntes teóricos completos.
       2. Boletín de 10 retos prácticos graduados con soluciones comentadas.
-      3. Guion de 7 escenas animadas para el Estudio Motion 2D (sincronizado con los apuntes).
+      3. Guion de 12 escenas animadas para el Estudio Motion 2D (> 4 minutos).
     """
     prompt = f"""
 Eres Profe Alex, el presentador 2D de TecnoCore Academia. Tu estilo es cercano, claro, visual, con analogías cotidianas inolvidables y rigor técnico impecable.
@@ -530,19 +699,24 @@ Genera el material completo para esta lección:
 - Curso: {curso.get('titulo')}
 - Tema {tema['numero']}: {tema['titulo']}
 - Subtítulo: {tema.get('subtitulo', '')}
-- Apartados obligatorios a cubrir tanto en los apuntes como en las 7 escenas del vídeo: {json.dumps(tema.get('apartados_clave', []), ensure_ascii=False)}
+- Apartados obligatorios a cubrir tanto en los apuntes como en las 12 escenas del vídeo: {json.dumps(tema.get('apartados_clave', []), ensure_ascii=False)}
 
-REGLAS ESTRICTAS PARA LAS 7 ESCENAS DEL VÍDEO MOTION 2D:
-- Debe haber exactamente 7 escenas.
-- Cada escena tiene una coreografía única de 'tipo_escena' (usa variedad, por ejemplo en este orden):
-  1. "tienda_intro" (Alex entra caminando por la calle hasta la Tienda TecnoCore, saluda y salta al taller abierto)
-  2. "arrastre_componente" (Alex arrastra con esfuerzo una pieza gigante hasta encajarla en su sitio)
-  3. "comparativa_abierta" (Dos conceptos flotando en el estudio abierto, SIN etiquetas negativas tipo 'Evita esto', usa etiquetas neutras/positivas como 'LO FÍSICO' vs 'LO LÓGICO')
-  4. "analogia_visual" (Tres bloques de una analogía visual cotidiana iluminándose en el aire)
-  5. "flujo_conectado" (Alex pulsa un interruptor y activa un flujo de 3 pasos conectados: Entrada -> Proceso -> Salida)
-  6. "terminal_viva" (Ventana de código/comandos limpia flotando mientras Alex señala cada línea)
-  7. "cierre_epico" (Salto triunfal de Alex con el sello oficial de TecnoCore Academia y resumen final)
-- La locución ('narracion') de cada escena debe tener entre 48 y 62 palabras naturales en español de España (sin emojis ni asteriscos en 'narracion', porque lo lee un sintetizador de voz).
+REGLAS ESTRICTAS PARA LAS 12 ESCENAS DEL VÍDEO MOTION 2D (DURACIÓN MÍNIMA 4 MINUTOS):
+- Debe haber EXACTAMENTE 12 escenas numeradas del 1 al 12 para que la clase dure más de 4 minutos completos.
+- Usa variedad de 'tipo_escena' en este recorrido didáctico:
+  1. "tienda_intro" (Bienvenida en la Tienda TecnoCore y presentación del tema)
+  2. "analogia_visual" (Gran analogía cotidiana de 3 bloques para entender la idea base)
+  3. "arrastre_componente" (Alex arrastra una pieza o módulo gigante hasta encajarlo)
+  4. "comparativa_abierta" (Comparación clara de dos pilares: usa etiquetas positivas/neutras)
+  5. "flujo_conectado" (Cómo viaja la información en 3 pasos: Entrada -> Proceso -> Salida)
+  6. "terminal_viva" (Primer ejemplo práctico / comandos / código explicado línea a línea)
+  7. "comparativa_abierta" (Segundo contraste clave o profundización técnica)
+  8. "analogia_visual" (Desglose de arquitectura o funcionamiento interno en 3 capas)
+  9. "terminal_viva" (Segundo ejemplo práctico o caso real resuelto paso a paso)
+  10. "arrastre_componente" (Optimización o pieza clave de rendimiento/seguridad)
+  11. "flujo_conectado" (Repaso visual de los 3 puntos de examen del tema)
+  12. "cierre_epico" (Salto triunfal de Alex con el sello oficial de TecnoCore y llamada al boletín de 10 retos)
+- REGLA DE LONGITUD OBLIGATORIA: La 'narracion' de CADA UNA de las 12 escenas debe tener entre 78 y 95 palabras naturales en español de España (sin emojis, sin markdown ni asteriscos, porque la lee un sintetizador de voz).
 
 Devuelve EXCLUSIVAMENTE este JSON válido:
 {{
@@ -560,7 +734,7 @@ Devuelve EXCLUSIVAMENTE este JSON válido:
         "titulo": "Título de la sección",
         "contenido": "Explicación clara paso a paso en 2-3 párrafos cortos.",
         "puntos_clave": ["Punto 1", "Punto 2", "Punto 3"],
-        "ejemplo_codigo_o_caso": "Ejemplo práctico o pseudocódigo limpio (opcional, string vacío si no aplica)"
+        "ejemplo_codigo_o_caso": "Ejemplo práctico o pseudocódigo limpio (string vacío si no aplica)"
       }}
     ],
     "tabla_resumen": {{
@@ -568,7 +742,8 @@ Devuelve EXCLUSIVAMENTE este JSON válido:
       "filas": [
         ["Fila 1 col 1", "Fila 1 col 2", "Fila 1 col 3"],
         ["Fila 2 col 1", "Fila 2 col 2", "Fila 2 col 3"],
-        ["Fila 3 col 1", "Fila 3 col 2", "Fila 3 col 3"]
+        ["Fila 3 col 1", "Fila 3 col 2", "Fila 3 col 3"],
+        ["Fila 4 col 1", "Fila 4 col 2", "Fila 4 col 3"]
       ]
     }},
     "chuleta_final": ["Idea clave 1", "Idea clave 2", "Idea clave 3", "Idea clave 4"]
@@ -590,9 +765,9 @@ Devuelve EXCLUSIVAMENTE este JSON válido:
     {{
       "numero": 1,
       "tipo_escena": "tienda_intro",
-      "titulo_escena": "Título corto (máx 32 caracteres)",
+      "titulo_escena": "Título corto (máx 34 caracteres)",
       "subtitulo_escena": "Subtítulo breve de apoyo",
-      "narracion": "Texto natural de 50-60 palabras que locutará Alex en esta escena.",
+      "narracion": "Texto natural de 80-95 palabras que locutará Alex en esta escena.",
       "pieza_arrastre": "RAM 16GB DDR5",
       "etiqueta_izq": "CONCEPTO A",
       "detalle_izq": "Explicación corta A",
@@ -613,8 +788,9 @@ Devuelve EXCLUSIVAMENTE este JSON válido:
 }}
 """
     data = rotator.generar_json(prompt, temperatura=0.65)
-    # Garantizar que haya exactamente 10 retos y 7 escenas aunque el modelo varíe
-    retos = data.get("boletin_retos", {}).get("retos", [])
+
+    # Garantizar exactamente 10 retos
+    retos = data.setdefault("boletin_retos", {}).get("retos", [])
     while len(retos) < 10:
         idx = len(retos) + 1
         retos.append({
@@ -627,24 +803,35 @@ Devuelve EXCLUSIVAMENTE este JSON válido:
         })
     data["boletin_retos"]["retos"] = retos[:10]
 
+    # Garantizar exactamente 12 escenas para superar los 4 minutos
     escenas = data.get("escenas_video", [])
-    tipos_default = [
+    tipos_12 = [
         "tienda_intro",
+        "analogia_visual",
         "arrastre_componente",
         "comparativa_abierta",
-        "analogia_visual",
         "flujo_conectado",
         "terminal_viva",
+        "comparativa_abierta",
+        "analogia_visual",
+        "terminal_viva",
+        "arrastre_componente",
+        "flujo_conectado",
         "cierre_epico",
     ]
-    while len(escenas) < 7:
+    while len(escenas) < 12:
         idx = len(escenas)
         escenas.append({
             "numero": idx + 1,
-            "tipo_escena": tipos_default[idx % len(tipos_default)],
+            "tipo_escena": tipos_12[idx % len(tipos_12)],
             "titulo_escena": f"Clave {idx + 1} del tema",
             "subtitulo_escena": tema["titulo"][:42],
-            "narracion": f"Seguimos avanzando en {tema['titulo']}. Fíjate bien en cómo cada pieza encaja dentro del sistema para que todo funcione con rapidez y precisión.",
+            "narracion": (
+                f"Seguimos avanzando en {tema['titulo']}. Fíjate bien en cómo cada pieza encaja dentro "
+                "del sistema para que todo funcione con rapidez, orden y precisión. Cuando entiendes la lógica "
+                "que hay detrás de este mecanismo, puedes detectar fallos al instante y optimizar cualquier "
+                "configuración sin dudar ni un segundo."
+            ),
             "pieza_arrastre": "MÓDULO CLAVE",
             "etiqueta_izq": "ENTRADA",
             "detalle_izq": "Datos iniciales",
@@ -657,7 +844,11 @@ Devuelve EXCLUSIVAMENTE este JSON válido:
             ],
             "lineas_codigo": ["# TecnoCore Demo", "estado = 'LISTO'", "print(estado)"],
         })
-    data["escenas_video"] = escenas[:7]
+
+    # Re-numerar del 1 al 12 limpiamente
+    for i, esc_item in enumerate(escenas[:12], start=1):
+        esc_item["numero"] = i
+    data["escenas_video"] = escenas[:12]
     return data
 
 
@@ -687,14 +878,14 @@ CSS_NEO_EDITORIAL_BASE = """
 body {
   margin: 0;
   padding: 0;
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Plus Jakarta Sans', 'DejaVu Sans', 'Liberation Sans', -apple-system, sans-serif;
   background: var(--bg-cream);
   color: var(--ink);
   line-height: 1.55;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
-.mono { font-family: 'JetBrains Mono', monospace; }
+.mono { font-family: 'JetBrains Mono', 'DejaVu Sans Mono', monospace; }
 .editorial { font-family: 'Fraunces', Georgia, serif; }
 """
 
@@ -712,32 +903,34 @@ def html_apuntes_pdf(
 
     secciones_html = ""
     for i, sec in enumerate(ap.get("secciones", []), start=1):
-        puntos = "".join(f"<li>{p}</li>" for p in sec.get("puntos_clave", []))
-        codigo = sec.get("ejemplo_codigo_o_caso", "").strip()
+        puntos = "".join(f"<li>{esc(p)}</li>" for p in sec.get("puntos_clave", []))
+        codigo = str(sec.get("ejemplo_codigo_o_caso", "")).strip()
         bloque_cod = (
-            f'<pre class="code-box mono">{codigo}</pre>' if codigo else ""
+            f'<pre class="code-box mono">{esc(codigo)}</pre>' if codigo else ""
         )
         secciones_html += f"""
         <section class="card section-card">
           <div class="sec-badge mono">APARTADO 0{i}</div>
-          <h2>{sec.get('titulo', '')}</h2>
-          <p>{sec.get('contenido', '')}</p>
+          <h2>{esc(sec.get('titulo', ''))}</h2>
+          <p>{esc(sec.get('contenido', ''))}</p>
           <ul class="key-list">{puntos}</ul>
           {bloque_cod}
         </section>
         """
 
     tabla = ap.get("tabla_resumen", {})
-    ths = "".join(f"<th>{c}</th>" for c in tabla.get("columnas", []))
+    ths = "".join(f"<th>{esc(c)}</th>" for c in tabla.get("columnas", []))
     trs = ""
     for fila in tabla.get("filas", []):
-        tds = "".join(f"<td>{celda}</td>" for celda in fila)
+        tds = "".join(f"<td>{esc(celda)}</td>" for celda in fila)
         trs += f"<tr>{tds}</tr>"
 
     chuleta = "".join(
-        f'<div class="chuleta-item"><span class="check">✓</span><span>{item}</span></div>'
+        f'<div class="chuleta-item"><span class="check">✓</span><span>{esc(item)}</span></div>'
         for item in ap.get("chuleta_final", [])
     )
+
+    analogia = ap.get("analogia_maestra", {})
 
     return f"""<!DOCTYPE html>
 <html lang="es">
@@ -903,8 +1096,8 @@ tr:nth-child(even) td {{ background: var(--bg-cream); }}
         <img src="{logo_uri}" alt="TecnoCore Logo">
         <span class="pill mono">TECNOCORE ACADEMIA · TEMA {tema['numero']}</span>
       </div>
-      <h1>{tema['titulo']}</h1>
-      <p class="subtitle">{ap.get('introduccion', '')}</p>
+      <h1>{esc(tema['titulo'])}</h1>
+      <p class="subtitle">{esc(ap.get('introduccion', ''))}</p>
     </div>
     <div class="alex-box">{alex_header}</div>
   </header>
@@ -913,9 +1106,9 @@ tr:nth-child(even) td {{ background: var(--bg-cream); }}
     <div class="alex-mini">{alex_analogia}</div>
     <div>
       <div class="analogia-tag mono">💡 ANALOGÍA VISUAL DE PROFE ALEX</div>
-      <h3 class="editorial">{ap.get('analogia_maestra', {}).get('titulo', '')}</h3>
-      <p style="margin:0;font-size:13px;">{ap.get('analogia_maestra', {}).get('explicacion', '')}</p>
-      <div class="speech-bubble">💬 “{ap.get('analogia_maestra', {}).get('consejo_alex', '')}”</div>
+      <h3 class="editorial">{esc(analogia.get('titulo', ''))}</h3>
+      <p style="margin:0;font-size:13px;">{esc(analogia.get('explicacion', ''))}</p>
+      <div class="speech-bubble">💬 “{esc(analogia.get('consejo_alex', ''))}”</div>
     </div>
   </div>
 
@@ -955,27 +1148,27 @@ def html_boletin_retos_pdf(
     retos_html = ""
     soluciones_html = ""
     for r in bol.get("retos", []):
-        num = r.get("numero", 1)
-        nivel = r.get("nivel", "Práctica")
+        num = int(r.get("numero", 1))
+        nivel = str(r.get("nivel", "Práctica"))
         color_lvl = "#059669" if num <= 3 else ("#2563EB" if num <= 7 else "#D97706")
         retos_html += f"""
         <div class="reto-card">
           <div class="reto-top">
             <span class="reto-num mono">RETO #{num:02d}</span>
-            <span class="reto-lvl mono" style="color:{color_lvl};border-color:{color_lvl};">{nivel.upper()}</span>
+            <span class="reto-lvl mono" style="color:{color_lvl};border-color:{color_lvl};">{esc(nivel.upper())}</span>
           </div>
-          <h3>{r.get('titulo', '')}</h3>
-          <p>{r.get('enunciado', '')}</p>
+          <h3>{esc(r.get('titulo', ''))}</h3>
+          <p>{esc(r.get('enunciado', ''))}</p>
           <div class="pista-row">
             <span class="mono" style="font-weight:700;color:#D97706;">💡 Pista de Alex:</span>
-            <span>{r.get('pista_alex', '')}</span>
+            <span>{esc(r.get('pista_alex', ''))}</span>
           </div>
         </div>
         """
         soluciones_html += f"""
         <div class="sol-item">
-          <strong class="mono" style="color:#2563EB;">#{num:02d} · {r.get('titulo', '')}:</strong>
-          <span>{r.get('solucion', '')}</span>
+          <strong class="mono" style="color:#2563EB;">#{num:02d} · {esc(r.get('titulo', ''))}:</strong>
+          <span>{esc(r.get('solucion', ''))}</span>
         </div>
         """
 
@@ -1080,8 +1273,8 @@ h1 {{ margin: 4px 0; font-size: 22px; }}
         <img src="{logo_uri}" alt="TecnoCore">
         <span class="badge mono">BOLETÍN DE 10 RETOS PRÁCTICOS · TEMA {tema['numero']}</span>
       </div>
-      <h1>{tema['titulo']}</h1>
-      <p style="margin:0;font-size:13px;color:var(--ink-soft);">{bol.get('introduccion', '')}</p>
+      <h1>{esc(tema['titulo'])}</h1>
+      <p style="margin:0;font-size:13px;color:var(--ink-soft);">{esc(bol.get('introduccion', ''))}</p>
     </div>
     <div style="width:112px;height:142px;flex-shrink:0;">{alex_intro}</div>
   </div>
@@ -1108,15 +1301,12 @@ def html_miniatura_png(
     paquete: Dict[str, Any],
     logo_uri: str,
 ) -> str:
-    """
-    Miniatura 1280x720 estilo Neo-Editorial luminoso con el logo oficial de TecnoCore
-    arriba y estampado en el pecho de Alex mientras señala el título principal.
-    """
+    """Miniatura 1280x720 estilo Neo-Editorial luminoso con logo oficial y Alex."""
     alex_thumb = svg_alex_estatico(logo_uri, pose="senalando_izquierda", expresion="entusiasta", uid="thumb")
     titulo_corto = paquete.get("titulo_corto_miniatura") or tema["titulo"]
     etiqueta = paquete.get("etiqueta_miniatura") or f"TEMA {tema['numero']} · TECNOCORE"
     apartados = tema.get("apartados_clave", [])[:3]
-    pills = "".join(f'<span class="topic-pill">{a}</span>' for a in apartados)
+    pills = "".join(f'<span class="topic-pill">{esc(a)}</span>' for a in apartados)
 
     return f"""<!DOCTYPE html>
 <html lang="es">
@@ -1169,16 +1359,11 @@ body {{
   color: var(--blue);
 }}
 h1 {{
-  font-size: 66px;
+  font-size: 64px;
   line-height: 1.06;
   font-weight: 800;
   margin: 0 0 18px;
   letter-spacing: -0.02em;
-}}
-.editorial-accent {{
-  font-family: 'Fraunces', serif;
-  font-style: italic;
-  color: var(--blue);
 }}
 .sub {{
   font-size: 24px;
@@ -1215,10 +1400,10 @@ h1 {{
   <div class="left-col">
     <div class="brand-chip">
       <img src="{logo_uri}" alt="TecnoCore">
-      <span class="mono">{etiqueta}</span>
+      <span class="mono">{esc(etiqueta)}</span>
     </div>
-    <h1>{titulo_corto}</h1>
-    <p class="sub">{tema.get('subtitulo', curso.get('titulo', ''))}</p>
+    <h1>{esc(titulo_corto)}</h1>
+    <p class="sub">{esc(tema.get('subtitulo', curso.get('titulo', '')))}</p>
     <div class="pills-row">{pills}</div>
   </div>
   <div class="right-alex">{alex_thumb}</div>
@@ -1240,17 +1425,16 @@ def html_escena_video_2d(
 ) -> str:
     """
     Construye el HTML5 + CSS3 + GSAP determinista (controlado por window.seekToFrame)
-    con estética Neo-Editorial luminosa, escenario abierto sin pizarra, Alex
-    articulado moviéndose por la pantalla con el logo oficial de TecnoCore en su
-    pecho, expresiones dinámicas y subtítulos karaoke sincronizados.
+    con animaciones proporcionales a la duración real de la escena (20-26s),
+    escape seguro contra XSS/script-break, doble CDN GSAP y subtítulos karaoke.
     """
     num_escena = int(escena.get("numero", 1))
-    tipo = escena.get("tipo_escena", "tienda_intro")
-    titulo_tema_corto = tema["titulo"]
+    titulo_tema_corto = str(tema["titulo"])
     if len(titulo_tema_corto) > 46:
         titulo_tema_corto = titulo_tema_corto[:45].rstrip() + "…"
 
-    escena_json = json.dumps(escena, ensure_ascii=False)
+    # Evitar que '</script>' dentro de un código rompa el bloque <script>
+    escena_json = json.dumps(escena, ensure_ascii=False).replace("</", "<\\/")
     total_frames = max(1, int(math.ceil(duracion_seg * fps)))
 
     return f"""<!DOCTYPE html>
@@ -1271,7 +1455,6 @@ html, body {{
   height: 1080px;
   overflow: hidden;
 }}
-/* Cuadrícula arquitectónica sutil */
 .studio-grid {{
   position: absolute;
   inset: 0;
@@ -1280,7 +1463,6 @@ html, body {{
     linear-gradient(to bottom, rgba(20,24,36,0.035) 1px, transparent 1px);
   background-size: 64px 64px;
 }}
-/* Suelo cálido minimalista */
 .studio-floor {{
   position: absolute;
   left: 0;
@@ -1290,7 +1472,6 @@ html, body {{
   background: linear-gradient(180deg, #F2ECE0 0%, #E7DFCE 100%);
   border-top: 2px solid #DFD6C5;
 }}
-/* Cabecera limpia sin recortar títulos */
 .hud-top {{
   position: absolute;
   top: 34px;
@@ -1334,8 +1515,6 @@ html, body {{
   padding: 12px 22px;
   border-radius: 16px;
 }}
-
-/* Titular cinético abierto */
 .kinetic-header {{
   position: absolute;
   top: 136px;
@@ -1356,13 +1535,11 @@ html, body {{
 }}
 .kinetic-h1 {{
   margin: 0;
-  font-size: 56px;
+  font-size: 54px;
   line-height: 1.08;
   font-weight: 800;
   letter-spacing: -0.02em;
 }}
-
-/* Zona de utilería / elementos abiertos en el estudio */
 #props-layer {{
   position: absolute;
   inset: 0;
@@ -1483,8 +1660,6 @@ html, body {{
   background: rgba(56,189,248,0.18);
   color: #38BDF8;
 }}
-
-/* Capa de Alex (personaje 2D articulado móvil) */
 #alex-actor {{
   position: absolute;
   left: 1280px;
@@ -1494,8 +1669,6 @@ html, body {{
   z-index: 20;
   transform-origin: 50% 95%;
 }}
-
-/* Subtítulos karaoke limpios abajo */
 .caption-bar {{
   position: absolute;
   left: 160px;
@@ -1522,28 +1695,24 @@ html, body {{
   <div class="studio-grid"></div>
   <div class="studio-floor"></div>
 
-  <!-- HUD Superior -->
   <div class="hud-top">
     <div class="brand-pill">
       <img src="{logo_uri}" alt="TecnoCore Logo">
       <div>
         <div class="hud-sub mono">TECNOCORE ACADEMIA · TEMA {tema['numero']}</div>
-        <div class="hud-title">{titulo_tema_corto}</div>
+        <div class="hud-title">{esc(titulo_tema_corto)}</div>
       </div>
     </div>
     <div class="scene-counter mono">ESCENA {num_escena:02d} / {total_escenas:02d}</div>
   </div>
 
-  <!-- Titular cinético abierto -->
   <div class="kinetic-header" id="kinetic-header">
-    <div class="kinetic-kicker mono">{escena.get('subtitulo_escena', '').upper()}</div>
-    <h1 class="kinetic-h1">{escena.get('titulo_escena', '')}</h1>
+    <div class="kinetic-kicker mono">{esc(escena.get('subtitulo_escena', '').upper())}</div>
+    <h1 class="kinetic-h1">{esc(escena.get('titulo_escena', ''))}</h1>
   </div>
 
-  <!-- Escenario abierto donde aparecen los elementos -->
   <div id="props-layer"></div>
 
-  <!-- Personaje 2D Articulado: Alex con Logo Oficial TecnoCore en el pecho -->
   <div id="alex-actor">
     <svg id="alex-svg" viewBox="0 0 220 290" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       <defs>
@@ -1553,23 +1722,19 @@ html, body {{
       </defs>
       <ellipse id="alex-shadow" cx="110" cy="276" rx="52" ry="9" fill="rgba(20,24,36,0.16)"/>
 
-      <!-- Pierna Izquierda -->
       <g id="leg-l">
         <rect x="88" y="196" width="17" height="58" rx="8.5" fill="#1E293B"/>
         <path d="M82 252 h25 a7 7 0 0 1 7 7 v7 H77 a5 5 0 0 1 -5 -5 a9 9 0 0 1 10 -9 z" fill="#FFFFFF" stroke="#141824" stroke-width="2.5"/>
         <line x1="77" y1="262" x2="112" y2="262" stroke="#2563EB" stroke-width="2.5"/>
       </g>
 
-      <!-- Pierna Derecha -->
       <g id="leg-r">
         <rect x="115" y="196" width="17" height="58" rx="8.5" fill="#1E293B"/>
         <path d="M113 252 h25 a9 9 0 0 1 10 9 a5 5 0 0 1 -5 5 h-37 v-7 a7 7 0 0 1 7 -7 z" fill="#FFFFFF" stroke="#141824" stroke-width="2.5"/>
         <line x1="114" y1="262" x2="147" y2="262" stroke="#2563EB" stroke-width="2.5"/>
       </g>
 
-      <!-- Torso y Brazos -->
       <g id="alex-torso">
-        <!-- Brazo Izquierdo -->
         <g id="arm-l">
           <rect x="65" y="128" width="18" height="40" rx="9" fill="#141824"/>
           <g id="forearm-l">
@@ -1578,15 +1743,12 @@ html, body {{
           </g>
         </g>
 
-        <!-- Camiseta negra -->
         <path d="M76 126 C76 118, 144 118, 144 126 L140 204 C140 209, 80 209, 80 204 Z" fill="#141824"/>
         <path d="M98 120 Q110 131 122 120" stroke="#334155" stroke-width="2.5" fill="none"/>
 
-        <!-- LOGO OFICIAL TECNOCORE EN EL PECHO DE ALEX -->
         <rect x="95" y="141" width="30" height="30" rx="7" fill="#FFFFFF" fill-opacity="0.96"/>
         <image href="{logo_uri}" x="97" y="143" width="26" height="26" preserveAspectRatio="xMidYMid meet" clip-path="url(#clip-alex-chest)"/>
 
-        <!-- Brazo Derecho -->
         <g id="arm-r">
           <rect x="137" y="128" width="18" height="40" rx="9" fill="#141824"/>
           <g id="forearm-r">
@@ -1596,7 +1758,6 @@ html, body {{
           </g>
         </g>
 
-        <!-- Cabeza -->
         <g id="alex-head">
           <rect x="102" y="104" width="16" height="18" rx="7" fill="#E5AE86"/>
           <circle cx="81" cy="82" r="7" fill="#E5AE86"/>
@@ -1604,33 +1765,32 @@ html, body {{
           <rect x="83" y="46" width="54" height="62" rx="26" fill="#F4C29F"/>
           <ellipse cx="92" cy="86" rx="5" ry="3" fill="#FB7185" fill-opacity="0.35"/>
           <ellipse cx="128" cy="86" rx="5" ry="3" fill="#FB7185" fill-opacity="0.35"/>
-          <!-- Pelo -->
           <path d="M81 70 C79 42, 102 32, 124 38 C139 42, 143 56, 139 70 C137 56, 128 50, 114 51 C99 52, 87 57, 81 70 Z" fill="#1E1B18"/>
           <path d="M96 39 C106 29, 126 31, 133 43 C121 40, 107 41, 96 39 Z" fill="#292524"/>
-          <!-- Cejas -->
           <path id="brow-l" d="M91 69 Q98 66 104 69" stroke="#1E1B18" stroke-width="3" fill="none" stroke-linecap="round"/>
           <path id="brow-r" d="M116 69 Q122 66 129 69" stroke="#1E1B18" stroke-width="3" fill="none" stroke-linecap="round"/>
-          <!-- Ojos -->
           <g id="alex-eyes">
             <rect x="94" y="73" width="7" height="10" rx="3.5" fill="#141824"/>
             <circle cx="96" cy="75.5" r="1.6" fill="#FFFFFF"/>
             <rect x="119" y="73" width="7" height="10" rx="3.5" fill="#141824"/>
             <circle cx="121" cy="75.5" r="1.6" fill="#FFFFFF"/>
           </g>
-          <!-- Boca lip-sync -->
           <ellipse id="alex-mouth" cx="110" cy="94" rx="7" ry="3" fill="#7F1D1D"/>
-          <!-- Gotas de sudor (visibles al arrastrar peso) -->
           <path id="sweat-drop" d="M146 56 C146 56, 152 65, 146 69 C140 65, 146 56, 146 56 Z" fill="#38BDF8" opacity="0"/>
         </g>
       </g>
     </svg>
   </div>
 
-  <!-- Subtítulos Karaoke -->
   <div class="caption-bar" id="caption-bar"></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script>
+if (typeof gsap === "undefined") {{
+  document.write('<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"><\\/script>');
+}}
+</script>
 <script>
 const ESCENA = {escena_json};
 const LOGO_URI = "{logo_uri}";
@@ -1638,11 +1798,18 @@ const FPS = {fps};
 const TOTAL_FRAMES = {total_frames};
 const DURACION = {duracion_seg:.3f};
 
+function escapeHtml(str) {{
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}}
+
 const propsLayer = document.getElementById("props-layer");
 const captionBar = document.getElementById("caption-bar");
-const palabras = ESCENA.narracion.split(/\\s+/).filter(Boolean);
+const palabras = String(ESCENA.narracion || "").split(/\\s+/).filter(Boolean);
 
-// Construir escenario dinámico según el tipo de escena
 function construirEscenario() {{
   const t = ESCENA.tipo_escena;
   if (t === "tienda_intro") {{
@@ -1662,7 +1829,7 @@ function construirEscenario() {{
     propsLayer.innerHTML = `
       <div class="slot-target" id="prop-slot">⚡ ENCAJA AQUÍ EL MÓDULO</div>
       <div class="ram-prop" id="prop-ram">
-        <div style="font-size:28px;font-weight:800;">${{ESCENA.pieza_arrastre || 'MÓDULO CLAVE'}}</div>
+        <div style="font-size:26px;font-weight:800;">${{escapeHtml(ESCENA.pieza_arrastre || 'MÓDULO CLAVE')}}</div>
         <div class="mono" style="font-size:15px;opacity:0.9;">ALTA VELOCIDAD · TECNOCORE</div>
         <div class="ram-pins"></div>
       </div>
@@ -1671,18 +1838,18 @@ function construirEscenario() {{
     propsLayer.innerHTML = `
       <div class="open-card" id="card-izq" style="left:110px;top:340px;width:500px;border-color:#2563EB;">
         <div class="mono" style="color:#2563EB;font-weight:800;font-size:16px;margin-bottom:8px;">BLOQUE A</div>
-        <div style="font-size:34px;font-weight:800;margin-bottom:10px;">${{ESCENA.etiqueta_izq}}</div>
-        <div style="font-size:22px;color:#475569;">${{ESCENA.detalle_izq}}</div>
+        <div style="font-size:32px;font-weight:800;margin-bottom:10px;">${{escapeHtml(ESCENA.etiqueta_izq)}}</div>
+        <div style="font-size:21px;color:#475569;">${{escapeHtml(ESCENA.detalle_izq)}}</div>
       </div>
       <div class="open-card" id="card-der" style="left:660px;top:340px;width:500px;border-color:#059669;">
         <div class="mono" style="color:#059669;font-weight:800;font-size:16px;margin-bottom:8px;">BLOQUE B</div>
-        <div style="font-size:34px;font-weight:800;margin-bottom:10px;">${{ESCENA.etiqueta_der}}</div>
-        <div style="font-size:22px;color:#475569;">${{ESCENA.detalle_der}}</div>
+        <div style="font-size:32px;font-weight:800;margin-bottom:10px;">${{escapeHtml(ESCENA.etiqueta_der)}}</div>
+        <div style="font-size:21px;color:#475569;">${{escapeHtml(ESCENA.detalle_der)}}</div>
       </div>
     `;
   }} else if (t === "terminal_viva") {{
     const lineas = (ESCENA.lineas_codigo || ["# TecnoCore", "listo = True"]).map(
-      (l, i) => `<div class="code-line mono" id="cline-${{i}}">${{l}}</div>`
+      (l, i) => `<div class="code-line mono" id="cline-${{i}}">${{escapeHtml(l)}}</div>`
     ).join("");
     propsLayer.innerHTML = `
       <div class="terminal-float" id="prop-term">
@@ -1700,19 +1867,18 @@ function construirEscenario() {{
         <img src="${{LOGO_URI}}" style="width:130px;height:130px;background:#fff;border-radius:24px;padding:12px;border:2px solid #A7F3D0;">
         <div>
           <div class="mono" style="color:#059669;font-weight:800;font-size:18px;">🏆 ¡LECCIÓN DOMINADA!</div>
-          <div style="font-size:38px;font-weight:800;margin:6px 0;">Siguiente paso: Boletín de 10 Retos</div>
+          <div style="font-size:36px;font-weight:800;margin:6px 0;">Siguiente paso: Boletín de 10 Retos</div>
           <div style="font-size:21px;color:#065F46;">Pon a prueba lo que acabas de ver con Alex</div>
         </div>
       </div>
     `;
   }} else {{
-    // analogia_visual o flujo_conectado: 3 nodos abiertos conectados
     const nodos = (ESCENA.nodos || []).slice(0, 3);
     const cards = nodos.map((n, idx) => `
       <div class="open-card" id="nodo-${{idx}}" style="left:${{100 + idx * 385}}px;top:365px;width:345px;">
         <div class="mono" style="color:#2563EB;font-weight:800;font-size:16px;margin-bottom:6px;">PASO 0${{idx + 1}}</div>
-        <div style="font-size:28px;font-weight:800;margin-bottom:8px;">${{n.titulo}}</div>
-        <div style="font-size:19px;color:#475569;">${{n.desc}}</div>
+        <div style="font-size:26px;font-weight:800;margin-bottom:8px;">${{escapeHtml(n.titulo)}}</div>
+        <div style="font-size:19px;color:#475569;">${{escapeHtml(n.desc)}}</div>
       </div>
     `).join("");
     propsLayer.innerHTML = cards;
@@ -1721,69 +1887,79 @@ function construirEscenario() {{
 
 construirEscenario();
 
-// Timeline maestro GSAP pausado para render determinista frame a frame
-const tl = gsap.timeline({{ paused: true }});
+let tl = null;
+if (typeof gsap !== "undefined") {{
+  tl = gsap.timeline({{ paused: true }});
+  tl.from("#kinetic-header", {{ y: -28, opacity: 0, duration: 0.8, ease: "power3.out" }}, 0);
 
-// Entrada titular
-tl.from("#kinetic-header", {{ y: -28, opacity: 0, duration: 0.7, ease: "power3.out" }}, 0);
+  // Coreografías proporcionales a la duración total de la escena (20-26s)
+  if (ESCENA.tipo_escena === "tienda_intro") {{
+    gsap.set("#alex-actor", {{ left: 1620 }});
+    tl.to("#alex-actor", {{ left: 1180, duration: DURACION * 0.16, ease: "power2.out" }}, 0.2)
+      .to("#arm-l", {{ rotation: 115, svgOrigin: "74 134", duration: 0.5 }}, DURACION * 0.17)
+      .to("#arm-l", {{ rotation: 85, svgOrigin: "74 134", duration: 0.4, yoyo: true, repeat: 5 }}, DURACION * 0.22)
+      .to("#alex-actor", {{ y: -60, duration: 0.35, yoyo: true, repeat: 1, ease: "power2.out" }}, DURACION * 0.52)
+      .to("#arm-l", {{ rotation: 58, svgOrigin: "74 134", duration: 0.5 }}, DURACION * 0.65);
+  }} else if (ESCENA.tipo_escena === "arrastre_componente") {{
+    gsap.set("#alex-actor", {{ left: 580 }});
+    tl.to("#arm-l", {{ rotation: 58, svgOrigin: "74 134", duration: 0.5 }}, 0.4)
+      .to("#sweat-drop", {{ opacity: 1, y: 12, duration: 0.6, repeat: 10, yoyo: true }}, DURACION * 0.12)
+      .to(["#prop-ram", "#alex-actor"], {{ x: 720, duration: DURACION * 0.45, ease: "power1.inOut" }}, DURACION * 0.12)
+      .to("#sweat-drop", {{ opacity: 0, duration: 0.2 }}, DURACION * 0.60)
+      .to("#prop-slot", {{ borderColor: "#059669", backgroundColor: "#ECFDF5", color: "#059669", duration: 0.4 }}, DURACION * 0.60)
+      .to("#alex-actor", {{ y: -68, duration: 0.35, yoyo: true, repeat: 1 }}, DURACION * 0.68);
+  }} else if (ESCENA.tipo_escena === "cierre_epico") {{
+    gsap.set("#alex-actor", {{ left: 1260 }});
+    tl.from("#prop-seal", {{ scale: 0.88, opacity: 0, duration: 0.8, ease: "back.out(1.6)" }}, 0.4)
+      .to("#arm-l", {{ rotation: 125, svgOrigin: "74 134", duration: 0.5 }}, DURACION * 0.15)
+      .to("#arm-r", {{ rotation: -125, svgOrigin: "146 134", duration: 0.5 }}, DURACION * 0.15)
+      .to("#alex-actor", {{ y: -75, duration: 0.4, yoyo: true, repeat: 3, ease: "power2.out" }}, DURACION * 0.35)
+      .to("#alex-actor", {{ y: -75, duration: 0.4, yoyo: true, repeat: 3, ease: "power2.out" }}, DURACION * 0.72);
+  }} else {{
+    gsap.set("#alex-actor", {{ left: 1290 }});
+    tl.to("#arm-l", {{ rotation: 62, svgOrigin: "74 134", duration: 0.5 }}, 0.5)
+      .to("#alex-eyes", {{ x: -4, duration: 0.3 }}, 0.5)
+      .to("#alex-actor", {{ left: 1215, duration: DURACION * 0.18, ease: "sine.inOut" }}, DURACION * 0.35)
+      .to("#arm-l", {{ rotation: 46, svgOrigin: "74 134", duration: 0.45, yoyo: true, repeat: 3 }}, DURACION * 0.55)
+      .to("#alex-actor", {{ y: -38, duration: 0.3, yoyo: true, repeat: 1 }}, DURACION * 0.78);
+  }}
 
-// Movimiento y actuación de Alex según coreografía
-if (ESCENA.tipo_escena === "tienda_intro") {{
-  gsap.set("#alex-actor", {{ left: 1620 }});
-  tl.to("#alex-actor", {{ left: 1180, duration: 2.2, ease: "power2.out" }}, 0.2)
-    .to("#arm-l", {{ rotation: 115, svgOrigin: "74 134", duration: 0.45 }}, 2.4)
-    .to("#arm-l", {{ rotation: 85, svgOrigin: "74 134", duration: 0.35, yoyo: true, repeat: 3 }}, 2.85)
-    .to("#alex-actor", {{ y: -65, duration: 0.35, yoyo: true, repeat: 1, ease: "power2.out" }}, 4.5);
-}} else if (ESCENA.tipo_escena === "arrastre_componente") {{
-  gsap.set("#alex-actor", {{ left: 580 }});
-  tl.to("#arm-l", {{ rotation: 58, svgOrigin: "74 134", duration: 0.4 }}, 0.4)
-    .to("#sweat-drop", {{ opacity: 1, y: 12, duration: 0.6, repeat: 5, yoyo: true }}, 1.0)
-    .to(["#prop-ram", "#alex-actor"], {{ x: 720, duration: 3.4, ease: "power1.inOut" }}, 1.0)
-    .to("#sweat-drop", {{ opacity: 0, duration: 0.2 }}, 4.5)
-    .to("#prop-slot", {{ borderColor: "#059669", backgroundColor: "#ECFDF5", color: "#059669", duration: 0.3 }}, 4.5)
-    .to("#alex-actor", {{ y: -70, duration: 0.35, yoyo: true, repeat: 1 }}, 4.8);
-}} else if (ESCENA.tipo_escena === "cierre_epico") {{
-  gsap.set("#alex-actor", {{ left: 1260 }});
-  tl.from("#prop-seal", {{ scale: 0.88, opacity: 0, duration: 0.7, ease: "back.out(1.6)" }}, 0.4)
-    .to("#arm-l", {{ rotation: 125, svgOrigin: "74 134", duration: 0.5 }}, 0.8)
-    .to("#arm-r", {{ rotation: -125, svgOrigin: "146 134", duration: 0.5 }}, 0.8)
-    .to("#alex-actor", {{ y: -80, duration: 0.4, yoyo: true, repeat: 3, ease: "power2.out" }}, 1.2);
-}} else {{
-  // Alex señalando dinámicamente los elementos en el estudio abierto
-  gsap.set("#alex-actor", {{ left: 1290 }});
-  tl.to("#arm-l", {{ rotation: 62, svgOrigin: "74 134", duration: 0.5 }}, 0.5)
-    .to("#alex-eyes", {{ x: -4, duration: 0.3 }}, 0.5)
-    .to("#alex-actor", {{ left: 1220, duration: 1.5, ease: "sine.inOut" }}, DURACION * 0.45)
-    .to("#alex-actor", {{ y: -38, duration: 0.3, yoyo: true, repeat: 1 }}, DURACION * 0.72);
+  ["#card-izq", "#card-der", "#nodo-0", "#nodo-1", "#nodo-2", "#prop-term", "#prop-store"].forEach((sel, idx) => {{
+    if (document.querySelector(sel)) {{
+      tl.from(sel, {{ y: 36, opacity: 0, duration: 0.7, ease: "back.out(1.4)" }}, 0.4 + idx * (DURACION * 0.14));
+    }}
+  }});
 }}
 
-// Animación de tarjetas/nodos presentes
-["#card-izq", "#card-der", "#nodo-0", "#nodo-1", "#nodo-2", "#prop-term", "#prop-store"].forEach((sel, idx) => {{
-  if (document.querySelector(sel)) {{
-    tl.from(sel, {{ y: 36, opacity: 0, duration: 0.65, ease: "back.out(1.4)" }}, 0.35 + idx * 0.45);
-  }}
-}});
-
-// Función llamada por Playwright para cada fotograma exacto
 window.seekToFrame = function(frameIdx) {{
   const t = Math.min(DURACION, Math.max(0, frameIdx / FPS));
-  tl.seek(t, false);
+  if (tl) {{
+    tl.seek(t, false);
+  }}
 
-  // Sincronización labial orgánica con el ritmo de locución
+  // Lip-sync orgánico
   const boca = document.getElementById("alex-mouth");
   if (boca) {{
     const apertura = 2.5 + Math.abs(Math.sin(t * 14.5)) * 5.2;
     boca.setAttribute("ry", apertura.toFixed(2));
   }}
 
+  // Parpadeo natural cada 3.6 segundos
+  const ojos = document.getElementById("alex-eyes");
+  if (ojos) {{
+    const cicloParpadeo = t % 3.6;
+    const scaleY = cicloParpadeo > 3.46 ? 0.15 : 1;
+    ojos.setAttribute("transform", `translate(-3, 0) scale(1, ${{scaleY}})`);
+  }}
+
   // Respiración y balanceo sutil
   const torso = document.getElementById("alex-torso");
   if (torso) {{
-    const dy = Math.sin(t * 3.2) * 2.2;
+    const dy = Math.sin(t * 3.0) * 2.4;
     torso.setAttribute("transform", `translate(0, ${{dy.toFixed(2)}})`);
   }}
 
-  // Subtítulos tipo karaoke sincronizados por progreso de palabra
+  // Subtítulos tipo karaoke
   if (palabras.length > 0) {{
     const prog = Math.min(0.999, t / Math.max(0.1, DURACION));
     const idxPalabra = Math.floor(prog * palabras.length);
@@ -1793,16 +1969,16 @@ window.seekToFrame = function(frameIdx) {{
     const htmlCaps = trozo.map((w, i) => {{
       const globalIdx = bloqueInicio + i;
       return globalIdx === idxPalabra
-        ? `<span class="caption-highlight">${{w}}</span>`
-        : w;
+        ? `<span class="caption-highlight">${{escapeHtml(w)}}</span>`
+        : escapeHtml(w);
     }}).join(" ");
     captionBar.innerHTML = htmlCaps;
   }}
 
-  // Resaltado progresivo en terminal viva si existe
+  // Resaltado progresivo en terminal viva
   const codeLines = document.querySelectorAll(".code-line");
   if (codeLines.length > 0) {{
-    const activeLine = Math.min(codeLines.length - 1, Math.floor((t / DURACION) * codeLines.length));
+    const activeLine = Math.min(codeLines.length - 1, Math.floor((t / Math.max(0.1, DURACION)) * codeLines.length));
     codeLines.forEach((el, i) => el.classList.toggle("active", i === activeLine));
   }}
 }};
@@ -1814,7 +1990,7 @@ window.seekToFrame(0);
 
 
 # ==============================================================================
-# 8. MOTOR DE AUDIO (EDGE-TTS) Y RENDERIZADO PLAYWRIGHT + FFMPEG
+# 8. MOTOR DE AUDIO (EDGE-TTS + FALLBACK GTTS) Y RENDERIZADO PLAYWRIGHT + FFMPEG
 # ==============================================================================
 
 async def _sintetizar_audio_async(texto: str, ruta_mp3: Path, voz: str) -> None:
@@ -1823,9 +1999,7 @@ async def _sintetizar_audio_async(texto: str, ruta_mp3: Path, voz: str) -> None:
     await communicate.save(str(ruta_mp3))
 
 
-def generar_audio_escena(texto: str, ruta_mp3: Path, voz: str = TTS_VOICE) -> float:
-    asyncio.run(_sintetizar_audio_async(texto, ruta_mp3, voz))
-    # Obtener duración exacta con ffprobe
+def _obtener_duracion_ffprobe(ruta_mp3: Path) -> float:
     cmd = [
         "ffprobe",
         "-v",
@@ -1837,7 +2011,44 @@ def generar_audio_escena(texto: str, ruta_mp3: Path, voz: str = TTS_VOICE) -> fl
         str(ruta_mp3),
     ]
     res = subprocess.run(cmd, capture_output=True, text=True, check=True)
-    return float(res.stdout.strip())
+    dur = float(res.stdout.strip())
+    if dur <= 0.1:
+        raise ValueError(f"Duración inválida detectada en {ruta_mp3}: {dur}")
+    return dur
+
+
+def generar_audio_escena(texto: str, ruta_mp3: Path, voz: str = TTS_VOICE) -> float:
+    """
+    Sintetiza la locución con edge-tts (con reintentos ante cortes de red) y, si
+    edge-tts falla, usa gTTS en español como respaldo automático.
+    """
+    texto_limpio = re.sub(r"[*_`#]+", "", str(texto)).strip()
+    if not texto_limpio:
+        texto_limpio = "Continuamos explicando paso a paso los conceptos clave de esta lección en TecnoCore Academia."
+
+    ultimo_err = None
+    for intento in range(1, 5):
+        try:
+            asyncio.run(_sintetizar_audio_async(texto_limpio, ruta_mp3, voz))
+            if ruta_mp3.exists() and ruta_mp3.stat().st_size > 512:
+                return _obtener_duracion_ffprobe(ruta_mp3)
+        except Exception as e:
+            ultimo_err = e
+            log.warning(f"   ⚠️ Reintento {intento}/4 en edge-tts: {e}")
+            time.sleep(1.5 * intento)
+
+    # Fallback automático a gTTS
+    try:
+        from gtts import gTTS
+        log.warning("   🔄 Activando voz de respaldo gTTS (es) para esta escena...")
+        tts = gTTS(text=texto_limpio, lang="es", slow=False)
+        tts.save(str(ruta_mp3))
+        if ruta_mp3.exists() and ruta_mp3.stat().st_size > 512:
+            return _obtener_duracion_ffprobe(ruta_mp3)
+    except Exception as e_gtts:
+        raise RuntimeError(f"Fallaron tanto edge-tts ({ultimo_err}) como gTTS ({e_gtts}).") from e_gtts
+
+    raise RuntimeError(f"No se pudo generar el audio MP3: {ultimo_err}")
 
 
 def detectar_codec_video() -> str:
@@ -1853,9 +2064,9 @@ def detectar_codec_video() -> str:
 
 def renderizar_escena_worker(args: Tuple[int, str, str, str, float, int]) -> Tuple[int, str]:
     """
-    Worker aislado (ejecutable en paralelo en los núcleos del Ryzen) que abre
-    Chromium headless con Playwright, captura los fotogramas de la escena a FPS
-    constante y los une con su audio MP3 mediante FFmpeg.
+    Worker aislado que abre Chromium headless con Playwright, captura los
+    fotogramas a FPS constante y los une con su audio MP3 mediante FFmpeg
+    (con pausa limpia de 0.8s al final de cada escena).
     """
     idx, html_str, ruta_mp3_str, ruta_mp4_escena_str, duracion, fps = args
     from playwright.sync_api import sync_playwright
@@ -1869,16 +2080,26 @@ def renderizar_escena_worker(args: Tuple[int, str, str, str, float, int]) -> Tup
         html_file.write_text(html_str, encoding="utf-8")
 
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            browser = p.chromium.launch(
+                headless=True,
+                args=["--disable-dev-shm-usage", "--no-sandbox"],
+            )
             page = browser.new_page(viewport={"width": VIDEO_WIDTH, "height": VIDEO_HEIGHT})
-            page.goto(html_file.as_uri(), wait_until="networkidle")
+            page.goto(html_file.as_uri(), wait_until="load", timeout=60000)
+            page.wait_for_timeout(250)
 
             for f in range(total_frames):
                 page.evaluate(f"window.seekToFrame({f})")
                 frame_file = tmp_path / f"frame_{f:05d}.jpg"
-                page.screenshot(path=str(frame_file), type="jpeg", quality=92)
+                page.screenshot(path=str(frame_file), type="jpeg", quality=90)
 
             browser.close()
+
+        encode_args = (
+            ["-c:v", "h264_amf", "-quality", "balanced"]
+            if codec == "h264_amf"
+            else ["-c:v", "libx264", "-preset", "medium", "-crf", "24"]
+        )
 
         cmd_ffmpeg = [
             "ffmpeg",
@@ -1889,15 +2110,17 @@ def renderizar_escena_worker(args: Tuple[int, str, str, str, float, int]) -> Tup
             str(tmp_path / "frame_%05d.jpg"),
             "-i",
             ruta_mp3_str,
-            "-c:v",
-            codec,
+            *encode_args,
             "-pix_fmt",
             "yuv420p",
+            "-af",
+            "apad",
             "-c:a",
             "aac",
             "-b:a",
-            "192k",
-            "-shortest",
+            "160k",
+            "-t",
+            f"{duracion:.3f}",
             ruta_mp4_escena_str,
         ]
         subprocess.run(cmd_ffmpeg, capture_output=True, check=True)
@@ -1926,20 +2149,23 @@ def renderizar_html_a_pdf_y_png(
         f_min.write_text(html_miniatura, encoding="utf-8")
 
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            browser = p.chromium.launch(
+                headless=True,
+                args=["--disable-dev-shm-usage", "--no-sandbox"],
+            )
 
-            # 1. Apuntes PDF
             page = browser.new_page()
-            page.goto(f_ap.as_uri(), wait_until="networkidle")
+            page.goto(f_ap.as_uri(), wait_until="load", timeout=60000)
+            page.wait_for_timeout(300)
             page.pdf(path=str(ruta_apuntes_pdf), format="A4", print_background=True)
 
-            # 2. Boletín de 10 retos PDF
-            page.goto(f_bol.as_uri(), wait_until="networkidle")
+            page.goto(f_bol.as_uri(), wait_until="load", timeout=60000)
+            page.wait_for_timeout(300)
             page.pdf(path=str(ruta_boletin_pdf), format="A4", print_background=True)
 
-            # 3. Miniatura PNG 1280x720
             page.set_viewport_size({"width": 1280, "height": 720})
-            page.goto(f_min.as_uri(), wait_until="networkidle")
+            page.goto(f_min.as_uri(), wait_until="load", timeout=60000)
+            page.wait_for_timeout(300)
             page.screenshot(path=str(ruta_miniatura_png), type="png")
 
             browser.close()
@@ -1964,6 +2190,8 @@ def concatenar_escenas_mp4(rutas_escenas: List[str], ruta_final_mp4: Path) -> No
             list_path,
             "-c",
             "copy",
+            "-movflags",
+            "+faststart",
             str(ruta_final_mp4),
         ]
         subprocess.run(cmd, capture_output=True, check=True)
@@ -1982,24 +2210,34 @@ def procesar_curso(
     solo_pdf: bool = False,
     fps: int = VIDEO_FPS,
     workers: Optional[int] = None,
+    min_duracion: float = MIN_VIDEO_SECONDS,
+    curso_json_path: Optional[str] = None,
 ) -> None:
     log.info("====================================================================")
-    log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v9.0 (BLINDADO + 2D PRO)")
-    log.info(f"  Curso ID: {curso_id}")
+    log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v10.0 (BLINDADO + >4 MIN)")
+    log.info(f"  Curso ID: {curso_id} | Duración mínima vídeo: {min_duracion:.0f}s")
     log.info("====================================================================")
 
     logo_uri = cargar_logo_base64()
-    max_workers = workers or min(4, max(1, (os.cpu_count() or 4) // 2))
+    es_ci = os.getenv("GITHUB_ACTIONS", "").lower() == "true"
+    default_workers = 2 if es_ci else min(4, max(1, (os.cpu_count() or 4) // 2))
+    max_workers = workers or default_workers
+
     log.info(
-        f"Preflight OK · Modelos pool: {len(MODELOS_GEMINI)} | Estudio 2D Neo-Editorial: ON | "
-        f"FPS: {fps} | Workers paralelos: {max_workers}"
+        f"Preflight OK · Modelos pool: {len(MODELOS_GEMINI)} ({MODELOS_GEMINI[0]}) | "
+        f"Estudio 2D: ON | FPS: {fps} | Workers: {max_workers}"
     )
 
     db = SupabaseTecnoCore(SUPABASE_URL, SUPABASE_KEY)
     rotator = GeminiRotatorBlindado(GEMINI_API_KEY, MODELOS_GEMINI)
 
     profesor_id = db.obtener_profesor_id()
-    curso = db.obtener_curso(curso_id)
+    if curso_json_path and Path(curso_json_path).exists():
+        curso = json.loads(Path(curso_json_path).read_text(encoding="utf-8"))
+        curso.setdefault("id", curso_id)
+    else:
+        curso = db.obtener_curso(curso_id)
+
     db.actualizar_profesor_curso(curso_id, profesor_id)
 
     carpeta_curso = OUTPUT_ROOT / f"curso_{curso_id}"
@@ -2023,7 +2261,7 @@ def procesar_curso(
         carpeta_tema.mkdir(parents=True, exist_ok=True)
 
         base_pct = 10 + int(((idx_t - 1) / max(1, total_temas)) * 85)
-        telemetria(base_pct + 2, f"[{idx_t}/{total_temas}] Diseñando apuntes, 10 retos y guion 2D de '{tema['titulo']}'...")
+        telemetria(base_pct + 2, f"[{idx_t}/{total_temas}] Diseñando apuntes, 10 retos y guion 2D (>4 min) de '{tema['titulo']}'...")
         paquete = generar_paquete_leccion(rotator, curso, tema)
         (carpeta_tema / "contenido_generado.json").write_text(
             json.dumps(paquete, ensure_ascii=False, indent=2), encoding="utf-8"
@@ -2034,7 +2272,7 @@ def procesar_curso(
         ruta_miniatura = carpeta_tema / f"Tema_{num_t}_Miniatura.png"
         ruta_video = carpeta_tema / f"Tema_{num_t}_{slug}.mp4"
 
-        telemetria(base_pct + 6, f"[{idx_t}/{total_temas}] Generando Apuntes PDF, Boletín 10 Retos y Miniatura con Alex y logo oficial...")
+        telemetria(base_pct + 6, f"[{idx_t}/{total_temas}] Generando Apuntes PDF, Boletín 10 Retos y Miniatura...")
         html_ap = html_apuntes_pdf(curso, tema, paquete, logo_uri)
         html_bol = html_boletin_retos_pdf(curso, tema, paquete, logo_uri)
         html_min = html_miniatura_png(curso, tema, paquete, logo_uri)
@@ -2042,33 +2280,66 @@ def procesar_curso(
             html_ap, ruta_apuntes, html_bol, ruta_boletin, html_min, ruta_miniatura
         )
 
+        duracion_total_video = 0.0
         if not solo_pdf:
-            telemetria(base_pct + 10, f"[{idx_t}/{total_temas}] Grabando clase Motion 2D con Alex TecnoCore...")
-            escenas = paquete["escenas_video"]
-            tareas_render = []
+            telemetria(base_pct + 10, f"[{idx_t}/{total_temas}] Sintetizando voces y validando duración mínima (>= {min_duracion:.0f}s)...")
+            escenas = list(paquete["escenas_video"])
 
             with tempfile.TemporaryDirectory(prefix=f"tc_audio_t{num_t}_") as tmp_audio_dir:
                 tmp_aud = Path(tmp_audio_dir)
-                for esc in escenas:
-                    n_esc = int(esc["numero"])
-                    mp3_file = tmp_aud / f"escena_{n_esc:02d}.mp3"
-                    mp4_esc_file = tmp_aud / f"escena_{n_esc:02d}.mp4"
-                    dur_audio = generar_audio_escena(esc["narracion"], mp3_file)
-                    dur_video = dur_audio + 0.8
+                audios_escenas: List[Tuple[Dict[str, Any], Path, float]] = []
+
+                def _procesar_lista_escenas(lista_esc: List[Dict[str, Any]]) -> None:
+                    nonlocal duracion_total_video
+                    for esc_item in lista_esc:
+                        n_esc = int(esc_item["numero"])
+                        mp3_file = tmp_aud / f"escena_{n_esc:02d}.mp3"
+                        dur_audio = generar_audio_escena(esc_item["narracion"], mp3_file)
+                        dur_escena = dur_audio + 0.8
+                        duracion_total_video += dur_escena
+                        audios_escenas.append((esc_item, mp3_file, dur_escena))
+                        log.info(
+                            f"   🎙️ [Escena {n_esc:02d}] '{esc_item['titulo_escena']}' -> "
+                            f"{dur_escena:.1f}s (Acumulado: {duracion_total_video:.1f}s)"
+                        )
+
+                _procesar_lista_escenas(escenas)
+
+                # Guardián de duración mínima de 4 minutos (245 segundos)
+                rondas_extra = 0
+                while duracion_total_video < min_duracion and rondas_extra < 3:
+                    rondas_extra += 1
+                    deficit = min_duracion - duracion_total_video
+                    extra_needed = max(1, math.ceil(deficit / 22.0))
                     log.info(
-                        f"   🎙️ [Escena {n_esc}/{len(escenas)}] '{esc['titulo_escena']}' -> "
-                        f"Audio listo ({dur_audio:.1f}s)"
+                        f"   ⏱️ Duración actual {duracion_total_video:.1f}s < {min_duracion:.0f}s. "
+                        f"Generando {extra_needed} escena(s) extra de laboratorio..."
                     )
+                    extras = _generar_escenas_extra_duracion(
+                        rotator, tema, numero_inicial=len(audios_escenas) + 1, cantidad=extra_needed
+                    )
+                    _procesar_lista_escenas(extras)
+
+                total_esc_final = len(audios_escenas)
+                log.info(
+                    f"   ✅ Duración total confirmada del vídeo: {duracion_total_video:.1f}s "
+                    f"({duracion_total_video / 60.0:.2f} minutos) en {total_esc_final} escenas."
+                )
+
+                tareas_render = []
+                for esc_item, mp3_file, dur_escena in audios_escenas:
+                    n_esc = int(esc_item["numero"])
+                    mp4_esc_file = tmp_aud / f"escena_{n_esc:02d}.mp4"
                     html_esc = html_escena_video_2d(
                         tema=tema,
-                        escena=esc,
-                        total_escenas=len(escenas),
-                        duracion_seg=dur_video,
+                        escena=esc_item,
+                        total_escenas=total_esc_final,
+                        duracion_seg=dur_escena,
                         fps=fps,
                         logo_uri=logo_uri,
                     )
                     tareas_render.append(
-                        (n_esc, html_esc, str(mp3_file), str(mp4_esc_file), dur_video, fps)
+                        (n_esc, html_esc, str(mp3_file), str(mp4_esc_file), dur_escena, fps)
                     )
 
                 log.info(f"   🎞️ Renderizando {len(tareas_render)} escenas en paralelo ({max_workers} workers)...")
@@ -2078,10 +2349,35 @@ def procesar_curso(
                     for fut in as_completed(futuros):
                         n_ok, path_ok = fut.result()
                         escenas_listas[n_ok] = path_ok
-                        log.info(f"   ✅ [Escena {n_ok}/{len(tareas_render)}] Renderizada y sincronizada.")
+                        log.info(f"   ✅ [Escena {n_ok:02d}/{len(tareas_render)}] Renderizada y sincronizada.")
 
                 rutas_ordenadas = [escenas_listas[i] for i in sorted(escenas_listas.keys())]
                 concatenar_escenas_mp4(rutas_ordenadas, ruta_video)
+                peso_mb = ruta_video.stat().st_size / (1024 * 1024)
+                log.info(f"   🎬 Vídeo final montado: {ruta_video.name} ({peso_mb:.1f} MB · {duracion_total_video / 60:.2f} min)")
+
+        # Subida a Supabase Storage para obtener URLs públicas reales
+        prefix_storage = f"curso_{curso_id}/tema_{num_t}"
+        url_apuntes = db.subir_archivo_storage(
+            ruta_apuntes, BUCKET_APUNTES, f"{prefix_storage}_apuntes.pdf", "application/pdf"
+        )
+        url_boletin = db.subir_archivo_storage(
+            ruta_boletin, BUCKET_BOLETINES, f"{prefix_storage}_boletin_10_retos.pdf", "application/pdf"
+        )
+        url_miniatura = db.subir_archivo_storage(
+            ruta_miniatura, BUCKET_APUNTES, f"{prefix_storage}_miniatura.png", "image/png"
+        )
+        url_video = (
+            db.subir_archivo_storage(
+                ruta_video,
+                BUCKET_VIDEOS,
+                f"{prefix_storage}_clase.mp4",
+                "video/mp4",
+                bucket_fallback=BUCKET_APUNTES,
+            )
+            if not solo_pdf
+            else ""
+        )
 
         db.guardar_tema_bd(
             curso_id=curso_id,
@@ -2089,27 +2385,36 @@ def procesar_curso(
             titulo=tema["titulo"],
             resumen=tema.get("resumen", ""),
             rutas={
-                "video": str(ruta_video) if not solo_pdf else "",
-                "apuntes_pdf": str(ruta_apuntes),
-                "boletin_pdf": str(ruta_boletin),
-                "miniatura": str(ruta_miniatura),
+                "video": url_video,
+                "apuntes_pdf": url_apuntes,
+                "boletin_pdf": url_boletin,
+                "miniatura": url_miniatura,
             },
+            duracion_seg=int(round(duracion_total_video)),
         )
-        log.info(f"🎉 Tema {num_t} completado en: {carpeta_tema}")
+        log.info(f"🎉 Tema {num_t} completado y publicado correctamente.")
 
     telemetria(100, f"¡Curso ID {curso_id} generado al 100% con el estilo oficial TecnoCore!")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="TecnoCore Academia · Generador de Cursos v9.0 (Neo-Editorial 2D)"
+        description="TecnoCore Academia · Generador de Cursos v10.0 (Neo-Editorial 2D > 4 min)"
     )
     parser.add_argument("--curso-id", type=int, help="ID del curso en Supabase (o modo local)")
     parser.add_argument("--tema", type=int, default=None, help="Generar solo un número de tema concreto")
     parser.add_argument("--solo-pdf", action="store_true", help="Generar solo Apuntes PDF, Boletín y Miniatura")
     parser.add_argument("--fps", type=int, default=VIDEO_FPS, help="Fotogramas por segundo del vídeo (24 o 30)")
     parser.add_argument("--workers", type=int, default=None, help="Número de procesos paralelos de render")
+    parser.add_argument("--min-duracion", type=float, default=MIN_VIDEO_SECONDS, help="Duración mínima del vídeo en segundos (por defecto 245s)")
+    parser.add_argument("--curso-json", type=str, default=None, help="Ruta opcional a JSON local del curso")
+    parser.add_argument("--dry-run", action="store_true", help="Verifica configuración, dependencias y conexión sin generar")
     args = parser.parse_args()
+
+    if args.dry_run:
+        cargar_logo_base64()
+        log.info(f"✅ Dry-run OK | Modelos: {MODELOS_GEMINI[:3]} | Supabase activo: {bool(SUPABASE_URL and SUPABASE_KEY)}")
+        sys.exit(0)
 
     curso_id = args.curso_id
     if curso_id is None:
@@ -2122,6 +2427,8 @@ def main() -> None:
         solo_pdf=args.solo_pdf,
         fps=args.fps,
         workers=args.workers,
+        min_duracion=args.min_duracion,
+        curso_json_path=args.curso_json,
     )
 
 

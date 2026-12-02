@@ -115,18 +115,18 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-tecnocore-v6-${{ hashFiles('scripts/generar_curso_ia.py') }}
+          key: ${{ runner.os }}-pip-tecnocore-v7-${{ hashFiles('scripts/generar_curso_ia.py') }}
           restore-keys: |
-            ${{ runner.os }}-pip-tecnocore-v6-
+            ${{ runner.os }}-pip-tecnocore-v7-
 
       - name: Caché de binarios Playwright Chromium
         id: playwright-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-v6-${{ hashFiles('scripts/generar_curso_ia.py') }}
+          key: ${{ runner.os }}-playwright-chromium-v7-${{ hashFiles('scripts/generar_curso_ia.py') }}
           restore-keys: |
-            ${{ runner.os }}-playwright-chromium-v6-
+            ${{ runner.os }}-playwright-chromium-v7-
 
       - name: Instalar FFmpeg, dependencias Python y Chromium
         shell: bash
@@ -141,6 +141,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install --retries 3 --timeout 30 \
             google-genai \
+            supabase \
             requests \
             pillow \
             playwright \
@@ -192,7 +193,7 @@ jobs:
           fi
 
           python -m py_compile scripts/generar_curso_ia.py
-          python -c "import google.genai, requests, PIL, edge_tts, playwright"
+          python -c "import google.genai, supabase, requests, PIL, edge_tts, playwright"
           python scripts/generar_curso_ia.py --help > /dev/null
           echo "✅ Sintaxis, dependencias y CLI de scripts/generar_curso_ia.py validados."
 

@@ -2,25 +2,19 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v10.0 (BLINDADO + 2D NEO-EDITORIAL)
+  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v10.1 (BLINDADO + YOUTUBE + >4 MIN)
   Autor: Carlos José Prieto Delgado (TecnoCore Academia)
   Motor visual: HTML5 + CSS3 + GSAP + SVG Articulado + Playwright + FFmpeg
 ================================================================================
-Características principales:
-  1. Carga garantizada del logotipo oficial 'logo.png' desde la misma carpeta
-     del script y lo estampa en:
-       - El pecho de la camiseta de Alex (el presentador 2D articulado)
-       - La cabecera y sello final de los vídeos Motion 2D
-       - Los apuntes teóricos en PDF (con Alex señalando cuadros clave)
-       - Los boletines de 10 retos en PDF (con Alex dando pistas)
-       - Las miniaturas de cada lección (1280x720 PNG)
-  2. Vídeos Motion 2D de MÍNIMO 4 MINUTOS (245s+) con 12 coreografías dinámicas
-     proporcionales a la duración real de cada locución y subtítulos karaoke.
-  3. Rotación blindada de modelos Gemini reales con cooldown ante 429/503/404.
-  4. Síntesis de voz con reintentos en edge-tts + fallback automático a gTTS.
-  5. Subida automática de PDFs, Miniaturas y Vídeos a Supabase Storage con
-     URLs públicas guardadas en 'public.temas' y asignación automática de
-     profesor_id desde 'public.usuarios'.
+Flujo de publicación blindado:
+  1. Carga 'logo.png' desde la carpeta del script y lo estampa en el pecho de
+     Alex, la cabecera de los vídeos, los PDFs y las miniaturas.
+  2. Genera vídeos Motion 2D 1080p de MÍNIMO 4 MINUTOS (245s+) con 12 escenas
+     coreografiadas y subtítulos karaoke.
+  3. Sube el vídeo MP4 + su miniatura directamente a YouTube Data API v3
+     (OAuth2 con auto-refresco de token y subida resumable por bloques).
+  4. Sube únicamente los PDFs (Apuntes y Boletín 10 Retos) y la Miniatura PNG
+     a Supabase Storage, y guarda el enlace de YouTube + URLs en public.temas.
 """
 
 import argparse
@@ -65,7 +59,13 @@ SUPABASE_KEY = (
 
 BUCKET_APUNTES = os.getenv("SUPABASE_BUCKET_APUNTES", "apuntes").strip() or "apuntes"
 BUCKET_BOLETINES = os.getenv("SUPABASE_BUCKET_BOLETINES", "boletines").strip() or "boletines"
-BUCKET_VIDEOS = os.getenv("SUPABASE_BUCKET_VIDEOS", "videos").strip() or "videos"
+
+# Credenciales YouTube Data API v3
+YOUTUBE_CLIENT_ID = os.getenv("YOUTUBE_CLIENT_ID", "").strip()
+YOUTUBE_CLIENT_SECRET = os.getenv("YOUTUBE_CLIENT_SECRET", "").strip()
+YOUTUBE_REFRESH_TOKEN = os.getenv("YOUTUBE_REFRESH_TOKEN", "").strip()
+YOUTUBE_TOKEN_JSON = os.getenv("YOUTUBE_TOKEN_JSON", "").strip()
+YOUTUBE_PRIVACY = os.getenv("YOUTUBE_PRIVACY", "unlisted").strip() or "unlisted"
 
 TTS_VOICE = (
     os.getenv("TTS_VOICE")
@@ -219,7 +219,6 @@ class GeminiRotatorBlindado:
             fin = limpio.rfind("}")
             if inicio != -1 and fin != -1 and fin > inicio:
                 recorte = limpio[inicio : fin + 1]
-                # Limpiar comas colgantes antes de } o ]
                 recorte = re.sub(r",\s*([}\]])", r"\1", recorte)
                 return json.loads(recorte)
             raise
@@ -290,7 +289,182 @@ class GeminiRotatorBlindado:
 
 
 # ==============================================================================
-# 3. CONEXIÓN A SUPABASE (STORAGE + PUBLIC.USUARIOS + PUBLIC.TEMAS)
+# 3. SUBIDA BLINDADA A YOUTUBE DATA API V3 (OAUTH2 + RESUMABLE + MINIATURA)
+# ==============================================================================
+
+class YouTubeUploaderBlindado:
+    SCOPES = [
+        "https://www.googleapis.com/auth/youtube.upload",
+        "https://www.googleapis.com/auth/youtube",
+    ]
+
+    def __init__(
+        self,
+        client_id: str,
+        client_secret: str,
+        refresh_token: str,
+        token_json: str,
+        privacy_status: str = "unlisted",
+    ):
+        self.privacy_status = (
+            privacy_status if privacy_status in {"public", "unlisted", "private"} else "unlisted"
+        )
+        self.service = None
+        self.enabled = False
+
+        try:
+            from google.auth.transport.requests import Request
+            from google.oauth2.credentials import Credentials
+            from googleapiclient.discovery import build
+
+            creds = None
+
+            # Opción A: Token JSON completo en Secret
+            if token_json:
+                try:
+                    info = json.loads(token_json)
+                    creds = Credentials.from_authorized_user_info(info, scopes=self.SCOPES)
+                except Exception as e:
+                    log.warning(f"⚠️ No se pudo parsear YOUTUBE_TOKEN_JSON ({e}); probando refresh_token...")
+
+            # Opción B: Client ID + Client Secret + Refresh Token
+            if creds is None and refresh_token:
+                cid, csec = self._resolver_client_id_secret(client_id, client_secret)
+                if cid and csec:
+                    creds = Credentials(
+                        token=None,
+                        refresh_token=refresh_token,
+                        token_uri="https://oauth2.googleapis.com/token",
+                        client_id=cid,
+                        client_secret=csec,
+                        scopes=self.SCOPES,
+                    )
+
+            if creds is None:
+                log.warning("⚠️ Credenciales de YouTube no configuradas; el vídeo quedará solo en local.")
+                return
+
+            if not creds.valid or creds.expired or not creds.token:
+                creds.refresh(Request())
+
+            self.service = build("youtube", "v3", credentials=creds, cache_discovery=False)
+            self.enabled = True
+            log.info(f"📺 YouTube Data API v3 conectada correctamente (privacidad: {self.privacy_status}).")
+
+        except Exception as e:
+            log.warning(f"⚠️ No se pudo inicializar el cliente de YouTube ({e}). Se continuará sin subir a YouTube.")
+            self.enabled = False
+
+    @staticmethod
+    def _resolver_client_id_secret(raw_id: str, raw_secret: str) -> Tuple[str, str]:
+        """Acepta tanto strings puros como el JSON completo descargado de Google Cloud."""
+        cid = raw_id.strip()
+        csec = raw_secret.strip()
+        for blob in (csec, cid):
+            if blob.startswith("{"):
+                try:
+                    data = json.loads(blob)
+                    bloque = data.get("installed") or data.get("web") or data
+                    cid = bloque.get("client_id", cid).strip()
+                    csec = bloque.get("client_secret", csec).strip()
+                except Exception:
+                    pass
+        return cid, csec
+
+    def subir_video(
+        self,
+        ruta_mp4: Path,
+        titulo: str,
+        descripcion: str,
+        tags: List[str],
+        ruta_miniatura: Optional[Path] = None,
+    ) -> str:
+        """
+        Sube el vídeo a YouTube con subida resumable por bloques de 8 MB y
+        reintentos ante fallos transitorios. Devuelve la URL de YouTube o la ruta local.
+        """
+        if not self.enabled or not self.service or not ruta_mp4.exists():
+            return str(ruta_mp4)
+
+        from googleapiclient.http import MediaFileUpload
+
+        titulo_yt = titulo.strip()[:98]
+        tags_limpios = [t.strip()[:45] for t in tags if t and t.strip()][:15]
+
+        body = {
+            "snippet": {
+                "title": titulo_yt,
+                "description": descripcion[:4900],
+                "tags": tags_limpios,
+                "categoryId": "27",  # Educación
+                "defaultLanguage": "es",
+                "defaultAudioLanguage": "es",
+            },
+            "status": {
+                "privacyStatus": self.privacy_status,
+                "selfDeclaredMadeForKids": False,
+            },
+        }
+
+        for intento in range(1, 4):
+            try:
+                log.info(f"   📺 Subiendo '{ruta_mp4.name}' a YouTube (intento {intento}/3)...")
+                media = MediaFileUpload(
+                    str(ruta_mp4),
+                    mimetype="video/mp4",
+                    chunksize=8 * 1024 * 1024,
+                    resumable=True,
+                )
+                request = self.service.videos().insert(
+                    part="snippet,status",
+                    body=body,
+                    media_body=media,
+                )
+
+                response = None
+                ultimo_pct = -1
+                while response is None:
+                    status, response = request.next_chunk()
+                    if status:
+                        pct = int(status.progress() * 100)
+                        if pct >= ultimo_pct + 20:
+                            log.info(f"      ⬆️ Progreso subida YouTube: {pct}%")
+                            ultimo_pct = pct
+
+                video_id = response.get("id")
+                if not video_id:
+                    raise RuntimeError(f"YouTube no devolvió video ID: {response}")
+
+                url_yt = f"https://www.youtube.com/watch?v={video_id}"
+                log.info(f"   ✅ Vídeo publicado en YouTube: {url_yt}")
+
+                # Intentar establecer la miniatura 1280x720 en YouTube
+                if ruta_miniatura and ruta_miniatura.exists():
+                    try:
+                        thumb_media = MediaFileUpload(str(ruta_miniatura), mimetype="image/png")
+                        self.service.thumbnails().set(
+                            videoId=video_id,
+                            media_body=thumb_media,
+                        ).execute()
+                        log.info("   🖼️ Miniatura oficial aplicada en YouTube.")
+                    except Exception as e_thumb:
+                        log.warning(
+                            f"   ⚠️ YouTube subió el vídeo pero no permitió poner miniatura custom "
+                            f"(¿cuenta sin verificar teléfono?): {e_thumb}"
+                        )
+
+                return url_yt
+
+            except Exception as e:
+                log.warning(f"   ⚠️ Error subiendo a YouTube en intento {intento}/3: {e}")
+                time.sleep(3 * intento)
+
+        log.warning("   ⚠️ No se pudo completar la subida a YouTube; se guarda ruta local de respaldo.")
+        return str(ruta_mp4)
+
+
+# ==============================================================================
+# 4. CONEXIÓN A SUPABASE (SOLO PDFs/MINIATURAS EN STORAGE + PUBLIC.TEMAS)
 # ==============================================================================
 
 class SupabaseTecnoCore:
@@ -353,44 +527,36 @@ class SupabaseTecnoCore:
         except Exception as e:
             log.warning(f"⚠️ No se pudo actualizar profesor_id en cursos: {e}")
 
-    def subir_archivo_storage(
+    def subir_documento_storage(
         self,
         ruta_local: Path,
         bucket: str,
         ruta_remota: str,
         content_type: str,
-        bucket_fallback: Optional[str] = None,
     ) -> str:
         """
-        Sube un archivo a Supabase Storage con upsert y devuelve su URL pública.
-        Si falla la subida (por ejemplo, modo local o bucket inexistente), devuelve
-        la ruta local como respaldo sin detener el curso.
+        Sube únicamente documentos ligeros (PDF de apuntes, PDF de boletín o PNG
+        de miniatura) a Supabase Storage y devuelve su URL pública.
         """
         if not self.enabled or not self.client or not ruta_local.exists():
             return str(ruta_local)
 
-        buckets_a_probar = [bucket]
-        if bucket_fallback and bucket_fallback not in buckets_a_probar:
-            buckets_a_probar.append(bucket_fallback)
-
-        datos = ruta_local.read_bytes()
-        for b_name in buckets_a_probar:
-            try:
-                self.client.storage.from_(b_name).upload(
-                    path=ruta_remota,
-                    file=datos,
-                    file_options={
-                        "content-type": content_type,
-                        "upsert": "true",
-                    },
-                )
-                url_pub = self.client.storage.from_(b_name).get_public_url(ruta_remota)
-                log.info(f"   ☁️ Subido a Storage [{b_name}/{ruta_remota}]")
-                return url_pub
-            except Exception as e:
-                log.warning(f"   ⚠️ No se pudo subir a bucket '{b_name}' ({ruta_remota}): {e}")
-
-        return str(ruta_local)
+        try:
+            datos = ruta_local.read_bytes()
+            self.client.storage.from_(bucket).upload(
+                path=ruta_remota,
+                file=datos,
+                file_options={
+                    "content-type": content_type,
+                    "upsert": "true",
+                },
+            )
+            url_pub = self.client.storage.from_(bucket).get_public_url(ruta_remota)
+            log.info(f"   ☁️ Subido a Supabase Storage [{bucket}/{ruta_remota}]")
+            return url_pub
+        except Exception as e:
+            log.warning(f"   ⚠️ No se pudo subir '{ruta_remota}' al bucket '{bucket}': {e}")
+            return str(ruta_local)
 
     def guardar_tema_bd(
         self,
@@ -399,7 +565,6 @@ class SupabaseTecnoCore:
         titulo: str,
         resumen: str,
         rutas: Dict[str, str],
-        duracion_seg: int = 0,
     ) -> None:
         if not self.enabled or not self.client:
             return
@@ -438,7 +603,7 @@ class SupabaseTecnoCore:
 
 
 # ==============================================================================
-# 4. SVG DE ALEX (EL PRESENTADOR 2D ARTICULADO CON LOGO OFICIAL EN EL PECHO)
+# 5. SVG DE ALEX (EL PRESENTADOR 2D ARTICULADO CON LOGO OFICIAL EN EL PECHO)
 # ==============================================================================
 
 def svg_alex_estatico(
@@ -448,9 +613,9 @@ def svg_alex_estatico(
     uid: str = "a1",
 ) -> str:
     """
-    Genera el SVG vectorial nítido de Alex (estilo Neo-Editorial limpio, ojos en
-    un bloque expresivo sin bizquera y el logo oficial 'logo.png' estampado en
-    el pecho de su camiseta oscura) para PDFs, Boletines y Miniaturas.
+    Genera el SVG vectorial nítido de Alex (estilo Neo-Editorial limpio y el logo
+    oficial 'logo.png' estampado en el pecho de su camiseta oscura) para PDFs,
+    Boletines y Miniaturas.
     """
     if pose == "senalando_izquierda":
         brazo_izq = "rotate(58 78 134)"
@@ -563,7 +728,7 @@ def svg_alex_estatico(
 
 
 # ==============================================================================
-# 5. GENERACIÓN DE CONTENIDO PEDAGÓGICO CON GEMINI (GUION >4 MIN + APUNTES + RETOS)
+# 6. GENERACIÓN DE CONTENIDO PEDAGÓGICO CON GEMINI (GUION >4 MIN + APUNTES + RETOS)
 # ==============================================================================
 
 def planificar_temario_curso(rotator: GeminiRotatorBlindado, curso: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -602,9 +767,8 @@ def _generar_escenas_extra_duracion(
     cantidad: int = 2,
 ) -> List[Dict[str, Any]]:
     """
-    Si por alguna razón el vídeo suma menos de 245 segundos (4 minutos), pide a
-    Gemini escenas adicionales de caso práctico y laboratorio en vivo para
-    superar holgadamente los 4 minutos con contenido útil y ameno.
+    Si la suma de audios de las 12 escenas quedara por debajo de 245 segundos
+    (4 minutos), genera escenas extra de caso práctico en vivo hasta superarlo.
     """
     prompt = f"""
 Eres Profe Alex de TecnoCore Academia. Necesitamos ampliar la clase del tema "{tema['titulo']}"
@@ -789,7 +953,6 @@ Devuelve EXCLUSIVAMENTE este JSON válido:
 """
     data = rotator.generar_json(prompt, temperatura=0.65)
 
-    # Garantizar exactamente 10 retos
     retos = data.setdefault("boletin_retos", {}).get("retos", [])
     while len(retos) < 10:
         idx = len(retos) + 1
@@ -803,7 +966,6 @@ Devuelve EXCLUSIVAMENTE este JSON válido:
         })
     data["boletin_retos"]["retos"] = retos[:10]
 
-    # Garantizar exactamente 12 escenas para superar los 4 minutos
     escenas = data.get("escenas_video", [])
     tipos_12 = [
         "tienda_intro",
@@ -845,7 +1007,6 @@ Devuelve EXCLUSIVAMENTE este JSON válido:
             "lineas_codigo": ["# TecnoCore Demo", "estado = 'LISTO'", "print(estado)"],
         })
 
-    # Re-numerar del 1 al 12 limpiamente
     for i, esc_item in enumerate(escenas[:12], start=1):
         esc_item["numero"] = i
     data["escenas_video"] = escenas[:12]
@@ -853,7 +1014,7 @@ Devuelve EXCLUSIVAMENTE este JSON válido:
 
 
 # ==============================================================================
-# 6. PLANTILLAS HTML NEO-EDITORIAL (APUNTES PDF, BOLETÍN 10 RETOS, MINIATURA)
+# 7. PLANTILLAS HTML NEO-EDITORIAL (APUNTES PDF, BOLETÍN 10 RETOS, MINIATURA)
 # ==============================================================================
 
 CSS_NEO_EDITORIAL_BASE = """
@@ -1412,7 +1573,7 @@ h1 {{
 
 
 # ==============================================================================
-# 7. ESTUDIO MOTION GRAPHICS 2D (HTML5 + CSS3 + GSAP + RIG ARTICULADO ALEX)
+# 8. ESTUDIO MOTION GRAPHICS 2D (HTML5 + CSS3 + GSAP + RIG ARTICULADO ALEX)
 # ==============================================================================
 
 def html_escena_video_2d(
@@ -1433,7 +1594,6 @@ def html_escena_video_2d(
     if len(titulo_tema_corto) > 46:
         titulo_tema_corto = titulo_tema_corto[:45].rstrip() + "…"
 
-    # Evitar que '</script>' dentro de un código rompa el bloque <script>
     escena_json = json.dumps(escena, ensure_ascii=False).replace("</", "<\\/")
     total_frames = max(1, int(math.ceil(duracion_seg * fps)))
 
@@ -1892,7 +2052,6 @@ if (typeof gsap !== "undefined") {{
   tl = gsap.timeline({{ paused: true }});
   tl.from("#kinetic-header", {{ y: -28, opacity: 0, duration: 0.8, ease: "power3.out" }}, 0);
 
-  // Coreografías proporcionales a la duración total de la escena (20-26s)
   if (ESCENA.tipo_escena === "tienda_intro") {{
     gsap.set("#alex-actor", {{ left: 1620 }});
     tl.to("#alex-actor", {{ left: 1180, duration: DURACION * 0.16, ease: "power2.out" }}, 0.2)
@@ -1937,14 +2096,12 @@ window.seekToFrame = function(frameIdx) {{
     tl.seek(t, false);
   }}
 
-  // Lip-sync orgánico
   const boca = document.getElementById("alex-mouth");
   if (boca) {{
     const apertura = 2.5 + Math.abs(Math.sin(t * 14.5)) * 5.2;
     boca.setAttribute("ry", apertura.toFixed(2));
   }}
 
-  // Parpadeo natural cada 3.6 segundos
   const ojos = document.getElementById("alex-eyes");
   if (ojos) {{
     const cicloParpadeo = t % 3.6;
@@ -1952,14 +2109,12 @@ window.seekToFrame = function(frameIdx) {{
     ojos.setAttribute("transform", `translate(-3, 0) scale(1, ${{scaleY}})`);
   }}
 
-  // Respiración y balanceo sutil
   const torso = document.getElementById("alex-torso");
   if (torso) {{
     const dy = Math.sin(t * 3.0) * 2.4;
     torso.setAttribute("transform", `translate(0, ${{dy.toFixed(2)}})`);
   }}
 
-  // Subtítulos tipo karaoke
   if (palabras.length > 0) {{
     const prog = Math.min(0.999, t / Math.max(0.1, DURACION));
     const idxPalabra = Math.floor(prog * palabras.length);
@@ -1975,7 +2130,6 @@ window.seekToFrame = function(frameIdx) {{
     captionBar.innerHTML = htmlCaps;
   }}
 
-  // Resaltado progresivo en terminal viva
   const codeLines = document.querySelectorAll(".code-line");
   if (codeLines.length > 0) {{
     const activeLine = Math.min(codeLines.length - 1, Math.floor((t / Math.max(0.1, DURACION)) * codeLines.length));
@@ -1990,7 +2144,7 @@ window.seekToFrame(0);
 
 
 # ==============================================================================
-# 8. MOTOR DE AUDIO (EDGE-TTS + FALLBACK GTTS) Y RENDERIZADO PLAYWRIGHT + FFMPEG
+# 9. MOTOR DE AUDIO (EDGE-TTS + FALLBACK GTTS) Y RENDERIZADO PLAYWRIGHT + FFMPEG
 # ==============================================================================
 
 async def _sintetizar_audio_async(texto: str, ruta_mp3: Path, voz: str) -> None:
@@ -2037,7 +2191,6 @@ def generar_audio_escena(texto: str, ruta_mp3: Path, voz: str = TTS_VOICE) -> fl
             log.warning(f"   ⚠️ Reintento {intento}/4 en edge-tts: {e}")
             time.sleep(1.5 * intento)
 
-    # Fallback automático a gTTS
     try:
         from gtts import gTTS
         log.warning("   🔄 Activando voz de respaldo gTTS (es) para esta escena...")
@@ -2065,8 +2218,7 @@ def detectar_codec_video() -> str:
 def renderizar_escena_worker(args: Tuple[int, str, str, str, float, int]) -> Tuple[int, str]:
     """
     Worker aislado que abre Chromium headless con Playwright, captura los
-    fotogramas a FPS constante y los une con su audio MP3 mediante FFmpeg
-    (con pausa limpia de 0.8s al final de cada escena).
+    fotogramas a FPS constante y los une con su audio MP3 mediante FFmpeg.
     """
     idx, html_str, ruta_mp3_str, ruta_mp4_escena_str, duracion, fps = args
     from playwright.sync_api import sync_playwright
@@ -2091,14 +2243,14 @@ def renderizar_escena_worker(args: Tuple[int, str, str, str, float, int]) -> Tup
             for f in range(total_frames):
                 page.evaluate(f"window.seekToFrame({f})")
                 frame_file = tmp_path / f"frame_{f:05d}.jpg"
-                page.screenshot(path=str(frame_file), type="jpeg", quality=90)
+                page.screenshot(path=str(frame_file), type="jpeg", quality=92)
 
             browser.close()
 
         encode_args = (
-            ["-c:v", "h264_amf", "-quality", "balanced"]
+            ["-c:v", "h264_amf", "-quality", "quality"]
             if codec == "h264_amf"
-            else ["-c:v", "libx264", "-preset", "medium", "-crf", "24"]
+            else ["-c:v", "libx264", "-preset", "medium", "-crf", "22"]
         )
 
         cmd_ffmpeg = [
@@ -2118,7 +2270,7 @@ def renderizar_escena_worker(args: Tuple[int, str, str, str, float, int]) -> Tup
             "-c:a",
             "aac",
             "-b:a",
-            "160k",
+            "192k",
             "-t",
             f"{duracion:.3f}",
             ruta_mp4_escena_str,
@@ -2201,7 +2353,7 @@ def concatenar_escenas_mp4(rutas_escenas: List[str], ruta_final_mp4: Path) -> No
 
 
 # ==============================================================================
-# 9. PIPELINE PRINCIPAL DE GENERACIÓN DEL CURSO
+# 10. PIPELINE PRINCIPAL DE GENERACIÓN DEL CURSO
 # ==============================================================================
 
 def procesar_curso(
@@ -2214,7 +2366,7 @@ def procesar_curso(
     curso_json_path: Optional[str] = None,
 ) -> None:
     log.info("====================================================================")
-    log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v10.0 (BLINDADO + >4 MIN)")
+    log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v10.1 (YOUTUBE + >4 MIN)")
     log.info(f"  Curso ID: {curso_id} | Duración mínima vídeo: {min_duracion:.0f}s")
     log.info("====================================================================")
 
@@ -2229,6 +2381,13 @@ def procesar_curso(
     )
 
     db = SupabaseTecnoCore(SUPABASE_URL, SUPABASE_KEY)
+    yt = YouTubeUploaderBlindado(
+        client_id=YOUTUBE_CLIENT_ID,
+        client_secret=YOUTUBE_CLIENT_SECRET,
+        refresh_token=YOUTUBE_REFRESH_TOKEN,
+        token_json=YOUTUBE_TOKEN_JSON,
+        privacy_status=YOUTUBE_PRIVACY,
+    )
     rotator = GeminiRotatorBlindado(GEMINI_API_KEY, MODELOS_GEMINI)
 
     profesor_id = db.obtener_profesor_id()
@@ -2281,6 +2440,7 @@ def procesar_curso(
         )
 
         duracion_total_video = 0.0
+        url_video_final = ""
         if not solo_pdf:
             telemetria(base_pct + 10, f"[{idx_t}/{total_temas}] Sintetizando voces y validando duración mínima (>= {min_duracion:.0f}s)...")
             escenas = list(paquete["escenas_video"])
@@ -2356,27 +2516,32 @@ def procesar_curso(
                 peso_mb = ruta_video.stat().st_size / (1024 * 1024)
                 log.info(f"   🎬 Vídeo final montado: {ruta_video.name} ({peso_mb:.1f} MB · {duracion_total_video / 60:.2f} min)")
 
-        # Subida a Supabase Storage para obtener URLs públicas reales
+            # Subir vídeo directamente a YouTube (sin tocar Supabase Storage)
+            apartados_str = "\n".join(f"• {a}" for a in tema.get("apartados_clave", []))
+            desc_youtube = (
+                f"{tema.get('resumen', '')}\n\n"
+                f"📚 Curso: {curso.get('titulo', 'TecnoCore Academia')}\n"
+                f"📌 Contenidos de esta clase:\n{apartados_str}\n\n"
+                "🚀 Descarga los Apuntes PDF y el Boletín de 10 Retos Prácticos dentro de la plataforma TecnoCore Academia."
+            )
+            url_video_final = yt.subir_video(
+                ruta_mp4=ruta_video,
+                titulo=f"Tema {num_t}: {tema['titulo']} | TecnoCore Academia",
+                descripcion=desc_youtube,
+                tags=["TecnoCore Academia", "Informática", "Programación", "Tutorial", tema["titulo"]],
+                ruta_miniatura=ruta_miniatura,
+            )
+
+        # Subir únicamente PDFs y Miniatura ligera a Supabase Storage
         prefix_storage = f"curso_{curso_id}/tema_{num_t}"
-        url_apuntes = db.subir_archivo_storage(
+        url_apuntes = db.subir_documento_storage(
             ruta_apuntes, BUCKET_APUNTES, f"{prefix_storage}_apuntes.pdf", "application/pdf"
         )
-        url_boletin = db.subir_archivo_storage(
+        url_boletin = db.subir_documento_storage(
             ruta_boletin, BUCKET_BOLETINES, f"{prefix_storage}_boletin_10_retos.pdf", "application/pdf"
         )
-        url_miniatura = db.subir_archivo_storage(
+        url_miniatura = db.subir_documento_storage(
             ruta_miniatura, BUCKET_APUNTES, f"{prefix_storage}_miniatura.png", "image/png"
-        )
-        url_video = (
-            db.subir_archivo_storage(
-                ruta_video,
-                BUCKET_VIDEOS,
-                f"{prefix_storage}_clase.mp4",
-                "video/mp4",
-                bucket_fallback=BUCKET_APUNTES,
-            )
-            if not solo_pdf
-            else ""
         )
 
         db.guardar_tema_bd(
@@ -2385,12 +2550,11 @@ def procesar_curso(
             titulo=tema["titulo"],
             resumen=tema.get("resumen", ""),
             rutas={
-                "video": url_video,
+                "video": url_video_final,
                 "apuntes_pdf": url_apuntes,
                 "boletin_pdf": url_boletin,
                 "miniatura": url_miniatura,
             },
-            duracion_seg=int(round(duracion_total_video)),
         )
         log.info(f"🎉 Tema {num_t} completado y publicado correctamente.")
 
@@ -2399,7 +2563,7 @@ def procesar_curso(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="TecnoCore Academia · Generador de Cursos v10.0 (Neo-Editorial 2D > 4 min)"
+        description="TecnoCore Academia · Generador de Cursos v10.1 (YouTube + > 4 min)"
     )
     parser.add_argument("--curso-id", type=int, help="ID del curso en Supabase (o modo local)")
     parser.add_argument("--tema", type=int, default=None, help="Generar solo un número de tema concreto")
@@ -2413,7 +2577,13 @@ def main() -> None:
 
     if args.dry_run:
         cargar_logo_base64()
-        log.info(f"✅ Dry-run OK | Modelos: {MODELOS_GEMINI[:3]} | Supabase activo: {bool(SUPABASE_URL and SUPABASE_KEY)}")
+        yt_test = YouTubeUploaderBlindado(
+            YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_REFRESH_TOKEN, YOUTUBE_TOKEN_JSON, YOUTUBE_PRIVACY
+        )
+        log.info(
+            f"✅ Dry-run OK | Modelos: {MODELOS_GEMINI[:3]} | "
+            f"Supabase: {bool(SUPABASE_URL and SUPABASE_KEY)} | YouTube: {yt_test.enabled}"
+        )
         sys.exit(0)
 
     curso_id = args.curso_id

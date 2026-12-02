@@ -951,7 +951,7 @@ REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
         last_error = None
 
         for model in models:
-            url = f"[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){model}:generateContent"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             payload = {
                 "systemInstruction": {
                     "parts": [{"text": self.FRIENDLY_SYSTEM_PROMPT}]
@@ -1060,7 +1060,7 @@ Devuelve un JSON con exactamente esta estructura (todo redactado de tú a tú, c
       "entregable_portfolio": "Proyecto práctico real que ya puedes enseñar"
     }}
   ],
-  "svg_arquitectura_ruta": "<svg viewBox='0 0 900 220' xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)'>...diagrama SVG limpio con cajas oscuras (#0f172a), bordes cian (#38bdf8) y flechas mostrando la ruta del curso...</svg>",
+  "svg_arquitectura_ruta": "<svg viewBox='0 0 900 220' xmlns='http://www.w3.org/2000/svg'>...diagrama SVG limpio con cajas oscuras (#0f172a), bordes cian (#38bdf8) y flechas mostrando la ruta del curso...</svg>",
   "rubrica_evaluacion": [
     {{"componente": "Retos Prácticos (10 por tema)", "peso": "40%", "criterio": "Que funcione limpio, lo entiendas y sepas por qué pasa cada cosa"}},
     {{"componente": "Repasos por Bloque", "peso": "30%", "criterio": "Saber detectar fallos y elegir la mejor solución"}},
@@ -1112,7 +1112,7 @@ Devuelve JSON con exactamente esta estructura:
     "Lo que vas a dominar 3",
     "Lo que vas a dominar 4"
   ],
-  "svg_diagrama": "<svg viewBox='0 0 860 320' xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)'>...</svg>",
+  "svg_diagrama": "<svg viewBox='0 0 860 320' xmlns='http://www.w3.org/2000/svg'>...</svg>",
   "escenas_video": [
     {{
       "numero": 1,
@@ -1616,7 +1616,7 @@ class SiliconValleyPDFEngine:
     """
 
     DEFAULT_SVG = """
-    <svg viewBox="0 0 860 140" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)">
+    <svg viewBox="0 0 860 140" xmlns="http://www.w3.org/2000/svg">
       <rect width="860" height="140" rx="12" fill="#0f172a"/>
       <rect x="40" y="40" width="220" height="60" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
       <text x="150" y="75" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">1. Idea Clave</text>
@@ -2634,12 +2634,12 @@ class YouTubePublisher:
             creds = Credentials(
                 token=None,
                 refresh_token=self.cfg.youtube_refresh_token,
-                token_uri="[https://oauth2.googleapis.com/token](https://oauth2.googleapis.com/token)",
+                token_uri="https://oauth2.googleapis.com/token",
                 client_id=self.cfg.youtube_client_id,
                 client_secret=self.cfg.youtube_client_secret,
                 scopes=[
-                    "[https://www.googleapis.com/auth/youtube.upload](https://www.googleapis.com/auth/youtube.upload)",
-                    "[https://www.googleapis.com/auth/youtube](https://www.googleapis.com/auth/youtube)",
+                    "https://www.googleapis.com/auth/youtube.upload",
+                    "https://www.googleapis.com/auth/youtube",
                 ],
             )
         if not creds.valid:
@@ -2742,7 +2742,7 @@ class YouTubePublisher:
                 _, response = request.next_chunk(num_retries=5)
 
             video_id = response["id"]
-            video_url = f"[https://www.youtube.com/watch?v=](https://www.youtube.com/watch?v=){video_id}"
+            video_url = f"https://www.youtube.com/watch?v={video_id}"
 
             if thumbnail_path.exists():
                 try:
@@ -2771,7 +2771,7 @@ class YouTubePublisher:
                 "status": "uploaded",
                 "video_id": video_id,
                 "video_url": video_url,
-                "playlist_url": f"[https://www.youtube.com/playlist?list=](https://www.youtube.com/playlist?list=){playlist_id}" if playlist_id else "",
+                "playlist_url": f"https://www.youtube.com/playlist?list={playlist_id}" if playlist_id else "",
             }
 
         except HttpError as http_err:

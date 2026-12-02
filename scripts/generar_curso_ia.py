@@ -1398,6 +1398,10 @@ class SiliconValleyPDFEngine:
       border: 1px solid #1e293b;
       position: relative;
       overflow: hidden;
+      min-height: 235mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
     }
 
     .hero-banner::after {
@@ -1802,7 +1806,7 @@ class SiliconValleyPDFEngine:
     <h1 class="hero-title">{esc(curso.get('titulo', 'Curso TecnoCore'))}</h1>
     <p class="hero-subtitle">{esc(tagline)}</p>
   </div>
-
+  <div class="page-break"></div>
   <div class="tldr-box">
     <div class="tldr-label">¡Bienvenido! Esto es lo que vamos a conseguir juntos</div>
     <p style="margin:0;">{esc(mapa_data.get('propuesta_valor', curso.get('descripcion', '')))}</p>
@@ -1985,7 +1989,7 @@ class SiliconValleyPDFEngine:
     <h1 class="hero-title">{esc(leccion['titulo'])}</h1>
     <p class="hero-subtitle">{esc(subtitulo)}</p>
   </div>
-
+<div class="page-break"></div>
   <div class="tldr-box">
     <div class="tldr-label">En resumen · Lo esencial de esta clase</div>
     <p style="margin:0;">{esc(blueprint.get('tldr_ejecutivo', ''))}</p>
@@ -2108,7 +2112,7 @@ class SiliconValleyPDFEngine:
     <h1 class="hero-title">Boletín de Prácticas: {esc(leccion['titulo'])}</h1>
     <p class="hero-subtitle">{esc(curso.get('titulo', 'TecnoCore Academia'))} · {esc(leccion['bloque'])}</p>
   </div>
-
+<div class="page-break"></div>
   <div class="tldr-box">
     <div class="tldr-label">Antes de empezar a trastear</div>
     <p style="margin:0;">{esc(boletin.get('introduccion_lab', 'Intenta resolver cada reto por tu cuenta primero; si te atascas, tira de la pista y luego compara con la solución.'))}</p>

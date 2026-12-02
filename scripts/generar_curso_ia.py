@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS CERCANO Y BLINDADO (v5.0)
+  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS CERCANO Y BLINDADO (v6.0)
   Archivo: scripts/generar_curso_ia.py
   Arquitectura Blindada para Producción y GitHub Actions:
     1. Preflight, Secret Masking & Signal Shield:
@@ -12,9 +12,9 @@
        - Resuelve profesores reales de `public.profesores` a su `id` entero.
        - Maneja `(curso_id, bloque_numero, orden_leccion)` con merge-duplicates
          y auto-curación ante errores 23505, 23502 y 23514.
-    3. GeminiArchitect (Tono Cercano + Director de Escenas 3D):
-       - Contenido natural de tú a tú + guion gráfico 3D literal por escena.
-    4. Shared Chromium Pool (WebGL SwiftShader) + VideoStudio 3D Full-Screen + YT.
+    3. GeminiArchitect (Tono Cercano + Director de Escenas 2D Animadas):
+       - Contenido natural de tú a tú + diagramas 2D explicativos por escena.
+    4. Estudio 2D Ultra Ligero (Sin WebGL) + Mascota TecnoCore + Sync Exacto Audio/Subtítulos.
 ================================================================================
 """
 
@@ -26,6 +26,7 @@ import base64
 import html
 import json
 import logging
+import math
 import os
 import random
 import re
@@ -258,7 +259,7 @@ class Config:
 
     @classmethod
     def from_cli_and_env(cls, argv: Optional[List[str]] = None) -> "Config":
-        parser = argparse.ArgumentParser(description="TecnoCore Course Generator v5.0")
+        parser = argparse.ArgumentParser(description="TecnoCore Course Generator v6.0 (2D Studio)")
         parser.add_argument("pos_curso_id", nargs="?", default=None, help="ID del curso en Supabase")
         parser.add_argument("pos_curso_json", nargs="?", default=None, help="JSON del curso o ruta a archivo")
         parser.add_argument("--curso-id", dest="flag_curso_id", default=None)
@@ -404,13 +405,13 @@ class Config:
 
         log.info(
             f"Preflight OK · Modelos Gemini: {self.gemini_models} | "
-            f"Vídeo: {'OFF' if self.skip_video else 'ON'} | "
+            f"Vídeo 2D: {'OFF' if self.skip_video else 'ON'} | "
             f"YouTube: {'ON' if self.has_youtube else 'OFF'}"
         )
 
 
 # ==============================================================================
-# 2B. GESTOR COMPARTIDO DE CHROMIUM (PLAYWRIGHT POOL CON WEBGL HABILITADO)
+# 2B. GESTOR COMPARTIDO DE CHROMIUM (2D ULTRARRÁPIDO SIN WEBGL/SWIFTSHADER)
 # ==============================================================================
 
 class BrowserManager:
@@ -428,10 +429,7 @@ class BrowserManager:
             args=[
                 "--no-sandbox",
                 "--disable-dev-shm-usage",
-                "--enable-webgl",
-                "--ignore-gpu-blocklist",
-                "--use-gl=angle",
-                "--use-angle=swiftshader",
+                "--disable-gpu",
                 "--disable-extensions",
                 "--font-render-hinting=none",
             ]
@@ -443,17 +441,6 @@ class BrowserManager:
         context = browser.new_context(viewport=viewport or {"width": 1280, "height": 800})
         page = context.new_page()
         return context, page
-
-    def render_html_to_png(self, html_str: str, out_png: Path, width: int = 1920, height: int = 1080) -> Path:
-        out_png.parent.mkdir(parents=True, exist_ok=True)
-        context, page = self.new_page(viewport={"width": width, "height": height})
-        try:
-            page.set_content(html_str, wait_until="domcontentloaded", timeout=45000)
-            page.wait_for_timeout(120)
-            page.screenshot(path=str(out_png), type="png")
-        finally:
-            context.close()
-        return out_png
 
     def close(self) -> None:
         try:
@@ -993,20 +980,21 @@ class SupabaseShield:
 
 
 # ==============================================================================
-# 4. MOTOR PEDAGÓGICO CERCANO CON GEMINI (AMIGO CERCANO + DIRECTOR 3D VISUAL)
+# 4. MOTOR PEDAGÓGICO CERCANO CON GEMINI (AMIGO CERCANO + DIRECTOR DE PIZARRA 2D)
 # ==============================================================================
+
 class GeminiArchitect:
     """
     Orquestador de generación curricular de TecnoCore Academia con tono súper
-    natural, cercano, amigable y de tú a tú, y dirección de arte 3D literal
-    sincronizada con la voz en cada escena.
+    natural, cercano, amigable y de tú a tú, y dirección visual 2D explicativa
+    sincronizada con la mascota de TecnoCore en cada escena.
     """
 
     FRIENDLY_SYSTEM_PROMPT = """
-Eres el profesor y director creativo 3D de TecnoCore Academia. Tu forma de comunicar es SÚPER NATURAL, SÚPER CERCANA, AMIGABLE Y DE TÚ A TÚ, como un amigo cercano que domina la informática y se sienta contigo a tomar un café para explicártelo todo claro, sin rodeos y con buen rollo.
+Eres el profesor y director creativo de TecnoCore Academia. Tu forma de comunicar es SÚPER NATURAL, SÚPER CERCANA, AMIGABLE Y DE TÚ A TÚ, como un amigo cercano que domina la informática y se sienta contigo a tomar un café para explicártelo todo claro, sin rodeos y con buen rollo.
 
 REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
-1. HABLA DE TÚ A TÚ COMO UN COLEGA CERCANO: Usa un español natural, cálido, directo y conversacional ("Fíjate en esto...", "Ojo aquí, que este fallo le pasa a todo el mundo al principio...", "Tranquilo, que parece un lío pero en cuanto veas este ejemplo lo vas a pillar volando", "Vamos al lío"). Prohibido sonar robótico, académico distante o corporativo.
+1. HABLA DE TÚ A TÚ COMO UN COLEGA CERCANO: Usa un español natural, cálido, directo y conversacional ("Fíjate en esto...", "Ojo aquí, que este fallo le pasa a todo el mundo al principio...", "Tranquilo, que parece un lío pero en cuanto veas este esquema lo vas a pillar volando", "Vamos al lío"). Prohibido sonar robótico, académico distante o corporativo.
 2. PROFESORES REALES DE LA BASE DE DATOS: Usa EXCLUSIVAMENTE el nombre y perfil del profesor real de TecnoCore que se te pasa en el contexto. PROHIBIDO inventar nombres de profesores ficticios ni usar identificadores tipo slug ("profe-carlos").
 3. CERO PAJA, MÁXIMA CLARIDAD: Nada de introducciones vacías tipo "En la era digital actual...". Ve directo al grano, baja los conceptos complejos a tierra con analogías de la vida real y explica el "por qué" de cada cosa.
 4. RIGOR TÉCNICO REAL EXPLICADO FÁCIL: Aunque el tono sea súper cercano y amigable, el contenido técnico debe ser de primer nivel: explica qué pasa por dentro (hardware, memoria, sistema de archivos, red, procesos, consultas, errores típicos) y pon comandos/código 100% reales.
@@ -1325,7 +1313,7 @@ Devuelve un JSON con exactamente esta estructura (todo redactado de tú a tú, c
         profe_ctx: str,
     ) -> Dict[str, Any]:
         prompt = f"""
-Genera la **GUÍA VISUAL, EL GUION DE VÍDEO (9-11 MINUTOS) Y LA DIRECCIÓN DE ESCENAS 3D LITERALES** para esta lección de TecnoCore Academia.
+Genera la **GUÍA VISUAL, EL GUION DE VÍDEO (9-11 MINUTOS) Y LA PIZARRA 2D ANIMADA** para esta lección de TecnoCore Academia.
 
 PROFESORES REALES EN LA BASE DE DATOS:
 {profe_ctx}
@@ -1337,21 +1325,18 @@ CONTEXTO DE LA CLASE:
 - Descripción: {leccion.get('descripcion', '')}
 
 INSTRUCCIONES CLAVE PARA EL TONO Y EL GUION DE VOZ:
-- Todo el texto y la narración deben sonar **100% naturales, cercanos, amigables y de tú a tú**, como un amigo cercano que te explica la clase con ganas y claridad.
+- Todo el texto y la narración deben sonar **100% naturales, cercanos, amigables y de tú a tú**, como un amigo cercano que te explica la clase en una pizarra digital con ganas y claridad.
 - Crea exactamente **13 escenas** diseñadas para durar entre **9 y 11 minutos** en total (cada escena lleva una `narracion` natural y fluida de **95 a 125 palabras**).
 - En la escena 1, saluda al alumno de tú a tú con cercanía usando el nombre real del profesor titular de la base de datos.
 
-REGLAS OBLIGATORIAS DE DIRECCIÓN 3D (`escena_3d` EN CADA ESCENA):
-- **PROHIBIDO** poner figuras abstractas girando de adorno (nada de cubos, esferas o nudos sin sentido detrás de texto).
-- **TODO LO QUE DIGA LA VOZ SE CONSTRUYE EN 3D A PANTALLA COMPLETA:** Diseña una maqueta 3D real en cada escena que represente literalmente lo que explica `narracion`.
-  - Ejemplo si hablas del interior de un PC: monta `pc_case`, `motherboard`, `cpu_chip`, `ram_stick`, `gpu_card`, `ssd_drive`, `psu_unit`, `cooling_fan` en sus posiciones reales, con `animacion: "ensamblar"` para que encajen en su sitio y `flujos` de pulsos de luz viajando de la RAM a la CPU.
-  - Ejemplo si hablas de redes/servidores/Linux/código: monta `server_rack`, `router_box`, `firewall_wall`, `cloud_node`, `database_cyl`, `memory_cell`, `disk_platter`, `terminal_screen`, `lock_key`, `gear`, `packet_orb` con `flujos` animados entre ellos.
-- **MODELOS 3D DISPONIBLES** (usa estos exactos en `objetos[].modelo`):
-  `pc_case`, `motherboard`, `cpu_chip`, `ram_stick`, `gpu_card`, `ssd_drive`, `psu_unit`, `cooling_fan`, `server_rack`, `router_box`, `firewall_wall`, `cloud_node`, `database_cyl`, `memory_cell`, `disk_platter`, `terminal_screen`, `lock_key`, `gear`, `packet_orb`, `chip_generic`, `box_plate`.
-- **ANIMACIONES DISPONIBLES** (`objetos[].animacion`):
-  `ensamblar` (entra y encaja en su posición), `pulsar` (late con brillo), `girar` (gira ventilador/engranaje/plato), `flotar` (levita suavemente), `resaltar` (brillo intenso protagonista), `estatico`.
-- **CÁMARA DINÁMICA (`camara`):** Mueve la cámara desde un plano general (`desde: [x, y, z]`) hasta un primer plano de la pieza protagonista (`hasta: [x, y, z]`) mirando hacia `mirar_a: [x, y, z]` (coordenadas típicas entre -5 y +8).
-- Incluye un `svg_diagrama` válido (viewBox='0 0 860 320', fondo `#0b1120`, acentos `#38bdf8`, `#818cf8`, `#34d399`, texto blanco claro) para los apuntes PDF.
+REGLAS DE PIZARRA 2D ANIMADA (`escena_2d` EN CADA ESCENA):
+- En pantalla siempre sale nuestro **muñequito con la camiseta de TecnoCore** a la izquierda explicando y señalando una **pizarra visual 2D** a la derecha.
+- Para cada escena, diseña un esquema 2D claro con **3 a 5 nodos** (`nodos`) y **conexiones animadas** (`conexiones`) que ilustren exactamente lo que cuenta la voz:
+  - `tipo_esquema`: `"flujo_pasos" | "arquitectura" | "comparativa" | "terminal_live" | "anatomia"`
+  - `gesto_mascota`: `"saludando" | "explicando" | "senalando" | "alerta" | "celebrando"`
+  - Cada nodo lleva: `id` ("n1", "n2"...), `titulo` (máx 24 chars), `detalle` (máx 44 chars), `icono` (emoji limpio como "⚙️", "🧠", "💾", "🌐", "🛡️", "⚡", "📂", "💻", "🔑", "🚀"), `color` (`"#38bdf8"`, `"#34d399"`, `"#818cf8"`, `"#fbbf24"`, `"#f43f5e"`), `destacado` (true/false).
+  - Cada conexión lleva: `desde` ("n1"), `hasta` ("n2"), `etiqueta` (máx 22 chars).
+- Incluye también un `svg_diagrama` válido (viewBox='0 0 860 320', fondo `#0b1120`, acentos `#38bdf8`, `#818cf8`, `#34d399`, texto blanco claro) para los apuntes PDF.
 
 Devuelve JSON con exactamente esta estructura:
 {{
@@ -1371,40 +1356,44 @@ Devuelve JSON con exactamente esta estructura:
   "escenas_video": [
     {{
       "numero": 1,
-      "layout": "title_hero",
       "titulo_slide": "Título corto de la escena (máx 7 palabras)",
       "subtitulo_slide": "Subtítulo claro",
       "bullets": ["Idea clave 1", "Idea clave 2", "Idea clave 3"],
       "codigo_o_terminal": "# Comando o código corto si aplica o vacío",
       "metrica_destacada": "Dato o truco clave",
-      "escena_3d": {{
-        "entorno": "hardware_pc | red_servidores | sistema_archivos | memoria_cpu | base_datos | codigo_pipeline | ciberseguridad | nube_cluster",
-        "objetos": [
+      "escena_2d": {{
+        "tipo_esquema": "flujo_pasos",
+        "gesto_mascota": "saludando",
+        "nodos": [
           {{
-            "id": "obj_1",
-            "modelo": "motherboard",
-            "etiqueta": "Placa Base · Autopista de datos",
-            "pos": [0, 0.2, 0],
-            "escala": [1.0, 1.0, 1.0],
-            "rotacion": [0, 0, 0],
-            "color": "#10b981",
-            "animacion": "ensamblar",
+            "id": "n1",
+            "titulo": "Punto de partida",
+            "detalle": "Qué ocurre exactamente aquí",
+            "icono": "🚀",
+            "color": "#38bdf8",
+            "destacado": true
+          }},
+          {{
+            "id": "n2",
+            "titulo": "Proceso interno",
+            "detalle": "Cómo lo gestiona el sistema",
+            "icono": "⚙️",
+            "color": "#818cf8",
+            "destacado": false
+          }},
+          {{
+            "id": "n3",
+            "titulo": "Resultado limpio",
+            "detalle": "Lo que obtienes al final",
+            "icono": "✅",
+            "color": "#34d399",
             "destacado": true
           }}
         ],
-        "flujos": [
-          {{
-            "desde": [-1.8, 0.6, 0],
-            "hasta": [1.8, 0.6, 0],
-            "color": "#38bdf8",
-            "etiqueta": "Flujo de datos"
-          }}
-        ],
-        "camara": {{
-          "desde": [0.0, 3.6, 7.2],
-          "hasta": [1.8, 2.5, 5.4],
-          "mirar_a": [0.0, 0.4, 0.0]
-        }}
+        "conexiones": [
+          {{"desde": "n1", "hasta": "n2", "etiqueta": "Entrada"}},
+          {{"desde": "n2", "hasta": "n3", "etiqueta": "Salida"}}
+        ]
       }},
       "narracion": "Locución natural de 95-125 palabras hablándole de tú a tú como un amigo cercano, sin markdown ni símbolos raros..."
     }}
@@ -1963,6 +1952,8 @@ class SiliconValleyPDFEngine:
         repo_root = Path(__file__).resolve().parent.parent
         candidates = [
             repo_root / "logo.png",
+            repo_root / "public" / "logo.png",
+            repo_root / "assets" / "logo.png",
             Path.cwd() / "logo.png",
             Path("/home/runner/work/web/web/logo.png"),
         ]
@@ -2413,11 +2404,10 @@ class SiliconValleyPDFEngine:
 
 
 # ==============================================================================
-# 6. ESTUDIO DE VÍDEO 1080P CON ESCENAS 3D LITERALES + MULTI-TTS + FFMPEG
+# 6. ESTUDIO DE VÍDEO 2D 1080P CON MASCOTA TECNOCORE + SYNC EXACTO AUDIO/SUBS
 # ==============================================================================
 
-
-_THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
+_2D_MASCOT_STUDIO_TEMPLATE = """<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8" />
@@ -2427,12 +2417,12 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
     width: 1920px;
     height: 1080px;
     overflow: hidden;
-    background: #030712;
+    background: #040916;
     color: #f8fafc;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     position: relative;
   }
-  #webgl-canvas, #fallback-canvas {
+  #stage-canvas {
     position: absolute;
     inset: 0;
     width: 1920px;
@@ -2440,19 +2430,11 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
     display: block;
     z-index: 1;
   }
-  #fallback-canvas { display: none; }
-  .vignette {
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(circle at 50% 45%, rgba(3,7,18,0) 48%, rgba(2,6,23,0.72) 100%);
-    pointer-events: none;
-    z-index: 2;
-  }
   .hud-top {
     position: absolute;
-    top: 34px;
-    left: 52px;
-    right: 52px;
+    top: 28px;
+    left: 44px;
+    right: 44px;
     z-index: 10;
     display: flex;
     justify-content: space-between;
@@ -2463,11 +2445,11 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
     display: flex;
     align-items: center;
     gap: 16px;
-    background: rgba(6, 12, 28, 0.82);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    padding: 12px 22px;
+    background: rgba(8, 15, 34, 0.92);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    padding: 11px 22px;
     border-radius: 16px;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.45);
   }
   .hud-pill {
     background: linear-gradient(135deg, #0284c7, #4f46e5);
@@ -2492,8 +2474,8 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
     gap: 14px;
   }
   .hud-step {
-    background: rgba(6, 12, 28, 0.82);
-    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(8, 15, 34, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.35);
     color: #7dd3fc;
     font-family: 'JetBrains Mono', monospace;
     font-weight: 700;
@@ -2501,99 +2483,32 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
     padding: 10px 18px;
     border-radius: 999px;
   }
-  #labels-layer {
-    position: absolute;
-    inset: 0;
-    z-index: 8;
-    pointer-events: none;
-  }
-  .pin-3d {
-    position: absolute;
-    transform: translate(-50%, -115%);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-  .pin-badge {
-    background: rgba(5, 11, 26, 0.9);
-    border: 1.5px solid #38bdf8;
-    color: #f8fafc;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 18px;
-    font-weight: 700;
-    padding: 7px 15px;
-    border-radius: 10px;
-    white-space: nowrap;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
-  }
-  .pin-badge.highlight {
-    border-color: #34d399;
-    background: rgba(6, 28, 26, 0.94);
-    color: #a7f3d0;
-    font-size: 20px;
-    box-shadow: 0 0 24px rgba(52, 211, 153, 0.45);
-  }
-  .pin-stem {
-    width: 2px;
-    height: 22px;
-    background: linear-gradient(to bottom, #38bdf8, rgba(56,189,248,0.15));
-  }
-  .pin-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: #38bdf8;
-    box-shadow: 0 0 12px #38bdf8;
-  }
-  .code-floating {
-    position: absolute;
-    top: 122px;
-    right: 52px;
-    z-index: 9;
-    max-width: 620px;
-    background: rgba(2, 6, 23, 0.88);
-    border: 1px solid rgba(52, 211, 153, 0.45);
-    border-radius: 14px;
-    padding: 16px 20px;
-    box-shadow: 0 16px 40px rgba(0,0,0,0.6);
-  }
-  .code-floating-head {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 13px;
-    color: #38bdf8;
-    font-weight: 800;
-    margin-bottom: 8px;
-    letter-spacing: 0.05em;
-  }
-  .code-floating pre {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 17px;
-    line-height: 1.42;
-    color: #34d399;
-    white-space: pre-wrap;
-  }
   .hud-bottom {
     position: absolute;
-    bottom: 28px;
-    left: 110px;
-    right: 110px;
+    bottom: 24px;
+    left: 460px;
+    right: 54px;
     z-index: 10;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
   }
   .subtitle-box {
-    background: rgba(3, 7, 18, 0.88);
-    border: 1px solid rgba(148, 163, 184, 0.28);
-    padding: 16px 32px;
+    width: 100%;
+    background: rgba(5, 11, 26, 0.94);
+    border: 1.5px solid rgba(56, 189, 248, 0.35);
+    padding: 16px 28px;
     border-radius: 16px;
-    font-size: 27px;
+    font-size: 26px;
     font-weight: 600;
     line-height: 1.38;
     color: #f8fafc;
     text-align: center;
-    max-width: 1580px;
+    min-height: 98px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     box-shadow: 0 12px 35px rgba(0,0,0,0.65);
   }
   .progress-bar {
@@ -2611,13 +2526,11 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
 </style>
 </head>
 <body>
-  <canvas id="webgl-canvas" width="1920" height="1080"></canvas>
-  <canvas id="fallback-canvas" width="1920" height="1080"></canvas>
-  <div class="vignette"></div>
+  <canvas id="stage-canvas" width="1920" height="1080"></canvas>
 
   <div class="hud-top">
     <div class="hud-left">
-      <span class="hud-pill">TECNOCORE 3D</span>
+      <span class="hud-pill">TECNOCORE 2D</span>
       <span class="hud-title" id="hud-title"></span>
     </div>
     <div class="hud-right">
@@ -2625,10 +2538,6 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
       <span class="hud-step" id="hud-step"></span>
     </div>
   </div>
-
-  __FLOATING_CODE_HTML__
-
-  <div id="labels-layer"></div>
 
   <div class="hud-bottom">
     <div class="subtitle-box" id="subtitle-text"></div>
@@ -2638,602 +2547,613 @@ _THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
   <script>
     const SCENE_DATA = __SCENE_DATA_JSON__;
 
-    window.initScene = function() {
-      document.getElementById("hud-title").textContent = SCENE_DATA.title || "Clase Visual 3D";
-      document.getElementById("hud-step").textContent = SCENE_DATA.stepLabel || "ESCENA 3D";
+    function roundRectPath(ctx, x, y, w, h, r) {
+      const rad = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rad);
+      ctx.arcTo(x + w, y + h, x, y + h, rad);
+      ctx.arcTo(x, y + h, x, y, rad);
+      ctx.arcTo(x, y, x + w, y, rad);
+      ctx.closePath();
+    }
 
-      const subtitleChunks = SCENE_DATA.subtitleChunks || [SCENE_DATA.fallbackSubtitle || ""];
+    function wrapCanvasText(ctx, text, maxWidth) {
+      const words = String(text || "").split(/\s+/).filter(Boolean);
+      const lines = [];
+      let current = "";
+      for (const w of words) {
+        const test = current ? current + " " + w : w;
+        if (ctx.measureText(test).width <= maxWidth) {
+          current = test;
+        } else {
+          if (current) lines.push(current);
+          current = w;
+        }
+      }
+      if (current) lines.push(current);
+      return lines;
+    }
+
+    window.initScene = async function() {
+      document.getElementById("hud-title").textContent = SCENE_DATA.title || "Clase Visual TecnoCore";
+      document.getElementById("hud-step").textContent = SCENE_DATA.stepLabel || "ESCENA";
+
       const subtitleEl = document.getElementById("subtitle-text");
       const progressEl = document.getElementById("progress-fill");
-      const labelsLayer = document.getElementById("labels-layer");
+      const canvas = document.getElementById("stage-canvas");
+      const ctx = canvas.getContext("2d");
 
-      function easeInOutCubic(t) {
-        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      }
-
-      function updateHud(p) {
-        const chunkIdx = Math.min(subtitleChunks.length - 1, Math.floor(p * subtitleChunks.length));
-        subtitleEl.textContent = subtitleChunks[chunkIdx] || "";
-        progressEl.style.width = (p * 100).toFixed(2) + "%";
-      }
-
-      function setupFallback2D() {
-        const wgl = document.getElementById("webgl-canvas");
-        const fb = document.getElementById("fallback-canvas");
-        wgl.style.display = "none";
-        fb.style.display = "block";
-        const ctx = fb.getContext("2d");
-        const objs = SCENE_DATA.objetos || [];
-        const flows = SCENE_DATA.flujos || [];
-
-        const labelNodes = objs.map((obj) => {
-          if (!obj.etiqueta) return null;
-          const el = document.createElement("div");
-          el.className = "pin-3d";
-          el.innerHTML = `<div class="pin-badge ${obj.destacado ? "highlight" : ""}">${obj.etiqueta}</div><div class="pin-stem"></div><div class="pin-dot"></div>`;
-          labelsLayer.appendChild(el);
-          return el;
+      // Cargar logo real de TecnoCore para estamparlo en la camiseta del muñequito
+      let logoImg = null;
+      if (SCENE_DATA.logoUri) {
+        logoImg = await new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = SCENE_DATA.logoUri;
         });
+      }
 
-        function isoProject(pos, p) {
-          const x = Number((pos && pos[0]) || 0);
-          const y = Number((pos && pos[1]) || 0);
-          const z = Number((pos && pos[2]) || 0);
-          const ang = (p - 0.5) * 0.25;
-          const rx = x * Math.cos(ang) - z * Math.sin(ang);
-          const rz = x * Math.sin(ang) + z * Math.cos(ang);
-          const sx = 960 + (rx - rz * 0.55) * 185;
-          const sy = 560 + (rz * 0.42 - y * 0.85) * 145;
-          return { x: sx, y: sy };
+      const timedSubs = Array.isArray(SCENE_DATA.timedSubtitles) && SCENE_DATA.timedSubtitles.length > 0
+        ? SCENE_DATA.timedSubtitles
+        : [{ start: 0, end: 9999, text: SCENE_DATA.fallbackSubtitle || "" }];
+
+      const nodos = Array.isArray(SCENE_DATA.nodos) ? SCENE_DATA.nodos.slice(0, 5) : [];
+      const conexiones = Array.isArray(SCENE_DATA.conexiones) ? SCENE_DATA.conexiones : [];
+      const bullets = Array.isArray(SCENE_DATA.bullets) ? SCENE_DATA.bullets.slice(0, 3) : [];
+      const codeSnippet = String(SCENE_DATA.codigo || "").trim();
+      const metrica = String(SCENE_DATA.metrica || "").trim();
+      const profName = String(SCENE_DATA.profesorNombre || "Profe TecnoCore");
+      const gesto = String(SCENE_DATA.gesto || "explicando").toLowerCase();
+
+      // Precalcular posiciones 2D limpias de los nodos dentro de la pizarra (x: 495..1845, y: 145..865)
+      const board = { x: 480, y: 125, w: 1385, h: 765 };
+      const hasCode = codeSnippet.length > 0;
+      const diagramAreaW = hasCode ? 845 : 1315;
+      const nodePositions = {};
+
+      nodos.forEach((nd, i) => {
+        const count = Math.max(1, nodos.length);
+        let nx, ny;
+        if (count <= 3) {
+          const stepX = diagramAreaW / (count + 1);
+          nx = board.x + 35 + stepX * (i + 1);
+          ny = board.y + 255 + (i % 2 === 1 ? -48 : 38);
+        } else {
+          const cols = 2;
+          const col = i % cols;
+          const row = Math.floor(i / cols);
+          const cellW = diagramAreaW / 2;
+          nx = board.x + 35 + cellW * (col + 0.5);
+          ny = board.y + 185 + row * 195;
+        }
+        nodePositions[nd.id || ("n" + (i + 1))] = { x: nx, y: ny, idx: i };
+      });
+
+      function drawTecnoCoreMascot(t, isSpeaking, activeTargetPt) {
+        const baseX = 235;
+        const baseY = 735;
+        const breathe = Math.sin(t * 2.8) * 4.5;
+        const nod = isSpeaking ? Math.sin(t * 7.5) * 2.8 : Math.sin(t * 1.8) * 1.2;
+
+        ctx.save();
+
+        // Sombra suave en el suelo bajo el personaje
+        ctx.fillStyle = "rgba(2, 6, 23, 0.75)";
+        ctx.beginPath();
+        ctx.ellipse(baseX, 1025, 130, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Halo tecnológico detrás del personaje
+        const aura = ctx.createRadialGradient(baseX, baseY - 40, 20, baseX, baseY - 40, 235);
+        aura.addColorStop(0, "rgba(56, 189, 248, 0.22)");
+        aura.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(baseX, baseY - 40, 235, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Piernas / Pantalón oscuro estilizado
+        ctx.fillStyle = "#0f172a";
+        roundRectPath(ctx, baseX - 58, baseY + 135, 48, 145, 20);
+        ctx.fill();
+        roundRectPath(ctx, baseX + 10, baseY + 135, 48, 145, 20);
+        ctx.fill();
+
+        // Zapatillas deportivas cian/blanco
+        ctx.fillStyle = "#e2e8f0";
+        roundRectPath(ctx, baseX - 66, baseY + 266, 62, 24, 11);
+        ctx.fill();
+        roundRectPath(ctx, baseX + 6, baseY + 266, 62, 24, 11);
+        ctx.fill();
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(baseX - 62, baseY + 283, 54, 5);
+        ctx.fillRect(baseX + 10, baseY + 283, 54, 5);
+
+        // Torso: CAMISETA TECNOCORE (azul marino oscuro con cuello cian)
+        const torsoY = baseY - 38 + breathe;
+        ctx.fillStyle = "#0b132b";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 3;
+        roundRectPath(ctx, baseX - 88, torsoY, 176, 195, 36);
+        ctx.fill();
+        ctx.stroke();
+
+        // Mangas de la camiseta
+        ctx.fillStyle = "#0b132b";
+        roundRectPath(ctx, baseX - 116, torsoY + 14, 42, 74, 18);
+        ctx.fill();
+        roundRectPath(ctx, baseX + 74, torsoY + 14, 42, 74, 18);
+        ctx.fill();
+
+        // Cuello redondo de la camiseta
+        ctx.fillStyle = "#f1c29b";
+        ctx.beginPath();
+        ctx.ellipse(baseX, torsoY + 6, 30, 14, 0, 0, Math.PI);
+        ctx.fill();
+
+        // ESTAMPADO FRONTAL DE LA CAMISETA: LOGO REAL DE TECNOCORE
+        const badgeW = 136;
+        const badgeH = 66;
+        const badgeX = baseX - badgeW / 2;
+        const badgeY = torsoY + 46;
+
+        ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+        roundRectPath(ctx, badgeX, badgeY, badgeW, badgeH, 12);
+        ctx.fill();
+
+        if (logoImg) {
+          const pad = 6;
+          const maxW = badgeW - pad * 2;
+          const maxH = badgeH - pad * 2;
+          const ratio = Math.min(maxW / logoImg.width, maxH / logoImg.height);
+          const drawW = logoImg.width * ratio;
+          const drawH = logoImg.height * ratio;
+          ctx.drawImage(
+            logoImg,
+            badgeX + (badgeW - drawW) / 2,
+            badgeY + (badgeH - drawH) / 2,
+            drawW,
+            drawH
+          );
+        } else {
+          // Respaldo vectorial limpio si no cargó logo.png
+          ctx.fillStyle = "#0284c7";
+          ctx.beginPath();
+          ctx.arc(badgeX + 24, badgeY + badgeH / 2, 13, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "900 15px 'Inter', sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText("TECNOCORE", badgeX + 43, badgeY + badgeH / 2 + 5);
         }
 
-        window.renderAt = function(progress) {
-          const p = Math.max(0, Math.min(1, Number(progress) || 0));
-          ctx.fillStyle = "#050a18";
-          ctx.fillRect(0, 0, 1920, 1080);
+        // Texto sutil debajo del logo en la camiseta
+        ctx.fillStyle = "#7dd3fc";
+        ctx.font = "800 11px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("ACADEMIA", baseX, badgeY + badgeH + 18);
 
-          // Rejilla isométrica
-          ctx.strokeStyle = "rgba(56, 189, 248, 0.12)";
-          ctx.lineWidth = 1.5;
-          for (let g = -6; g <= 6; g++) {
-            const a1 = isoProject([g, 0, -5], p);
-            const b1 = isoProject([g, 0, 5], p);
-            ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(b1.x, b1.y); ctx.stroke();
-            const a2 = isoProject([-5, 0, g], p);
-            const b2 = isoProject([5, 0, g], p);
-            ctx.beginPath(); ctx.moveTo(a2.x, a2.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
-          }
+        // Brazo izquierdo (sosteniendo una mini tablet / libreta tech)
+        ctx.strokeStyle = "#f1c29b";
+        ctx.lineWidth = 22;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(baseX - 95, torsoY + 75);
+        ctx.quadraticCurveTo(baseX - 122, torsoY + 132, baseX - 78, torsoY + 150);
+        ctx.stroke();
 
-          // Flujos de datos
-          for (const fl of flows) {
-            const p1 = isoProject(fl.desde, p);
-            const p2 = isoProject(fl.hasta, p);
-            ctx.strokeStyle = fl.color || "#38bdf8";
-            ctx.lineWidth = 4;
+        // Tablet tech en mano izquierda
+        ctx.fillStyle = "#1e293b";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.5;
+        roundRectPath(ctx, baseX - 115, torsoY + 118, 66, 48, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(baseX - 82, torsoY + 142, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Brazo derecho articulado señalando hacia la pizarra 2D
+        const shoulderX = baseX + 95;
+        const shoulderY = torsoY + 72;
+        const wave = gesto === "saludando"
+          ? Math.sin(t * 9) * 28
+          : Math.sin(t * 3.5) * 10;
+        const handX = baseX + 182;
+        const handY = torsoY + 26 + wave;
+
+        ctx.strokeStyle = "#f1c29b";
+        ctx.lineWidth = 22;
+        ctx.beginPath();
+        ctx.moveTo(shoulderX, shoulderY);
+        ctx.quadraticCurveTo(baseX + 145, torsoY + 95, handX, handY);
+        ctx.stroke();
+
+        // Puntero láser cian en la mano derecha apuntando al nodo activo
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(handX - 6, handY + 6);
+        ctx.lineTo(handX + 34, handY - 26);
+        ctx.stroke();
+
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(handX + 36, handY - 28, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (activeTargetPt) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
+          ctx.setLineDash([8, 8]);
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(handX + 36, handY - 28);
+          ctx.lineTo(activeTargetPt.x - 125, activeTargetPt.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Cuello y Cabeza expresiva
+        const headX = baseX;
+        const headY = torsoY - 76 + nod;
+
+        ctx.fillStyle = "#e5b087";
+        roundRectPath(ctx, headX - 18, torsoY - 22, 36, 32, 10);
+        ctx.fill();
+
+        // Orejas
+        ctx.fillStyle = "#ebb78e";
+        ctx.beginPath();
+        ctx.arc(headX - 66, headY + 4, 13, 0, Math.PI * 2);
+        ctx.arc(headX + 66, headY + 4, 13, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rostro
+        ctx.fillStyle = "#f5c7a3";
+        roundRectPath(ctx, headX - 64, headY - 68, 128, 136, 56);
+        ctx.fill();
+
+        // Pelo castaño moderno con tupé dinámico
+        ctx.fillStyle = "#1e1b18";
+        ctx.beginPath();
+        ctx.moveTo(headX - 66, headY - 12);
+        ctx.quadraticCurveTo(headX - 72, headY - 82, headX - 15, headY - 86);
+        ctx.quadraticCurveTo(headX + 38, headY - 98, headX + 68, headY - 56);
+        ctx.quadraticCurveTo(headX + 74, headY - 28, headX + 64, headY - 12);
+        ctx.quadraticCurveTo(headX + 42, headY - 46, headX - 10, headY - 44);
+        ctx.quadraticCurveTo(headX - 48, headY - 44, headX - 66, headY - 12);
+        ctx.closePath();
+        ctx.fill();
+
+        // Cejas expresivas
+        const browLift = gesto === "alerta" ? -6 : (isSpeaking ? -2.5 : 0);
+        ctx.strokeStyle = "#1e1b18";
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(headX - 38, headY - 22 + browLift);
+        ctx.lineTo(headX - 14, headY - 25 + browLift);
+        ctx.moveTo(headX + 14, headY - 25 + browLift);
+        ctx.lineTo(headX + 38, headY - 22 + browLift);
+        ctx.stroke();
+
+        // Ojos (con parpadeo natural cada 3.6s y mirada hacia la pizarra)
+        const blinkCycle = t % 3.6;
+        const isBlinking = blinkCycle > 3.44;
+        for (const ex of [headX - 25, headX + 25]) {
+          if (isBlinking) {
+            ctx.strokeStyle = "#1e1b18";
+            ctx.lineWidth = 3.5;
             ctx.beginPath();
-            ctx.moveTo(p1.x, p1.y);
-            ctx.quadraticCurveTo((p1.x + p2.x) / 2, Math.min(p1.y, p2.y) - 85, p2.x, p2.y);
+            ctx.moveTo(ex - 11, headY - 4);
+            ctx.lineTo(ex + 11, headY - 4);
             ctx.stroke();
-
-            const u = (p * 2.5) % 1;
-            const px = (1 - u) * (1 - u) * p1.x + 2 * (1 - u) * u * ((p1.x + p2.x) / 2) + u * u * p2.x;
-            const py = (1 - u) * (1 - u) * p1.y + 2 * (1 - u) * u * (Math.min(p1.y, p2.y) - 85) + u * u * p2.y;
+          } else {
             ctx.fillStyle = "#ffffff";
-            ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(ex, headY - 4, 13, 14, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Iris hazel (miel-oliva) mirando ligeramente hacia la pizarra (derecha)
+            ctx.fillStyle = "#5c6b3c";
+            ctx.beginPath();
+            ctx.arc(ex + 3.5, headY - 4, 7.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#0f172a";
+            ctx.beginPath();
+            ctx.arc(ex + 4, headY - 4, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(ex + 1.5, headY - 7, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Nariz sutil
+        ctx.strokeStyle = "#d99b6c";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(headX + 2, headY + 2);
+        ctx.lineTo(headX + 7, headY + 15);
+        ctx.lineTo(headX + 1, headY + 18);
+        ctx.stroke();
+
+        // Boca animada (lip-sync mientras habla, sonrisa amigable en pausas)
+        const mouthOpen = isSpeaking ? Math.abs(Math.sin(t * 15.5)) * 11 + 3 : 0;
+        if (mouthOpen > 2.5) {
+          ctx.fillStyle = "#7f1d1d";
+          ctx.beginPath();
+          ctx.ellipse(headX + 2, headY + 34, 15, mouthOpen, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(headX - 8, headY + 34 - mouthOpen * 0.75, 20, 4);
+        } else {
+          ctx.strokeStyle = "#7f1d1d";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(headX + 2, headY + 27, 15, 0.18 * Math.PI, 0.82 * Math.PI);
+          ctx.stroke();
+        }
+
+        // Etiqueta flotante del profesor debajo del muñequito
+        ctx.fillStyle = "rgba(8, 15, 34, 0.94)";
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+        ctx.lineWidth = 2;
+        roundRectPath(ctx, baseX - 135, 1002, 270, 42, 999);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "700 17px 'Inter', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("👨‍🏫 " + profName.slice(0, 24), baseX, 1029);
+
+        ctx.restore();
+      }
+
+      window.renderAt = function(currentTimeSec, totalDurationSec) {
+        const t = Math.max(0, Number(currentTimeSec) || 0);
+        const dur = Math.max(1.0, Number(totalDurationSec) || 10.0);
+        const p = Math.max(0, Math.min(1, t / dur));
+
+        // 1. Fondo degradado limpio y rejilla técnica suave
+        const bgGrad = ctx.createLinearGradient(0, 0, 1920, 1080);
+        bgGrad.addColorStop(0, "#030712");
+        bgGrad.addColorStop(0.55, "#071024");
+        bgGrad.addColorStop(1, "#040918");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, 1920, 1080);
+
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.06)";
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= 1920; gx += 48) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, 1080); ctx.stroke();
+        }
+        for (let gy = 0; gy <= 1080; gy += 48) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(1920, gy); ctx.stroke();
+        }
+
+        // 2. Pizarra Digital 2D a la derecha
+        ctx.fillStyle = "rgba(9, 17, 38, 0.92)";
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.34)";
+        ctx.lineWidth = 2.5;
+        roundRectPath(ctx, board.x, board.y, board.w, board.h, 24);
+        ctx.fill();
+        ctx.stroke();
+
+        // Cabecera de la pizarra con subtítulo y métrica clave
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "800 20px 'JetBrains Mono', monospace";
+        ctx.textAlign = "left";
+        ctx.fillText("📌 " + (SCENE_DATA.subtitulo || "Esquema visual paso a paso"), board.x + 32, board.y + 44);
+
+        if (metrica) {
+          const badgeText = "💡 " + metrica.slice(0, 46);
+          ctx.font = "700 17px 'JetBrains Mono', monospace";
+          const tw = ctx.measureText(badgeText).width + 32;
+          ctx.fillStyle = "rgba(16, 185, 129, 0.16)";
+          ctx.strokeStyle = "rgba(52, 211, 153, 0.55)";
+          ctx.lineWidth = 1.5;
+          roundRectPath(ctx, board.x + board.w - tw - 28, board.y + 18, tw, 38, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#6ee7b7";
+          ctx.fillText(badgeText, board.x + board.w - tw - 12, board.y + 43);
+        }
+
+        // 3. Conexiones animadas con paquetes de datos entre nodos
+        for (const conn of conexiones) {
+          const p1 = nodePositions[conn.desde];
+          const p2 = nodePositions[conn.hasta];
+          if (!p1 || !p2) continue;
+
+          ctx.save();
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+
+          // Punta de flecha
+          const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+          const midX = (p1.x + p2.x) / 2;
+          const midY = (p1.y + p2.y) / 2;
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.moveTo(midX + Math.cos(angle) * 12, midY + Math.sin(angle) * 12);
+          ctx.lineTo(midX + Math.cos(angle + 2.5) * 12, midY + Math.sin(angle + 2.5) * 12);
+          ctx.lineTo(midX + Math.cos(angle - 2.5) * 12, midY + Math.sin(angle - 2.5) * 12);
+          ctx.closePath();
+          ctx.fill();
+
+          // Pulso viajando por la conexión
+          const u = (t * 0.65) % 1;
+          const px = p1.x + (p2.x - p1.x) * u;
+          const py = p1.y + (p2.y - p1.y) * u;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(px, py, 7, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (conn.etiqueta) {
+            ctx.fillStyle = "#0b132b";
+            roundRectPath(ctx, midX - 75, midY - 34, 150, 24, 6);
+            ctx.fill();
+            ctx.fillStyle = "#7dd3fc";
+            ctx.font = "700 14px 'JetBrains Mono', monospace";
+            ctx.textAlign = "center";
+            ctx.fillText(String(conn.etiqueta).slice(0, 22), midX, midY - 17);
+          }
+          ctx.restore();
+        }
+
+        // 4. Nodos 2D interactivos (se van iluminando en secuencia conforme avanza el tiempo)
+        const activeNodeIdx = nodos.length > 0
+          ? Math.min(nodos.length - 1, Math.floor(p * nodos.length))
+          : 0;
+        let activeTargetPt = null;
+
+        nodos.forEach((nd, i) => {
+          const pos = nodePositions[nd.id || ("n" + (i + 1))];
+          if (!pos) return;
+          const isActive = i === activeNodeIdx;
+          if (isActive) activeTargetPt = pos;
+
+          const cardW = nodos.length <= 3 ? 255 : 320;
+          const cardH = 142;
+          const cx = pos.x - cardW / 2;
+          const cy = pos.y - cardH / 2;
+          const accent = nd.color || "#38bdf8";
+
+          ctx.save();
+          if (isActive) {
+            ctx.shadowColor = accent;
+            ctx.shadowBlur = 24;
           }
 
-          // Bloques isométricos 3D
-          objs.forEach((obj, idx) => {
-            const pt = isoProject(obj.pos, p);
-            const pulse = 1 + Math.sin(p * Math.PI * 4 + idx) * 0.05;
-            const w = 150 * pulse;
-            const h = 72 * pulse;
-            const col = obj.color || "#38bdf8";
+          ctx.fillStyle = isActive ? "#0f1e3d" : "#0b132b";
+          ctx.strokeStyle = isActive ? accent : "rgba(148, 163, 184, 0.35)";
+          ctx.lineWidth = isActive ? 4 : 2;
+          roundRectPath(ctx, cx, cy, cardW, cardH, 18);
+          ctx.fill();
+          ctx.stroke();
+          ctx.shadowBlur = 0;
 
-            ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-            ctx.strokeStyle = col;
-            ctx.lineWidth = obj.destacado ? 4 : 2.5;
-            ctx.beginPath();
-            ctx.moveTo(pt.x, pt.y - h);
-            ctx.lineTo(pt.x + w, pt.y - h * 0.45);
-            ctx.lineTo(pt.x + w, pt.y + h * 0.35);
-            ctx.lineTo(pt.x, pt.y + h * 0.9);
-            ctx.lineTo(pt.x - w, pt.y + h * 0.35);
-            ctx.lineTo(pt.x - w, pt.y - h * 0.45);
-            ctx.closePath();
+          // Barra superior de color del nodo
+          ctx.fillStyle = accent;
+          roundRectPath(ctx, cx + 16, cy + 14, 42, 42, 11);
+          ctx.fill();
+
+          ctx.font = "24px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(nd.icono || "⚙️", cx + 37, cy + 43);
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "800 20px 'Inter', sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText(String(nd.titulo || "Paso " + (i + 1)).slice(0, 22), cx + 70, cy + 42);
+
+          ctx.fillStyle = "#cbd5e1";
+          ctx.font = "500 16px 'Inter', sans-serif";
+          const descLines = wrapCanvasText(ctx, nd.detalle || "", cardW - 34).slice(0, 3);
+          descLines.forEach((ln, li) => {
+            ctx.fillText(ln, cx + 18, cy + 78 + li * 22);
+          });
+
+          ctx.restore();
+        });
+
+        // 5. Bloque de código/terminal lateral (si la escena tiene comando o código)
+        if (hasCode) {
+          const codeX = board.x + diagramAreaW + 25;
+          const codeY = board.y + 82;
+          const codeW = board.w - diagramAreaW - 55;
+          const codeH = 445;
+
+          ctx.fillStyle = "#020617";
+          ctx.strokeStyle = "rgba(52, 211, 153, 0.5)";
+          ctx.lineWidth = 2;
+          roundRectPath(ctx, codeX, codeY, codeW, codeH, 16);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#111827";
+          roundRectPath(ctx, codeX, codeY, codeW, 38, 16);
+          ctx.fill();
+
+          ctx.fillStyle = "#34d399";
+          ctx.font = "800 15px 'JetBrains Mono', monospace";
+          ctx.textAlign = "left";
+          ctx.fillText("TERMINAL / EJEMPLO REAL", codeX + 18, codeY + 25);
+
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "16px 'JetBrains Mono', monospace";
+          const codeLines = codeSnippet.split("\n").slice(0, 16);
+          codeLines.forEach((cl, ci) => {
+            ctx.fillText(cl.slice(0, 44), codeX + 18, codeY + 68 + ci * 22);
+          });
+        }
+
+        // 6. Píldoras resumen inferiores dentro de la pizarra
+        if (bullets.length > 0) {
+          const pillW = (board.w - 90) / bullets.length;
+          bullets.forEach((bText, bi) => {
+            const bx = board.x + 30 + bi * (pillW + 15);
+            const by = board.y + board.h - 115;
+            ctx.fillStyle = "rgba(15, 23, 42, 0.95)";
+            ctx.strokeStyle = "rgba(56, 189, 248, 0.32)";
+            ctx.lineWidth = 1.5;
+            roundRectPath(ctx, bx, by, pillW, 86, 14);
             ctx.fill();
             ctx.stroke();
 
-            const el = labelNodes[idx];
-            if (el) {
-              el.style.left = Math.max(150, Math.min(1770, pt.x)).toFixed(1) + "px";
-              el.style.top = Math.max(150, Math.min(880, pt.y - h * 0.65)).toFixed(1) + "px";
-            }
-          });
+            ctx.fillStyle = "#38bdf8";
+            ctx.font = "800 15px 'JetBrains Mono', monospace";
+            ctx.textAlign = "left";
+            ctx.fillText("CLAVE " + (bi + 1), bx + 16, by + 26);
 
-          updateHud(p);
-        };
-
-        window.renderAt(0);
-      }
-
-      if (typeof THREE === "undefined") {
-        setupFallback2D();
-        return;
-      }
-
-      try {
-        const canvas = document.getElementById("webgl-canvas");
-        const renderer = new THREE.WebGLRenderer({
-          canvas: canvas,
-          antialias: false,
-          alpha: false,
-          preserveDrawingBuffer: true
-        });
-        renderer.setSize(1920, 1080, false);
-        renderer.setPixelRatio(1);
-
-        const scene = new THREE.Scene();
-        const bgColors = {
-          hardware_pc: 0x050a18,
-          red_servidores: 0x040b1a,
-          sistema_archivos: 0x060919,
-          memoria_cpu: 0x050817,
-          base_datos: 0x040d19,
-          codigo_pipeline: 0x060a1a,
-          ciberseguridad: 0x0d0614,
-          nube_cluster: 0x040c1d
-        };
-        const bgHex = bgColors[SCENE_DATA.entorno] || 0x050a18;
-        scene.background = new THREE.Color(bgHex);
-        scene.fog = new THREE.FogExp2(bgHex, 0.032);
-
-        const camera = new THREE.PerspectiveCamera(42, 1920 / 1080, 0.1, 120);
-
-        scene.add(new THREE.AmbientLight(0xdbeafe, 0.9));
-        scene.add(new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 0.9));
-
-        const keyLight = new THREE.DirectionalLight(0xffffff, 1.8);
-        keyLight.position.set(8, 12, 9);
-        scene.add(keyLight);
-
-        const rimCyan = new THREE.PointLight(0x38bdf8, 3.2, 30);
-        rimCyan.position.set(-7, 5, 6);
-        scene.add(rimCyan);
-
-        const rimPurple = new THREE.PointLight(0x818cf8, 2.8, 30);
-        rimPurple.position.set(7, 4, -6);
-        scene.add(rimPurple);
-
-        const gridHelper = new THREE.GridHelper(28, 28, 0x1e3a5f, 0x0f1f38);
-        gridHelper.position.y = -0.02;
-        scene.add(gridHelper);
-
-        const floorMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(36, 36),
-          new THREE.MeshStandardMaterial({ color: 0x040814, roughness: 0.75, metalness: 0.25 })
-        );
-        floorMesh.rotation.x = -Math.PI / 2;
-        floorMesh.position.y = -0.03;
-        scene.add(floorMesh);
-
-        function makeMat(hexColor, metalness = 0.55, roughness = 0.3, emissiveIntensity = 0.22) {
-          const c = new THREE.Color(hexColor || "#38bdf8");
-          return new THREE.MeshStandardMaterial({
-            color: c,
-            metalness: metalness,
-            roughness: roughness,
-            emissive: c,
-            emissiveIntensity: emissiveIntensity
+            ctx.fillStyle = "#f1f5f9";
+            ctx.font = "600 16px 'Inter', sans-serif";
+            const bLines = wrapCanvasText(ctx, bText, pillW - 32).slice(0, 2);
+            bLines.forEach((bl, bli) => {
+              ctx.fillText(bl, bx + 16, by + 50 + bli * 21);
+            });
           });
         }
 
-        function addEdges(mesh, colorHex = 0x7dd3fc, opacity = 0.35) {
-          const edges = new THREE.EdgesGeometry(mesh.geometry);
-          const line = new THREE.LineSegments(
-            edges,
-            new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: opacity })
-          );
-          mesh.add(line);
+        // 7. Sincronización exacta de subtítulos por segundos reales
+        let activeSub = timedSubs[timedSubs.length - 1];
+        let isSpeaking = false;
+        for (const item of timedSubs) {
+          if (t >= item.start && t <= item.end + 0.15) {
+            activeSub = item;
+            isSpeaking = t <= item.end;
+            break;
+          }
         }
+        subtitleEl.textContent = (activeSub && activeSub.text) ? activeSub.text : "";
+        progressEl.style.width = (p * 100).toFixed(2) + "%";
 
-        function createHardwareModel(spec) {
-          const g = new THREE.Group();
-          const col = spec.color || "#38bdf8";
-          const modelo = (spec.modelo || "chip_generic").toLowerCase();
-          const rotors = [];
-          const glowMeshes = [];
+        // 8. Dibujar el muñequito con la camiseta de TecnoCore explicando
+        drawTecnoCoreMascot(t, isSpeaking, activeTargetPt);
+      };
 
-          if (modelo === "pc_case") {
-            const frame = new THREE.Mesh(
-              new THREE.BoxGeometry(3.4, 3.8, 1.9),
-              new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3, transparent: true, opacity: 0.28 })
-            );
-            frame.position.y = 1.9;
-            addEdges(frame, 0x38bdf8, 0.65);
-            g.add(frame);
-            const base = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.16, 2.0), makeMat("#0f172a", 0.8, 0.25, 0.05));
-            base.position.y = 0.08;
-            g.add(base);
-            for (let i = 0; i < 3; i++) {
-              const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 10, 24), makeMat("#38bdf8", 0.3, 0.2, 0.85));
-              ring.position.set(1.68, 0.85 + i * 0.95, 0);
-              ring.rotation.y = Math.PI / 2;
-              g.add(ring);
-              glowMeshes.push(ring);
-            }
-          } else if (modelo === "motherboard") {
-            const pcb = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 2.6), makeMat("#065f46", 0.3, 0.45, 0.15));
-            addEdges(pcb, 0x34d399, 0.5);
-            g.add(pcb);
-            for (let i = -4; i <= 4; i++) {
-              const trace = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.02, 0.025), makeMat("#fbbf24", 0.9, 0.2, 0.35));
-              trace.position.set(0, 0.07, i * 0.24);
-              g.add(trace);
-            }
-            const socket = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, 0.85), makeMat("#cbd5e1", 0.85, 0.2, 0.1));
-            socket.position.set(-0.35, 0.09, -0.2);
-            g.add(socket);
-            for (let r = 0; r < 4; r++) {
-              const slot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 1.3), makeMat("#0f172a", 0.4, 0.5, 0.05));
-              slot.position.set(0.55 + r * 0.16, 0.1, -0.2);
-              g.add(slot);
-            }
-            for (let p = 0; p < 2; p++) {
-              const pcie = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.12), makeMat("#38bdf8", 0.6, 0.3, 0.4));
-              pcie.position.set(-0.2, 0.1, 0.65 + p * 0.32);
-              g.add(pcie);
-            }
-          } else if (modelo === "cpu_chip") {
-            const sub = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 1.1), makeMat("#047857", 0.3, 0.4, 0.2));
-            g.add(sub);
-            const ihs = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.1, 0.86), makeMat("#e2e8f0", 0.9, 0.18, 0.12));
-            ihs.position.y = 0.09;
-            addEdges(ihs, 0x38bdf8, 0.6);
-            g.add(ihs);
-            const core = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.03, 0.45), makeMat(col, 0.4, 0.2, 0.9));
-            core.position.y = 0.15;
-            g.add(core);
-            glowMeshes.push(core);
-          } else if (modelo === "ram_stick") {
-            const stick = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.55, 1.75), makeMat("#0f172a", 0.4, 0.4, 0.15));
-            stick.position.y = 0.28;
-            g.add(stick);
-            const led = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 1.75), makeMat(col, 0.2, 0.2, 0.95));
-            led.position.y = 0.57;
-            g.add(led);
-            glowMeshes.push(led);
-            for (let c = -3; c <= 3; c++) {
-              const dram = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.22, 0.16), makeMat("#1e293b", 0.6, 0.3, 0.05));
-              dram.position.set(0, 0.28, c * 0.22);
-              g.add(dram);
-            }
-          } else if (modelo === "gpu_card") {
-            const shroud = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.28, 0.95), makeMat("#1e293b", 0.75, 0.25, 0.15));
-            addEdges(shroud, 0x818cf8, 0.55);
-            g.add(shroud);
-            const strip = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.05, 0.06), makeMat(col, 0.2, 0.2, 0.95));
-            strip.position.set(0, 0.15, 0.46);
-            g.add(strip);
-            glowMeshes.push(strip);
-            for (const fx of [-0.55, 0.55]) {
-              const fanGroup = new THREE.Group();
-              fanGroup.position.set(fx, 0.15, 0);
-              for (let b = 0; b < 6; b++) {
-                const blade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 0.09), makeMat("#38bdf8", 0.5, 0.3, 0.5));
-                blade.rotation.y = (b / 6) * Math.PI * 2;
-                fanGroup.add(blade);
-              }
-              g.add(fanGroup);
-              rotors.push(fanGroup);
-            }
-          } else if (modelo === "ssd_drive") {
-            const board = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.06, 0.42), makeMat("#0f172a", 0.4, 0.4, 0.15));
-            g.add(board);
-            const ctrl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.28), makeMat(col, 0.7, 0.25, 0.75));
-            ctrl.position.set(-0.35, 0.05, 0);
-            g.add(ctrl);
-            glowMeshes.push(ctrl);
-            const nand = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 0.3), makeMat("#334155", 0.6, 0.3, 0.1));
-            nand.position.set(0.22, 0.05, 0);
-            g.add(nand);
-          } else if (modelo === "psu_unit") {
-            const box = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.85, 1.15), makeMat("#1e293b", 0.8, 0.3, 0.1));
-            box.position.y = 0.42;
-            addEdges(box, 0xfbbf24, 0.45);
-            g.add(box);
-            const port = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.8), makeMat("#fbbf24", 0.5, 0.3, 0.7));
-            port.position.set(0.66, 0.42, 0);
-            g.add(port);
-            glowMeshes.push(port);
-          } else if (modelo === "cooling_fan") {
-            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.07, 12, 28), makeMat("#334155", 0.7, 0.3, 0.2));
-            g.add(ring);
-            const hub = new THREE.Group();
-            for (let b = 0; b < 7; b++) {
-              const blade = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.03), makeMat(col, 0.4, 0.3, 0.65));
-              blade.rotation.z = (b / 7) * Math.PI * 2;
-              blade.rotation.x = 0.45;
-              hub.add(blade);
-            }
-            g.add(hub);
-            rotors.push(hub);
-          } else if (modelo === "server_rack") {
-            const cab = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.2, 1.5), makeMat("#0f172a", 0.75, 0.3, 0.1));
-            cab.position.y = 1.6;
-            addEdges(cab, 0x38bdf8, 0.55);
-            g.add(cab);
-            for (let u = 0; u < 6; u++) {
-              const blade = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.34, 1.54), makeMat("#1e293b", 0.7, 0.3, 0.15));
-              blade.position.y = 0.42 + u * 0.46;
-              g.add(blade);
-              const led = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), makeMat(u % 2 === 0 ? "#34d399" : col, 0.2, 0.2, 1.0));
-              led.position.set(-0.62, 0.42 + u * 0.46, 0.79);
-              g.add(led);
-              glowMeshes.push(led);
-            }
-          } else if (modelo === "router_box") {
-            const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.28, 1.0), makeMat("#1e293b", 0.7, 0.3, 0.15));
-            body.position.y = 0.14;
-            addEdges(body, 0x38bdf8, 0.5);
-            g.add(body);
-            for (const ax of [-0.65, -0.22, 0.22, 0.65]) {
-              const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.9, 8), makeMat("#334155", 0.6, 0.3, 0.2));
-              ant.position.set(ax, 0.65, -0.35);
-              ant.rotation.x = -0.18;
-              g.add(ant);
-            }
-            const bar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, 0.05), makeMat(col, 0.2, 0.2, 0.95));
-            bar.position.set(0, 0.16, 0.51);
-            g.add(bar);
-            glowMeshes.push(bar);
-          } else if (modelo === "firewall_wall") {
-            const wall = new THREE.Mesh(
-              new THREE.BoxGeometry(0.22, 2.4, 3.0),
-              new THREE.MeshStandardMaterial({ color: new THREE.Color(col || "#f43f5e"), transparent: true, opacity: 0.45, emissive: new THREE.Color(col || "#f43f5e"), emissiveIntensity: 0.7 })
-            );
-            wall.position.y = 1.2;
-            addEdges(wall, 0xfda4af, 0.85);
-            g.add(wall);
-            glowMeshes.push(wall);
-          } else if (modelo === "cloud_node") {
-            const positions = [[0, 0.4, 0, 0.75], [-0.65, 0.2, 0.1, 0.55], [0.68, 0.22, -0.1, 0.58], [0, 0.25, 0.55, 0.5]];
-            for (const [cx, cy, cz, cr] of positions) {
-              const puff = new THREE.Mesh(new THREE.SphereGeometry(cr, 20, 16), makeMat(col, 0.25, 0.35, 0.45));
-              puff.position.set(cx, cy + 0.6, cz);
-              g.add(puff);
-              glowMeshes.push(puff);
-            }
-          } else if (modelo === "database_cyl") {
-            for (let d = 0; d < 3; d++) {
-              const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.36, 28), makeMat("#1e293b", 0.75, 0.25, 0.15));
-              disc.position.y = 0.25 + d * 0.48;
-              g.add(disc);
-              const ring = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.03, 10, 32), makeMat(col, 0.3, 0.2, 0.9));
-              ring.rotation.x = Math.PI / 2;
-              ring.position.y = 0.42 + d * 0.48;
-              g.add(ring);
-              glowMeshes.push(ring);
-            }
-          } else if (modelo === "memory_cell") {
-            for (let gx = -1; gx <= 1; gx++) {
-              for (let gz = -1; gz <= 1; gz++) {
-                const cell = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.35, 0.55), makeMat(col, 0.45, 0.3, 0.5));
-                cell.position.set(gx * 0.68, 0.2, gz * 0.68);
-                addEdges(cell, 0xe0f2fe, 0.5);
-                g.add(cell);
-                glowMeshes.push(cell);
-              }
-            }
-          } else if (modelo === "disk_platter") {
-            const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.1, 16), makeMat("#94a3b8", 0.9, 0.2, 0.1));
-            spindle.position.y = 0.55;
-            g.add(spindle);
-            const platterGroup = new THREE.Group();
-            for (let p = 0; p < 3; p++) {
-              const platter = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.04, 32), makeMat(col, 0.92, 0.12, 0.35));
-              platter.position.y = 0.25 + p * 0.32;
-              platterGroup.add(platter);
-            }
-            g.add(platterGroup);
-            rotors.push(platterGroup);
-          } else if (modelo === "terminal_screen") {
-            const stand = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.12, 0.5), makeMat("#334155", 0.8, 0.3, 0.1));
-            stand.position.y = 0.06;
-            g.add(stand);
-            const neck = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.7, 0.14), makeMat("#334155", 0.8, 0.3, 0.1));
-            neck.position.set(0, 0.4, -0.1);
-            g.add(neck);
-            const bezel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.55, 0.12), makeMat("#0f172a", 0.7, 0.25, 0.15));
-            bezel.position.y = 1.25;
-            addEdges(bezel, 0x38bdf8, 0.7);
-            g.add(bezel);
-            const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 1.38), makeMat(col, 0.1, 0.4, 0.65));
-            screen.position.set(0, 1.25, 0.07);
-            g.add(screen);
-            glowMeshes.push(screen);
-          } else if (modelo === "lock_key") {
-            const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.36), makeMat(col, 0.7, 0.25, 0.55));
-            body.position.y = 0.45;
-            g.add(body);
-            const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 10, 24, Math.PI), makeMat("#e2e8f0", 0.9, 0.2, 0.2));
-            shackle.position.y = 0.88;
-            g.add(shackle);
-            glowMeshes.push(body);
-          } else if (modelo === "gear") {
-            const gearGroup = new THREE.Group();
-            gearGroup.position.y = 0.8;
-            const rim = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.14, 10, 24), makeMat(col, 0.8, 0.25, 0.45));
-            gearGroup.add(rim);
-            for (let t = 0; t < 10; t++) {
-              const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.2), makeMat(col, 0.8, 0.25, 0.45));
-              const ang = (t / 10) * Math.PI * 2;
-              tooth.position.set(Math.cos(ang) * 0.82, Math.sin(ang) * 0.82, 0);
-              tooth.rotation.z = ang;
-              gearGroup.add(tooth);
-            }
-            g.add(gearGroup);
-            rotors.push(gearGroup);
-          } else if (modelo === "packet_orb") {
-            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.38, 20, 16), makeMat(col, 0.3, 0.2, 0.9));
-            orb.position.y = 0.45;
-            g.add(orb);
-            const halo = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.03, 8, 24), makeMat("#ffffff", 0.2, 0.2, 0.85));
-            halo.position.y = 0.45;
-            halo.rotation.x = Math.PI / 3;
-            g.add(halo);
-            glowMeshes.push(orb);
-          } else {
-            const plate = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.35, 1.1), makeMat(col, 0.65, 0.28, 0.45));
-            plate.position.y = 0.2;
-            addEdges(plate, 0x7dd3fc, 0.65);
-            g.add(plate);
-            glowMeshes.push(plate);
-          }
-
-          const pos = Array.isArray(spec.pos) && spec.pos.length === 3 ? spec.pos : [0, 0.2, 0];
-          const escArr = Array.isArray(spec.escala) && spec.escala.length === 3 ? spec.escala : [1, 1, 1];
-          const rotArr = Array.isArray(spec.rotacion) && spec.rotacion.length === 3 ? spec.rotacion : [0, 0, 0];
-
-          g.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
-          g.scale.set(Number(escArr[0]) || 1, Number(escArr[1]) || 1, Number(escArr[2]) || 1);
-          g.rotation.set(Number(rotArr[0]) || 0, Number(rotArr[1]) || 0, Number(rotArr[2]) || 0);
-
-          scene.add(g);
-          return {
-            group: g,
-            basePos: g.position.clone(),
-            baseScale: g.scale.clone(),
-            anim: (spec.animacion || "flotar").toLowerCase(),
-            etiqueta: spec.etiqueta || "",
-            destacado: Boolean(spec.destacado),
-            rotors: rotors,
-            glowMeshes: glowMeshes
-          };
-        }
-
-        const builtObjects = (SCENE_DATA.objetos || []).map((o, idx) => {
-          const item = createHardwareModel(o);
-          item.index = idx;
-          return item;
-        });
-
-        const builtFlows = (SCENE_DATA.flujos || []).map((fl) => {
-          const p1 = new THREE.Vector3(...(fl.desde || [-1.5, 0.5, 0]));
-          const p2 = new THREE.Vector3(...(fl.hasta || [1.5, 0.5, 0]));
-          const mid = p1.clone().add(p2).multiplyScalar(0.5);
-          mid.y += 0.65;
-          const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
-          const tube = new THREE.Mesh(
-            new THREE.TubeGeometry(curve, 28, 0.032, 8, false),
-            new THREE.MeshBasicMaterial({ color: new THREE.Color(fl.color || "#38bdf8"), transparent: true, opacity: 0.55 })
-          );
-          scene.add(tube);
-
-          const pulses = [];
-          for (let k = 0; k < 3; k++) {
-            const pMesh = new THREE.Mesh(
-              new THREE.SphereGeometry(0.095, 12, 12),
-              new THREE.MeshBasicMaterial({ color: 0xffffff })
-            );
-            const halo = new THREE.Mesh(
-              new THREE.SphereGeometry(0.18, 12, 12),
-              new THREE.MeshBasicMaterial({ color: new THREE.Color(fl.color || "#38bdf8"), transparent: true, opacity: 0.65 })
-            );
-            pMesh.add(halo);
-            scene.add(pMesh);
-            pulses.push({ mesh: pMesh, offset: k / 3 });
-          }
-          return { curve: curve, pulses: pulses };
-        });
-
-        const labelNodes = builtObjects.map((obj) => {
-          if (!obj.etiqueta) return null;
-          const el = document.createElement("div");
-          el.className = "pin-3d";
-          el.innerHTML = `<div class="pin-badge ${obj.destacado ? "highlight" : ""}">${obj.etiqueta}</div><div class="pin-stem"></div><div class="pin-dot"></div>`;
-          labelsLayer.appendChild(el);
-          return el;
-        });
-
-        const camCfg = SCENE_DATA.camara || {};
-        const camFrom = new THREE.Vector3(...(camCfg.desde || [0, 3.6, 7.6]));
-        const camTo = new THREE.Vector3(...(camCfg.hasta || [1.8, 2.5, 5.4]));
-        const camLook = new THREE.Vector3(...(camCfg.mirar_a || [0, 0.5, 0]));
-
-        window.renderAt = function(progress) {
-          const p = Math.max(0, Math.min(1, Number(progress) || 0));
-          const eased = easeInOutCubic(p);
-
-          camera.position.lerpVectors(camFrom, camTo, eased);
-          camera.lookAt(camLook);
-
-          for (const obj of builtObjects) {
-            const phase = p * Math.PI * 4 + obj.index * 0.7;
-            for (const rotor of obj.rotors) {
-              rotor.rotation.y = p * Math.PI * 14;
-            }
-            for (const gm of obj.glowMeshes) {
-              if (gm.material && typeof gm.material.emissiveIntensity === "number") {
-                gm.material.emissiveIntensity = (obj.destacado ? 0.75 : 0.35) + Math.sin(phase) * 0.25;
-              }
-            }
-
-            if (obj.anim === "ensamblar") {
-              const entry = Math.min(1, p * 2.4);
-              const eEntry = easeInOutCubic(entry);
-              obj.group.position.set(obj.basePos.x, obj.basePos.y + (1 - eEntry) * 2.6, obj.basePos.z);
-              obj.group.scale.copy(obj.baseScale).multiplyScalar(0.65 + 0.35 * eEntry);
-            } else if (obj.anim === "girar") {
-              obj.group.rotation.y = p * Math.PI * 2;
-            } else if (obj.anim === "pulsar" || obj.anim === "resaltar") {
-              const pulseScale = 1 + Math.sin(phase) * 0.06;
-              obj.group.scale.copy(obj.baseScale).multiplyScalar(pulseScale);
-            } else if (obj.anim === "flotar") {
-              obj.group.position.y = obj.basePos.y + Math.sin(phase * 0.7) * 0.14;
-            }
-          }
-
-          for (const fl of builtFlows) {
-            for (const pulse of fl.pulses) {
-              const u = (p * 2.5 + pulse.offset) % 1.0;
-              pulse.mesh.position.copy(fl.curve.getPoint(u));
-            }
-          }
-
-          renderer.render(scene, camera);
-
-          for (let i = 0; i < builtObjects.length; i++) {
-            const el = labelNodes[i];
-            if (!el) continue;
-            const worldPos = builtObjects[i].group.position.clone();
-            worldPos.y += 0.65;
-            worldPos.project(camera);
-
-            if (worldPos.z > 1) {
-              el.style.opacity = "0";
-            } else {
-              const sx = (worldPos.x * 0.5 + 0.5) * 1920;
-              const sy = (-(worldPos.y * 0.5) + 0.5) * 1080;
-              el.style.left = Math.max(150, Math.min(1770, sx)).toFixed(1) + "px";
-              el.style.top = Math.max(145, Math.min(890, sy)).toFixed(1) + "px";
-              el.style.opacity = "1";
-            }
-          }
-
-          updateHud(p);
-        };
-
-        window.renderAt(0);
-      } catch (webglErr) {
-        console.warn("WebGL no disponible, activando respaldo isométrico 2D:", webglErr);
-        setupFallback2D();
-      }
+      await window.renderAt(0, 10);
     };
   </script>
 </body>
 </html>
 """
+
+
 class SiliconValleyVideoStudio:
     def __init__(self, voice_name: str = "es-ES-AlvaroNeural", cache_dir: Optional[Path] = None):
         self.voice_name = voice_name
@@ -3243,28 +3163,6 @@ class SiliconValleyVideoStudio:
             "es-MX-JorgeNeural",
         ]
         self.cache_dir = cache_dir or (Path(tempfile.gettempdir()) / "tecnocore_sv_build")
-        self._threejs_local_path: Optional[Path] = None
-
-    def _ensure_threejs_bundle(self) -> Optional[Path]:
-        if self._threejs_local_path and self._threejs_local_path.is_file():
-            return self._threejs_local_path
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
-        target = self.cache_dir / "three.min.js"
-        if target.is_file() and target.stat().st_size > 100_000:
-            self._threejs_local_path = target
-            return target
-        try:
-            resp = requests.get(
-                "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js",
-                timeout=20,
-            )
-            if resp.ok and len(resp.content) > 100_000:
-                target.write_bytes(resp.content)
-                self._threejs_local_path = target
-                return target
-        except Exception as exc:
-            log.debug(f"No se pudo cachear three.min.js localmente ({exc}); se usará CDN.")
-        return None
 
     @staticmethod
     def _probe_duration(media_path: Path) -> float:
@@ -3281,7 +3179,99 @@ class SiliconValleyVideoStudio:
         res = subprocess.run(cmd, capture_output=True, text=True, check=True)
         return max(1.5, float(res.stdout.strip()))
 
-    def synthesize_speech(self, text: str, out_mp3: Path) -> float:
+    @staticmethod
+    def _build_weighted_subtitles(clean_text: str, total_duration: float, max_words: int = 14) -> List[Dict[str, Any]]:
+        """
+        Genera subtítulos cronometrados ponderando longitud de caracteres y pausas
+        de puntuación sobre la duración exacta real del archivo de audio.
+        """
+        sentences = re.split(r"(?<=[.!?])\s+", clean_text)
+        chunks: List[str] = []
+        for sent in sentences:
+            words = sent.split()
+            if len(words) <= max_words:
+                if sent.strip():
+                    chunks.append(sent.strip())
+            else:
+                for i in range(0, len(words), max_words):
+                    piece = " ".join(words[i : i + max_words]).strip()
+                    if piece:
+                        chunks.append(piece)
+
+        if not chunks:
+            return [{"start": 0.0, "end": total_duration, "text": clean_text[:120]}]
+
+        weights: List[float] = []
+        for c in chunks:
+            pause_bonus = (c.count(",") * 4.0) + (c.count(".") * 7.0) + (c.count("?") * 7.0) + (c.count("!") * 7.0)
+            weights.append(max(6.0, float(len(c)) + pause_bonus))
+
+        total_w = sum(weights)
+        cursor = 0.0
+        timed: List[Dict[str, Any]] = []
+        for idx, (chunk_text, w) in enumerate(zip(chunks, weights)):
+            seg_dur = (w / total_w) * total_duration
+            end_t = total_duration if idx == len(chunks) - 1 else (cursor + seg_dur)
+            timed.append({
+                "start": round(cursor, 3),
+                "end": round(end_t, 3),
+                "text": chunk_text,
+            })
+            cursor = end_t
+        return timed
+
+    @staticmethod
+    def _group_word_boundaries(
+        word_events: List[Dict[str, Any]],
+        fallback_text: str,
+        exact_duration: float,
+        max_words: int = 14,
+    ) -> List[Dict[str, Any]]:
+        if not word_events:
+            return SiliconValleyVideoStudio._build_weighted_subtitles(fallback_text, exact_duration, max_words=max_words)
+
+        grouped: List[Dict[str, Any]] = []
+        buf_words: List[str] = []
+        chunk_start = float(word_events[0]["start"])
+        chunk_end = float(word_events[0]["end"])
+
+        for ev in word_events:
+            w = str(ev.get("text", "")).strip()
+            if not w:
+                continue
+            if not buf_words:
+                chunk_start = float(ev["start"])
+            buf_words.append(w)
+            chunk_end = max(chunk_end, float(ev["end"]))
+
+            ends_sentence = w.endswith((".", "!", "?"))
+            if len(buf_words) >= max_words or (ends_sentence and len(buf_words) >= 6):
+                grouped.append({
+                    "start": round(chunk_start, 3),
+                    "end": round(chunk_end, 3),
+                    "text": " ".join(buf_words),
+                })
+                buf_words = []
+
+        if buf_words:
+            grouped.append({
+                "start": round(chunk_start, 3),
+                "end": round(max(chunk_end, exact_duration), 3),
+                "text": " ".join(buf_words),
+            })
+
+        if grouped:
+            grouped[0]["start"] = 0.0
+            grouped[-1]["end"] = round(exact_duration, 3)
+            return grouped
+
+        return SiliconValleyVideoStudio._build_weighted_subtitles(fallback_text, exact_duration, max_words=max_words)
+
+    def synthesize_speech(self, text: str, out_mp3: Path) -> Tuple[float, List[Dict[str, Any]]]:
+        """
+        Sintetiza voz natural a velocidad +0% (sin prisas) y devuelve:
+        (duración_exacta_en_segundos, lista_de_subtítulos_cronometrados).
+        """
         out_mp3.parent.mkdir(parents=True, exist_ok=True)
         clean_text = re.sub(r"[`*_#<>]", " ", text or "")
         clean_text = re.sub(r"\s+", " ", clean_text).strip()
@@ -3297,18 +3287,30 @@ class SiliconValleyVideoStudio:
                     continue
                 seen.add(voice)
                 try:
-                    communicate = edge_tts.Communicate(clean_text, voice, rate="+3%")
-                    if hasattr(communicate, "save_sync"):
-                        communicate.save_sync(str(out_mp3))
-                    else:
-                        coro = communicate.save(str(out_mp3))
-                        try:
-                            run_async_safe(coro)
-                        except Exception:
-                            coro.close()
-                            raise
+                    async def _synth_stream():
+                        communicate = edge_tts.Communicate(clean_text, voice, rate="+0%")
+                        audio_chunks = bytearray()
+                        words: List[Dict[str, Any]] = []
+                        async for chunk in communicate.stream():
+                            ctype = chunk.get("type")
+                            if ctype == "audio":
+                                audio_chunks.extend(chunk.get("data", b""))
+                            elif ctype == "WordBoundary":
+                                off_sec = float(chunk.get("offset", 0)) / 10_000_000.0
+                                dur_sec = float(chunk.get("duration", 0)) / 10_000_000.0
+                                words.append({
+                                    "start": off_sec,
+                                    "end": off_sec + max(0.08, dur_sec),
+                                    "text": chunk.get("text", ""),
+                                })
+                        out_mp3.write_bytes(bytes(audio_chunks))
+                        return words
+
+                    word_events = run_async_safe(_synth_stream())
                     if out_mp3.exists() and out_mp3.stat().st_size > 1000:
-                        return self._probe_duration(out_mp3)
+                        exact_dur = self._probe_duration(out_mp3)
+                        timed_subs = self._group_word_boundaries(word_events, clean_text, exact_dur)
+                        return exact_dur, timed_subs
                 except Exception as v_exc:
                     log.debug(f"Voz {voice} falló ({v_exc}), probando siguiente voz...")
         except ImportError:
@@ -3320,11 +3322,12 @@ class SiliconValleyVideoStudio:
             tts = gTTS(text=clean_text, lang="es", slow=False)
             tts.save(str(out_mp3))
             if out_mp3.exists() and out_mp3.stat().st_size > 1000:
-                return self._probe_duration(out_mp3)
+                exact_dur = self._probe_duration(out_mp3)
+                return exact_dur, self._build_weighted_subtitles(clean_text, exact_dur)
         except Exception as exc:
             log.warning(f"gTTS falló ({exc}); generando pista silenciosa calibrada por palabras...")
 
-        est_seconds = max(8.0, (len(clean_text.split()) / 145.0) * 60.0)
+        est_seconds = max(8.0, (len(clean_text.split()) / 140.0) * 60.0)
         subprocess.run(
             [
                 "ffmpeg",
@@ -3342,97 +3345,55 @@ class SiliconValleyVideoStudio:
             capture_output=True,
             check=True,
         )
-        return est_seconds
+        return est_seconds, self._build_weighted_subtitles(clean_text, est_seconds)
 
     @staticmethod
-    def _split_subtitle_chunks(narration: str, max_words: int = 16) -> List[str]:
-        clean = re.sub(r"\s+", " ", (narration or "")).strip()
-        if not clean:
-            return ["Observa cómo funciona este componente en 3D."]
-        sentences = re.split(r"(?<=[.!?])\s+", clean)
-        chunks: List[str] = []
-        for sent in sentences:
-            words = sent.split()
-            if len(words) <= max_words:
-                chunks.append(sent)
-            else:
-                for i in range(0, len(words), max_words):
-                    chunks.append(" ".join(words[i : i + max_words]))
-        return [c for c in chunks if c.strip()] or [clean[:120]]
-
-    @staticmethod
-    def _infer_fallback_3d_scene(sc: Dict[str, Any], leccion_titulo: str) -> Dict[str, Any]:
+    def _infer_2d_board_data(sc: Dict[str, Any], leccion_titulo: str) -> Dict[str, Any]:
         """
-        Si Gemini no devolvió `escena_3d` o vino vacía, construye una maqueta 3D
-        semántica real analizando el título y la narración de la escena.
+        Extrae `escena_2d` del JSON de Gemini o construye un esquema 2D claro
+        a partir de los bullets/título de la escena si faltara.
         """
-        raw_3d = sc.get("escena_3d")
-        if isinstance(raw_3d, dict) and isinstance(raw_3d.get("objetos"), list) and len(raw_3d["objetos"]) > 0:
-            return raw_3d
+        raw_2d = sc.get("escena_2d")
+        if isinstance(raw_2d, dict) and isinstance(raw_2d.get("nodos"), list) and len(raw_2d["nodos"]) > 0:
+            return raw_2d
 
-        text_blob = normalize_plain(
-            f"{leccion_titulo} {sc.get('titulo_slide', '')} {sc.get('narracion', '')}"
-        )
-
-        if any(w in text_blob for w in ("placa", "caja", "torre", "hardware", "cpu", "procesador", "ram", "gpu", "disco", "fuente", "metal")):
+        bullets = [str(b).strip() for b in (sc.get("bullets") or []) if str(b).strip()]
+        if len(bullets) >= 2:
+            colors = ["#38bdf8", "#818cf8", "#34d399", "#fbbf24"]
+            icons = ["🚀", "⚙️", "✅", "💡"]
+            nodos = []
+            conexiones = []
+            for idx, b in enumerate(bullets[:4]):
+                nid = f"n{idx + 1}"
+                nodos.append({
+                    "id": nid,
+                    "titulo": f"Paso {idx + 1}",
+                    "detalle": b[:52],
+                    "icono": icons[idx % len(icons)],
+                    "color": colors[idx % len(colors)],
+                    "destacado": idx == len(bullets[:4]) - 1,
+                })
+                if idx > 0:
+                    conexiones.append({"desde": f"n{idx}", "hasta": nid, "etiqueta": "Siguiente"})
             return {
-                "entorno": "hardware_pc",
-                "objetos": [
-                    {"id": "case", "modelo": "pc_case", "etiqueta": "Chasis · Estructura", "pos": [-2.5, 0.0, -0.5], "escala": [0.85, 0.85, 0.85], "color": "#38bdf8", "animacion": "estatico", "destacado": False},
-                    {"id": "mb", "modelo": "motherboard", "etiqueta": "Placa Base · Interconexión", "pos": [0.3, 0.15, 0.0], "escala": [1.05, 1.05, 1.05], "color": "#10b981", "animacion": "estatico", "destacado": False},
-                    {"id": "cpu", "modelo": "cpu_chip", "etiqueta": "CPU · El cerebro", "pos": [-0.1, 0.35, -0.2], "escala": [1.0, 1.0, 1.0], "color": "#38bdf8", "animacion": "ensamblar", "destacado": True},
-                    {"id": "ram", "modelo": "ram_stick", "etiqueta": "RAM · Memoria rápida", "pos": [1.0, 0.3, -0.2], "escala": [1.0, 1.0, 1.0], "color": "#a78bfa", "animacion": "ensamblar", "destacado": True},
-                    {"id": "gpu", "modelo": "gpu_card", "etiqueta": "GPU · Gráficos", "pos": [0.1, 0.35, 0.85], "escala": [0.95, 0.95, 0.95], "color": "#818cf8", "animacion": "ensamblar", "destacado": False},
-                ],
-                "flujos": [
-                    {"desde": [1.0, 0.65, -0.2], "hasta": [-0.1, 0.55, -0.2], "color": "#34d399", "etiqueta": "Bus RAM-CPU"},
-                    {"desde": [-0.1, 0.55, -0.2], "hasta": [0.1, 0.55, 0.85], "color": "#38bdf8", "etiqueta": "Bus PCIe"},
-                ],
-                "camara": {"desde": [-1.2, 4.2, 7.8], "hasta": [1.5, 2.7, 5.2], "mirar_a": [0.1, 0.5, 0.0]},
-            }
-
-        if any(w in text_blob for w in ("red", "router", "servidor", "ip", "dns", "firewall", "paquete", "puerto", "ssh")):
-            return {
-                "entorno": "red_servidores",
-                "objetos": [
-                    {"id": "router", "modelo": "router_box", "etiqueta": "Router · Puerta de enlace", "pos": [-2.4, 0.1, 0.0], "escala": [1.0, 1.0, 1.0], "color": "#38bdf8", "animacion": "pulsar", "destacado": False},
-                    {"id": "fw", "modelo": "firewall_wall", "etiqueta": "Firewall · Filtro de tráfico", "pos": [0.0, 0.0, 0.0], "escala": [0.85, 0.85, 0.85], "color": "#f43f5e", "animacion": "pulsar", "destacado": True},
-                    {"id": "srv", "modelo": "server_rack", "etiqueta": "Servidor · Producción", "pos": [2.4, 0.0, 0.0], "escala": [0.9, 0.9, 0.9], "color": "#34d399", "animacion": "estatico", "destacado": True},
-                ],
-                "flujos": [
-                    {"desde": [-2.4, 0.5, 0.0], "hasta": [0.0, 1.1, 0.0], "color": "#38bdf8", "etiqueta": "Petición"},
-                    {"desde": [0.0, 1.1, 0.0], "hasta": [2.4, 1.2, 0.0], "color": "#34d399", "etiqueta": "Tráfico validado"},
-                ],
-                "camara": {"desde": [0.0, 3.8, 8.2], "hasta": [1.8, 2.6, 5.8], "mirar_a": [0.0, 1.0, 0.0]},
-            }
-
-        if any(w in text_blob for w in ("base de datos", "sql", "tabla", "consulta", "indice", "mysql", "postgres")):
-            return {
-                "entorno": "base_datos",
-                "objetos": [
-                    {"id": "term", "modelo": "terminal_screen", "etiqueta": "Consulta SQL", "pos": [-2.1, 0.0, 0.0], "escala": [0.95, 0.95, 0.95], "color": "#38bdf8", "animacion": "estatico", "destacado": False},
-                    {"id": "mem", "modelo": "memory_cell", "etiqueta": "Caché / Buffer Pool", "pos": [0.1, 0.1, 0.2], "escala": [0.9, 0.9, 0.9], "color": "#a78bfa", "animacion": "pulsar", "destacado": True},
-                    {"id": "db", "modelo": "database_cyl", "etiqueta": "Motor de Base de Datos", "pos": [2.3, 0.1, 0.0], "escala": [1.05, 1.05, 1.05], "color": "#34d399", "animacion": "ensamblar", "destacado": True},
-                ],
-                "flujos": [
-                    {"desde": [-2.1, 1.2, 0.0], "hasta": [0.1, 0.5, 0.2], "color": "#38bdf8", "etiqueta": "Query"},
-                    {"desde": [0.1, 0.5, 0.2], "hasta": [2.3, 0.8, 0.0], "color": "#34d399", "etiqueta": "Lectura/Escritura"},
-                ],
-                "camara": {"desde": [0.0, 3.6, 7.8], "hasta": [1.6, 2.5, 5.5], "mirar_a": [0.1, 0.8, 0.0]},
+                "tipo_esquema": "flujo_pasos",
+                "gesto_mascota": "senalando",
+                "nodos": nodos,
+                "conexiones": conexiones,
             }
 
         return {
-            "entorno": "codigo_pipeline",
-            "objetos": [
-                {"id": "screen", "modelo": "terminal_screen", "etiqueta": sc.get("titulo_slide", "Ejecución")[:28], "pos": [-1.8, 0.0, 0.0], "escala": [1.0, 1.0, 1.0], "color": "#38bdf8", "animacion": "estatico", "destacado": True},
-                {"id": "cpu", "modelo": "cpu_chip", "etiqueta": "Procesamiento", "pos": [0.6, 0.25, 0.3], "escala": [1.1, 1.1, 1.1], "color": "#818cf8", "animacion": "ensamblar", "destacado": True},
-                {"id": "mem", "modelo": "memory_cell", "etiqueta": "Estado y Memoria", "pos": [2.5, 0.15, -0.2], "escala": [0.95, 0.95, 0.95], "color": "#34d399", "animacion": "pulsar", "destacado": False},
+            "tipo_esquema": "flujo_pasos",
+            "gesto_mascota": "explicando",
+            "nodos": [
+                {"id": "n1", "titulo": "Concepto Clave", "detalle": sc.get("titulo_slide", leccion_titulo)[:48], "icono": "🧠", "color": "#38bdf8", "destacado": True},
+                {"id": "n2", "titulo": "Cómo funciona", "detalle": "Ejecución paso a paso sin rodeos", "icono": "⚙️", "color": "#818cf8", "destacado": False},
+                {"id": "n3", "titulo": "Aplicación Real", "detalle": "Listo para usarlo en tus proyectos", "icono": "✅", "color": "#34d399", "destacado": True},
             ],
-            "flujos": [
-                {"desde": [-1.8, 1.1, 0.0], "hasta": [0.6, 0.5, 0.3], "color": "#38bdf8", "etiqueta": "Instrucciones"},
-                {"desde": [0.6, 0.5, 0.3], "hasta": [2.5, 0.4, -0.2], "color": "#34d399", "etiqueta": "Resultado"},
+            "conexiones": [
+                {"desde": "n1", "hasta": "n2", "etiqueta": "Analizamos"},
+                {"desde": "n2", "hasta": "n3", "etiqueta": "Dominado"},
             ],
-            "camara": {"desde": [-0.8, 3.8, 7.6], "hasta": [1.6, 2.4, 5.3], "mirar_a": [0.3, 0.7, 0.0]},
         }
 
     def render_thumbnail(
@@ -3463,6 +3424,11 @@ class SiliconValleyVideoStudio:
             f'padding:4px 10px;border-radius:8px;" />'
             if logo_uri else ""
         )
+        shirt_logo_html = (
+            f'<img src="{logo_uri}" alt="TecnoCore" style="width:92px;height:auto;object-fit:contain;" />'
+            if logo_uri
+            else '<span style="font-weight:900;color:#0284c7;font-size:15px;">TECNOCORE</span>'
+        )
 
         thumb_html = f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="UTF-8"><style>
@@ -3470,56 +3436,128 @@ class SiliconValleyVideoStudio:
 body {{
   width: 1280px;
   height: 720px;
-  background: radial-gradient(circle at 85% 20%, #0284c7 0%, #0f172a 48%, #030712 100%);
+  background: radial-gradient(circle at 82% 24%, #0284c7 0%, #0f172a 48%, #030712 100%);
   color: #ffffff;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  padding: 54px 64px;
+  padding: 48px 56px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   position: relative;
   overflow: hidden;
 }}
-.badge-row {{ display: flex; justify-content: space-between; align-items: center; }}
+.badge-row {{ display: flex; justify-content: space-between; align-items: center; z-index: 2; }}
 .brand {{
   background: #38bdf8;
   color: #030712;
   font-family: 'JetBrains Mono', monospace;
   font-weight: 900;
-  font-size: 24px;
-  padding: 10px 22px;
+  font-size: 23px;
+  padding: 10px 20px;
   border-radius: 10px;
   letter-spacing: 0.06em;
 }}
 .num {{
-  background: rgba(15,23,42,0.85);
+  background: rgba(15,23,42,0.88);
   border: 2px solid #38bdf8;
   color: #38bdf8;
   font-family: 'JetBrains Mono', monospace;
   font-weight: 900;
-  font-size: 28px;
-  padding: 10px 24px;
+  font-size: 26px;
+  padding: 10px 22px;
   border-radius: 12px;
 }}
+.main-area {{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  z-index: 2;
+}}
 .title {{
-  font-size: 68px;
+  font-size: 62px;
   font-weight: 900;
   line-height: 1.08;
   letter-spacing: -0.03em;
   text-shadow: 0 10px 30px rgba(0,0,0,0.65);
-  max-width: 1120px;
+  max-width: 860px;
+}}
+.mascot-card {{
+  width: 240px;
+  height: 290px;
+  background: rgba(8, 15, 34, 0.88);
+  border: 2px solid rgba(56, 189, 248, 0.55);
+  border-radius: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 16px;
+  overflow: hidden;
+  box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+}}
+.mascot-head {{
+  width: 96px;
+  height: 102px;
+  background: #f5c7a3;
+  border-radius: 44px;
+  position: relative;
+  border-top: 24px solid #1e1b18;
+  margin-bottom: -6px;
+  z-index: 2;
+}}
+.mascot-eyes {{
+  display: flex;
+  justify-content: space-around;
+  padding: 20px 16px 0 16px;
+}}
+.eye {{
+  width: 14px;
+  height: 16px;
+  background: #0f172a;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+}}
+.smile {{
+  width: 26px;
+  height: 12px;
+  border-bottom: 4px solid #7f1d1d;
+  border-radius: 0 0 20px 20px;
+  margin: 10px auto 0 auto;
+}}
+.mascot-shirt {{
+  width: 175px;
+  height: 135px;
+  background: #0b132b;
+  border: 3px solid #38bdf8;
+  border-bottom: none;
+  border-radius: 34px 34px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}}
+.shirt-logo-box {{
+  background: rgba(255,255,255,0.96);
+  padding: 6px 10px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }}
 .bottom {{
   display: flex;
   justify-content: space-between;
   align-items: center;
+  z-index: 2;
 }}
 .pill {{
-  background: rgba(2, 6, 23, 0.85);
+  background: rgba(2, 6, 23, 0.88);
   border: 1px solid rgba(56,189,248,0.5);
   color: #bae6fd;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 700;
   padding: 12px 22px;
   border-radius: 12px;
@@ -3531,7 +3569,19 @@ body {{
     {thumb_logo_html}
     <span class="num">TEMA {leccion['numero']:02d}</span>
   </div>
-  <h1 class="title">{esc(titulo_thumb)}</h1>
+  <div class="main-area">
+    <h1 class="title">{esc(titulo_thumb)}</h1>
+    <div class="mascot-card">
+      <div class="mascot-head">
+        <div class="mascot-eyes"><span class="eye"></span><span class="eye"></span></div>
+        <div class="smile"></div>
+      </div>
+      <div class="mascot-shirt">
+        <div class="shirt-logo-box">{shirt_logo_html}</div>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#7dd3fc;font-weight:800;">TE LO EXPLICO FÁCIL</span>
+      </div>
+    </div>
+  </div>
   <div class="bottom">
     <span class="pill">{esc(curso.get('titulo', 'Curso Práctico'))}</span>
     <span class="pill">💡 {esc(metrica or fallback_tag)}</span>
@@ -3552,28 +3602,34 @@ body {{
         if res.returncode != 0:
             raise RuntimeError(f"FFmpeg error ({res.returncode}): {res.stderr[-500:]}")
 
-    def _build_3d_scene_document(
+    def _build_2d_scene_document(
         self,
         *,
         scene_index: int,
         total_scenes: int,
         leccion: Dict[str, Any],
         sc: Dict[str, Any],
+        timed_subtitles: List[Dict[str, Any]],
         logo_uri: str,
+        profesor_nombre: str,
     ) -> str:
-        escena_3d = self._infer_fallback_3d_scene(sc, leccion.get("titulo", ""))
-        narration = sc.get("narracion", "")
-        subtitle_chunks = self._split_subtitle_chunks(narration, max_words=16)
+        board_data = self._infer_2d_board_data(sc, leccion.get("titulo", ""))
+        fallback_sub = timed_subtitles[0]["text"] if timed_subtitles else ""
 
         scene_payload = {
-            "title": sc.get("titulo_slide") or leccion.get("titulo", "Clase 3D"),
-            "stepLabel": f"TEMA {leccion['numero']:02d} · ESCENA {scene_index:02d}/{total_scenes:02d}",
-            "entorno": escena_3d.get("entorno", "hardware_pc"),
-            "objetos": escena_3d.get("objetos", []),
-            "flujos": escena_3d.get("flujos", []),
-            "camara": escena_3d.get("camara", {}),
-            "subtitleChunks": subtitle_chunks,
-            "fallbackSubtitle": subtitle_chunks[0] if subtitle_chunks else "",
+            "title": sc.get("titulo_slide") or leccion.get("titulo", "Clase Visual"),
+            "subtitulo": sc.get("subtitulo_slide") or f"Tema {leccion['numero']:02d} · Explicación paso a paso",
+            "stepLabel": f"TEMA {leccion['numero']:02d} · PARTE {scene_index:02d}/{total_scenes:02d}",
+            "nodos": board_data.get("nodos", []),
+            "conexiones": board_data.get("conexiones", []),
+            "gesto": board_data.get("gesto_mascota", "explicando"),
+            "bullets": sc.get("bullets") or [],
+            "codigo": (sc.get("codigo_o_terminal") or "").strip(),
+            "metrica": (sc.get("metrica_destacada") or "").strip(),
+            "timedSubtitles": timed_subtitles,
+            "fallbackSubtitle": fallback_sub,
+            "logoUri": logo_uri,
+            "profesorNombre": profesor_nombre,
         }
 
         logo_html = (
@@ -3584,27 +3640,15 @@ body {{
             else ""
         )
 
-        code_text = (sc.get("codigo_o_terminal") or "").strip()
-        if code_text:
-            floating_code_html = (
-                '<div class="code-floating">'
-                '<div class="code-floating-head">TERMINAL / CÓDIGO EN VIVO</div>'
-                f"<pre>{esc(code_text[:420])}</pre>"
-                "</div>"
-            )
-        else:
-            floating_code_html = ""
-
         safe_json = json.dumps(scene_payload, ensure_ascii=False).replace("</", "<\\/")
 
         return (
-            _THREEJS_SCENE_TEMPLATE
+            _2D_MASCOT_STUDIO_TEMPLATE
             .replace("__LOGO_HTML__", logo_html)
-            .replace("__FLOATING_CODE_HTML__", floating_code_html)
             .replace("__SCENE_DATA_JSON__", safe_json)
         )
 
-    def _render_3d_segment_clip(
+    def _render_2d_segment_clip(
         self,
         *,
         scene_index: int,
@@ -3612,79 +3656,76 @@ body {{
         leccion: Dict[str, Any],
         sc: Dict[str, Any],
         audio_mp3: Path,
+        timed_subtitles: List[Dict[str, Any]],
         out_mp4: Path,
-        duration_sec: float,
+        exact_audio_sec: float,
         browser_mgr: BrowserManager,
         logo_uri: str,
-        fps: int = 10,
-    ) -> None:
+        profesor_nombre: str,
+        fps: int = 16,
+    ) -> float:
         out_mp4.parent.mkdir(parents=True, exist_ok=True)
-        dur = max(1.5, float(duration_sec or 0.0))
-        frames_dir = out_mp4.parent / f"{out_mp4.stem}_3d_frames"
+        pad_tail = 0.45
+        total_dur = max(2.0, float(exact_audio_sec) + pad_tail)
+        frames_dir = out_mp4.parent / f"{out_mp4.stem}_2d_frames"
         frames_dir.mkdir(parents=True, exist_ok=True)
-        total_frames = max(20, min(int(round(dur * fps)), 240))
-        scene_html = self._build_3d_scene_document(
+
+        # Sin tope artificial de 240 frames: cubre el 100% de la duración real del audio
+        total_frames = max(24, int(math.ceil(total_dur * fps)))
+
+        scene_html = self._build_2d_scene_document(
             scene_index=scene_index,
             total_scenes=total_scenes,
             leccion=leccion,
             sc=sc,
+            timed_subtitles=timed_subtitles,
             logo_uri=logo_uri,
+            profesor_nombre=profesor_nombre,
         )
 
-        three_local = self._ensure_threejs_bundle()
         rendered_count = 0
         context, page = browser_mgr.new_page(viewport={"width": 1920, "height": 1080})
         try:
-            page.on("pageerror", lambda err: log.debug(f"[3D JS Error escena {scene_index}] {err}"))
+            page.on("pageerror", lambda err: log.debug(f"[2D JS Error escena {scene_index}] {err}"))
             page.set_content(scene_html, wait_until="domcontentloaded", timeout=45000)
-
-            try:
-                if three_local and three_local.is_file():
-                    page.add_script_tag(path=str(three_local.resolve()))
-                else:
-                    page.add_script_tag(url="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js")
-            except Exception as tag_exc:
-                log.warning(f"⚠️ No se pudo inyectar Three.js en escena {scene_index} ({tag_exc}); usando respaldo 2D.")
-
             page.evaluate("() => window.initScene && window.initScene()")
             page.wait_for_function("typeof window.renderAt === 'function'", timeout=10000)
 
             for idx in range(total_frames):
-                prog = idx / max(1, total_frames - 1)
-                page.evaluate("(p) => window.renderAt(p)", prog)
-                frame_path = frames_dir / f"frame_{idx:04d}.png"
+                current_t = idx / float(fps)
+                page.evaluate("([t, d]) => window.renderAt(t, d)", [current_t, total_dur])
+                frame_path = frames_dir / f"frame_{idx:05d}.png"
                 page.screenshot(path=str(frame_path), type="png")
                 rendered_count += 1
 
             log.info(
                 f"   🎬 [Tema {leccion['numero']}] Escena {scene_index}/{total_scenes} "
-                f"renderizada ({rendered_count} frames · {dur:.1f}s)"
+                f"renderizada en 2D ({rendered_count} frames @ {fps}fps · audio {exact_audio_sec:.1f}s)"
             )
-        except Exception as exc:
-            log.warning(f"⚠️ Aviso en captura 3D escena {scene_index}: {exc}")
         finally:
             context.close()
 
-        if rendered_count < 8:
-            raise RuntimeError(f"Renderizado 3D insuficiente en escena {scene_index} ({rendered_count} frames).")
+        if rendered_count < 10:
+            raise RuntimeError(f"Renderizado 2D insuficiente en escena {scene_index} ({rendered_count} frames).")
 
-        input_fps = max(8.0, rendered_count / dur)
+        # Sincronía perfecta: pad de silencio en audio igual a pad_tail y -t exacto a total_dur
         self._run_ffmpeg(
             [
                 "ffmpeg", "-y",
-                "-framerate", f"{input_fps:.4f}",
-                "-i", str(frames_dir / "frame_%04d.png"),
+                "-framerate", f"{fps}",
+                "-i", str(frames_dir / "frame_%05d.png"),
                 "-i", str(audio_mp3),
-                "-t", f"{dur:.3f}",
                 "-vf", "fps=24,format=yuv420p",
+                "-af", f"apad=pad_dur={pad_tail:.2f},loudnorm=I=-16:TP=-1.5:LRA=11",
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
-                "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
                 "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
-                "-shortest", str(out_mp4),
+                "-t", f"{total_dur:.3f}",
+                str(out_mp4),
             ]
         )
 
         shutil.rmtree(frames_dir, ignore_errors=True)
+        return total_dur
 
     def build_lesson_video(
         self,
@@ -3702,7 +3743,6 @@ body {{
         clips_dir = lesson_dir / "clips"
         clips_dir.mkdir(parents=True, exist_ok=True)
         logo_uri = SiliconValleyPDFEngine.get_logo_data_uri()
-        self._ensure_threejs_bundle()
 
         clip_paths: List[Path] = []
         chapters_lines: List[str] = []
@@ -3711,28 +3751,28 @@ body {{
 
         for idx, sc in enumerate(escenas, 1):
             mp3_path = audio_dir / f"voice_{idx:03d}.mp3"
-            duration = self.synthesize_speech(sc.get("narracion", ""), mp3_path)
-            padded_duration = duration + 0.45
+            exact_audio_sec, timed_subtitles = self.synthesize_speech(sc.get("narracion", ""), mp3_path)
 
             chapters_lines.append(
                 f"{format_timestamp(current_time)} - {sc.get('titulo_slide', f'Parte {idx}')}"
             )
-            current_time += padded_duration
 
             clip_mp4 = clips_dir / f"seg_{idx:03d}.mp4"
-            self._render_3d_segment_clip(
+            clip_dur = self._render_2d_segment_clip(
                 scene_index=idx,
                 total_scenes=total_scenes,
                 leccion=leccion,
                 sc=sc,
                 audio_mp3=mp3_path,
+                timed_subtitles=timed_subtitles,
                 out_mp4=clip_mp4,
-                duration_sec=padded_duration,
+                exact_audio_sec=exact_audio_sec,
                 browser_mgr=browser_mgr,
                 logo_uri=logo_uri,
-                fps=10,
+                profesor_nombre=profesor_nombre,
+                fps=16,
             )
-
+            current_time += clip_dur
             clip_paths.append(clip_mp4)
 
         concat_txt = lesson_dir / "concat.txt"
@@ -4149,7 +4189,7 @@ class CoursePipelineOrchestrator:
     def run(self) -> None:
         start_ts = time.time()
         log.info("====================================================================")
-        log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v5.0 (3D REAL)")
+        log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v6.0 (2D + MASCOTA)")
         log.info(f"  Curso ID: {self.cfg.curso_id}")
         log.info("====================================================================")
 
@@ -4226,7 +4266,7 @@ class CoursePipelineOrchestrator:
                 )
 
             # ------------------------------------------------------------------
-            # FASE 2: PRODUCCIÓN DE CADA LECCIÓN (TEORÍA + LAB + VÍDEO 3D + YT)
+            # FASE 2: PRODUCCIÓN DE CADA LECCIÓN (TEORÍA + LAB + VÍDEO 2D + YT)
             # ------------------------------------------------------------------
             playlist_url_global = curso.get("playlist_youtube_url") or ""
 
@@ -4254,11 +4294,11 @@ class CoursePipelineOrchestrator:
                 lesson_dir.mkdir(parents=True, exist_ok=True)
 
                 try:
-                    # 2.1 Blueprint, Guion cercano y Escenas 3D
+                    # 2.1 Blueprint, Guion cercano y Pizarra 2D
                     self.db.report_progress(
                         self.cfg.curso_id,
                         base_pct + 1,
-                        f"[{idx}/{total_lecciones}] Diseñando guion cercano y escenas 3D de '{titulo_lec}'...",
+                        f"[{idx}/{total_lecciones}] Diseñando guion cercano y pizarra 2D de '{titulo_lec}'...",
                     )
                     blueprint = self.ai.generar_blueprint_y_guion_video(
                         curso, leccion, total_lecciones, profe_ctx
@@ -4358,12 +4398,12 @@ class CoursePipelineOrchestrator:
                         orden_leccion=o_lec,
                     )
 
-                    # 2.5 Vídeo 3D Full HD + Miniatura + YouTube
+                    # 2.5 Vídeo 2D Full HD con Mascota TecnoCore + Miniatura + YouTube
                     if not self.cfg.skip_video and not video_url:
                         self.db.report_progress(
                             self.cfg.curso_id,
                             base_pct + 4,
-                            f"[{idx}/{total_lecciones}] Renderizando escenas 3D 1080p y voz natural de '{titulo_lec}'...",
+                            f"[{idx}/{total_lecciones}] Renderizando clase 2D con mascota TecnoCore y voz sincronizada de '{titulo_lec}'...",
                         )
                         thumb_jpg = lesson_dir / f"T{num:02d}_Thumb_{lec_slug}.jpg"
                         self.studio.render_thumbnail(
@@ -4386,7 +4426,7 @@ class CoursePipelineOrchestrator:
                             self.db.report_progress(
                                 self.cfg.curso_id,
                                 base_pct + 5,
-                                f"[{idx}/{total_lecciones}] Subiendo clase 3D a YouTube...",
+                                f"[{idx}/{total_lecciones}] Subiendo clase 2D a YouTube...",
                             )
                             yt_res = self.yt.upload_lesson_video(
                                 video_path=video_mp4,
@@ -4436,7 +4476,7 @@ class CoursePipelineOrchestrator:
         self.db.report_progress(
             self.cfg.curso_id,
             100,
-            f"¡Curso completado al 100% en {format_timestamp(elapsed)}! Ya tienes todos los apuntes, retos y vídeos 3D listos.",
+            f"¡Curso completado al 100% en {format_timestamp(elapsed)}! Ya tienes todos los apuntes, retos y vídeos 2D listos.",
             estado="completado",
             extra=final_extra,
         )

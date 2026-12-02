@@ -29,6 +29,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: tecnocore-curso-${{ inputs.curso_id }}
+  cancel-in-progress: false
+
 jobs:
   generar-curso:
     name: Generar PDFs, Vídeos 16:9 y Publicar Curso
@@ -36,25 +40,66 @@ jobs:
     timeout-minutes: 60
 
     steps:
+      - name: Enmascarar API Key de entrada si existe
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_GEMINI_KEY}" ]; then
+            echo "::add-mask::${INPUT_GEMINI_KEY}"
+          fi
+        env:
+          INPUT_GEMINI_KEY: ${{ inputs.gemini_api_key }}
+
       - name: Descargar repositorio
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Configurar Python 3.11
+      - name: Validar entradas y script del generador
+        shell: bash
+        env:
+          CURSO_ID: ${{ inputs.curso_id }}
+          CURSO_JSON: ${{ inputs.curso_json }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CURSO_ID// }" ]; then
+            echo "Error: curso_id no puede estar vacío." >&2
+            exit 1
+          fi
+          if [ -z "${CURSO_JSON// }" ]; then
+            echo "Error: curso_json no puede estar vacío." >&2
+            exit 1
+          fi
+          if [ ! -f "scripts/generar_curso_ia.py" ]; then
+            echo "Error: no se encuentra scripts/generar_curso_ia.py en el repositorio." >&2
+            exit 1
+          fi
+          mkdir -p /tmp/tecnocore_job
+          printf '%s' "$CURSO_JSON" > /tmp/tecnocore_job/curso.json
+          python3 -m json.tool /tmp/tecnocore_job/curso.json > /tmp/tecnocore_job/curso_validado.json
+          mv /tmp/tecnocore_job/curso_validado.json /tmp/tecnocore_job/curso.json
+
+      - name: Configurar Python 3.11 con caché pip
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: "pip"
 
-      - name: Instalar FFmpeg, dependencias y Playwright Chromium
+      - name: Instalar FFmpeg, dependencias Python y Playwright Chromium
+        shell: bash
         run: |
-          sudo apt-get update -y
-          sudo apt-get install -y ffmpeg
+          set -euo pipefail
+          sudo apt-get update -o Acquire::Retries=3 -y
+          sudo apt-get install -o Acquire::Retries=3 -y --no-install-recommends ffmpeg
           python -m pip install --upgrade pip
-          pip install requests playwright
+          pip install --retries 3 --timeout 30 requests playwright
           playwright install --with-deps chromium
 
       - name: Ejecutar generador de curso completo con IA
+        shell: bash
         env:
           CURSO_ID: ${{ inputs.curso_id }}
+          CURSO_JSON_PATH: /tmp/tecnocore_job/curso.json
           CURSO_JSON: ${{ inputs.curso_json }}
           BUCKET_APUNTES: ${{ inputs.bucket_apuntes || 'apuntes' }}
           BUCKET_BOLETINES: ${{ inputs.bucket_boletines || 'boletines' }}
@@ -68,4 +113,11 @@ jobs:
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
-        run: python scripts/generar_curso_ia.py
+        run: |
+          set -euo pipefail
+          python scripts/generar_curso_ia.py
+
+      - name: Limpiar archivos temporales sensibles
+        if: always()
+        shell: bash
+        run: rm -rf /tmp/tecnocore_job

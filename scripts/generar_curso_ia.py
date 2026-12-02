@@ -2,8 +2,9 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v11.2 (PROFE CARLOS + ESCENOGRAFÍA A MEDIDA)
+  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v12.0 (EDICIÓN MAESTRA)
   Autor: Carlos José Prieto Delgado (TecnoCore Academia)
+  Esquema BD: public.cursos + public.lecciones + public.usuarios + Storage
   Motor visual: HTML5 + CSS3 + GSAP + SVG Generativo + Playwright + FFmpeg
 ================================================================================
 """
@@ -21,7 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
+import unicodedata
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -57,7 +58,6 @@ SUPABASE_KEY = _clean_env("SUPABASE_SERVICE_ROLE_KEY") or _clean_env("SUPABASE_K
 BUCKET_APUNTES = _clean_env("SUPABASE_BUCKET_APUNTES", "apuntes") or "apuntes"
 BUCKET_BOLETINES = _clean_env("SUPABASE_BUCKET_BOLETINES", "boletines") or "boletines"
 BUCKET_MINIATURAS = _clean_env("SUPABASE_BUCKET_MINIATURAS", "miniaturas") or "miniaturas"
-TABLA_TEMAS_ENV = _clean_env("SUPABASE_TABLA_TEMAS", "")
 
 YOUTUBE_CLIENT_ID = _clean_env("YOUTUBE_CLIENT_ID")
 YOUTUBE_CLIENT_SECRET = _clean_env("YOUTUBE_CLIENT_SECRET")
@@ -93,6 +93,13 @@ def esc(texto: Any) -> str:
     if texto is None:
         return ""
     return html.escape(str(texto), quote=True)
+
+
+def slugify(texto: str, max_len: int = 60) -> str:
+    norm = unicodedata.normalize("NFKD", str(texto or ""))
+    sin_acentos = "".join(ch for ch in norm if not unicodedata.combining(ch))
+    limpio = re.sub(r"[^a-zA-Z0-9]+", "-", sin_acentos.lower()).strip("-")
+    return (limpio[:max_len].strip("-") or "leccion")
 
 
 # ==============================================================================
@@ -306,7 +313,7 @@ class GeminiRotatorBlindado:
         except json.JSONDecodeError:
             reparado = re.sub(r",\s*([}\]])", r"\1", limpio)
             reparado = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", reparado)
-            reparado = re.sub(r'([\{\[,]\s*)([A-Za-z_][A-Za-z0-9_]*)(\s*:)', r'\1"\2"\3', reparado)
+            reparado = re.sub(r"([\{\[,]\s*)([A-Za-z_][A-Za-z0-9_]*)(\s*:)", r'\1"\2"\3', reparado)
             return json.loads(reparado)
 
     def generar_json(self, prompt: str, temperatura: float = 0.6, max_reintentos: int = 36) -> Dict[str, Any]:
@@ -486,7 +493,6 @@ class YouTubeUploaderBlindado:
         tags: List[str],
         ruta_miniatura: Optional[Path] = None,
     ) -> Tuple[str, str]:
-        """Devuelve (url_video, url_miniatura_yt)."""
         if not self.enabled or not self.service or not ruta_mp4.exists():
             return str(ruta_mp4), str(ruta_miniatura or "")
 
@@ -567,28 +573,15 @@ class YouTubeUploaderBlindado:
 
 
 # ==============================================================================
-# 4. CONEXIÓN INTELIGENTE A SUPABASE (AUTODETECCIÓN DE TABLA Y COLUMNAS)
+# 4. CONEXIÓN A SUPABASE ADAPTADA AL ESQUEMA REAL (public.cursos / public.lecciones)
 # ==============================================================================
 
 class SupabaseTecnoCore:
-    CANDIDATAS_TABLA_TEMAS = [
-        "lecciones",
-        "modulos",
-        "temas_curso",
-        "curso_temas",
-        "clases",
-        "unidades",
-        "temas",
-    ]
-
     def __init__(self, url: str, key: str):
         self.url = url.rstrip("/")
         self.key = key
         self.enabled = bool(url and key)
         self.client = None
-        self.tabla_temas_resuelta: Optional[str] = None
-        self.columnas_temas: set = set()
-        self.columnas_cursos: set = set()
 
         if self.enabled:
             try:
@@ -597,45 +590,6 @@ class SupabaseTecnoCore:
             except ImportError:
                 log.warning("⚠️ Librería 'supabase' no instalada. Se trabajará en modo local.")
                 self.enabled = False
-                return
-            self._descubrir_esquema_rest()
-
-    def _descubrir_esquema_rest(self) -> None:
-        if not self.url or not self.key:
-            return
-        try:
-            req = urllib.request.Request(
-                f"{self.url}/rest/v1/",
-                headers={
-                    "apikey": self.key,
-                    "Authorization": f"Bearer {self.key}",
-                },
-            )
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                spec = json.loads(resp.read().decode("utf-8"))
-            defs = spec.get("definitions") or {}
-            if "cursos" in defs and isinstance(defs["cursos"].get("properties"), dict):
-                self.columnas_cursos = set(defs["cursos"]["properties"].keys())
-
-            orden_candidatas = ([TABLA_TEMAS_ENV] if TABLA_TEMAS_ENV else []) + self.CANDIDATAS_TABLA_TEMAS
-            for t_name in orden_candidatas:
-                if t_name and t_name in defs:
-                    self.tabla_temas_resuelta = t_name
-                    props = defs[t_name].get("properties") or {}
-                    self.columnas_temas = set(props.keys())
-                    log.info(
-                        f"🗄️ Tabla de temas detectada en Supabase: 'public.{t_name}' "
-                        f"({len(self.columnas_temas)} columnas)"
-                    )
-                    break
-
-            if not self.tabla_temas_resuelta:
-                tablas_visibles = [k for k in defs.keys() if not k.startswith("_")]
-                log.warning(
-                    f"⚠️ No se halló tabla de temas estándar en Supabase. Tablas disponibles: {tablas_visibles}"
-                )
-        except Exception as e:
-            log.warning(f"⚠️ No se pudo inspeccionar /rest/v1/ de Supabase: {e}")
 
     def obtener_profesor_id(self) -> Optional[int]:
         if not self.enabled or not self.client:
@@ -665,23 +619,43 @@ class SupabaseTecnoCore:
         if not self.enabled or not self.client:
             return {
                 "id": curso_id,
+                "codigo_curso": f"TC-{curso_id:03d}",
                 "titulo": "Informática Básica desde Cero: Domina tu Ordenador",
-                "descripcion": "Curso práctico y visual para entender cómo funciona un ordenador por dentro y por fuera.",
-                "nivel": "Iniciación",
-                "num_temas": 6,
+                "descripcion_corta": "Curso práctico y visual para entender cómo funciona un ordenador por dentro y por fuera.",
+                "nivel": "desde_cero",
+                "total_temas": 6,
+                "total_bloques": 2,
             }
         res = self.client.table("cursos").select("*").eq("id", curso_id).limit(1).execute()
         if not res.data:
-            raise ValueError(f"No existe ningún curso con id={curso_id} en Supabase.")
+            raise ValueError(f"No existe ningún curso con id={curso_id} en public.cursos.")
         return res.data[0]
 
-    def actualizar_profesor_curso(self, curso_id: int, profesor_id: Optional[int]) -> None:
-        if not self.enabled or not self.client or profesor_id is None:
+    def actualizar_curso_metadata(
+        self,
+        curso_id: int,
+        profesor_id: Optional[int],
+        total_temas: Optional[int] = None,
+        total_bloques: Optional[int] = None,
+        portada_url: Optional[str] = None,
+    ) -> None:
+        if not self.enabled or not self.client:
+            return
+        cambios: Dict[str, Any] = {}
+        if profesor_id is not None:
+            cambios["profesor_id"] = profesor_id
+        if total_temas is not None and total_temas >= 0:
+            cambios["total_temas"] = total_temas
+        if total_bloques is not None and total_bloques >= 1:
+            cambios["total_bloques"] = total_bloques
+        if portada_url:
+            cambios["imagen_portada_url"] = portada_url
+        if not cambios:
             return
         try:
-            self.client.table("cursos").update({"profesor_id": profesor_id}).eq("id", curso_id).execute()
+            self.client.table("cursos").update(cambios).eq("id", curso_id).execute()
         except Exception as e:
-            log.warning(f"⚠️ No se pudo actualizar profesor_id en cursos: {e}")
+            log.warning(f"⚠️ No se pudo actualizar public.cursos: {e}")
 
     def subir_documento_storage(
         self,
@@ -716,151 +690,88 @@ class SupabaseTecnoCore:
         prefix_storage: str,
         url_thumb_yt: str,
     ) -> str:
-        """Evita subir PNG a buckets que solo aceptan PDF (error 415); usa bucket de imágenes o URL HD de YouTube."""
+        if self.enabled and self.client and ruta_miniatura.exists():
+            for b_img in dict.fromkeys([BUCKET_MINIATURAS, "portadas", "imagenes"]):
+                try:
+                    datos = ruta_miniatura.read_bytes()
+                    self.client.storage.from_(b_img).upload(
+                        path=f"{prefix_storage}_miniatura.png",
+                        file=datos,
+                        file_options={"content-type": "image/png", "upsert": "true"},
+                    )
+                    return self.client.storage.from_(b_img).get_public_url(f"{prefix_storage}_miniatura.png")
+                except Exception:
+                    continue
         if url_thumb_yt and url_thumb_yt.startswith("http"):
-            # Intentar también subir al bucket de miniaturas si existe y acepta image/png
-            if self.enabled and self.client and ruta_miniatura.exists():
-                for b_img in dict.fromkeys([BUCKET_MINIATURAS, "portadas", "imagenes"]):
-                    try:
-                        datos = ruta_miniatura.read_bytes()
-                        self.client.storage.from_(b_img).upload(
-                            path=f"{prefix_storage}_miniatura.png",
-                            file=datos,
-                            file_options={"content-type": "image/png", "upsert": "true"},
-                        )
-                        return self.client.storage.from_(b_img).get_public_url(f"{prefix_storage}_miniatura.png")
-                    except Exception:
-                        continue
             return url_thumb_yt
+        return str(ruta_miniatura)
 
-        return self.subir_documento_storage(
-            ruta_miniatura, BUCKET_MINIATURAS, f"{prefix_storage}_miniatura.png", "image/png"
-        )
-
-    def _mapear_payload_a_tabla(
-        self,
-        cols: set,
-        curso_id: int,
-        numero_tema: int,
-        titulo: str,
-        resumen: str,
-        rutas: Dict[str, str],
-    ) -> Tuple[str, Dict[str, Any]]:
-        """Adapta automáticamente los nombres de columnas a la tabla real detectada."""
-        candidato_fk = next(
-            (c for c in ("curso_id", "id_curso", "course_id", "modulo_id") if c in cols),
-            "curso_id",
-        )
-        candidato_orden = next(
-            (c for c in ("orden", "numero", "numero_tema", "posicion", "indice") if c in cols),
-            "orden",
-        )
-        candidato_desc = next(
-            (c for c in ("descripcion", "resumen", "contenido", "summary") if c in cols),
-            "descripcion",
-        )
-        candidato_video = next(
-            (c for c in ("url_video", "video_url", "youtube_url", "video") if c in cols),
-            "url_video",
-        )
-        candidato_apuntes = next(
-            (c for c in ("url_apuntes_pdf", "apuntes_url", "url_apuntes", "apuntes_pdf") if c in cols),
-            "url_apuntes_pdf",
-        )
-        candidato_boletin = next(
-            (c for c in ("url_boletin_pdf", "boletin_url", "url_boletin", "boletin_pdf") if c in cols),
-            "url_boletin_pdf",
-        )
-        candidato_mini = next(
-            (c for c in ("url_miniatura", "miniatura_url", "thumbnail_url", "miniatura") if c in cols),
-            "url_miniatura",
-        )
-
-        payload: Dict[str, Any] = {
-            candidato_fk: curso_id,
-            candidato_orden: numero_tema,
-            "titulo": titulo,
-            candidato_desc: resumen,
-            candidato_video: rutas.get("video", ""),
-            candidato_apuntes: rutas.get("apuntes_pdf", ""),
-            candidato_boletin: rutas.get("boletin_pdf", ""),
-            candidato_mini: rutas.get("miniatura", ""),
-        }
-        return candidato_orden, payload
-
-    def guardar_tema_bd(
+    def guardar_leccion_bd(
         self,
         curso_id: int,
         numero_tema: int,
         titulo: str,
         resumen: str,
+        teoria_texto: str,
+        duracion_minutos: int,
         rutas: Dict[str, str],
+        instrucciones_retos: str,
     ) -> None:
         if not self.enabled or not self.client:
             return
 
-        tablas_a_probar = (
-            [self.tabla_temas_resuelta] if self.tabla_temas_resuelta else []
-        ) + [t for t in self.CANDIDATAS_TABLA_TEMAS if t != self.tabla_temas_resuelta]
+        bloque_num = ((numero_tema - 1) // 4) + 1
+        slug_leccion = f"tema-{numero_tema}-{slugify(titulo, 45)}"
+        payload: Dict[str, Any] = {
+            "curso_id": curso_id,
+            "bloque_numero": bloque_num,
+            "bloque_titulo": f"Bloque {bloque_num}",
+            "orden_leccion": numero_tema,
+            "tipo_item": "leccion",
+            "codigo_tema": f"T{numero_tema:02d}",
+            "titulo": titulo[:240],
+            "slug": slug_leccion,
+            "resumen_corto": resumen[:240] if resumen else titulo[:240],
+            "contenido_teoria": teoria_texto,
+            "video_url": rutas.get("video", ""),
+            "duracion_minutos": max(1, int(round(duracion_minutos))),
+            "pdf_apuntes_url": rutas.get("apuntes_pdf", ""),
+            "tiene_actividad": True,
+            "titulo_actividad": f"Boletín de 10 Retos · Tema {numero_tema}",
+            "instrucciones_actividad": instrucciones_retos,
+            "pdf_boletin_url": rutas.get("boletin_pdf", ""),
+            "mostrar_solucionario": True,
+            "recursos_extra": [
+                {
+                    "tipo": "miniatura",
+                    "titulo": f"Portada visual Tema {numero_tema}",
+                    "url": rutas.get("miniatura", ""),
+                }
+            ],
+            "estado": "publicado",
+        }
 
-        for tabla in tablas_a_probar:
-            if not tabla:
-                continue
-            col_orden, payload = self._mapear_payload_a_tabla(
-                self.columnas_temas if tabla == self.tabla_temas_resuelta else set(),
-                curso_id,
-                numero_tema,
-                titulo,
-                resumen,
-                rutas,
+        try:
+            existente = (
+                self.client.table("lecciones")
+                .select("id")
+                .eq("curso_id", curso_id)
+                .eq("orden_leccion", numero_tema)
+                .limit(1)
+                .execute()
             )
-            try:
-                existente = (
-                    self.client.table(tabla)
-                    .select("id")
-                    .eq("curso_id", curso_id)
-                    .eq(col_orden, numero_tema)
-                    .limit(1)
-                    .execute()
-                )
-                if existente.data:
-                    row_id = existente.data[0]["id"]
-                    self.client.table(tabla).update(payload).eq("id", row_id).execute()
-                else:
-                    self.client.table(tabla).insert(payload).execute()
-                self.tabla_temas_resuelta = tabla
-                log.info(f"   🗄️ Tema {numero_tema} guardado en 'public.{tabla}'.")
-                return
-            except Exception as e:
-                msg = str(e)
-                if "PGRST205" in msg or "Could not find the table" in msg:
-                    continue
-                if "column" in msg.lower():
-                    # Reintento mínimo con columnas esenciales
-                    min_payload = {
-                        "curso_id": curso_id,
-                        "titulo": titulo,
-                        "url_video": rutas.get("video", ""),
-                        "url_apuntes_pdf": rutas.get("apuntes_pdf", ""),
-                        "url_boletin_pdf": rutas.get("boletin_pdf", ""),
-                    }
-                    try:
-                        self.client.table(tabla).insert(min_payload).execute()
-                        self.tabla_temas_resuelta = tabla
-                        log.info(f"   🗄️ Tema {numero_tema} guardado en 'public.{tabla}' (esquema esencial).")
-                        return
-                    except Exception:
-                        pass
-                log.warning(f"   ⚠️ Aviso en tabla '{tabla}': {msg[:140]}")
-
-        log.warning(
-            f"   ⚠️ Ninguna tabla de temas coincide aún en Supabase para el tema {numero_tema} "
-            "(los archivos ya están en YouTube y Storage)."
-        )
+            if existente.data:
+                leccion_id = existente.data[0]["id"]
+                self.client.table("lecciones").update(payload).eq("id", leccion_id).execute()
+            else:
+                self.client.table("lecciones").insert(payload).execute()
+            log.info(f"   🗄️ Lección {numero_tema} sincronizada en public.lecciones (Bloque {bloque_num}).")
+        except Exception as e:
+            log.warning(f"   ⚠️ Aviso al guardar lección {numero_tema} en public.lecciones: {e}")
 
 
 # ==============================================================================
-# 5. SVG DE PROFE CARLOS (PRESENTADOR 2D ARTICULADO CON LOGO EN EL PECHO)
+# 5. SVG DE PROFE CARLOS Y ELEMENTOS CARACTERÍSTICOS POR APARTADO
 # ==============================================================================
 
 def svg_carlos_estatico(
@@ -979,6 +890,48 @@ def svg_carlos_estatico(
     """
 
 
+def _svg_elemento_apartado(titulo_sec: str, logo_uri: str) -> str:
+    t = str(titulo_sec or "").lower()
+    if any(k in t for k in ("sql", "dato", "tabla", "bd", "base", "relaci", "join", "clave")):
+        return """
+        <svg viewBox="0 0 150 130" width="150" height="130" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="75" cy="28" rx="46" ry="14" fill="#38BDF8" stroke="#141824" stroke-width="3"/>
+          <path d="M29 28 v28 c0 8 20.6 14 46 14 s46 -6 46 -14 V28" fill="#0284C7" stroke="#141824" stroke-width="3"/>
+          <path d="M29 56 v32 c0 8 20.6 14 46 14 s46 -6 46 -14 V56" fill="#0369A1" stroke="#141824" stroke-width="3"/>
+        </svg>"""
+    if any(k in t for k in ("red", "servidor", "dns", "dhcp", "ip", "nube", "docker", "linux", "sistema")):
+        return """
+        <svg viewBox="0 0 150 130" width="150" height="130" xmlns="http://www.w3.org/2000/svg">
+          <rect x="30" y="14" width="90" height="102" rx="12" fill="#141824" stroke="#334155" stroke-width="3"/>
+          <rect x="40" y="24" width="70" height="22" rx="5" fill="#1E293B"/>
+          <circle cx="51" cy="35" r="4" fill="#10B981"/><circle cx="63" cy="35" r="4" fill="#38BDF8"/>
+          <rect x="40" y="54" width="70" height="22" rx="5" fill="#1E293B"/>
+          <circle cx="51" cy="65" r="4" fill="#10B981"/><circle cx="63" cy="65" r="4" fill="#FBBF24"/>
+          <rect x="40" y="84" width="70" height="22" rx="5" fill="#1E293B"/>
+          <circle cx="51" cy="95" r="4" fill="#38BDF8"/><circle cx="63" cy="95" r="4" fill="#10B981"/>
+        </svg>"""
+    if any(k in t for k in ("segur", "ciber", "permiso", "cifr", "acceso", "cortafuegos")):
+        return """
+        <svg viewBox="0 0 150 130" width="150" height="130" xmlns="http://www.w3.org/2000/svg">
+          <path d="M75 14 L118 33 V70 C118 99 99 116 75 124 C51 116 32 99 32 70 V33 Z" fill="#10B981" stroke="#141824" stroke-width="3.5"/>
+          <path d="M56 67 L70 81 L96 53" stroke="#FFFFFF" stroke-width="6.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>"""
+    if any(k in t for k in ("código", "codigo", "script", "bash", "python", "php", "program", "reto")):
+        return """
+        <svg viewBox="0 0 150 130" width="150" height="130" xmlns="http://www.w3.org/2000/svg">
+          <rect x="18" y="18" width="114" height="94" rx="14" fill="#141824" stroke="#2563EB" stroke-width="3"/>
+          <circle cx="34" cy="32" r="4.5" fill="#EF4444"/><circle cx="48" cy="32" r="4.5" fill="#F59E0B"/><circle cx="62" cy="32" r="4.5" fill="#10B981"/>
+          <text x="32" y="64" fill="#38BDF8" font-size="20" font-weight="800" font-family="monospace">&gt;_</text>
+          <rect x="64" y="54" width="52" height="8" rx="4" fill="#94A3B8"/>
+          <rect x="32" y="76" width="76" height="8" rx="4" fill="#10B981"/>
+        </svg>"""
+    return f"""
+    <svg viewBox="0 0 150 130" width="150" height="130" xmlns="http://www.w3.org/2000/svg">
+      <rect x="24" y="16" width="102" height="98" rx="22" fill="#EFF6FF" stroke="#2563EB" stroke-width="3.5"/>
+      <image href="{logo_uri}" x="43" y="33" width="64" height="64" preserveAspectRatio="xMidYMid meet"/>
+    </svg>"""
+
+
 # ==============================================================================
 # 6. DETECCIÓN DE CANTIDAD REAL DE TEMAS (HASTA 12) Y GENERACIÓN A MEDIDA
 # ==============================================================================
@@ -987,22 +940,12 @@ def resolver_cantidad_temas(curso: Dict[str, Any], override_temas: Optional[int]
     if override_temas is not None and override_temas > 0:
         return min(MAX_TEMAS_PERMITIDOS, max(1, int(override_temas)))
 
-    posibles_claves = (
-        "num_temas",
-        "numero_temas",
-        "total_temas",
-        "cantidad_temas",
-        "temas_count",
-        "temas",
-    )
-    for k in posibles_claves:
+    for k in ("total_temas", "num_temas", "numero_temas", "cantidad_temas", "temas_count"):
         val = curso.get(k)
         if isinstance(val, int) and val > 0:
             return min(MAX_TEMAS_PERMITIDOS, val)
         if isinstance(val, str) and val.strip().isdigit() and int(val.strip()) > 0:
             return min(MAX_TEMAS_PERMITIDOS, int(val.strip()))
-        if isinstance(val, list) and len(val) > 0:
-            return min(MAX_TEMAS_PERMITIDOS, len(val))
 
     return 4
 
@@ -1015,15 +958,18 @@ def planificar_temario_curso(
     num_temas = min(MAX_TEMAS_PERMITIDOS, max(1, num_temas))
     log.info(f"📚 Planificando temario completo de EXACTAMENTE {num_temas} temas (máx permitido: {MAX_TEMAS_PERMITIDOS})...")
 
+    desc_curso = curso.get("descripcion_larga") or curso.get("descripcion_corta") or ""
     prompt = f"""
-Eres Carlos Prieto, director pedagógico de TecnoCore Academia.
+Eres Profe Carlos, director pedagógico de TecnoCore Academia.
 Diseña una hoja de ruta de EXACTAMENTE {num_temas} temas progresivos, divertidos, claros y muy visuales para el curso:
 - Título: {curso.get('titulo')}
-- Descripción: {curso.get('descripcion', '')}
-- Nivel: {curso.get('nivel', 'Iniciación')}
+- Subtítulo: {curso.get('subtitulo', '')}
+- Categoría: {curso.get('categoria', 'Tecnología')}
+- Nivel: {curso.get('nivel', 'desde_cero')}
+- Descripción: {desc_curso}
 
 REGLA CRÍTICA: La lista "temas" DEBE contener EXACTAMENTE {num_temas} objetos numerados del 1 al {num_temas}, ni uno menos.
-Para cada tema inventa un "concepto_objeto" libre y descriptivo (por ejemplo: "torre_pc_y_monitor", "rack_servidores_led", "robot_inteligencia", "cilindros_base_datos", "escudo_cortafuegos", "mapa_red_nodos", "llave_cifrado", "motor_procesador", o cualquier objeto concreto que encaje con el tema).
+Para cada tema inventa un "concepto_objeto" libre y descriptivo (por ejemplo: "torre_pc_y_monitor", "rack_servidores_led", "robot_inteligencia", "cilindros_base_datos", "escudo_cortafuegos", "mapa_red_nodos", "motor_procesador", o el objeto concreto que mejor represente ese tema).
 
 Devuelve EXCLUSIVAMENTE un JSON válido con comillas dobles estándar:
 {{
@@ -1292,7 +1238,7 @@ Crea el guion de 12 escenas animadas (> 4 minutos totales) para:
 - Concepto visual del tema: {obj_def}
 - Apartados clave: {json.dumps(tema.get('apartados_clave', []), ensure_ascii=False)}
 
-NO te limites a una plantilla fija: en cada escena inventa "elementos_escena" (entre 3 y 6 elementos libres adaptados exactamente a lo que se está explicando en ese momento, por ejemplo piezas, ventanas, nodos, paquetes, capas, herramientas, etc.) con:
+En cada escena inventa "elementos_escena" (entre 3 y 6 elementos libres adaptados exactamente a lo que se está explicando en ese momento) con:
 - "etiqueta": título corto del elemento
 - "detalle": frase breve explicativa (4-9 palabras)
 - "color": hex atractivo (ej. "#2563EB", "#059669", "#D97706", "#7C3AED", "#E11D48")
@@ -1300,7 +1246,7 @@ NO te limites a una plantilla fija: en cada escena inventa "elementos_escena" (e
 
 Elige para cada escena una "coreografia_carlos" variada entre:
 "entrada_moonwalk", "paso_urbano_flow", "empuje_epico", "malabares_datos", "robot_tech", "investigador_lupa", "celebracion_estrella".
-Y un "concepto_objeto" libre según la escena (ej. "torre_pc_y_monitor", "rack_servidores_led", "robot_inteligencia", "cilindros_base_datos", "escudo_cortafuegos", "mapa_red_nodos", "motor_procesador", o el que mejor ilustre la escena).
+Y un "concepto_objeto" libre según la escena.
 
 REGLA OBLIGATORIA: Cada 'narracion' debe tener entre 78 y 92 palabras naturales en español de España, sin emojis ni asteriscos ni comillas internas.
 Devuelve EXCLUSIVAMENTE un JSON válido:
@@ -1411,7 +1357,7 @@ def generar_paquete_leccion(
 
 
 # ==============================================================================
-# 7. PLANTILLAS HTML NEO-EDITORIAL (APUNTES PDF, BOLETÍN 10 RETOS, MINIATURA)
+# 7. PLANTILLAS HTML NEO-EDITORIAL (PORTADA + ÍNDICE + PORTADAS POR APARTADO)
 # ==============================================================================
 
 CSS_NEO_EDITORIAL_BASE = """
@@ -1455,19 +1401,65 @@ def html_apuntes_pdf(
     logo_uri: str,
 ) -> str:
     ap = paquete["apuntes"]
-    carlos_header = svg_carlos_estatico(logo_uri, pose="senalando_izquierda", expresion="entusiasta", uid="ap-head")
-    carlos_analogia = svg_carlos_estatico(logo_uri, pose="senalando_derecha", expresion="sonrisa", uid="ap-ana")
+    secciones = ap.get("secciones", [])
+    carlos_portada = svg_carlos_estatico(logo_uri, pose="senalando_izquierda", expresion="entusiasta", uid="ap-port")
+    elem_portada = _svg_elemento_apartado(tema.get("titulo", ""), logo_uri)
     carlos_cierre = svg_carlos_estatico(logo_uri, pose="celebrando", expresion="entusiasta", uid="ap-end")
+    analogia = ap.get("analogia_maestra", {})
+    consejo = analogia.get("consejo_carlos") or analogia.get("consejo_alex") or ""
 
-    secciones_html = ""
-    for i, sec in enumerate(ap.get("secciones", []), start=1):
+    filas_indice = ""
+    for i, sec in enumerate(secciones, start=1):
+        filas_indice += f"""
+        <div class="idx-row">
+          <span class="idx-num mono">0{i}</span>
+          <div class="idx-body">
+            <strong>{esc(sec.get('titulo', ''))}</strong>
+            <span>{esc(sec.get('contenido', '')[:115])}…</span>
+          </div>
+          <span class="idx-tag mono">PORTADA + CONTENIDO</span>
+        </div>"""
+    filas_indice += """
+    <div class="idx-row">
+      <span class="idx-num mono">★</span>
+      <div class="idx-body">
+        <strong>Analogía Visual, Tabla Comparativa y Chuleta Express</strong>
+        <span>Repaso rápido, analogía de Profe Carlos y puntos clave para examen</span>
+      </div>
+      <span class="idx-tag mono">CIERRE DEL TEMA</span>
+    </div>"""
+
+    bloques_apartados = ""
+    for i, sec in enumerate(secciones, start=1):
+        tit_sec = sec.get("titulo", f"Apartado {i}")
         puntos = "".join(f"<li>{esc(p)}</li>" for p in sec.get("puntos_clave", []))
         codigo = str(sec.get("ejemplo_codigo_o_caso", "")).strip()
         bloque_cod = f'<pre class="code-box mono">{esc(codigo)}</pre>' if codigo else ""
-        secciones_html += f"""
+        carlos_ap = svg_carlos_estatico(logo_uri, pose="senalando_izquierda", expresion="entusiasta", uid=f"ap-s{i}")
+        elem_ap = _svg_elemento_apartado(tit_sec, logo_uri)
+
+        bloques_apartados += f"""
+        <div class="apartado-portada">
+          <div class="mini-top-bar">
+            <img src="{logo_uri}" alt="TecnoCore">
+            <span class="mono">TECNOCORE ACADEMIA · TEMA {tema['numero']} · APARTADO 0{i}</span>
+          </div>
+          <div class="ap-hero-kicker mono">PORTADA DE APARTADO · 0{i}</div>
+          <h2 class="ap-hero-title">{esc(tit_sec)}</h2>
+          <p class="ap-hero-sub">{esc(sec.get('contenido', '')[:180])}</p>
+          <div class="interaccion-stage">
+            <div class="carlos-interactor">{carlos_ap}</div>
+            <div class="conector-flecha">⚡</div>
+            <div class="elemento-caracteristico">
+              {elem_ap}
+              <div class="elem-caption mono">{esc(tit_sec[:32])}</div>
+            </div>
+          </div>
+        </div>
+
         <section class="card section-card">
-          <div class="sec-badge mono">APARTADO 0{i}</div>
-          <h2>{esc(sec.get('titulo', ''))}</h2>
+          <div class="sec-badge mono">DESARROLLO · APARTADO 0{i}</div>
+          <h2>{esc(tit_sec)}</h2>
           <p>{esc(sec.get('contenido', ''))}</p>
           <ul class="key-list">{puntos}</ul>
           {bloque_cod}
@@ -1476,18 +1468,14 @@ def html_apuntes_pdf(
 
     tabla = ap.get("tabla_resumen", {})
     ths = "".join(f"<th>{esc(c)}</th>" for c in tabla.get("columnas", []))
-    trs = ""
-    for fila in tabla.get("filas", []):
-        tds = "".join(f"<td>{esc(celda)}</td>" for celda in fila)
-        trs += f"<tr>{tds}</tr>"
-
+    trs = "".join(
+        "<tr>" + "".join(f"<td>{esc(celda)}</td>" for celda in fila) + "</tr>"
+        for fila in tabla.get("filas", [])
+    )
     chuleta = "".join(
         f'<div class="chuleta-item"><span class="check">✓</span><span>{esc(item)}</span></div>'
         for item in ap.get("chuleta_final", [])
     )
-
-    analogia = ap.get("analogia_maestra", {})
-    consejo = analogia.get("consejo_carlos") or analogia.get("consejo_alex") or ""
 
     return f"""<!DOCTYPE html>
 <html lang="es">
@@ -1495,181 +1483,188 @@ def html_apuntes_pdf(
 <meta charset="UTF-8">
 <style>
 {CSS_NEO_EDITORIAL_BASE}
-@page {{ size: A4; margin: 14mm 14mm 16mm 14mm; }}
-.header-banner {{
+@page {{
+  size: A4;
+  margin: 14mm 14mm 16mm 14mm;
+  @top-left {{
+    content: "TECNOCORE ACADEMIA · TEMA {tema['numero']}";
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8.5pt;
+    color: #475569;
+  }}
+  @bottom-right {{
+    content: "Pág. " counter(page) " de " counter(pages);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8.5pt;
+    color: #475569;
+  }}
+}}
+.cover-page {{
+  page-break-after: always;
+  min-height: 255mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   background: var(--bg-card);
-  border: 2px solid var(--border);
-  border-radius: 22px;
-  padding: 20px 24px;
+  border: 2.5px solid var(--border);
+  border-radius: 26px;
+  padding: 28px;
+}}
+.cover-brand {{
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
-  box-shadow: 0 8px 24px rgba(20,24,36,0.05);
+  border-bottom: 2px solid var(--bg-sand);
+  padding-bottom: 16px;
 }}
-.brand-row {{
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
+.cover-brand-left {{ display: flex; align-items: center; gap: 14px; }}
+.cover-brand-left img {{
+  width: 58px; height: 58px; object-fit: contain; border-radius: 14px;
+  border: 1.5px solid var(--border); padding: 4px; background: #fff;
 }}
-.brand-row img {{
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  object-fit: contain;
-  background: #fff;
-  border: 1.5px solid var(--border);
-  padding: 3px;
+.cover-title {{ font-size: 34px; line-height: 1.15; font-weight: 800; margin: 14px 0 12px; }}
+.cover-desc {{ font-size: 15px; color: var(--ink-soft); margin: 0 0 20px; }}
+.interaccion-stage {{
+  background: var(--bg-cream); border: 2px solid var(--border); border-radius: 22px;
+  padding: 20px; display: flex; align-items: center; justify-content: space-around; gap: 12px;
 }}
-.pill {{
-  display: inline-block;
-  background: var(--blue-soft);
-  color: var(--blue);
-  font-weight: 700;
-  font-size: 11px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  letter-spacing: 0.04em;
+.carlos-interactor {{ width: 145px; height: 185px; flex-shrink: 0; }}
+.conector-flecha {{ font-size: 28px; color: var(--blue); font-weight: 800; }}
+.elemento-caracteristico {{
+  display: flex; flex-direction: column; align-items: center;
+  background: #FFFFFF; border: 2px solid #BFDBFE; border-radius: 18px; padding: 12px 16px;
 }}
-h1 {{
-  margin: 4px 0 6px;
-  font-size: 24px;
-  line-height: 1.2;
-  font-weight: 800;
+.elem-caption {{ font-size: 11px; font-weight: 700; color: var(--blue); margin-top: 4px; text-align: center; }}
+.cover-footer {{
+  border-top: 2px solid var(--bg-sand); padding-top: 14px;
+  display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; color: var(--ink-soft);
 }}
-.subtitle {{ color: var(--ink-soft); font-size: 13.5px; margin: 0; }}
-.carlos-box {{ width: 118px; height: 148px; flex-shrink: 0; }}
-.analogia-box {{
-  background: var(--amber-soft);
-  border: 2px solid #FDE68A;
-  border-radius: 20px;
-  padding: 16px 20px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 18px;
-  page-break-inside: avoid;
+.index-page {{
+  page-break-after: always; background: var(--bg-card); border: 2px solid var(--border);
+  border-radius: 24px; padding: 24px 26px;
 }}
-.carlos-mini {{ width: 96px; height: 124px; flex-shrink: 0; }}
-.analogia-tag {{
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--amber);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+.mini-top-bar {{
+  display: flex; align-items: center; gap: 10px; font-size: 11px;
+  font-weight: 700; color: var(--blue); margin-bottom: 14px;
 }}
-.analogia-box h3 {{ margin: 2px 0 6px; font-size: 17px; }}
-.speech-bubble {{
-  margin-top: 8px;
-  background: #FFFFFF;
-  border: 1.5px solid #FCD34D;
-  border-radius: 12px;
-  padding: 8px 12px;
-  font-size: 12.5px;
-  font-weight: 600;
+.mini-top-bar img {{ width: 28px; height: 28px; object-fit: contain; border-radius: 6px; }}
+.idx-row {{
+  display: flex; align-items: center; gap: 14px; padding: 12px 14px;
+  border-bottom: 1.5px solid var(--bg-sand);
 }}
+.idx-num {{
+  width: 34px; height: 34px; border-radius: 10px; background: var(--blue-soft);
+  color: var(--blue); display: flex; align-items: center; justify-content: center;
+  font-weight: 800; flex-shrink: 0;
+}}
+.idx-body {{ flex: 1; }}
+.idx-body strong {{ display: block; font-size: 14px; }}
+.idx-body span {{ font-size: 12px; color: var(--ink-soft); }}
+.idx-tag {{
+  font-size: 10px; font-weight: 700; background: var(--bg-sand);
+  padding: 4px 9px; border-radius: 999px; color: var(--ink);
+}}
+.apartado-portada {{
+  page-break-before: always; page-break-after: always; min-height: 240mm;
+  display: flex; flex-direction: column; justify-content: center;
+  background: var(--bg-card); border: 2px solid var(--border); border-radius: 24px; padding: 28px;
+}}
+.ap-hero-kicker {{ font-size: 12px; font-weight: 800; color: var(--blue); letter-spacing: 0.08em; }}
+.ap-hero-title {{ font-size: 30px; line-height: 1.18; font-weight: 800; margin: 8px 0 12px; }}
+.ap-hero-sub {{ font-size: 14px; color: var(--ink-soft); margin: 0 0 24px; }}
 .card {{
-  background: var(--bg-card);
-  border: 1.8px solid var(--border);
-  border-radius: 18px;
-  padding: 16px 20px;
-  margin-bottom: 14px;
-  page-break-inside: avoid;
+  background: var(--bg-card); border: 1.8px solid var(--border); border-radius: 18px;
+  padding: 18px 22px; margin-bottom: 16px; page-break-inside: avoid;
 }}
-.sec-badge {{
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--blue);
-  margin-bottom: 4px;
-}}
-.card h2 {{ margin: 0 0 8px; font-size: 17.5px; }}
-.card p {{ margin: 0 0 10px; font-size: 13.2px; color: #1E293B; }}
+.sec-badge {{ font-size: 10.5px; font-weight: 700; color: var(--blue); margin-bottom: 4px; }}
+.card h2 {{ margin: 0 0 8px; font-size: 18px; }}
+.card p {{ margin: 0 0 10px; font-size: 13.5px; color: #1E293B; }}
 .key-list {{ margin: 0; padding-left: 18px; font-size: 13px; }}
-.key-list li {{ margin-bottom: 4px; }}
+.key-list li {{ margin-bottom: 5px; }}
 .code-box {{
-  background: #141824;
-  color: #E2E8F0;
-  padding: 12px 14px;
-  border-radius: 12px;
-  font-size: 12px;
-  margin-top: 10px;
-  white-space: pre-wrap;
+  background: #141824; color: #E2E8F0; padding: 12px 14px;
+  border-radius: 12px; font-size: 12px; margin-top: 10px; white-space: pre-wrap;
 }}
-table {{
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 8px;
-  font-size: 12.8px;
+.analogia-box {{
+  background: var(--amber-soft); border: 2px solid #FDE68A; border-radius: 20px;
+  padding: 18px 22px; margin-bottom: 16px; page-break-inside: avoid;
 }}
-th {{
-  background: var(--ink);
-  color: #FFFFFF;
-  text-align: left;
-  padding: 9px 12px;
+.speech-bubble {{
+  margin-top: 8px; background: #FFFFFF; border: 1.5px solid #FCD34D;
+  border-radius: 12px; padding: 8px 12px; font-size: 12.5px; font-weight: 600;
 }}
-th:first-child {{ border-radius: 10px 0 0 0; }}
-th:last-child {{ border-radius: 0 10px 0 0; }}
-td {{
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--border);
-}}
+table {{ width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.8px; }}
+th {{ background: var(--ink); color: #FFFFFF; text-align: left; padding: 9px 12px; }}
+td {{ padding: 9px 12px; border-bottom: 1px solid var(--border); }}
 tr:nth-child(even) td {{ background: var(--bg-cream); }}
 .chuleta-wrap {{
-  background: var(--emerald-soft);
-  border: 2px solid #A7F3D0;
-  border-radius: 20px;
-  padding: 16px 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  page-break-inside: avoid;
+  background: var(--emerald-soft); border: 2px solid #A7F3D0; border-radius: 20px;
+  padding: 18px 22px; display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; page-break-inside: avoid;
 }}
-.chuleta-grid {{
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 8px;
-}}
+.chuleta-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }}
 .chuleta-item {{
-  background: #FFFFFF;
-  border: 1px solid #A7F3D0;
-  border-radius: 10px;
-  padding: 7px 10px;
-  font-size: 12.2px;
-  font-weight: 600;
-  display: flex;
-  gap: 7px;
+  background: #FFFFFF; border: 1px solid #A7F3D0; border-radius: 10px;
+  padding: 7px 10px; font-size: 12.2px; font-weight: 600; display: flex; gap: 7px;
 }}
 .check {{ color: var(--emerald); font-weight: 800; }}
 </style>
 </head>
 <body>
-  <header class="header-banner">
+  <div class="cover-page">
     <div>
-      <div class="brand-row">
-        <img src="{logo_uri}" alt="TecnoCore Logo">
-        <span class="pill mono">TECNOCORE ACADEMIA · TEMA {tema['numero']}</span>
+      <div class="cover-brand">
+        <div class="cover-brand-left">
+          <img src="{logo_uri}" alt="Logo TecnoCore">
+          <div>
+            <div class="mono" style="font-size:12px;font-weight:800;color:var(--blue);">TECNOCORE ACADEMIA</div>
+            <div style="font-size:13px;color:var(--ink-soft);font-weight:600;">{esc(curso.get('titulo', ''))}</div>
+          </div>
+        </div>
+        <span class="mono" style="background:var(--blue-soft);color:var(--blue);padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;">
+          TEMA {tema['numero']} · APUNTES OFICIALES
+        </span>
       </div>
-      <h1>{esc(tema['titulo'])}</h1>
-      <p class="subtitle">{esc(ap.get('introduccion', ''))}</p>
-    </div>
-    <div class="carlos-box">{carlos_header}</div>
-  </header>
 
-  <div class="analogia-box">
-    <div class="carlos-mini">{carlos_analogia}</div>
-    <div>
-      <div class="analogia-tag mono">💡 ANALOGÍA VISUAL DE PROFE CARLOS</div>
-      <h3 class="editorial">{esc(analogia.get('titulo', ''))}</h3>
-      <p style="margin:0;font-size:13px;">{esc(analogia.get('explicacion', ''))}</p>
-      <div class="speech-bubble">💬 “{esc(consejo)}”</div>
+      <h1 class="cover-title">{esc(tema['titulo'])}</h1>
+      <p class="cover-desc">{esc(ap.get('introduccion', tema.get('resumen', '')))}</p>
+
+      <div class="interaccion-stage">
+        <div class="carlos-interactor">{carlos_portada}</div>
+        <div class="conector-flecha">⚡</div>
+        <div class="elemento-caracteristico">
+          {elem_portada}
+          <div class="elem-caption mono">{esc(tema.get('concepto_objeto', 'NÚCLEO DEL TEMA'))}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cover-footer mono">
+      <span>DOCENTE: PROFE CARLOS · TECNOCORE</span>
+      <span>GUÍA VISUAL DE ESTUDIO</span>
     </div>
   </div>
 
-  {secciones_html}
+  <div class="index-page">
+    <div class="mini-top-bar">
+      <img src="{logo_uri}" alt="Logo TecnoCore">
+      <span>TECNOCORE ACADEMIA · ÍNDICE DEL TEMA {tema['numero']}</span>
+    </div>
+    <h2 style="margin:0 0 6px;font-size:24px;">Índice de Contenidos</h2>
+    <p style="margin:0 0 16px;font-size:13px;color:var(--ink-soft);">
+      Estructura completa de <strong>{esc(tema['titulo'])}</strong>. Cada apartado cuenta con su portada dedicada.
+    </p>
+    {filas_indice}
+  </div>
+
+  {bloques_apartados}
+
+  <div class="analogia-box">
+    <div class="mono" style="font-size:11px;font-weight:800;color:var(--amber);">💡 ANALOGÍA VISUAL DE PROFE CARLOS</div>
+    <h3 class="editorial" style="margin:4px 0 6px;font-size:18px;">{esc(analogia.get('titulo', ''))}</h3>
+    <p style="margin:0;font-size:13px;">{esc(analogia.get('explicacion', ''))}</p>
+    <div class="speech-bubble">💬 “{esc(consejo)}”</div>
+  </div>
 
   <div class="card">
     <div class="sec-badge mono">ESQUEMA RÁPIDO DE REPASO</div>
@@ -1686,7 +1681,7 @@ tr:nth-child(even) td {{ background: var(--bg-cream); }}
       <h3 style="margin:2px 0 4px;font-size:17px;">Lo que nunca se te puede olvidar</h3>
       <div class="chuleta-grid">{chuleta}</div>
     </div>
-    <div class="carlos-mini">{carlos_cierre}</div>
+    <div style="width:105px;height:135px;flex-shrink:0;">{carlos_cierre}</div>
   </div>
 </body>
 </html>"""
@@ -1699,36 +1694,87 @@ def html_boletin_retos_pdf(
     logo_uri: str,
 ) -> str:
     bol = paquete["boletin_retos"]
-    carlos_intro = svg_carlos_estatico(logo_uri, pose="senalando_izquierda", expresion="entusiasta", uid="bol-head")
+    retos = bol.get("retos", [])
+    carlos_portada = svg_carlos_estatico(logo_uri, pose="senalando_izquierda", expresion="entusiasta", uid="bol-port")
+    elem_portada = _svg_elemento_apartado("retos código práctica", logo_uri)
     carlos_tip = svg_carlos_estatico(logo_uri, pose="pensando", expresion="sonrisa", uid="bol-tip")
 
-    retos_html = ""
+    bloques_retos_por_apartado = [
+        ("Bloque 01 · Retos de Iniciación (01–03)", retos[0:3], "reto iniciación"),
+        ("Bloque 02 · Retos de Práctica Aplicada (04–07)", retos[3:7], "reto práctica"),
+        ("Bloque 03 · Desafíos Avanzados y Jefe Final (08–10)", retos[7:10], "reto código avanzado"),
+    ]
+
+    indice_retos = """
+    <div class="idx-row">
+      <span class="idx-num mono">01</span>
+      <div class="idx-body"><strong>Bloque 01 · Retos de Iniciación (#01–#03)</strong><span>Primeros pasos y comprensión directa</span></div>
+      <span class="idx-tag mono">PORTADA + RETOS</span>
+    </div>
+    <div class="idx-row">
+      <span class="idx-num mono">02</span>
+      <div class="idx-body"><strong>Bloque 02 · Retos de Práctica Aplicada (#04–#07)</strong><span>Resolución guiada con casos prácticos</span></div>
+      <span class="idx-tag mono">PORTADA + RETOS</span>
+    </div>
+    <div class="idx-row">
+      <span class="idx-num mono">03</span>
+      <div class="idx-body"><strong>Bloque 03 · Desafíos Avanzados y Jefe Final (#08–#10)</strong><span>Dominio completo del tema</span></div>
+      <span class="idx-tag mono">PORTADA + RETOS</span>
+    </div>
+    <div class="idx-row">
+      <span class="idx-num mono">✓</span>
+      <div class="idx-body"><strong>Solucionario Oficial de Profe Carlos</strong><span>Comprobación paso a paso de los 10 retos</span></div>
+      <span class="idx-tag mono">SOLUCIONES</span>
+    </div>"""
+
+    cuerpo_bloques = ""
     soluciones_html = ""
-    for r in bol.get("retos", []):
-        num = int(r.get("numero", 1))
-        nivel = str(r.get("nivel", "Práctica"))
-        color_lvl = "#059669" if num <= 3 else ("#2563EB" if num <= 7 else "#D97706")
-        pista = r.get("pista_carlos") or r.get("pista_alex") or ""
-        retos_html += f"""
-        <div class="reto-card">
-          <div class="reto-top">
-            <span class="reto-num mono">RETO #{num:02d}</span>
-            <span class="reto-lvl mono" style="color:{color_lvl};border-color:{color_lvl};">{esc(nivel.upper())}</span>
+    for b_idx, (nombre_bloque, lista_r, tipo_elem) in enumerate(bloques_retos_por_apartado, start=1):
+        carlos_b = svg_carlos_estatico(logo_uri, pose="senalando_izquierda", expresion="entusiasta", uid=f"bol-b{b_idx}")
+        elem_b = _svg_elemento_apartado(tipo_elem, logo_uri)
+        tarjetas_r = ""
+        for r in lista_r:
+            num = int(r.get("numero", 1))
+            nivel = str(r.get("nivel", "Práctica"))
+            color_lvl = "#059669" if num <= 3 else ("#2563EB" if num <= 7 else "#D97706")
+            pista = r.get("pista_carlos") or r.get("pista_alex") or ""
+            tarjetas_r += f"""
+            <div class="reto-card">
+              <div class="reto-top">
+                <span class="reto-num mono">RETO #{num:02d}</span>
+                <span class="reto-lvl mono" style="color:{color_lvl};border-color:{color_lvl};">{esc(nivel.upper())}</span>
+              </div>
+              <h3>{esc(r.get('titulo', ''))}</h3>
+              <p>{esc(r.get('enunciado', ''))}</p>
+              <div class="pista-row">
+                <span class="mono" style="font-weight:700;color:#D97706;">💡 Pista de Carlos:</span>
+                <span>{esc(pista)}</span>
+              </div>
+            </div>"""
+            soluciones_html += f"""
+            <div class="sol-item">
+              <strong class="mono" style="color:#2563EB;">#{num:02d} · {esc(r.get('titulo', ''))}:</strong>
+              <span>{esc(r.get('solucion', ''))}</span>
+            </div>"""
+
+        cuerpo_bloques += f"""
+        <div class="apartado-portada">
+          <div class="mini-top-bar">
+            <img src="{logo_uri}" alt="Logo TecnoCore">
+            <span class="mono">TECNOCORE ACADEMIA · TEMA {tema['numero']} · BOLETÍN</span>
           </div>
-          <h3>{esc(r.get('titulo', ''))}</h3>
-          <p>{esc(r.get('enunciado', ''))}</p>
-          <div class="pista-row">
-            <span class="mono" style="font-weight:700;color:#D97706;">💡 Pista de Carlos:</span>
-            <span>{esc(pista)}</span>
+          <div class="ap-hero-kicker mono">APARTADO DE RETOS · 0{b_idx}</div>
+          <h2 class="ap-hero-title">{esc(nombre_bloque)}</h2>
+          <div class="interaccion-stage">
+            <div class="carlos-interactor">{carlos_b}</div>
+            <div class="conector-flecha">⚡</div>
+            <div class="elemento-caracteristico">
+              {elem_b}
+              <div class="elem-caption mono">ENTRENAMIENTO PRÁCTICO</div>
+            </div>
           </div>
         </div>
-        """
-        soluciones_html += f"""
-        <div class="sol-item">
-          <strong class="mono" style="color:#2563EB;">#{num:02d} · {esc(r.get('titulo', ''))}:</strong>
-          <span>{esc(r.get('solucion', ''))}</span>
-        </div>
-        """
+        {tarjetas_r}"""
 
     return f"""<!DOCTYPE html>
 <html lang="es">
@@ -1736,108 +1782,149 @@ def html_boletin_retos_pdf(
 <meta charset="UTF-8">
 <style>
 {CSS_NEO_EDITORIAL_BASE}
-@page {{ size: A4; margin: 14mm; }}
-.top-box {{
-  background: var(--bg-card);
-  border: 2px solid var(--border);
-  border-radius: 22px;
-  padding: 18px 22px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
+@page {{
+  size: A4;
+  margin: 14mm 14mm 16mm 14mm;
+  @top-left {{
+    content: "TECNOCORE ACADEMIA · BOLETÍN TEMA {tema['numero']}";
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8.5pt;
+    color: #475569;
+  }}
+  @bottom-right {{
+    content: "Pág. " counter(page) " de " counter(pages);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8.5pt;
+    color: #475569;
+  }}
 }}
-.brand {{
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
+.cover-page {{
+  page-break-after: always; min-height: 255mm; display: flex; flex-direction: column;
+  justify-content: space-between; background: var(--bg-card); border: 2.5px solid var(--border);
+  border-radius: 26px; padding: 28px;
 }}
-.brand img {{
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
-  object-fit: contain;
-  border: 1.5px solid var(--border);
-  padding: 3px;
-  background: #fff;
+.cover-brand {{
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 2px solid var(--bg-sand); padding-bottom: 16px;
 }}
-.badge {{
-  background: var(--amber-soft);
-  color: var(--amber);
-  font-weight: 700;
-  font-size: 11px;
-  padding: 4px 10px;
-  border-radius: 999px;
+.cover-brand-left {{ display: flex; align-items: center; gap: 14px; }}
+.cover-brand-left img {{
+  width: 58px; height: 58px; object-fit: contain; border-radius: 14px;
+  border: 1.5px solid var(--border); padding: 4px; background: #fff;
 }}
-h1 {{ margin: 4px 0; font-size: 22px; }}
+.cover-title {{ font-size: 32px; line-height: 1.15; font-weight: 800; margin: 14px 0 12px; }}
+.interaccion-stage {{
+  background: var(--bg-cream); border: 2px solid var(--border); border-radius: 22px;
+  padding: 20px; display: flex; align-items: center; justify-content: space-around; gap: 12px;
+}}
+.carlos-interactor {{ width: 145px; height: 185px; flex-shrink: 0; }}
+.conector-flecha {{ font-size: 28px; color: var(--amber); font-weight: 800; }}
+.elemento-caracteristico {{
+  display: flex; flex-direction: column; align-items: center;
+  background: #FFFFFF; border: 2px solid #FDE68A; border-radius: 18px; padding: 12px 16px;
+}}
+.elem-caption {{ font-size: 11px; font-weight: 700; color: var(--amber); margin-top: 4px; text-align: center; }}
+.index-page {{
+  page-break-after: always; background: var(--bg-card); border: 2px solid var(--border);
+  border-radius: 24px; padding: 24px 26px;
+}}
+.mini-top-bar {{
+  display: flex; align-items: center; gap: 10px; font-size: 11px;
+  font-weight: 700; color: var(--amber); margin-bottom: 14px;
+}}
+.mini-top-bar img {{ width: 28px; height: 28px; object-fit: contain; border-radius: 6px; }}
+.idx-row {{
+  display: flex; align-items: center; gap: 14px; padding: 12px 14px;
+  border-bottom: 1.5px solid var(--bg-sand);
+}}
+.idx-num {{
+  width: 34px; height: 34px; border-radius: 10px; background: var(--amber-soft);
+  color: var(--amber); display: flex; align-items: center; justify-content: center;
+  font-weight: 800; flex-shrink: 0;
+}}
+.idx-body {{ flex: 1; }}
+.idx-body strong {{ display: block; font-size: 14px; }}
+.idx-body span {{ font-size: 12px; color: var(--ink-soft); }}
+.idx-tag {{
+  font-size: 10px; font-weight: 700; background: var(--bg-sand);
+  padding: 4px 9px; border-radius: 999px; color: var(--ink);
+}}
+.apartado-portada {{
+  page-break-before: always; page-break-after: always; min-height: 240mm;
+  display: flex; flex-direction: column; justify-content: center;
+  background: var(--bg-card); border: 2px solid var(--border); border-radius: 24px; padding: 28px;
+}}
+.ap-hero-kicker {{ font-size: 12px; font-weight: 800; color: var(--amber); letter-spacing: 0.08em; }}
+.ap-hero-title {{ font-size: 28px; line-height: 1.18; font-weight: 800; margin: 8px 0 20px; }}
 .reto-card {{
-  background: var(--bg-card);
-  border: 1.6px solid var(--border);
-  border-radius: 16px;
-  padding: 13px 16px;
-  margin-bottom: 11px;
-  page-break-inside: avoid;
+  background: var(--bg-card); border: 1.6px solid var(--border); border-radius: 16px;
+  padding: 13px 16px; margin-bottom: 11px; page-break-inside: avoid;
 }}
-.reto-top {{
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 4px;
-}}
+.reto-top {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }}
 .reto-num {{ font-weight: 800; font-size: 12px; color: var(--ink); }}
-.reto-lvl {{
-  font-size: 10px;
-  font-weight: 700;
-  border: 1.5px solid;
-  padding: 2px 8px;
-  border-radius: 999px;
-}}
+.reto-lvl {{ font-size: 10px; font-weight: 700; border: 1.5px solid; padding: 2px 8px; border-radius: 999px; }}
 .reto-card h3 {{ margin: 2px 0 5px; font-size: 15px; }}
 .reto-card p {{ margin: 0 0 8px; font-size: 12.8px; color: #334155; }}
-.pista-row {{
-  background: var(--bg-sand);
-  border-radius: 10px;
-  padding: 6px 10px;
-  font-size: 12px;
-}}
+.pista-row {{ background: var(--bg-sand); border-radius: 10px; padding: 6px 10px; font-size: 12px; }}
 .sol-section {{
-  page-break-before: always;
-  background: var(--bg-card);
-  border: 2px solid var(--border);
-  border-radius: 20px;
-  padding: 18px 20px;
+  page-break-before: always; background: var(--bg-card); border: 2px solid var(--border);
+  border-radius: 20px; padding: 18px 20px;
 }}
 .sol-header {{
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 2px solid var(--bg-sand);
-  padding-bottom: 10px;
-  margin-bottom: 12px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 2px solid var(--bg-sand); padding-bottom: 10px; margin-bottom: 12px;
 }}
-.sol-item {{
-  font-size: 12.4px;
-  padding: 7px 0;
-  border-bottom: 1px dashed var(--border);
-}}
+.sol-item {{ font-size: 12.4px; padding: 7px 0; border-bottom: 1px dashed var(--border); }}
 </style>
 </head>
 <body>
-  <div class="top-box">
+  <div class="cover-page">
     <div>
-      <div class="brand">
-        <img src="{logo_uri}" alt="TecnoCore">
-        <span class="badge mono">BOLETÍN DE 10 RETOS PRÁCTICOS · TEMA {tema['numero']}</span>
+      <div class="cover-brand">
+        <div class="cover-brand-left">
+          <img src="{logo_uri}" alt="Logo TecnoCore">
+          <div>
+            <div class="mono" style="font-size:12px;font-weight:800;color:var(--amber);">TECNOCORE ACADEMIA</div>
+            <div style="font-size:13px;color:var(--ink-soft);font-weight:600;">{esc(curso.get('titulo', ''))}</div>
+          </div>
+        </div>
+        <span class="mono" style="background:var(--amber-soft);color:var(--amber);padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;">
+          TEMA {tema['numero']} · 10 RETOS PRÁCTICOS
+        </span>
       </div>
-      <h1>{esc(tema['titulo'])}</h1>
-      <p style="margin:0;font-size:13px;color:var(--ink-soft);">{esc(bol.get('introduccion', ''))}</p>
+
+      <h1 class="cover-title">{esc(tema['titulo'])}</h1>
+      <p style="font-size:14.5px;color:var(--ink-soft);margin:0 0 20px;">{esc(bol.get('introduccion', ''))}</p>
+
+      <div class="interaccion-stage">
+        <div class="carlos-interactor">{carlos_portada}</div>
+        <div class="conector-flecha">⚡</div>
+        <div class="elemento-caracteristico">
+          {elem_portada}
+          <div class="elem-caption mono">LABORATORIO DE RETOS</div>
+        </div>
+      </div>
     </div>
-    <div style="width:112px;height:142px;flex-shrink:0;">{carlos_intro}</div>
+
+    <div class="mono" style="border-top:2px solid var(--bg-sand);padding-top:14px;display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:var(--ink-soft);">
+      <span>PROFE CARLOS · TECNOCORE</span>
+      <span>10 RETOS + SOLUCIONARIO</span>
+    </div>
   </div>
 
-  {retos_html}
+  <div class="index-page">
+    <div class="mini-top-bar">
+      <img src="{logo_uri}" alt="Logo TecnoCore">
+      <span>TECNOCORE ACADEMIA · ÍNDICE DEL BOLETÍN · TEMA {tema['numero']}</span>
+    </div>
+    <h2 style="margin:0 0 6px;font-size:24px;">Índice del Boletín de Retos</h2>
+    <p style="margin:0 0 16px;font-size:13px;color:var(--ink-soft);">
+      Avanza por bloques con su portada dedicada y comprueba tus respuestas al final.
+    </p>
+    {indice_retos}
+  </div>
+
+  {cuerpo_bloques}
 
   <div class="sol-section">
     <div class="sol-header">
@@ -2163,6 +2250,16 @@ html, body {{
   color: var(--ink-soft);
   line-height: 1.35;
 }}
+.code-line {{
+  font-size: 20px;
+  line-height: 1.55;
+  padding: 3px 10px;
+  border-radius: 8px;
+}}
+.code-line.active {{
+  background: rgba(56,189,248,0.18);
+  color: #38BDF8;
+}}
 #carlos-actor {{
   position: absolute;
   left: 1310px;
@@ -2387,7 +2484,7 @@ function construirEscenaGenerativa() {{
 
   const codeLines = (ESCENA.lineas_codigo || []).slice(0, 3);
   const codeBox = codeLines.length ? `
-    <div style="grid-column: 1 / -1; background:#141824; color:#E2E8F0; border-radius:18px; padding:16px 22px; font-size:19px;" class="mono">
+    <div style="grid-column: 1 / -1; background:#141824; color:#E2E8F0; border-radius:18px; padding:16px 22px;" class="mono">
       ${{codeLines.map((l, i) => `<div class="code-line" id="cline-${{i}}">${{escapeHtml(l)}}</div>`).join("")}}
     </div>` : "";
 
@@ -2416,7 +2513,6 @@ if (typeof gsap !== "undefined") {{
   tl = gsap.timeline({{ paused: true }});
   tl.from("#kinetic-header", {{ y: -26, opacity: 0, duration: 0.7, ease: "power3.out" }}, 0);
 
-  // Caída física del objeto central desde arriba con rebote
   tl.fromTo("#hero-drop",
       {{ y: -620, rotation: -12, scale: 0.85 }},
       {{ y: 0, rotation: 0, scale: 1, duration: 1.05, ease: "bounce.out" }},
@@ -2438,11 +2534,10 @@ if (typeof gsap !== "undefined") {{
     }}, 0.55 + idx * 0.28);
   }});
 
-  // Coreografías de Profe Carlos según escena
   const coreo = String(ESCENA.coreografia_carlos || "paso_urbano_flow");
   if (coreo === "entrada_moonwalk") {{
     gsap.set("#carlos-actor", {{ left: 1640 }});
-    tl.to("#carlos-actor", {{ left: 1290, duration: DURACION * 0.2, ease: "power2.out" }}, 0.2)
+    tl.to("#carlos-actor", {{ left: 1310, duration: DURACION * 0.2, ease: "power2.out" }}, 0.2)
       .to("#arm-l", {{ rotation: 118, svgOrigin: "74 134", duration: 0.5 }}, 0.7)
       .to("#arm-r", {{ rotation: -95, svgOrigin: "146 134", duration: 0.5 }}, 0.7);
   }} else if (coreo === "celebracion_estrella") {{
@@ -2722,6 +2817,30 @@ def concatenar_escenas_mp4(rutas_escenas: List[str], ruta_final_mp4: Path) -> No
 # 10. PIPELINE PRINCIPAL DE GENERACIÓN DEL CURSO
 # ==============================================================================
 
+def _construir_teoria_y_retos_texto(paquete: Dict[str, Any]) -> Tuple[str, str]:
+    ap = paquete.get("apuntes") or {}
+    partes_teoria: List[str] = []
+    if ap.get("introduccion"):
+        partes_teoria.append(str(ap["introduccion"]))
+    ana = ap.get("analogia_maestra") or {}
+    if ana.get("titulo") or ana.get("explicacion"):
+        partes_teoria.append(f"Analogía: {ana.get('titulo', '')} — {ana.get('explicacion', '')}".strip(" —"))
+    for sec in ap.get("secciones", []):
+        cab = f"### {sec.get('titulo', '')}\n{sec.get('contenido', '')}".strip()
+        pts = "\n".join(f"- {p}" for p in sec.get("puntos_clave", []))
+        partes_teoria.append(f"{cab}\n{pts}".strip())
+    teoria_str = "\n\n".join(p for p in partes_teoria if p)
+
+    bol = paquete.get("boletin_retos") or {}
+    lineas_retos: List[str] = []
+    if bol.get("introduccion"):
+        lineas_retos.append(str(bol["introduccion"]))
+    for r in bol.get("retos", []):
+        lineas_retos.append(f"Reto {r.get('numero', '')} ({r.get('nivel', '')}): {r.get('titulo', '')} — {r.get('enunciado', '')}")
+    retos_str = "\n".join(lineas_retos)
+    return teoria_str, retos_str
+
+
 def procesar_curso(
     curso_id: int,
     solo_tema: Optional[int] = None,
@@ -2733,7 +2852,7 @@ def procesar_curso(
     override_num_temas: Optional[int] = None,
 ) -> None:
     log.info("====================================================================")
-    log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v11.2 (PROFE CARLOS)")
+    log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v12.0 (PROFE CARLOS)")
     log.info(f"  Curso ID: {curso_id} | Duración mínima vídeo: {min_duracion:.0f}s")
     log.info("====================================================================")
 
@@ -2764,8 +2883,14 @@ def procesar_curso(
     else:
         curso = db.obtener_curso(curso_id)
 
-    db.actualizar_profesor_curso(curso_id, profesor_id)
     num_temas_objetivo = resolver_cantidad_temas(curso, override_num_temas)
+    total_bloques_calc = max(1, math.ceil(num_temas_objetivo / 4))
+    db.actualizar_curso_metadata(
+        curso_id=curso_id,
+        profesor_id=profesor_id,
+        total_temas=num_temas_objetivo,
+        total_bloques=total_bloques_calc,
+    )
 
     carpeta_curso = OUTPUT_ROOT / f"curso_{curso_id}"
     carpeta_curso.mkdir(parents=True, exist_ok=True)
@@ -2783,8 +2908,8 @@ def procesar_curso(
     total_temas = len(temas)
     for idx_t, tema in enumerate(temas, start=1):
         num_t = int(tema["numero"])
-        slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", tema["titulo"]).strip("_")[:45]
-        carpeta_tema = carpeta_curso / f"Tema_{num_t}_{slug}"
+        slug_carpeta = re.sub(r"[^a-zA-Z0-9_-]+", "_", tema["titulo"]).strip("_")[:45]
+        carpeta_tema = carpeta_curso / f"Tema_{num_t}_{slug_carpeta}"
         carpeta_tema.mkdir(parents=True, exist_ok=True)
 
         base_pct = 10 + int(((idx_t - 1) / max(1, total_temas)) * 85)
@@ -2797,7 +2922,7 @@ def procesar_curso(
         ruta_apuntes = carpeta_tema / f"Tema_{num_t}_Apuntes_TecnoCore.pdf"
         ruta_boletin = carpeta_tema / f"Tema_{num_t}_Boletin_10_Retos.pdf"
         ruta_miniatura = carpeta_tema / f"Tema_{num_t}_Miniatura.png"
-        ruta_video = carpeta_tema / f"Tema_{num_t}_{slug}.mp4"
+        ruta_video = carpeta_tema / f"Tema_{num_t}_{slug_carpeta}.mp4"
 
         telemetria(base_pct + 6, f"[{idx_t}/{total_temas}] Generando Apuntes PDF, Boletín 10 Retos y Miniatura...")
         html_ap = html_apuntes_pdf(curso, tema, paquete, logo_uri)
@@ -2912,17 +3037,24 @@ def procesar_curso(
             url_thumb_yt=url_thumb_yt,
         )
 
-        db.guardar_tema_bd(
+        if num_t == 1 and url_miniatura.startswith("http"):
+            db.actualizar_curso_metadata(curso_id=curso_id, profesor_id=None, portada_url=url_miniatura)
+
+        teoria_str, retos_str = _construir_teoria_y_retos_texto(paquete)
+        db.guardar_leccion_bd(
             curso_id=curso_id,
             numero_tema=num_t,
             titulo=tema["titulo"],
             resumen=tema.get("resumen", ""),
+            teoria_texto=teoria_str,
+            duracion_minutos=max(1, int(round(duracion_total_video / 60.0))) if duracion_total_video > 0 else 5,
             rutas={
                 "video": url_video_final,
                 "apuntes_pdf": url_apuntes,
                 "boletin_pdf": url_boletin,
                 "miniatura": url_miniatura,
             },
+            instrucciones_retos=retos_str,
         )
         log.info(f"🎉 Tema {num_t} completado y publicado correctamente.")
 
@@ -2931,7 +3063,7 @@ def procesar_curso(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="TecnoCore Academia · Generador de Cursos v11.2 (Profe Carlos + Escenografía a Medida)"
+        description="TecnoCore Academia · Generador de Cursos v12.0 (Profe Carlos + Esquema Supabase)"
     )
     parser.add_argument("--curso-id", type=int, help="ID del curso en Supabase (o modo local)")
     parser.add_argument("--tema", type=int, default=None, help="Generar solo un número de tema concreto")

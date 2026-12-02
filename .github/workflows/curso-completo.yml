@@ -8,8 +8,25 @@ on:
         required: true
         type: string
       curso_json:
-        description: "JSON completo del curso generado con IA"
-        required: true
+        description: "JSON completo del curso (opcional si ya existe en Supabase)"
+        required: false
+        default: ""
+        type: string
+      modo_ejecucion:
+        description: "Modo del pipeline"
+        required: false
+        default: "normal"
+        type: choice
+        options:
+          - normal
+          - retry-videos
+          - force
+          - skip-video
+          - dry-run
+      only_lesson:
+        description: "Procesar solo un número de lección concreto (opcional, ej: 4)"
+        required: false
+        default: ""
         type: string
       bucket_apuntes:
         description: "Bucket de Supabase Storage para apuntes y Mapa del Tesoro"
@@ -21,9 +38,20 @@ on:
         required: false
         default: "boletines"
         type: string
+      gemini_models:
+        description: "Cascada de modelos Gemini separados por coma"
+        required: false
+        default: "gemini-2.5-pro,gemini-2.5-flash"
+        type: string
+      tts_voice:
+        description: "Voz neural principal (edge-tts)"
+        required: false
+        default: "es-ES-AlvaroNeural"
+        type: string
       gemini_api_key:
         description: "API Key de Gemini (opcional si ya está en secrets)"
         required: false
+        default: ""
         type: string
 
 permissions:
@@ -35,27 +63,86 @@ concurrency:
 
 jobs:
   generar-curso:
-    name: Generar PDFs, Vídeos 16:9 y Publicar Curso
+    name: Generar PDFs, Vídeos 1080p y Publicar Curso
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
 
     steps:
-      - name: Enmascarar API Key de entrada si existe
+      - name: Enmascarar secretos en logs de Actions
         shell: bash
-        run: |
-          set -euo pipefail
-          if [ -n "${INPUT_GEMINI_KEY}" ]; then
-            echo "::add-mask::${INPUT_GEMINI_KEY}"
-          fi
         env:
           INPUT_GEMINI_KEY: ${{ inputs.gemini_api_key }}
+          SECRET_GEMINI_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SECRET_SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SECRET_YT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          SECRET_YT_REFRESH: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          SECRET_YT_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+        run: |
+          set -euo pipefail
+          for val in "$INPUT_GEMINI_KEY" "$SECRET_GEMINI_KEY" "$SECRET_SUPABASE_KEY" "$SECRET_YT_SECRET" "$SECRET_YT_REFRESH" "$SECRET_YT_TOKEN_JSON"; do
+            if [ -n "${val:-}" ]; then
+              echo "::add-mask::${val}"
+            fi
+          done
 
       - name: Descargar repositorio
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Validar entradas y script del generador
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Caché de paquetes pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-tecnocore-v4-${{ hashFiles('scripts/generar_curso_ia.py') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-tecnocore-v4-
+
+      - name: Caché de binarios Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-v4-${{ hashFiles('scripts/generar_curso_ia.py') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-chromium-v4-
+
+      - name: Instalar FFmpeg, dependencias Python y Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -o Acquire::Retries=3 -y
+          sudo apt-get install -o Acquire::Retries=3 -y --no-install-recommends \
+            ffmpeg \
+            fonts-liberation \
+            fonts-dejavu-core
+
+          python -m pip install --upgrade pip
+          pip install --retries 3 --timeout 30 \
+            requests \
+            playwright \
+            edge-tts \
+            gTTS \
+            google-api-python-client \
+            google-auth \
+            google-auth-oauthlib \
+            google-auth-httplib2
+
+          if [ -f "requirements.txt" ]; then
+            pip install --retries 3 --timeout 30 -r requirements.txt
+          fi
+
+          playwright install-deps chromium
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            playwright install chromium
+          fi
+
+      - name: Validar entradas, JSON y sintaxis del generador
         shell: bash
         env:
           CURSO_ID: ${{ inputs.curso_id }}
@@ -63,61 +150,89 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${CURSO_ID// }" ]; then
-            echo "Error: curso_id no puede estar vacío." >&2
+            echo "❌ Error: curso_id no puede estar vacío." >&2
             exit 1
           fi
-          if [ -z "${CURSO_JSON// }" ]; then
-            echo "Error: curso_json no puede estar vacío." >&2
-            exit 1
-          fi
+
           if [ ! -f "scripts/generar_curso_ia.py" ]; then
-            echo "Error: no se encuentra scripts/generar_curso_ia.py en el repositorio." >&2
+            echo "❌ Error: no se encuentra scripts/generar_curso_ia.py en el repositorio." >&2
             exit 1
           fi
+
+          python -m py_compile scripts/generar_curso_ia.py
+          python scripts/generar_curso_ia.py --dry-run
+
           mkdir -p /tmp/tecnocore_job
-          printf '%s' "$CURSO_JSON" > /tmp/tecnocore_job/curso.json
-          python3 -m json.tool /tmp/tecnocore_job/curso.json > /tmp/tecnocore_job/curso_validado.json
-          mv /tmp/tecnocore_job/curso_validado.json /tmp/tecnocore_job/curso.json
-
-      - name: Configurar Python 3.11 con caché pip
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: "pip"
-
-      - name: Instalar FFmpeg, dependencias Python y Playwright Chromium
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update -o Acquire::Retries=3 -y
-          sudo apt-get install -o Acquire::Retries=3 -y --no-install-recommends ffmpeg
-          python -m pip install --upgrade pip
-          pip install --retries 3 --timeout 30 requests playwright
-          playwright install --with-deps chromium
+          if [ -n "${CURSO_JSON// }" ]; then
+            printf '%s' "$CURSO_JSON" > /tmp/tecnocore_job/curso_raw.json
+            python3 -m json.tool /tmp/tecnocore_job/curso_raw.json > /tmp/tecnocore_job/curso.json
+            rm -f /tmp/tecnocore_job/curso_raw.json
+            echo "✅ CURSO_JSON validado correctamente."
+          else
+            echo "ℹ️ CURSO_JSON vacío: el generador hidratará el temario directamente desde Supabase."
+          fi
 
       - name: Ejecutar generador de curso completo con IA
+        id: run-pipeline
         shell: bash
         env:
           CURSO_ID: ${{ inputs.curso_id }}
-          CURSO_JSON_PATH: /tmp/tecnocore_job/curso.json
-          CURSO_JSON: ${{ inputs.curso_json }}
-          BUCKET_APUNTES: ${{ inputs.bucket_apuntes || 'apuntes' }}
-          BUCKET_BOLETINES: ${{ inputs.bucket_boletines || 'boletines' }}
+          MODO_EJECUCION: ${{ inputs.modo_ejecucion || 'normal' }}
+          ONLY_LESSON: ${{ inputs.only_lesson }}
+          SUPABASE_BUCKET_APUNTES: ${{ inputs.bucket_apuntes || 'apuntes' }}
+          SUPABASE_BUCKET_BOLETINES: ${{ inputs.bucket_boletines || 'boletines' }}
+          GEMINI_MODELS: ${{ inputs.gemini_models || 'gemini-2.5-pro,gemini-2.5-flash' }}
+          TTS_VOICE: ${{ inputs.tts_voice || 'es-ES-AlvaroNeural' }}
           GEMINI_API_KEY: ${{ inputs.gemini_api_key || secrets.GEMINI_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-          TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
-          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
-          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
-          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
         run: |
           set -euo pipefail
-          python scripts/generar_curso_ia.py
+          ARGS=(--curso-id "$CURSO_ID")
+
+          if [ -f "/tmp/tecnocore_job/curso.json" ]; then
+            ARGS+=(--curso-json "/tmp/tecnocore_job/curso.json")
+          fi
+
+          case "$MODO_EJECUCION" in
+            retry-videos) ARGS+=(--retry-videos) ;;
+            force)        ARGS+=(--force) ;;
+            skip-video)   ARGS+=(--skip-video) ;;
+            dry-run)      ARGS+=(--dry-run) ;;
+            normal)       ;;
+          esac
+
+          if [ -n "${ONLY_LESSON// }" ]; then
+            ARGS+=(--only-lesson "$ONLY_LESSON")
+          fi
+
+          python scripts/generar_curso_ia.py "${ARGS[@]}"
+
+      - name: Publicar resumen de ejecución en GitHub Actions
+        if: always()
+        shell: bash
+        env:
+          CURSO_ID: ${{ inputs.curso_id }}
+          MODO_EJECUCION: ${{ inputs.modo_ejecucion || 'normal' }}
+          ONLY_LESSON: ${{ inputs.only_lesson }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "## 🚀 TecnoCore Academia · Reporte de Generación"
+            echo ""
+            echo "| Parámetro | Valor |"
+            echo "| :--- | :--- |"
+            echo "| **Curso ID** | \`${CURSO_ID}\` |"
+            echo "| **Modo** | \`${MODO_EJECUCION}\` |"
+            echo "| **Lección aislada** | \`${ONLY_LESSON:-Todas}\` |"
+            echo "| **Estado final** | **${JOB_STATUS}** |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Limpiar archivos temporales sensibles
         if: always()
         shell: bash
-        run: rm -rf /tmp/tecnocore_job
+        run: rm -rf /tmp/tecnocore_job /tmp/tecnocore_sv_build

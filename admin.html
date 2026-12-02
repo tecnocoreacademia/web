@@ -41,7 +41,7 @@
             <span id="maint-status-text" style="font-family:var(--mono);font-size:11px;font-weight:800"></span>
             <button id="btn-maint-toggle" class="btn" style="padding:6px 14px;min-height:auto;font-size:12px;font-weight:800;border-radius:99px;cursor:pointer" onclick="toggleMantenimiento()"></button>
           </div>
-          <button type="button" id="btn-abrir-crear-curso" class="btn btn-primary" style="padding:8px 14px;min-height:auto;font-size:12.5px" onclick="abrirFabricaCursos()">🎓 Crear Curso</button>
+          <button type="button" id="btn-abrir-crear-curso" class="btn btn-primary" style="padding:8px 14px;min-height:auto;font-size:12.5px" onclick="abrirFabricaCursos()">🎓 Crear Curso IA</button>
           <button type="button" id="btn-abrir-ia-contenido" class="btn btn-gold" style="padding:8px 14px;min-height:auto;font-size:12.5px" onclick="abrirModalContenidoIA()">🎬 Crear Contenido IA</button>
           <button class="btn btn-ghost" style="padding:8px 14px;min-height:auto;font-size:12.5px" onclick="cargarTodo()">🔄 Actualizar</button>
         </div>
@@ -2979,201 +2979,618 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
   };
 })();
 </script>
-<!-- ============================================================
-     MÓDULO TECNOCORE STUDIO · CONSTRUCTOR DE CURSOS CON IA
-     ============================================================ -->
-<section id="tc-course-studio-modal" role="dialog" aria-modal="true" aria-labelledby="tc-studio-title" style="display:none;position:fixed;inset:0;background:rgba(3,8,20,0.92);backdrop-filter:blur(8px);z-index:10000;overflow-y:auto;padding:24px 14px">
-  <div class="card" style="max-width:1160px;margin:0 auto;border:1.5px solid rgba(251,191,36,0.45);box-shadow:0 28px 80px rgba(0,0,0,0.85)">
 
-    <!-- Cabecera -->
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:14px;margin-bottom:18px;flex-wrap:wrap">
+<!-- ============================================================================
+     TECNOCORE ARCHITECT STUDIO v3.0 · FÁBRICA AUTÓNOMA DE CURSOS CON IA
+     Sincronizado 100% con scripts/generar_curso_ia.py y curso-completo.yml
+     ============================================================================ -->
+<style>
+  #tc-architect-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 10050;
+    background:
+      radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.14), transparent 38%),
+      radial-gradient(circle at 88% 18%, rgba(129, 140, 248, 0.14), transparent 42%),
+      rgba(2, 6, 17, 0.94);
+    backdrop-filter: blur(14px);
+    overflow-y: auto;
+    padding: 20px 14px 48px;
+  }
+
+  #tc-architect-shell {
+    max-width: 1220px;
+    margin: 0 auto;
+    background: linear-gradient(180deg, #070e20 0%, #040916 100%);
+    background-image:
+      linear-gradient(to right, rgba(56, 189, 248, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(56, 189, 248, 0.03) 1px, transparent 1px);
+    background-size: 32px 32px;
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    border-radius: 22px;
+    box-shadow: 0 32px 90px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+
+  .tca-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 18px 24px;
+    background: rgba(6, 12, 28, 0.92);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  }
+
+  .tca-brand-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #38bdf8;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    padding: 4px 11px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+  }
+
+  .tca-stepper {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: #040814;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  }
+
+  @media (max-width: 780px) {
+    .tca-stepper { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .tca-step-btn {
+    appearance: none;
+    border: 0;
+    border-right: 1px solid rgba(148, 163, 184, 0.1);
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: #64748b;
+    padding: 13px 16px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .tca-step-btn:hover {
+    background: rgba(56, 189, 248, 0.05);
+    color: #cbd5e1;
+  }
+
+  .tca-step-btn.active {
+    background: linear-gradient(180deg, rgba(56, 189, 248, 0.12), rgba(56, 189, 248, 0.03));
+    color: #f8fafc;
+    border-bottom-color: #38bdf8;
+  }
+
+  .tca-step-btn.done {
+    color: #34d399;
+  }
+
+  .tca-step-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(148, 163, 184, 0.12);
+    color: inherit;
+    flex-shrink: 0;
+  }
+
+  .tca-step-btn.active .tca-step-num {
+    background: #38bdf8;
+    color: #030712;
+  }
+
+  .tca-step-btn.done .tca-step-num {
+    background: rgba(52, 211, 153, 0.18);
+    color: #34d399;
+  }
+
+  .tca-body {
+    padding: 22px 24px 28px;
+  }
+
+  .tca-panel-box {
+    background: rgba(9, 17, 36, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 18px;
+  }
+
+  .tca-sec-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    color: #38bdf8;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .tca-persona-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+  }
+
+  .tca-persona-card {
+    background: #060d1f;
+    border: 1.5px solid rgba(148, 163, 184, 0.16);
+    border-radius: 12px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    text-align: left;
+    color: #e2e8f0;
+  }
+
+  .tca-persona-card:hover {
+    border-color: rgba(56, 189, 248, 0.45);
+    transform: translateY(-1px);
+  }
+
+  .tca-persona-card.selected {
+    border-color: #38bdf8;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(99, 102, 241, 0.12));
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+  }
+
+  .tca-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0284c7, #4f46e5);
+    color: #fff;
+    font-family: var(--mono);
+    font-weight: 900;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .tca-pill-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .tca-choice-pill {
+    appearance: none;
+    background: #060d1f;
+    border: 1.5px solid rgba(148, 163, 184, 0.18);
+    color: #cbd5e1;
+    border-radius: 10px;
+    padding: 9px 13px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    text-align: left;
+  }
+
+  .tca-choice-pill:hover {
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #fff;
+  }
+
+  .tca-choice-pill.selected {
+    background: rgba(56, 189, 248, 0.15);
+    border-color: #38bdf8;
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(2, 132, 199, 0.22);
+  }
+
+  .tca-idea-card {
+    background: linear-gradient(180deg, #081229 0%, #050b1a 100%);
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    border-radius: 14px;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    transition: transform 0.18s ease, border-color 0.18s ease;
+  }
+
+  .tca-idea-card:hover {
+    transform: translateY(-2px);
+    border-color: #38bdf8;
+  }
+
+  .tca-block-card {
+    background: #060d1f;
+    border: 1px solid rgba(129, 140, 248, 0.28);
+    border-radius: 14px;
+    padding: 15px;
+    margin-bottom: 14px;
+  }
+
+  .tca-lesson-row {
+    display: grid;
+    grid-template-columns: 44px 1fr auto;
+    gap: 10px;
+    align-items: start;
+    background: #09132b;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-top: 8px;
+  }
+
+  .tca-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .tca-kpi-box {
+    background: #060d1f;
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+
+  .tca-live-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: #060d1f;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 11px;
+    padding: 11px 14px;
+  }
+</style>
+
+<section id="tc-architect-overlay" role="dialog" aria-modal="true" aria-labelledby="tca-main-title">
+  <div id="tc-architect-shell">
+
+    <!-- BARRA SUPERIOR -->
+    <div class="tca-topbar">
       <div>
-        <div class="pill gold" style="margin-bottom:6px"><span class="dot"></span> TECNOCORE LMS · ESTUDIO DE CURSOS A MEDIDA</div>
-        <h2 id="tc-studio-title" style="margin:0;font-size:22px">🎓 Crear y Personalizar Curso con IA</h2>
-        <p style="margin:4px 0 0;font-size:13px;color:var(--muted)">Elige profesor autor, decide exámenes, ejercicios, PDFs, vídeos, acceso y temario a tu medida, y publícalo en Supabase y la nube.</p>
+        <div class="tca-brand-badge">⚡ TECNOCORE ARCHITECT STUDIO v3.0 · SILICON VALLEY ENGINE</div>
+        <h2 id="tca-main-title" style="margin:0;font-size:21px;color:#fff;letter-spacing:-0.01em">Arquitecto Autónomo de Cursos y Bootcamps</h2>
+        <p style="margin:3px 0 0;font-size:12.5px;color:#94a3b8">Diseña el temario, edita bloques en vivo y lanza la producción automática de PDFs 8-12 págs, boletines y vídeos 1080p.</p>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
-        <button type="button" class="btn btn-ghost" style="padding:7px 12px;font-size:12px;min-height:auto" onclick="tcToggleStorageConfig()">⚙️ Buckets / Workflow</button>
-        <button type="button" class="btn btn-ghost" style="padding:7px 12px;font-size:13px;min-height:auto" aria-label="Cerrar" onclick="tcCerrarEstudioCursos()">✕</button>
+        <button type="button" class="btn btn-ghost" style="padding:7px 13px;font-size:12px;min-height:auto;border:1px solid rgba(56,189,248,0.3)" onclick="tcaToggleCredenciales()">🔑 Credenciales & Buckets</button>
+        <button type="button" class="btn btn-ghost" style="padding:7px 12px;font-size:13px;min-height:auto" aria-label="Cerrar estudio" onclick="cerrarFabricaCursos()">✕</button>
       </div>
     </div>
 
-    <!-- Configuración de Buckets y Workflow -->
-    <div id="tc-studio-storage-panel" style="display:none;background:#071126;border:1px solid rgba(56,189,248,0.28);border-radius:14px;padding:16px;margin-bottom:18px">
-      <h4 style="margin:0 0 10px;color:var(--sky)">☁️ Ajuste de Buckets Supabase Storage y GitHub Actions</h4>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+    <!-- PANEL INLINE DE CREDENCIALES Y BUCKETS (SIN SALIR DEL ESTUDIO) -->
+    <div id="tca-credenciales-drawer" style="display:none;background:#040918;border-bottom:1px solid rgba(56,189,248,0.28);padding:18px 24px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+        <strong style="font-size:13px;color:#38bdf8">🔐 Conexión Gemini IA + GitHub Actions + Supabase Storage</strong>
+        <span style="font-size:11.5px;color:#94a3b8">Se guarda cifrado en tu navegador (localStorage)</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
         <div>
-          <label for="tc-bucket-apuntes" style="display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px">Bucket Apuntes / Mapa del Tesoro</label>
-          <input type="text" id="tc-bucket-apuntes" class="tc-input" maxlength="80" style="min-height:38px;font-size:13px">
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px">Gemini API Key *</label>
+          <input type="password" id="tca-cfg-gemini" class="tc-input" placeholder="AIzaSy..." style="min-height:36px;font-size:12.5px">
         </div>
         <div>
-          <label for="tc-bucket-boletines" style="display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px">Bucket Ejercicios / Exámenes</label>
-          <input type="text" id="tc-bucket-boletines" class="tc-input" maxlength="80" style="min-height:38px;font-size:13px">
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px">GitHub Token (Workflow Dispatch)</label>
+          <input type="password" id="tca-cfg-gh-token" class="tc-input" placeholder="github_pat_..." style="min-height:36px;font-size:12.5px">
         </div>
         <div>
-          <label for="tc-wf-nombre" style="display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px">Workflow GitHub Cursos</label>
-          <input type="text" id="tc-wf-nombre" class="tc-input" maxlength="120" style="min-height:38px;font-size:13px">
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px">Repositorio GitHub</label>
+          <input type="text" id="tca-cfg-gh-repo" class="tc-input" placeholder="tecnocoreacademia/web" style="min-height:36px;font-size:12.5px">
+        </div>
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px">Bucket Apuntes / Mapa</label>
+          <input type="text" id="tca-cfg-bucket-ap" class="tc-input" value="apuntes" style="min-height:36px;font-size:12.5px">
+        </div>
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px">Bucket Boletines / Labs</label>
+          <input type="text" id="tca-cfg-bucket-bo" class="tc-input" value="boletines" style="min-height:36px;font-size:12.5px">
+        </div>
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px">Nombre Workflow YAML</label>
+          <input type="text" id="tca-cfg-wf-name" class="tc-input" value="TecnoCore Curso Completo IA" style="min-height:36px;font-size:12.5px">
         </div>
       </div>
-      <div style="margin-top:12px;display:flex;justify-content:flex-end">
-        <button type="button" class="btn btn-primary" style="padding:7px 16px;font-size:12.5px;min-height:auto" onclick="tcGuardarStorageConfig()">💾 Guardar ajustes</button>
+      <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px">
+        <button type="button" class="btn btn-primary" style="padding:7px 16px;font-size:12.5px;min-height:auto" onclick="tcaGuardarCredenciales()">💾 Guardar configuración</button>
       </div>
     </div>
 
-    <!-- Paso 1: Configuración a medida + Profesor + Ideas -->
-    <div id="tc-paso-configuracion">
-
-      <!-- Bloque A: Profesor autor, Acceso, Temas y Voz -->
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;background:#071126;border:1px solid rgba(56,189,248,0.24);border-radius:14px;padding:14px;margin-bottom:14px">
+    <!-- NAVEGACIÓN POR PASOS (STEPPER) -->
+    <div class="tca-stepper">
+      <button type="button" class="tca-step-btn active" id="tca-tab-1" onclick="tcaIrPaso(1)">
+        <span class="tca-step-num">01</span>
         <div>
-          <label for="tc-profesor-preset" style="display:block;font-size:11.5px;font-weight:800;color:#fbbf24;margin-bottom:6px">👨‍🏫 PROFESOR QUE FIRMA EL CURSO</label>
-          <select id="tc-profesor-preset" class="tc-select" onchange="tcSyncProfesorInput()">
-            <option value="Carlos Prieto|profe-carlos|Coord. TIC y Sistemas (ASIR)">Carlos Prieto — TIC y Sistemas</option>
-            <option value="Inma Delgado|profe-inma|Bases de Datos y Docencia">Inma Delgado — Bases de Datos</option>
-            <option value="Sonia Morales|profe-sonia|Aplicaciones y Desarrollo">Sonia Morales — Aplicaciones</option>
-            <option value="__custom__|custom|Docente TecnoCore">✍️ Otro profesor (escribir nombre)</option>
-          </select>
-          <input type="text" id="tc-profesor-custom" class="tc-input" placeholder="Nombre del profesor (ej. Elena Ruiz)" maxlength="90" style="display:none;margin-top:6px;min-height:36px;font-size:12.5px">
+          <div style="font-size:12px;font-weight:800">Concepto & Docente</div>
+          <div style="font-size:10.5px;opacity:0.75">Idea, temática y autor</div>
         </div>
-
+      </button>
+      <button type="button" class="tca-step-btn" id="tca-tab-2" onclick="tcaIrPaso(2)">
+        <span class="tca-step-num">02</span>
         <div>
-          <label for="tc-acceso" style="display:block;font-size:11.5px;font-weight:800;color:var(--sky);margin-bottom:6px">🔐 MODALIDAD DE ACCESO</label>
-          <select id="tc-acceso" class="tc-select" onchange="tcTogglePrecioUI()">
-            <option value="gratis" selected>🟢 Gratuito · Vídeos PÚBLICOS</option>
-            <option value="pago_unico">🔒 De Pago · Vídeos OCULTOS (unlisted)</option>
-          </select>
-          <div id="tc-precio-wrap" style="display:none;margin-top:6px">
-            <label for="tc-precio" style="display:block;font-size:11px;font-weight:700;color:var(--gold-light);margin-bottom:3px">PRECIO (€)</label>
-            <input type="number" step="0.01" min="1" max="9999" id="tc-precio" class="tc-input" value="29.00" style="min-height:36px;font-size:12.5px">
-          </div>
+          <div style="font-size:12px;font-weight:800">Reglas & Formato</div>
+          <div style="font-size:10.5px;opacity:0.75">Temas, precio, voz y labs</div>
         </div>
-
+      </button>
+      <button type="button" class="tca-step-btn" id="tca-tab-3" onclick="tcaIrPaso(3)">
+        <span class="tca-step-num">03</span>
         <div>
-          <label for="tc-num-temas" style="display:block;font-size:11.5px;font-weight:800;color:var(--sky);margin-bottom:6px">📚 NÚMERO DE TEMAS</label>
-          <select id="tc-num-temas" class="tc-select">
-            <option value="4">4 temas (Píldora práctica)</option>
-            <option value="6">6 temas (Curso medio)</option>
-            <option value="8">8 temas (Curso completo)</option>
-            <option value="10" selected>10 temas (Programa amplio)</option>
-            <option value="12">12 temas (Itinerario extendido)</option>
-          </select>
+          <div style="font-size:12px;font-weight:800">Blueprint Editable</div>
+          <div style="font-size:10.5px;opacity:0.75">Revisa y ajusta bloques</div>
         </div>
-
+      </button>
+      <button type="button" class="tca-step-btn" id="tca-tab-4" onclick="tcaIrPaso(4)">
+        <span class="tca-step-num">04</span>
         <div>
-          <label for="tc-voz" style="display:block;font-size:11.5px;font-weight:800;color:var(--sky);margin-bottom:6px">🎙️ ESTILO DE VOZ / TONO</label>
-          <select id="tc-voz" class="tc-select">
-            <option value="Aoede" selected>👩 Aoede (Cercana y natural)</option>
-            <option value="Puck">👦 Puck (Dinámico y claro)</option>
-          </select>
+          <div style="font-size:12px;font-weight:800">Producción en Nube</div>
+          <div style="font-size:10.5px;opacity:0.75">PDFs, YouTube y progreso</div>
         </div>
-      </div>
-
-      <!-- Bloque B: Opciones a medida (Exámenes, Ejercicios, Materiales y Enfoque) -->
-      <div style="background:#061024;border:1px solid rgba(251,191,36,0.24);border-radius:14px;padding:14px;margin-bottom:16px">
-        <div style="font-size:12px;font-weight:800;color:var(--gold-light);margin-bottom:10px">🎛️ CÓMO QUIERES EL CURSO (EXÁMENES, EJERCICIOS Y FORMATO)</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px">
-
-          <div>
-            <label for="tc-opt-ejercicios" style="display:block;font-size:11.5px;font-weight:700;color:#e2e8f0;margin-bottom:5px">Ejercicios prácticos</label>
-            <select id="tc-opt-ejercicios" class="tc-select">
-              <option value="si_guiados" selected>✅ Sí, guiados paso a paso (3 por tema)</option>
-              <option value="si_retos">🔥 Sí, con retos y mini-proyectos</option>
-              <option value="no">❌ No incluir ejercicios</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="tc-opt-examenes" style="display:block;font-size:11.5px;font-weight:700;color:#e2e8f0;margin-bottom:5px">Exámenes y evaluación</label>
-            <select id="tc-opt-examenes" class="tc-select">
-              <option value="tipo_test_bloque" selected>📝 Sí, test por bloque + examen final</option>
-              <option value="practico_evaluacion">🛠️ Sí, pruebas prácticas por tema</option>
-              <option value="autoevaluacion">💡 Solo autoevaluación rápida</option>
-              <option value="sin_examenes">🚫 Sin exámenes</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="tc-opt-materiales" style="display:block;font-size:11.5px;font-weight:700;color:#e2e8f0;margin-bottom:5px">Materiales y recursos</label>
-            <select id="tc-opt-materiales" class="tc-select">
-              <option value="todo_completo" selected>🗺️ Mapa del Tesoro + PDFs + Vídeos</option>
-              <option value="solo_guias_videos">🎬 Vídeos + resúmenes sin PDFs extra</option>
-              <option value="apuntes_y_ejercicios">📄 Apuntes descargables + boletines</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="tc-opt-enfoque" style="display:block;font-size:11.5px;font-weight:700;color:#e2e8f0;margin-bottom:5px">Enfoque didáctico</label>
-            <select id="tc-opt-enfoque" class="tc-select">
-              <option value="cero_amigable" selected>🌱 Desde cero, sin tecnicismos duros</option>
-              <option value="analogias_cotidianas">🧩 Analogías del día a día</option>
-              <option value="practica_directa">⚡ 100% práctico y directo al grano</option>
-            </select>
-          </div>
-
-        </div>
-      </div>
-
-      <!-- Ideas de cursos (listas + generador IA) -->
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-        <span style="font-size:13px;font-weight:800;color:var(--gold-light)">💡 Ideas de cursos listas para usar o ampliar con IA:</span>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="tcCargarCatalogoIdeasBase()">🔄 Ver ideas clásicas</button>
-          <button type="button" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="tcPedirIdeasIA()">✨ Generar más ideas con IA</button>
-        </div>
-      </div>
-
-      <div id="tc-grid-ideas" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin-bottom:16px"></div>
-
-      <!-- Título / idea libre -->
-      <div style="background:#071126;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:14px">
-        <label for="tc-titulo-input" style="display:block;font-size:12px;font-weight:800;color:var(--sky);margin-bottom:6px">✍️ Título o idea del curso:</label>
-        <div style="display:flex;gap:10px;flex-wrap:wrap">
-          <input type="text" id="tc-titulo-input" class="tc-input" maxlength="160" placeholder="Ej: Linux y Terminal sin miedo: de cero a automatizar tareas" style="flex:1;min-width:250px">
-          <button type="button" id="tc-btn-generar-temario" class="btn btn-gold" style="padding:10px 18px;font-size:13px;font-weight:800" onclick="tcGenerarCursoAMedida()">🚀 Generar Curso a Medida</button>
-        </div>
-      </div>
+      </button>
     </div>
 
-    <!-- Estado de carga -->
-    <div id="tc-cargando-box" style="display:none;text-align:center;padding:34px 16px;background:#071126;border-radius:14px;margin:14px 0">
-      <div style="font-size:30px;margin-bottom:8px">🗺️</div>
-      <strong id="tc-cargando-titulo" style="display:block;font-size:16px;color:#fff">Diseñando temario, profesor y estructura...</strong>
-      <span id="tc-cargando-sub" style="font-size:13px;color:var(--muted)">Ajustando bloques, ejercicios, exámenes y materiales según tus opciones</span>
-    </div>
+    <div class="tca-body">
 
-    <!-- Paso 2: Revisión y Publicación -->
-    <div id="tc-paso-revision" style="display:none">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-        <button type="button" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="tcVolverConfiguracion()">← Cambiar profesor, ideas u opciones</button>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <span id="tc-resumen-badge" class="pill gold"></span>
-          <button type="button" id="tc-btn-publicar" class="btn btn-primary" style="padding:10px 18px;font-size:13px;font-weight:800" onclick="tcPublicarCursoCompleto()">⚡ Publicar Curso y Lanzar Pipeline</button>
-        </div>
-      </div>
-
-      <div id="tc-mapa-tesoro-card" style="background:linear-gradient(135deg,#091936 0%,#061024 100%);border:1.5px solid rgba(251,191,36,0.45);border-radius:14px;padding:16px;margin-bottom:16px"></div>
-      <div id="tc-lista-temas" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-bottom:18px"></div>
-
-      <!-- Monitor en tiempo real -->
-      <div id="tc-monitor-box" style="display:none;background:#050c1d;border:1.5px solid rgba(56,189,248,0.38);border-radius:14px;padding:16px">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-          <div>
-            <span style="font-size:12px;font-weight:800;color:#38bdf8;letter-spacing:.5px">📡 MONITOR EN TIEMPO REAL · PROGRESO DEL CURSO</span>
-            <div id="tc-monitor-resumen" style="font-size:13.5px;font-weight:700;color:#fff;margin-top:3px"></div>
-            <div id="tc-monitor-enlaces" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;font-size:12px"></div>
+      <!-- ================================================================== -->
+      <!-- PASO 1: CONCEPTO, TEMÁTICA, DOCENTE E IDEAS                        -->
+      <!-- ================================================================== -->
+      <div id="tca-view-1">
+        <!-- Docente Autor -->
+        <div class="tca-panel-box">
+          <div class="tca-sec-label">
+            <span>👨‍🏫 1. Selecciona el Docente que firma el curso</span>
+            <span style="color:#94a3b8;font-size:10.5px">Aparecerá en el Mapa del Tesoro y ficha web</span>
           </div>
-          <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px;min-height:auto" onclick="tcRefrescarProgresoVivo()">🔄 Refrescar ahora</button>
+          <div class="tca-persona-grid" id="tca-persona-grid">
+            <button type="button" class="tca-persona-card selected" data-prof="Carlos Prieto|profe-carlos|Coord. TIC y Sistemas (ASIR)" onclick="tcaElegirProfesor(this)">
+              <div class="tca-avatar">CP</div>
+              <div>
+                <div style="font-weight:800;font-size:13px">Carlos Prieto</div>
+                <div style="font-size:11px;color:#94a3b8">Coord. TIC y Sistemas</div>
+              </div>
+            </button>
+            <button type="button" class="tca-persona-card" data-prof="Inma Delgado|profe-inma|Bases de Datos y Modelado" onclick="tcaElegirProfesor(this)">
+              <div class="tca-avatar" style="background:linear-gradient(135deg,#059669,#0284c7)">ID</div>
+              <div>
+                <div style="font-weight:800;font-size:13px">Inma Delgado</div>
+                <div style="font-size:11px;color:#94a3b8">Bases de Datos & SQL</div>
+              </div>
+            </button>
+            <button type="button" class="tca-persona-card" data-prof="Sonia Morales|profe-sonia|Desarrollo y Aplicaciones Web" onclick="tcaElegirProfesor(this)">
+              <div class="tca-avatar" style="background:linear-gradient(135deg,#7c3aed,#db2777)">SM</div>
+              <div>
+                <div style="font-weight:800;font-size:13px">Sonia Morales</div>
+                <div style="font-size:11px;color:#94a3b8">Desarrollo & Apps</div>
+              </div>
+            </button>
+            <button type="button" class="tca-persona-card" data-prof="__custom__|custom|Docente Invitado TecnoCore" onclick="tcaElegirProfesor(this)">
+              <div class="tca-avatar" style="background:linear-gradient(135deg,#d97706,#b45309)">✍️</div>
+              <div>
+                <div style="font-weight:800;font-size:13px">Otro Docente</div>
+                <div style="font-size:11px;color:#94a3b8">Personalizar nombre</div>
+              </div>
+            </button>
+          </div>
+          <div id="tca-custom-prof-wrap" style="display:none;margin-top:10px">
+            <input type="text" id="tca-custom-prof-input" class="tc-input" placeholder="Escribe el nombre completo del docente..." style="max-width:420px;min-height:38px;font-size:13px">
+          </div>
         </div>
 
-        <div style="width:100%;height:10px;background:rgba(30,48,82,0.85);border-radius:999px;overflow:hidden;margin-bottom:14px">
-          <div id="tc-monitor-barra" style="height:100%;width:0%;background:linear-gradient(90deg,#38bdf8,#fbbf24);transition:width .4s ease"></div>
+        <!-- Título y Temario Base opcional -->
+        <div class="tca-panel-box" style="border-color:rgba(56,189,248,0.35)">
+          <div class="tca-sec-label">
+            <span>🎯 2. Define el título o idea central del curso</span>
+            <span style="color:#fbbf24;font-size:10.5px">Obligatorio para continuar</span>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+            <input type="text" id="tca-titulo-curso" class="tc-input" maxlength="160" placeholder="Ej: Administración de Linux y Scripting Bash en Producción" style="flex:1;min-width:260px;font-size:14px;min-height:44px">
+            <button type="button" class="btn btn-primary" style="padding:10px 20px;font-size:13px;font-weight:800" onclick="tcaIrPaso(2)">Siguiente: Configurar Reglas →</button>
+          </div>
+          <details style="margin-top:6px">
+            <summary style="font-size:12px;color:#38bdf8;cursor:pointer;font-weight:700">+ Opcional: Pegar índice previo, notas o requisitos específicos para la IA</summary>
+            <textarea id="tca-notas-extra" class="tc-textarea" style="min-height:78px;margin-top:8px;font-size:12.5px" placeholder="Ej: Quiero que incluya un bloque de permisos especiales SUID/SGID, systemd, cron y un proyecto final de backup cifrado..."></textarea>
+          </details>
         </div>
 
-        <div id="tc-monitor-lista" style="display:grid;gap:8px"></div>
-        <div id="tc-monitor-log" style="margin-top:12px;font-size:12px;color:#cbd5e1"></div>
+        <!-- Explorador de Ideas -->
+        <div class="tca-panel-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+            <div class="tca-sec-label" style="margin:0">
+              <span>💡 3. Inspiración rápida (clic para rellenar arriba)</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-ghost" style="padding:5px 11px;font-size:11.5px;min-height:auto" onclick="tcaRenderIdeasBase()">📚 Catálogo Base</button>
+              <button type="button" class="btn btn-gold" style="padding:5px 12px;font-size:11.5px;min-height:auto" onclick="tcaGenerarIdeasIA()">✨ Sugerir 6 Ideas con IA</button>
+            </div>
+          </div>
+          <div id="tca-ideas-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px"></div>
+        </div>
       </div>
-    </div>
 
+      <!-- ================================================================== -->
+      <!-- PASO 2: ARQUITECTURA, PRECIO, NÚMERO DE TEMAS Y ESTILO             -->
+      <!-- ================================================================== -->
+      <div id="tca-view-2" style="display:none">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
+
+          <!-- Columna Izquierda: Escala y Acceso -->
+          <div class="tca-panel-box">
+            <div class="tca-sec-label"><span>📐 Escala del Curso (Número de Temas)</span></div>
+            <div class="tca-pill-group" data-group="numTemas" style="margin-bottom:16px">
+              <button type="button" class="tca-choice-pill" data-val="4" onclick="tcaSelectPill(this)">4 Temas · Express</button>
+              <button type="button" class="tca-choice-pill" data-val="6" onclick="tcaSelectPill(this)">6 Temas · Estándar</button>
+              <button type="button" class="tca-choice-pill selected" data-val="8" onclick="tcaSelectPill(this)">8 Temas · Completo</button>
+              <button type="button" class="tca-choice-pill" data-val="10" onclick="tcaSelectPill(this)">10 Temas · Máster</button>
+              <button type="button" class="tca-choice-pill" data-val="12" onclick="tcaSelectPill(this)">12 Temas · Bootcamp</button>
+            </div>
+
+            <div class="tca-sec-label"><span>🔐 Modalidad de Acceso y Precio</span></div>
+            <div class="tca-pill-group" data-group="tipoAcceso" style="margin-bottom:12px">
+              <button type="button" class="tca-choice-pill selected" data-val="gratis" onclick="tcaSelectPill(this); tcaTogglePrecioBox()">🟢 Gratuito (Abierto)</button>
+              <button type="button" class="tca-choice-pill" data-val="pago_unico" onclick="tcaSelectPill(this); tcaTogglePrecioBox()">🔒 De Pago (Unlisted)</button>
+            </div>
+            <div id="tca-precio-box" style="display:none;background:#050b1a;border:1px solid rgba(251,191,36,0.35);border-radius:10px;padding:10px 12px;margin-bottom:14px">
+              <label style="display:block;font-size:11px;font-weight:800;color:#fbbf24;margin-bottom:4px">PRECIO OFICIAL DEL CURSO (€)</label>
+              <input type="number" id="tca-precio-val" class="tc-input" value="49.00" min="1" max="9999" step="0.01" style="max-width:160px;min-height:36px;font-size:13px">
+            </div>
+
+            <div class="tca-sec-label"><span>🎙️ Locución Neuronal de Vídeos 1080p</span></div>
+            <div class="tca-pill-group" data-group="vozNeural">
+              <button type="button" class="tca-choice-pill selected" data-val="es-ES-AlvaroNeural" onclick="tcaSelectPill(this)">👦 Álvaro Neural (Castellano · Técnico)</button>
+              <button type="button" class="tca-choice-pill" data-val="es-ES-ElviraNeural" onclick="tcaSelectPill(this)">👩 Elvira Neural (Castellano · Cercana)</button>
+            </div>
+          </div>
+
+          <!-- Columna Derecha: Pedagogía, Labs y Entregables -->
+          <div class="tca-panel-box">
+            <div class="tca-sec-label"><span>🧪 Boletines de Laboratorio (10 Retos/Tema)</span></div>
+            <div class="tca-pill-group" data-group="ejercicios" style="margin-bottom:16px">
+              <button type="button" class="tca-choice-pill selected" data-val="si_guiados" onclick="tcaSelectPill(this)">✅ 10 Retos Progresivos + Solucionario</button>
+              <button type="button" class="tca-choice-pill" data-val="si_retos" onclick="tcaSelectPill(this)">🔥 Enfoque Retos Producción</button>
+              <button type="button" class="tca-choice-pill" data-val="no" onclick="tcaSelectPill(this)">🚫 Sin Boletín Práctico</button>
+            </div>
+
+            <div class="tca-sec-label"><span>📝 Sistema de Evaluación</span></div>
+            <div class="tca-pill-group" data-group="examenes" style="margin-bottom:16px">
+              <button type="button" class="tca-choice-pill selected" data-val="tipo_test_bloque" onclick="tcaSelectPill(this)">📋 Test por Bloque + Proyecto</button>
+              <button type="button" class="tca-choice-pill" data-val="practico_evaluacion" onclick="tcaSelectPill(this)">🛠️ Pruebas Prácticas Evaluables</button>
+              <button type="button" class="tca-choice-pill" data-val="sin_examenes" onclick="tcaSelectPill(this)">⚪ Sin Exámenes</button>
+            </div>
+
+            <div class="tca-sec-label"><span>🧭 Enfoque Didáctico</span></div>
+            <div class="tca-pill-group" data-group="enfoque">
+              <button type="button" class="tca-choice-pill selected" data-val="silicon_valley_practico" onclick="tcaSelectPill(this)">🚀 Silicon Valley (Bajo el capó + Real)</button>
+              <button type="button" class="tca-choice-pill" data-val="cero_amigable" onclick="tcaSelectPill(this)">🌱 Desde Cero Paso a Paso</button>
+              <button type="button" class="tca-choice-pill" data-val="analogias_cotidianas" onclick="tcaSelectPill(this)">🧩 Analogías Visuales Claras</button>
+            </div>
+          </div>
+
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px">
+          <button type="button" class="btn btn-ghost" style="padding:9px 16px;font-size:13px" onclick="tcaIrPaso(1)">← Volver a Concepto</button>
+          <button type="button" id="tca-btn-arquitectar" class="btn btn-gold" style="padding:11px 22px;font-size:13.5px;font-weight:800" onclick="tcaConstruirBlueprint()">✨ Diseñar Blueprint del Curso con IA →</button>
+        </div>
+      </div>
+
+      <!-- ================================================================== -->
+      <!-- ESTADO INTERMEDIO DE CARGA IA                                      -->
+      <!-- ================================================================== -->
+      <div id="tca-loading-view" style="display:none;text-align:center;padding:46px 20px">
+        <div style="font-size:36px;margin-bottom:10px">🧠</div>
+        <h3 id="tca-loading-title" style="margin:0 0 6px;color:#fff;font-size:18px">Arquitectando bloques, mapa del tesoro y temario...</h3>
+        <p id="tca-loading-sub" style="margin:0;color:#94a3b8;font-size:13px">Estructurando competencias, ejercicios y guiones pedagógicos</p>
+      </div>
+
+      <!-- ================================================================== -->
+      <!-- PASO 3: BLUEPRINT INTERACTIVO Y EDITABLE                           -->
+      <!-- ================================================================== -->
+      <div id="tca-view-3" style="display:none">
+        <!-- KPIs de producción -->
+        <div class="tca-kpi-strip" id="tca-blueprint-kpis"></div>
+
+        <!-- Ficha editable de cabecera del curso -->
+        <div class="tca-panel-box" style="border-color:rgba(251,191,36,0.38)">
+          <div class="tca-sec-label">
+            <span>🗺️ Ficha Maestra & Mapa del Tesoro (Editable antes de lanzar)</span>
+            <span id="tca-bp-prof-tag" style="color:#fbbf24"></span>
+          </div>
+          <div class="grid-2" style="margin-bottom:10px">
+            <div>
+              <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px">Título Oficial del Curso</label>
+              <input type="text" id="tca-bp-titulo" class="tc-input" style="min-height:38px;font-size:13.5px;font-weight:700">
+            </div>
+            <div>
+              <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px">Categoría</label>
+              <input type="text" id="tca-bp-categoria" class="tc-input" style="min-height:38px;font-size:13px">
+            </div>
+          </div>
+          <div>
+            <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px">Propuesta de Valor / Descripción Corta</label>
+            <input type="text" id="tca-bp-desc" class="tc-input" style="min-height:38px;font-size:13px">
+          </div>
+        </div>
+
+        <!-- Árbol de Bloques y Lecciones Editable -->
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+          <strong style="font-size:13.5px;color:#38bdf8">📚 Estructura Modular del Temario (Puedes editar títulos o añadir temas)</strong>
+          <button type="button" class="btn btn-ghost" style="padding:5px 12px;font-size:12px;min-height:auto;border:1px solid rgba(56,189,248,0.35)" onclick="tcaAgregarTemaManual()">+ Añadir Tema Extra</button>
+        </div>
+        <div id="tca-bp-blocks-container"></div>
+
+        <!-- Barra de Lanzamiento -->
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid rgba(148,163,184,0.16)">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-ghost" style="padding:9px 14px;font-size:12.5px" onclick="tcaIrPaso(2)">← Ajustar Reglas</button>
+            <button type="button" class="btn btn-ghost" style="padding:9px 14px;font-size:12.5px" onclick="tcaConstruirBlueprint()">🔄 Regenerar Todo</button>
+          </div>
+          <button type="button" id="tca-btn-lanzar" class="btn btn-primary" style="padding:12px 24px;font-size:14px;font-weight:800;box-shadow:0 8px 25px rgba(2,132,199,0.38)" onclick="tcaPublicarYLanzarPipeline()">🚀 Guardar en Supabase y Lanzar Fábrica IA</button>
+        </div>
+      </div>
+
+      <!-- ================================================================== -->
+      <!-- PASO 4: TELEMETRÍA EN VIVO (SUPABASE + GITHUB ACTIONS)             -->
+      <!-- ================================================================== -->
+      <div id="tca-view-4" style="display:none">
+        <div class="tca-panel-box" style="border-color:rgba(56,189,248,0.4)">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+            <div>
+              <div class="tca-sec-label" style="margin-bottom:4px"><span>📡 TELEMETRÍA EN VIVO · PIPELINE DE PRODUCCIÓN</span></div>
+              <h3 id="tca-live-titulo" style="margin:0;font-size:18px;color:#fff">Curso en cola de generación...</h3>
+              <p id="tca-live-mensaje" style="margin:4px 0 0;font-size:13px;color:#38bdf8">Inicializando worker en GitHub Actions y Supabase...</p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <span id="tca-live-pct-badge" style="font-family:var(--mono);font-size:14px;font-weight:900;color:#fbbf24;background:rgba(251,191,36,0.14);border:1px solid rgba(251,191,36,0.35);padding:6px 14px;border-radius:999px">0%</span>
+              <button type="button" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="tcaSyncProgresoVivo()">🔄 Sincronizar</button>
+            </div>
+          </div>
+
+          <!-- Barra de Progreso -->
+          <div style="width:100%;height:11px;background:#040814;border:1px solid rgba(148,163,184,0.2);border-radius:999px;overflow:hidden;margin-bottom:14px">
+            <div id="tca-live-bar" style="height:100%;width:4%;background:linear-gradient(90deg,#38bdf8,#818cf8,#34d399);transition:width 0.45s ease"></div>
+          </div>
+
+          <!-- Enlaces globales del curso (Mapa del Tesoro, Playlist YouTube, GitHub Run, Ficha Web) -->
+          <div id="tca-live-global-links" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px"></div>
+          <div id="tca-live-gh-status" style="font-size:12px;color:#94a3b8"></div>
+        </div>
+
+        <!-- Lista de Lecciones y Entregables en Tiempo Real -->
+        <div id="tca-live-lessons-list" style="display:grid;gap:9px"></div>
+      </div>
+
+    </div>
   </div>
 </section>
 
@@ -3181,52 +3598,68 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
 (() => {
   "use strict";
 
-  let cursoBorrador = null;
-  let cursoIdCreado = null;
-  let timerMonitor = null;
-  let pollingEnCurso = false;
-
-  const IDEAS_BASE = [
+  const IDEAS_CATALOGO = [
     {
-      titulo: "Informática Práctica sin Miedo: Domina tu PC desde Cero",
-      subtitulo: "Archivos, atajos, seguridad básica y mantenimiento diario explicado con calma.",
-      categoria: "Informática Básica",
-      gancho: "Ideal para quien quiere perder el miedo a tocar ajustes o romper algo."
+      titulo: "Linux y Terminal en Producción: De Cero a SysAdmin Real",
+      categoria: "Sistemas & Linux",
+      subtitulo: "Permisos, procesos, systemd, redes, SSH y automatización segura.",
+      gancho: "Domina la consola sin miedo con laboratorios reales estilo servidor."
     },
     {
-      titulo: "Terminal y Bash desde Cero: Automatiza tu Día a Día",
-      subtitulo: "Navega por carpetas, encadena comandos y crea scripts útiles paso a paso.",
-      categoria: "Linux & Bash",
-      gancho: "Muy buscado por estudiantes y perfiles técnicos que buscan soltura real."
+      titulo: "Scripting en Bash Profesional: Automatiza Tareas y Backups",
+      categoria: "Automatización",
+      subtitulo: "Variables, tuberías, grep/awk/sed, cron y scripts blindados.",
+      gancho: "Convierte tareas repetitivas de 1 hora en un comando de 2 segundos."
     },
     {
-      titulo: "Ciberseguridad Cotidiana: Protege tus Cuentas, Red y Datos",
-      subtitulo: "Contraseñas, 2FA, phishing, copias de seguridad y privacidad sin pánico.",
-      categoria: "Seguridad Digital",
-      gancho: "Alta utilidad práctica con ejemplos reales que pasan cada semana."
-    },
-    {
-      titulo: "Redes Domésticas y Wi-Fi: Entiende y Mejora tu Conexión",
-      subtitulo: "IP, DNS, router, latencia y diagnóstico básico cuando falla internet.",
-      categoria: "Redes",
-      gancho: "Convierte problemas cotidianos de conexión en pasos claros y lógicos."
-    },
-    {
-      titulo: "Nube y Organización Digital: Cero Caos en tus Archivos",
-      subtitulo: "Estructura de carpetas, sincronización, versiones y backups ordenados.",
-      categoria: "Productividad",
-      gancho: "Perfecto para estudiar o trabajar sin perder documentos importantes."
-    },
-    {
-      titulo: "Bases de Datos Relacionales desde Cero con Ejemplos Reales",
-      subtitulo: "Tablas, claves, relaciones y consultas sencillas explicadas de forma visual.",
+      titulo: "Bases de Datos Relacionales y SQL de Alto Rendimiento",
       categoria: "Bases de Datos",
-      gancho: "Base sólida y visual para entender cómo se ordenan los datos."
+      subtitulo: "Modelado normalizado, JOINs complejos, índices B-Tree y transacciones.",
+      gancho: "Aprende cómo piensan los motores SQL por dentro y optimiza consultas lentas."
+    },
+    {
+      titulo: "Redes TCP/IP, DNS y Diagnóstico Profesional desde Cero",
+      categoria: "Redes & Infra",
+      subtitulo: "Subnetting práctico, paquetes, HTTP/HTTPS, firewalls y resolución de fallos.",
+      gancho: "Entiende qué ocurre en milisegundos cada vez que abres una web."
+    },
+    {
+      titulo: "Ciberseguridad Práctica y Hardening de Sistemas",
+      categoria: "Ciberseguridad",
+      subtitulo: "Autenticación SSH, auditoría de permisos, copias cifradas y prevención de ataques.",
+      gancho: "Protege servidores, cuentas y datos aplicando estándares reales."
+    },
+    {
+      titulo: "Docker y Contenedores desde Cero hasta Despliegue Real",
+      categoria: "DevOps & Cloud",
+      subtitulo: "Imágenes, volúmenes, redes bridge, Docker Compose y buenas prácticas.",
+      gancho: "Empaqueta y despliega cualquier aplicación sin el clásico 'en mi PC funciona'."
     }
   ];
 
-  function escHtml(val) {
-    return String(val ?? "")
+  const state = {
+    paso: 1,
+    profesor: {
+      nombre: "Carlos Prieto",
+      id: "profe-carlos",
+      rol: "Coord. TIC y Sistemas (ASIR)"
+    },
+    numTemas: 8,
+    tipoAcceso: "gratis",
+    vozNeural: "es-ES-AlvaroNeural",
+    ejercicios: "si_guiados",
+    examenes: "tipo_test_bloque",
+    enfoque: "silicon_valley_practico",
+    blueprint: null,
+    cursoId: null,
+    cursoSlug: "",
+    ghRunUrl: "",
+    pollTimer: null,
+    isPolling: false
+  };
+
+  function esc(v) {
+    return String(v ?? "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
@@ -3234,10 +3667,9 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
       .replace(/'/g, "&#39;");
   }
 
-  function safeUrl(url) {
-    const u = String(url || "").trim();
-    if (/^https?:\/\//i.test(u)) return u;
-    return "";
+  function safeUrl(u) {
+    const s = String(u || "").trim();
+    return /^https?:\/\//i.test(s) ? s : "";
   }
 
   function slugify(str) {
@@ -3247,23 +3679,21 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "")
-      .slice(0, 75) || "curso-tecnocore";
+      .slice(0, 70) || "curso-tecnocore";
   }
 
-  function parseJsonSeguro(texto) {
-    const limpio = String(texto || "")
+  function extractJson(raw) {
+    const clean = String(raw || "")
       .replace(/^```(?:json)?\s*/i, "")
       .replace(/```\s*$/i, "")
       .trim();
-    const inicio = limpio.indexOf("{");
-    const fin = limpio.lastIndexOf("}");
-    const candidato = inicio !== -1 && fin !== -1 && fin >= inicio
-      ? limpio.slice(inicio, fin + 1)
-      : limpio;
-    return JSON.parse(candidato);
+    const a = clean.indexOf("{");
+    const b = clean.lastIndexOf("}");
+    const sub = a !== -1 && b !== -1 && b >= a ? clean.slice(a, b + 1) : clean;
+    return JSON.parse(sub);
   }
 
-  async function fetchConTimeout(url, opts = {}, ms = 22000) {
+  async function fetchTimeout(url, opts = {}, ms = 25000) {
     const ctrl = new AbortController();
     const id = setTimeout(() => ctrl.abort(), ms);
     try {
@@ -3273,580 +3703,626 @@ Devuelve SOLO un JSON válido con: { "titulo": string, "concepto_visual": string
     }
   }
 
-  function detenerMonitor() {
-    if (timerMonitor) {
-      clearInterval(timerMonitor);
-      timerMonitor = null;
+  function stopPolling() {
+    if (state.pollTimer) {
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
     }
-    pollingEnCurso = false;
+    state.isPolling = false;
   }
 
-  function obtenerProfesorSeleccionado() {
-    const sel = document.getElementById("tc-profesor-preset");
-    const customInput = document.getElementById("tc-profesor-custom");
-    const rawVal = sel ? sel.value : "Carlos Prieto|profe-carlos|Coord. TIC y Sistemas";
-    const [presetNombre, presetId, presetRol] = rawVal.split("|");
-
-    if (presetNombre === "__custom__") {
-      const nombreCustom = String(customInput?.value || "").trim();
-      const finalNombre = nombreCustom || "Profesor/a TecnoCore";
-      return {
-        nombre: finalNombre,
-        id: `prof-${slugify(finalNombre).slice(0, 28) || "docente"}`,
-        rol: "Docente asignado · TecnoCore"
-      };
-    }
-
-    return {
-      nombre: presetNombre || "Carlos Prieto",
-      id: presetId || "profe-carlos",
-      rol: presetRol || "Docente TecnoCore"
-    };
+  // Eliminamos cualquier botón duplicado de versiones anteriores
+  function limpiarBotonesDuplicados() {
+    const dup = document.getElementById("tc-btn-abrir-estudio");
+    if (dup) dup.remove();
   }
+  limpiarBotonesDuplicados();
+  document.addEventListener("DOMContentLoaded", limpiarBotonesDuplicados);
 
-  function obtenerOpcionesCurso() {
-    const tipoAcceso = document.getElementById("tc-acceso")?.value === "pago_unico" ? "pago_unico" : "gratis";
-    const precioRaw = parseFloat(document.getElementById("tc-precio")?.value);
-    const precio = tipoAcceso === "gratis" ? 0 : (Number.isFinite(precioRaw) && precioRaw > 0 ? Math.min(precioRaw, 9999) : 29);
+  window.abrirFabricaCursos = function () {
+    const ov = document.getElementById("tc-architect-overlay");
+    if (!ov) return;
+    ov.style.display = "block";
 
-    const numTemasRaw = parseInt(document.getElementById("tc-num-temas")?.value, 10);
-    const numTemas = [4, 6, 8, 10, 12].includes(numTemasRaw) ? numTemasRaw : 10;
+    // Cargar credenciales compartidas de localStorage
+    document.getElementById("tca-cfg-gemini").value = localStorage.getItem("tc_gemini_key") || "";
+    document.getElementById("tca-cfg-gh-token").value = localStorage.getItem("tc_gh_token") || "";
+    let repo = (localStorage.getItem("tc_gh_repo") || "tecnocoreacademia/web").trim();
+    if (repo.includes("github.io")) repo = "tecnocoreacademia/web";
+    document.getElementById("tca-cfg-gh-repo").value = repo;
+    document.getElementById("tca-cfg-bucket-ap").value = localStorage.getItem("tc_cur_bucket_apuntes") || "apuntes";
+    document.getElementById("tca-cfg-bucket-bo").value = localStorage.getItem("tc_cur_bucket_boletines") || "boletines";
+    document.getElementById("tca-cfg-wf-name").value = localStorage.getItem("tc_cur_wf_nombre") || "TecnoCore Curso Completo IA";
 
-    const voz = document.getElementById("tc-voz")?.value === "Puck" ? "Puck" : "Aoede";
-    const ejercicios = document.getElementById("tc-opt-ejercicios")?.value || "si_guiados";
-    const examenes = document.getElementById("tc-opt-examenes")?.value || "tipo_test_bloque";
-    const materiales = document.getElementById("tc-opt-materiales")?.value || "todo_completo";
-    const enfoque = document.getElementById("tc-opt-enfoque")?.value || "cero_amigable";
-    const profesor = obtenerProfesorSeleccionado();
-
-    return {
-      tipoAcceso,
-      precio,
-      numTemas,
-      voz,
-      ejercicios,
-      examenes,
-      materiales,
-      enfoque,
-      profesor
-    };
-  }
-
-  function renderIdeas(ideas) {
-    const grid = document.getElementById("tc-grid-ideas");
-    if (!grid) return;
-
-    if (!Array.isArray(ideas) || !ideas.length) {
-      grid.innerHTML = `<div class="card" style="grid-column:1/-1;color:var(--muted)">No hay ideas disponibles ahora mismo. Pulsa en "Generar más ideas con IA".</div>`;
-      return;
-    }
-
-    grid.innerHTML = ideas.map((it, idx) => {
-      const tit = String(it?.titulo || `Idea de curso ${idx + 1}`).trim();
-      const sub = String(it?.subtitulo || "").trim();
-      const cat = String(it?.categoria || "Curso").trim();
-      const gancho = String(it?.gancho || "").trim();
-      return `
-        <div class="card" style="background:#081226;border:1px solid rgba(56,189,248,0.25);padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px">
-          <div>
-            <span style="display:inline-block;font-size:10px;font-weight:800;color:#fbbf24;background:rgba(251,191,36,0.12);padding:3px 8px;border-radius:99px">IDEA ${idx + 1} · ${escHtml(cat)}</span>
-            <h4 style="margin:8px 0 6px;font-size:15px;color:#fff">${escHtml(tit)}</h4>
-            <p style="font-size:12px;color:#cbd5e1;margin:0 0 8px">${escHtml(sub)}</p>
-            <p style="font-size:11.5px;color:var(--muted);margin:0">${escHtml(gancho)}</p>
-          </div>
-          <button type="button" class="btn btn-primary" style="width:100%;font-size:12px;padding:7px 10px" data-idea="${escHtml(tit)}" onclick="tcUsarIdeaBtn(this)">🎯 Elegir esta idea</button>
-        </div>
-      `;
-    }).join("");
-  }
-
-  function inyectarBotonApertura() {
-    const refBtn = document.getElementById("btn-abrir-ia-contenido") ||
-      Array.from(document.querySelectorAll("#admin-app button")).find(b => b.textContent.includes("Actualizar"));
-    if (refBtn && refBtn.parentElement && !document.getElementById("tc-btn-abrir-estudio")) {
-      const btn = document.createElement("button");
-      btn.id = "tc-btn-abrir-estudio";
-      btn.type = "button";
-      btn.className = "btn btn-primary";
-      btn.style.cssText = "padding:8px 14px;min-height:auto;font-size:12.5px";
-      btn.textContent = "🎓 Crear Curso";
-      btn.onclick = window.tcAbrirEstudioCursos;
-      refBtn.parentElement.insertBefore(btn, refBtn);
-    }
-  }
-
-  window.tcAbrirEstudioCursos = function () {
-    const modal = document.getElementById("tc-course-studio-modal");
-    if (!modal) return;
-    modal.style.display = "block";
-
-    document.getElementById("tc-bucket-apuntes").value = localStorage.getItem("tc_cur_bucket_apuntes") || "apuntes";
-    document.getElementById("tc-bucket-boletines").value = localStorage.getItem("tc_cur_bucket_boletines") || "boletines";
-    document.getElementById("tc-wf-nombre").value = localStorage.getItem("tc_cur_wf_nombre") || "TecnoCore Curso Completo IA";
-
-    const grid = document.getElementById("tc-grid-ideas");
+    const grid = document.getElementById("tca-ideas-grid");
     if (grid && !grid.innerHTML.trim()) {
-      renderIdeas(IDEAS_BASE);
+      window.tcaRenderIdeasBase();
     }
+    window.tcaIrPaso(1);
   };
 
-  window.tcCerrarEstudioCursos = function () {
-    const modal = document.getElementById("tc-course-studio-modal");
-    if (modal) modal.style.display = "none";
-    detenerMonitor();
+  window.cerrarFabricaCursos = function () {
+    const ov = document.getElementById("tc-architect-overlay");
+    if (ov) ov.style.display = "none";
+    stopPolling();
   };
 
-  window.tcToggleStorageConfig = function () {
-    const panel = document.getElementById("tc-studio-storage-panel");
-    if (!panel) return;
-    panel.style.display = panel.style.display === "none" ? "block" : "none";
+  window.tcaToggleCredenciales = function () {
+    const d = document.getElementById("tca-credenciales-drawer");
+    if (!d) return;
+    d.style.display = d.style.display === "none" ? "block" : "none";
   };
 
-  window.tcGuardarStorageConfig = function () {
-    const bAp = (document.getElementById("tc-bucket-apuntes")?.value || "apuntes").trim() || "apuntes";
-    const bBo = (document.getElementById("tc-bucket-boletines")?.value || "boletines").trim() || "boletines";
-    const wf = (document.getElementById("tc-wf-nombre")?.value || "TecnoCore Curso Completo IA").trim() || "TecnoCore Curso Completo IA";
+  window.tcaGuardarCredenciales = function () {
+    const gk = document.getElementById("tca-cfg-gemini").value.trim();
+    const ght = document.getElementById("tca-cfg-gh-token").value.trim();
+    let ghr = document.getElementById("tca-cfg-gh-repo").value.trim() || "tecnocoreacademia/web";
+    if (ghr.includes("github.io")) ghr = "tecnocoreacademia/web";
+    const bAp = document.getElementById("tca-cfg-bucket-ap").value.trim() || "apuntes";
+    const bBo = document.getElementById("tca-cfg-bucket-bo").value.trim() || "boletines";
+    const wf = document.getElementById("tca-cfg-wf-name").value.trim() || "TecnoCore Curso Completo IA";
 
+    if (gk) localStorage.setItem("tc_gemini_key", gk);
+    if (ght) localStorage.setItem("tc_gh_token", ght);
+    localStorage.setItem("tc_gh_repo", ghr);
     localStorage.setItem("tc_cur_bucket_apuntes", bAp);
     localStorage.setItem("tc_cur_bucket_boletines", bBo);
     localStorage.setItem("tc_cur_wf_nombre", wf);
 
-    document.getElementById("tc-studio-storage-panel").style.display = "none";
-    if (typeof window.tcToast === "function") window.tcToast("Ajustes guardados", "success");
+    document.getElementById("tca-credenciales-drawer").style.display = "none";
+    if (typeof window.tcToast === "function") window.tcToast("Credenciales y buckets guardados", "success");
   };
 
-  window.tcSyncProfesorInput = function () {
-    const sel = document.getElementById("tc-profesor-preset");
-    const custom = document.getElementById("tc-profesor-custom");
-    if (!sel || !custom) return;
-    const esCustom = sel.value.startsWith("__custom__|");
-    custom.style.display = esCustom ? "block" : "none";
-    if (esCustom) custom.focus();
+  window.tcaIrPaso = function (num) {
+    if (num >= 2) {
+      const tit = (document.getElementById("tca-titulo-curso")?.value || "").trim();
+      if (!tit) {
+        window.tcToast?.("Escribe o elige primero el título del curso", "error") || alert("Escribe o elige primero el título del curso.");
+        document.getElementById("tca-titulo-curso")?.focus();
+        return;
+      }
+    }
+    if (num === 3 && !state.blueprint) {
+      window.tcToast?.("Genera primero el Blueprint del curso", "info");
+      return;
+    }
+    if (num === 4 && !state.cursoId) {
+      window.tcToast?.("Publica primero el curso para ver la telemetría en vivo", "info");
+      return;
+    }
+
+    state.paso = num;
+    document.getElementById("tca-loading-view").style.display = "none";
+    for (let i = 1; i <= 4; i++) {
+      const v = document.getElementById(`tca-view-${i}`);
+      const t = document.getElementById(`tca-tab-${i}`);
+      if (v) v.style.display = i === num ? "block" : "none";
+      if (t) {
+        t.classList.toggle("active", i === num);
+        t.classList.toggle("done", i < num);
+      }
+    }
   };
 
-  window.tcTogglePrecioUI = function () {
-    const esPago = document.getElementById("tc-acceso")?.value === "pago_unico";
-    const wrap = document.getElementById("tc-precio-wrap");
-    if (wrap) wrap.style.display = esPago ? "block" : "none";
+  window.tcaElegirProfesor = function (btn) {
+    document.querySelectorAll("#tca-persona-grid .tca-persona-card").forEach(c => c.classList.remove("selected"));
+    btn.classList.add("selected");
+    const [nombre, id, rol] = (btn.dataset.prof || "").split("|");
+    const customWrap = document.getElementById("tca-custom-prof-wrap");
+    if (nombre === "__custom__") {
+      customWrap.style.display = "block";
+      document.getElementById("tca-custom-prof-input")?.focus();
+      state.profesor = { nombre: "", id: "profe-custom", rol: "Docente TecnoCore" };
+    } else {
+      customWrap.style.display = "none";
+      state.profesor = { nombre, id, rol };
+    }
   };
 
-  window.tcCargarCatalogoIdeasBase = function () {
-    renderIdeas(IDEAS_BASE);
+  function resolverProfesorActual() {
+    const sel = document.querySelector("#tca-persona-grid .tca-persona-card.selected");
+    const [nombre, id, rol] = (sel?.dataset.prof || "Carlos Prieto|profe-carlos|Coord. TIC y Sistemas").split("|");
+    if (nombre === "__custom__") {
+      const customVal = (document.getElementById("tca-custom-prof-input")?.value || "").trim() || "Docente TecnoCore";
+      return { nombre: customVal, id: `prof-${slugify(customVal).slice(0, 24)}`, rol: "Docente Especialista · TecnoCore" };
+    }
+    return { nombre, id, rol };
+  }
+
+  window.tcaSelectPill = function (btn) {
+    const groupEl = btn.closest("[data-group]");
+    if (!groupEl) return;
+    const grp = groupEl.dataset.group;
+    groupEl.querySelectorAll(".tca-choice-pill").forEach(p => p.classList.remove("selected"));
+    btn.classList.add("selected");
+
+    const val = btn.dataset.val;
+    if (grp === "numTemas") state.numTemas = parseInt(val, 10) || 8;
+    else if (grp === "tipoAcceso") state.tipoAcceso = val;
+    else if (grp === "vozNeural") state.vozNeural = val;
+    else if (grp === "ejercicios") state.ejercicios = val;
+    else if (grp === "examenes") state.examenes = val;
+    else if (grp === "enfoque") state.enfoque = val;
   };
 
-  async function llamarGeminiJson(prompt) {
+  window.tcaTogglePrecioBox = function () {
+    const box = document.getElementById("tca-precio-box");
+    if (box) box.style.display = state.tipoAcceso === "pago_unico" ? "block" : "none";
+  };
+
+  function renderIdeasCards(lista) {
+    const grid = document.getElementById("tca-ideas-grid");
+    if (!grid) return;
+    grid.innerHTML = lista.map((item, idx) => `
+      <div class="tca-idea-card">
+        <div>
+          <span style="display:inline-block;font-family:var(--mono);font-size:10px;font-weight:800;color:#38bdf8;background:rgba(56,189,248,0.12);padding:3px 8px;border-radius:6px;margin-bottom:7px">${esc(item.categoria || "Curso Técnico")}</span>
+          <h4 style="margin:0 0 6px;font-size:14.5px;color:#fff;line-height:1.3">${esc(item.titulo)}</h4>
+          <p style="margin:0 0 6px;font-size:12px;color:#cbd5e1;line-height:1.4">${esc(item.subtitulo || "")}</p>
+          <div style="font-size:11px;color:#94a3b8">💡 ${esc(item.gancho || "")}</div>
+        </div>
+        <button type="button" class="btn btn-ghost" style="width:100%;padding:7px 10px;font-size:12px;min-height:auto;border:1px solid rgba(56,189,248,0.3)" data-tit="${esc(item.titulo)}" onclick="tcaAplicarIdea(this)">Usar esta idea ↑</button>
+      </div>
+    `).join("");
+  }
+
+  window.tcaRenderIdeasBase = function () {
+    renderIdeasCards(IDEAS_CATALOGO);
+  };
+
+  window.tcaAplicarIdea = function (btn) {
+    const tit = btn.getAttribute("data-tit") || "";
+    const inp = document.getElementById("tca-titulo-curso");
+    if (inp) {
+      inp.value = tit;
+      inp.focus();
+      window.tcToast?.("Título seleccionado. Pulsa 'Siguiente' para configurar reglas.", "success");
+    }
+  };
+
+  async function callGeminiArchitect(promptText) {
     const key = (localStorage.getItem("tc_gemini_key") || "").trim();
     if (!key) {
-      if (typeof window.toggleConfigIA === "function") {
-        window.tcCerrarEstudioCursos();
-        const modalIa = document.getElementById("modal-ia-contenido");
-        if (modalIa) modalIa.style.display = "block";
-        window.toggleConfigIA();
-      }
-      throw new Error("Configura primero tu Gemini API Key en API Keys.");
+      document.getElementById("tca-credenciales-drawer").style.display = "block";
+      throw new Error("Configura primero tu Gemini API Key en '🔑 Credenciales & Buckets'.");
     }
 
     let modelos = ["models/gemini-2.5-flash", "models/gemini-2.5-flash-lite"];
     try {
-      const listRes = await fetchConTimeout(
-        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`,
-        {},
-        10000
-      );
-      if (listRes.ok) {
-        const listData = await listRes.json();
-        const excluidos = ["omni", "live", "image", "audio", "tts", "embedding", "vision", "2.0"];
-        const activos = (listData.models || [])
+      const mRes = await fetchTimeout(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`, {}, 9000);
+      if (mRes.ok) {
+        const mData = await mRes.json();
+        const excl = ["omni", "live", "image", "audio", "tts", "embedding", "vision", "2.0"];
+        const activos = (mData.models || [])
           .filter(m =>
             Array.isArray(m.supportedGenerationMethods) &&
             m.supportedGenerationMethods.includes("generateContent") &&
             String(m.name || "").toLowerCase().includes("flash") &&
-            !excluidos.some(ex => String(m.name || "").toLowerCase().includes(ex))
+            !excl.some(x => String(m.name || "").toLowerCase().includes(x))
           )
           .map(m => m.name);
         if (activos.length) modelos = activos;
       }
-    } catch (_) {
-      // Usa la lista por defecto si falla el listado
-    }
+    } catch (_) {}
 
-    let ultimoError = "No se pudo conectar con Gemini.";
+    let lastErr = "Error de conexión con Gemini";
     for (const modelo of modelos) {
       try {
-        const res = await fetchConTimeout(
+        const res = await fetchTimeout(
           `https://generativelanguage.googleapis.com/v1beta/${modelo}:generateContent?key=${encodeURIComponent(key)}`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { temperature: 0.85, responseMimeType: "application/json" }
+              contents: [{ parts: [{ text: promptText }] }],
+              generationConfig: { temperature: 0.75, responseMimeType: "application/json" }
             })
           },
-          25000
+          28000
         );
         const data = await res.json().catch(() => ({}));
         if (res.ok) {
-          const texto = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!texto) throw new Error("Respuesta vacía de Gemini.");
-          return parseJsonSeguro(texto);
+          const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!txt) throw new Error("Respuesta vacía de Gemini");
+          return extractJson(txt);
         }
-        ultimoError = data?.error?.message || `Error HTTP ${res.status}`;
+        lastErr = data?.error?.message || `HTTP ${res.status}`;
         if (![400, 404, 429, 500, 503].includes(res.status)) break;
-      } catch (err) {
-        ultimoError = err?.name === "AbortError" ? "Tiempo de espera agotado con Gemini." : (err?.message || ultimoError);
+      } catch (e) {
+        lastErr = e?.name === "AbortError" ? "Tiempo agotado esperando a Gemini" : (e?.message || lastErr);
       }
     }
-    throw new Error(ultimoError);
+    throw new Error(lastErr);
   }
 
-  window.tcPedirIdeasIA = async function () {
-    const grid = document.getElementById("tc-grid-ideas");
-    if (!grid) return;
-    grid.innerHTML = `<div class="card" style="grid-column:1/-1;color:var(--sky)">✨ Generando nuevas ideas de cursos con IA...</div>`;
-
+  window.tcaGenerarIdeasIA = async function () {
+    const grid = document.getElementById("tca-ideas-grid");
+    const prof = resolverProfesorActual();
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px;color:#38bdf8">✨ Diseñando 6 propuestas de cursos para ${esc(prof.nombre)}...</div>`;
     try {
-      const opts = obtenerOpcionesCurso();
-      const data = await llamarGeminiJson(`
-Eres asesor académico de TecnoCore Academia (formación práctica en informática, sistemas, productividad y tecnología).
-Sugiere 6 ideas variadas y frescas de cursos para el profesor ${opts.profesor.nombre} (${opts.profesor.rol}).
-Responde ÚNICAMENTE con un objeto JSON válido:
+      const data = await callGeminiArchitect(`
+Eres director académico de TecnoCore Academia (formación técnica práctica de nivel Silicon Valley en español).
+Propón 6 ideas de cursos originales, muy demandadas y prácticas para el docente ${prof.nombre} (${prof.rol}).
+Devuelve SOLO un JSON válido:
 {
   "ideas": [
     {
-      "titulo": "Título claro y atractivo",
-      "subtitulo": "Qué logra el alumno",
-      "categoria": "Categoría breve",
-      "gancho": "Por qué resulta útil y atractivo"
+      "titulo": "Título concreto y potente",
+      "categoria": "Área técnica",
+      "subtitulo": "Qué aprenderá el estudiante en 1 frase",
+      "gancho": "Por qué este curso destaca"
     }
   ]
 }`);
-      const ideas = Array.isArray(data?.ideas) ? data.ideas : [];
-      if (!ideas.length) {
-        renderIdeas(IDEAS_BASE);
-        return;
-      }
-      renderIdeas(ideas.slice(0, 6));
+      const ideas = Array.isArray(data?.ideas) ? data.ideas.slice(0, 6) : IDEAS_CATALOGO;
+      renderIdeasCards(ideas);
     } catch (err) {
-      grid.innerHTML = `<div class="card" style="grid-column:1/-1;color:#f87171">${escHtml(err.message)}</div>`;
+      grid.innerHTML = `<div style="grid-column:1/-1;color:#f87171;padding:14px">❌ ${esc(err.message)}</div>`;
     }
   };
 
-  window.tcUsarIdeaBtn = function (btn) {
-    const tit = btn?.getAttribute("data-idea") || "";
-    const input = document.getElementById("tc-titulo-input");
-    if (input) {
-      input.value = tit;
-      input.focus();
-    }
-  };
-
-  window.tcVolverConfiguracion = function () {
-    detenerMonitor();
-    document.getElementById("tc-paso-revision").style.display = "none";
-    document.getElementById("tc-paso-configuracion").style.display = "block";
-  };
-
-  window.tcGenerarCursoAMedida = async function () {
-    const tituloBase = String(document.getElementById("tc-titulo-input")?.value || "").trim();
+  window.tcaConstruirBlueprint = async function () {
+    const tituloBase = (document.getElementById("tca-titulo-curso")?.value || "").trim();
+    const notasExtra = (document.getElementById("tca-notas-extra")?.value || "").trim();
     if (!tituloBase) {
-      alert("Escribe o selecciona primero un título o idea de curso.");
+      window.tcaIrPaso(1);
       return;
     }
 
-    const opts = obtenerOpcionesCurso();
-    document.getElementById("tc-paso-configuracion").style.display = "none";
-    document.getElementById("tc-cargando-box").style.display = "block";
-    document.getElementById("tc-cargando-titulo").textContent =
-      `Creando "${tituloBase}" con ${opts.profesor.nombre} (${opts.numTemas} temas)...`;
+    const prof = resolverProfesorActual();
+    state.profesor = prof;
+
+    for (let i = 1; i <= 4; i++) {
+      const v = document.getElementById(`tca-view-${i}`);
+      if (v) v.style.display = "none";
+    }
+    const loadBox = document.getElementById("tca-loading-view");
+    loadBox.style.display = "block";
+    document.getElementById("tca-loading-title").textContent = `Diseñando Blueprint de "${tituloBase}" (${state.numTemas} temas)...`;
+    document.getElementById("tca-loading-sub").textContent = `Docente: ${prof.nombre} · Generando bloques modulares, descripción y estructura para el pipeline`;
 
     try {
-      const raw = await llamarGeminiJson(`
-Eres diseñador instruccional de TecnoCore Academia.
-Crea un curso completo sobre "${tituloBase}" firmado y redactado como si lo hubiera creado ${opts.profesor.nombre} (${opts.profesor.rol}).
-Configuración elegida por el usuario:
-- Número de temas: ${opts.numTemas}
-- Ejercicios: ${opts.ejercicios}
-- Exámenes: ${opts.examenes}
-- Materiales: ${opts.materiales}
-- Enfoque didáctico: ${opts.enfoque}
-- Estilo de voz: ${opts.voz}
+      const prompt = `
+Eres Principal Curriculum Architect de TecnoCore Academia (estándar Silicon Valley: rigor técnico, claridad absoluta, cero relleno).
+Diseña el Blueprint estructurado de un curso completo sobre: "${tituloBase}".
+Docente responsable: ${prof.nombre} (${prof.rol}).
+Número exacto de temas: ${state.numTemas}.
+Enfoque didáctico: ${state.enfoque}.
+Ejercicios prácticos: ${state.ejercicios}.
+Evaluación: ${state.examenes}.
+${notasExtra ? `Requisitos adicionales del administrador: ${notasExtra}` : ""}
 
-Devuelve ÚNICAMENTE un objeto JSON válido con esta estructura exacta:
+Organiza los ${state.numTemas} temas en bloques lógicos (de 2 a 4 temas por bloque).
+Devuelve ÚNICAMENTE un JSON válido con esta estructura exacta:
 {
   "titulo": "${tituloBase.replace(/"/g, '\\"')}",
-  "subtitulo": "Subtítulo claro y motivador",
+  "subtitulo": "Subtítulo técnico claro y atractivo",
   "codigo_curso": "TC-CUR-01",
-  "slug": "slug-del-curso",
-  "descripcion_corta": "Resumen breve (máx 200 caracteres)",
-  "descripcion_larga": "Descripción completa del curso",
+  "slug": "slug-limpio-curso",
   "categoria": "Categoría principal",
-  "requisitos_previos": "Requisitos claros",
-  "entorno_practico": "Herramientas necesarias",
-  "que_aprenderas": ["Objetivo 1", "Objetivo 2", "Objetivo 3", "Objetivo 4"],
-  "etiquetas": ["tecnocore", "curso", "practico"],
-  "duracion_estimada_horas": ${opts.numTemas},
-  "mapa_tesoro": {
-    "saludo": "Bienvenida del profesor/a al curso",
-    "que_ofrece": "Resumen de lo que incluye el curso",
-    "ruta": "Inicio -> Bloques -> Práctica -> Evaluación",
-    "guion_bienvenida": "Guion breve de bienvenida"
-  },
-  "examenes": [
-    { "titulo": "Evaluación del bloque", "tipo": "${opts.examenes}", "preguntas_sugeridas": 5, "criterio": "Aprobado con 5/10" }
-  ],
-  "temas": [
+  "descripcion_corta": "Resumen ejecutivo (máx 200 caracteres)",
+  "descripcion_larga": "Descripción completa del programa",
+  "requisitos_previos": "Requisitos iniciales claros",
+  "entorno_practico": "Herramientas necesarias para los laboratorios",
+  "que_aprenderas": ["Competencia 1", "Competencia 2", "Competencia 3", "Competencia 4"],
+  "etiquetas": ["tecnocore", "ingenieria", "practico"],
+  "bloques": [
     {
-      "bloque_numero": 1,
-      "bloque_titulo": "Bloque 1",
-      "orden_leccion": 1,
-      "titulo": "Título del tema",
-      "resumen_corto": "Resumen en 1 frase",
-      "lema_portada": "Frase breve para portada",
-      "dibujo_tipo": "pc_feliz",
-      "contenido_teoria": "Explicación clara y estructurada del tema",
-      "ejercicios": [
-        { "titulo": "Práctica 1", "enunciado": "Paso a paso de la práctica", "pista": "Ayuda rápida" }
-      ],
-      "miniatura_titulo": "Título corto para miniatura",
-      "tags_video": ["tecnocore", "tutorial"],
-      "guion_video_10min": "Guion narrado claro del tema"
+      "numero": 1,
+      "titulo": "Bloque 1: Fundamentos y Arquitectura",
+      "lecciones": [
+        {
+          "numero": 1,
+          "titulo": "Título concreto de la lección 1",
+          "descripcion": "Qué se construye y aprende en esta clase (1-2 frases concretas)"
+        }
+      ]
     }
   ]
 }
+Asegúrate de que la suma total de lecciones entre todos los bloques sea exactamente ${state.numTemas}, numeradas consecutivamente del 1 al ${state.numTemas}.`;
 
-Genera exactamente ${opts.numTemas} elementos en "temas". Si "ejercicios" es "no", deja "ejercicios": [] en cada tema. Si "examenes" es "sin_examenes", deja "examenes": [].`);
+      const raw = await callGeminiArchitect(prompt);
+      const bloquesRaw = Array.isArray(raw?.bloques) ? raw.bloques : [];
+      const leccionesPlanas = [];
+      let counter = 1;
 
-      const base = raw?.curso || raw || {};
-      const temasRaw = Array.isArray(base.temas) ? base.temas : [];
-      if (!temasRaw.length) {
-        throw new Error("La IA no devolvió temas para el curso.");
-      }
-
-      const tiposDibujo = ["pc_feliz", "escudo", "mapa_tesoro"];
-      const mapaRaw = base.mapa_tesoro && typeof base.mapa_tesoro === "object" ? base.mapa_tesoro : {};
-
-      const temasNormalizados = temasRaw.slice(0, opts.numTemas).map((t, i) => {
-        const dibujo = String(t?.dibujo_tipo || "pc_feliz").trim();
-        const ejerciciosLista = opts.ejercicios === "no"
-          ? []
-          : (Array.isArray(t?.ejercicios) ? t.ejercicios : []).map((ej, k) => ({
-              titulo: String(ej?.titulo || `Ejercicio ${k + 1}`).trim(),
-              enunciado: String(ej?.enunciado || "").trim(),
-              pista: String(ej?.pista || "").trim()
-            }));
-
-        return {
-          bloque_numero: Number(t?.bloque_numero) || (Math.floor(i / 3) + 1),
-          bloque_titulo: String(t?.bloque_titulo || `Bloque ${Math.floor(i / 3) + 1}`).trim(),
-          orden_leccion: i + 1,
-          titulo: String(t?.titulo || `Tema ${i + 1}`).trim(),
-          resumen_corto: String(t?.resumen_corto || t?.titulo || `Tema ${i + 1}`).trim(),
-          lema_portada: String(t?.lema_portada || "Aprende haciendo, paso a paso").trim(),
-          dibujo_tipo: tiposDibujo.includes(dibujo) ? dibujo : "pc_feliz",
-          contenido_teoria: String(t?.contenido_teoria || "").trim(),
-          ejercicios: ejerciciosLista,
-          miniatura_titulo: String(t?.miniatura_titulo || t?.titulo || `Tema ${i + 1}`).trim(),
-          tags_video: Array.isArray(t?.tags_video) ? t.tags_video.map(String) : ["tecnocore"],
-          guion_video_10min: String(t?.guion_video_10min || t?.contenido_teoria || "").trim()
-        };
+      bloquesRaw.forEach((b, bIdx) => {
+        const bNum = Number(b?.numero) || (bIdx + 1);
+        const bTit = String(b?.titulo || `Bloque ${bNum}`).trim();
+        const items = Array.isArray(b?.lecciones) ? b.lecciones : (Array.isArray(b?.temas) ? b.temas : []);
+        items.forEach(it => {
+          if (counter > state.numTemas) return;
+          leccionesPlanas.push({
+            numero: counter,
+            bloque_numero: bNum,
+            bloque: bTit,
+            titulo: String(it?.titulo || `Tema ${counter}`).trim(),
+            descripcion: String(it?.descripcion || "").trim()
+          });
+          counter++;
+        });
       });
 
-      const examenesNormalizados = opts.examenes === "sin_examenes"
-        ? []
-        : (Array.isArray(base.examenes) && base.examenes.length
-            ? base.examenes
-            : [{
-                titulo: "Evaluación final del curso",
-                tipo: opts.examenes,
-                preguntas_sugeridas: 10,
-                criterio: "Superar el 60%"
-              }]);
+      while (leccionesPlanas.length < state.numTemas) {
+        const n = leccionesPlanas.length + 1;
+        const bNum = Math.ceil(n / 3);
+        leccionesPlanas.push({
+          numero: n,
+          bloque_numero: bNum,
+          bloque: `Bloque ${bNum}: Profundización`,
+          titulo: `Tema ${n}: Aplicación Práctica`,
+          descripcion: "Laboratorio guiado y arquitectura en producción."
+        });
+      }
 
-      cursoBorrador = {
-        titulo: String(base.titulo || tituloBase).trim(),
-        subtitulo: String(base.subtitulo || "Formación práctica paso a paso.").trim(),
-        codigo_curso: String(base.codigo_curso || "TC-CUR").trim(),
-        slug: slugify(base.slug || tituloBase),
-        descripcion_corta: String(base.descripcion_corta || base.subtitulo || tituloBase).slice(0, 220).trim(),
-        descripcion_larga: String(base.descripcion_larga || mapaRaw.saludo || tituloBase).trim(),
-        categoria: String(base.categoria || "Formación Técnica").trim(),
-        requisitos_previos: String(base.requisitos_previos || "Sin requisitos previos.").trim(),
-        entorno_practico: String(base.entorno_practico || "Ordenador con conexión a internet.").trim(),
-        que_aprenderas: Array.isArray(base.que_aprenderas) ? base.que_aprenderas.map(String) : [],
-        etiquetas: Array.isArray(base.etiquetas) ? base.etiquetas.map(String) : ["tecnocore"],
-        duracion_estimada_horas: Number(base.duracion_estimada_horas) || temasNormalizados.length,
-        profesor: opts.profesor,
+      const precioNum = state.tipoAcceso === "gratis"
+        ? 0
+        : (parseFloat(document.getElementById("tca-precio-val")?.value) || 49);
+
+      state.blueprint = {
+        titulo: String(raw?.titulo || tituloBase).trim(),
+        subtitulo: String(raw?.subtitulo || "Formación técnica práctica paso a paso").trim(),
+        codigo_curso: String(raw?.codigo_curso || "TC-PRO").trim(),
+        slug: slugify(raw?.slug || tituloBase),
+        categoria: String(raw?.categoria || "Sistemas y Tecnología").trim(),
+        descripcion_corta: String(raw?.descripcion_corta || raw?.subtitulo || tituloBase).slice(0, 210).trim(),
+        descripcion_larga: String(raw?.descripcion_larga || raw?.descripcion_corta || tituloBase).trim(),
+        requisitos_previos: String(raw?.requisitos_previos || "Conocimientos básicos de informática.").trim(),
+        entorno_practico: String(raw?.entorno_practico || "Ordenador con acceso a terminal / navegador.").trim(),
+        que_aprenderas: Array.isArray(raw?.que_aprenderas) ? raw.que_aprenderas.map(String) : [],
+        etiquetas: Array.isArray(raw?.etiquetas) ? raw.etiquetas.map(String) : ["tecnocore"],
+        profesor: prof,
+        tipo_acceso: state.tipoAcceso,
+        precio: precioNum,
+        voz_ia: state.vozNeural,
         opciones: {
-          ejercicios: opts.ejercicios,
-          examenes: opts.examenes,
-          materiales: opts.materiales,
-          enfoque: opts.enfoque
+          ejercicios: state.ejercicios,
+          examenes: state.examenes,
+          enfoque: state.enfoque
         },
-        examenes: examenesNormalizados,
-        mapa_tesoro: {
-          saludo: String(mapaRaw.saludo || `¡Hola! Soy ${opts.profesor.nombre} y te doy la bienvenida al curso.`).trim(),
-          que_ofrece: String(mapaRaw.que_ofrece || base.descripcion_larga || tituloBase).trim(),
-          ruta: String(mapaRaw.ruta || "Inicio -> Temas -> Práctica -> Evaluación").trim(),
-          guion_bienvenida: String(mapaRaw.guion_bienvenida || `¡Hola! Soy ${opts.profesor.nombre}. Aquí empieza este curso paso a paso.`).trim()
-        },
-        temas: temasNormalizados,
-        tipo_acceso: opts.tipoAcceso,
-        precio: opts.precio,
-        voz_ia: opts.voz
+        lecciones: leccionesPlanas
       };
 
-      pintarRevision(cursoBorrador);
-      document.getElementById("tc-cargando-box").style.display = "none";
-      document.getElementById("tc-paso-revision").style.display = "block";
+      renderBlueprintEditor();
+      window.tcaIrPaso(3);
     } catch (err) {
-      document.getElementById("tc-cargando-box").style.display = "none";
-      document.getElementById("tc-paso-configuracion").style.display = "block";
-      alert("Error al generar el curso: " + err.message);
+      loadBox.style.display = "none";
+      window.tcaIrPaso(2);
+      window.tcToast?.("Error diseñando Blueprint: " + err.message, "error") || alert(err.message);
     }
   };
 
-  function pintarRevision(plan) {
-    const temas = plan.temas || [];
-    const esGratis = plan.tipo_acceso === "gratis";
-    const profNombre = plan.profesor?.nombre || "Docente TecnoCore";
-    const totalEj = temas.reduce((acc, t) => acc + (Array.isArray(t.ejercicios) ? t.ejercicios.length : 0), 0);
-    const totalEx = Array.isArray(plan.examenes) ? plan.examenes.length : 0;
+  function syncInputsToBlueprint() {
+    if (!state.blueprint) return;
+    const titEl = document.getElementById("tca-bp-titulo");
+    const catEl = document.getElementById("tca-bp-categoria");
+    const descEl = document.getElementById("tca-bp-desc");
+    if (titEl) state.blueprint.titulo = titEl.value.trim() || state.blueprint.titulo;
+    if (catEl) state.blueprint.categoria = catEl.value.trim() || state.blueprint.categoria;
+    if (descEl) state.blueprint.descripcion_corta = descEl.value.trim() || state.blueprint.descripcion_corta;
 
-    document.getElementById("tc-resumen-badge").textContent =
-      `${esGratis ? "🟢 GRATUITO" : `🔒 €${Number(plan.precio || 0).toFixed(2)}`} · ${temas.length} TEMAS · ${totalEj} EJERCICIOS · ${totalEx} EXÁMENES`;
+    document.querySelectorAll(".tca-lec-tit-inp").forEach(inp => {
+      const idx = parseInt(inp.dataset.idx, 10);
+      if (state.blueprint.lecciones[idx]) {
+        state.blueprint.lecciones[idx].titulo = inp.value.trim() || state.blueprint.lecciones[idx].titulo;
+      }
+    });
+    document.querySelectorAll(".tca-lec-desc-inp").forEach(inp => {
+      const idx = parseInt(inp.dataset.idx, 10);
+      if (state.blueprint.lecciones[idx]) {
+        state.blueprint.lecciones[idx].descripcion = inp.value.trim();
+      }
+    });
+  }
 
-    const mapa = plan.mapa_tesoro || {};
-    document.getElementById("tc-mapa-tesoro-card").innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
-        <div>
-          <span style="font-size:11px;font-weight:800;color:#fbbf24">👨‍🏫 AUTOR DEL CURSO: ${escHtml(profNombre)} · 🗺️ GUÍA INICIAL</span>
-          <h3 style="margin:4px 0 6px;font-size:18px;color:#fff">${escHtml(plan.titulo)}</h3>
-          <p style="margin:0 0 8px;font-size:13px;color:#e2e8f0">${escHtml(mapa.saludo || plan.descripcion_corta || "")}</p>
-          <div style="font-size:12px;color:#93c5fd"><strong>Ruta:</strong> ${escHtml(mapa.ruta || "")}</div>
-        </div>
-        <div style="text-align:right;font-family:var(--mono);font-size:11.5px;color:#4ade80">
-          <div>Profesor: ${escHtml(profNombre)}</div>
-          <div>Visibilidad: ${esGratis ? "PUBLIC" : "UNLISTED"}</div>
-          <div>Materiales: ${escHtml(plan.opciones?.materiales || "todo_completo")}</div>
-        </div>
+  function renderBlueprintEditor() {
+    const bp = state.blueprint;
+    if (!bp) return;
+    const total = bp.lecciones.length;
+    const totalPdfs = 1 + (total * 2); // 1 Mapa del Tesoro + N Teoría + N Boletines
+
+    document.getElementById("tca-bp-titulo").value = bp.titulo;
+    document.getElementById("tca-bp-categoria").value = bp.categoria;
+    document.getElementById("tca-bp-desc").value = bp.descripcion_corta;
+    document.getElementById("tca-bp-prof-tag").textContent = `👨‍🏫 ${bp.profesor.nombre}`;
+
+    document.getElementById("tca-blueprint-kpis").innerHTML = `
+      <div class="tca-kpi-box">
+        <div style="font-family:var(--mono);font-size:10.5px;color:#38bdf8;font-weight:800">TEMARIO MODULAR</div>
+        <div style="font-family:var(--mono);font-size:22px;font-weight:900;color:#fff;margin:3px 0">${total} Clases</div>
+        <div style="font-size:11px;color:#94a3b8">~${total * 10} min vídeo 1080p</div>
+      </div>
+      <div class="tca-kpi-box">
+        <div style="font-family:var(--mono);font-size:10.5px;color:#34d399;font-weight:800">EDITORIAL PDF</div>
+        <div style="font-family:var(--mono);font-size:22px;font-weight:900;color:#fff;margin:3px 0">${totalPdfs} PDFs</div>
+        <div style="font-size:11px;color:#94a3b8">Mapa + Teoría + Labs</div>
+      </div>
+      <div class="tca-kpi-box">
+        <div style="font-family:var(--mono);font-size:10.5px;color:#fbbf24;font-weight:800">ACCESO Y PRECIO</div>
+        <div style="font-family:var(--mono);font-size:22px;font-weight:900;color:#fff;margin:3px 0">${bp.tipo_acceso === "gratis" ? "GRATIS" : `€${Number(bp.precio).toFixed(2)}`}</div>
+        <div style="font-size:11px;color:#94a3b8">${bp.tipo_acceso === "gratis" ? "Público abierto" : "Pago único"}</div>
+      </div>
+      <div class="tca-kpi-box">
+        <div style="font-family:var(--mono);font-size:10.5px;color:#c084fc;font-weight:800">VOZ NEURAL</div>
+        <div style="font-family:var(--mono);font-size:16px;font-weight:900;color:#fff;margin:6px 0">${esc(bp.voz_ia.replace("es-ES-", ""))}</div>
+        <div style="font-size:11px;color:#94a3b8">Edge-TTS + Loudnorm</div>
       </div>
     `;
 
-    document.getElementById("tc-lista-temas").innerHTML = temas.map((t, idx) => {
-      const nEj = Array.isArray(t.ejercicios) ? t.ejercicios.length : 0;
-      return `
-        <div class="card" style="background:#081226;border:1px solid rgba(56,189,248,0.22);padding:14px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <span style="font-family:var(--mono);font-size:11px;color:var(--sky)">BLOQUE ${Number(t.bloque_numero) || 1} · TEMA ${idx + 1}</span>
-            <span style="font-size:11px;color:#fbbf24">${nEj > 0 ? `✍️ ${nEj} ejer.` : "📖 Teoría"} · 🎬 Vídeo</span>
-          </div>
-          <h4 style="margin:0 0 6px;font-size:15px;color:#fff">${escHtml(t.titulo)}</h4>
-          <p style="margin:0 0 8px;font-size:12px;color:#cbd5e1">${escHtml(t.resumen_corto || "")}</p>
-          <div style="font-size:11.5px;color:var(--muted)">Lema: <em>"${escHtml(t.lema_portada || "")}"</em></div>
+    // Agrupar lecciones por bloque
+    const grupos = [];
+    const mapBloques = new Map();
+    bp.lecciones.forEach((lec, idx) => {
+      const key = `${lec.bloque_numero}::${lec.bloque}`;
+      if (!mapBloques.has(key)) {
+        const obj = { bloque_numero: lec.bloque_numero, bloque: lec.bloque, items: [] };
+        mapBloques.set(key, obj);
+        grupos.push(obj);
+      }
+      mapBloques.get(key).items.push({ ...lec, _idx: idx });
+    });
+
+    const cont = document.getElementById("tca-bp-blocks-container");
+    cont.innerHTML = grupos.map(g => `
+      <div class="tca-block-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+          <span style="font-family:var(--mono);font-size:11.5px;font-weight:800;color:#818cf8">📦 ${esc(g.bloque)}</span>
+          <span style="font-family:var(--mono);font-size:11px;color:#94a3b8">${g.items.length} temas</span>
         </div>
-      `;
-    }).join("");
+        ${g.items.map(it => `
+          <div class="tca-lesson-row">
+            <div style="font-family:var(--mono);font-size:12px;font-weight:900;color:#38bdf8;padding-top:7px">#${String(it.numero).padStart(2, "0")}</div>
+            <div style="display:grid;gap:6px">
+              <input type="text" class="tc-input tca-lec-tit-inp" data-idx="${it._idx}" value="${esc(it.titulo)}" style="min-height:34px;font-size:13px;font-weight:700;padding:5px 10px">
+              <input type="text" class="tc-input tca-lec-desc-inp" data-idx="${it._idx}" value="${esc(it.descripcion)}" placeholder="Enfoque técnico de esta clase..." style="min-height:30px;font-size:11.5px;color:#cbd5e1;padding:4px 10px">
+            </div>
+            <button type="button" class="btn btn-danger" style="padding:5px 8px;font-size:11px;min-height:auto;margin-top:3px" onclick="tcaEliminarTemaBlueprint(${it._idx})" title="Eliminar tema">✕</button>
+          </div>
+        `).join("")}
+      </div>
+    `).join("");
   }
 
-  function prepararPayloadGitHub(plan) {
-    const copia = JSON.parse(JSON.stringify(plan));
-    const limites = [58000, 1800, 1100, 650];
-    let serial = JSON.stringify(copia);
-    if (serial.length <= limites[0]) return serial;
-
-    for (let i = 1; i < limites.length; i++) {
-      const maxC = limites[i];
-      copia.temas = (copia.temas || []).map(t => ({
-        ...t,
-        contenido_teoria: String(t.contenido_teoria || "").slice(0, maxC),
-        guion_video_10min: String(t.guion_video_10min || "").slice(0, maxC)
-      }));
-      serial = JSON.stringify(copia);
-      if (serial.length <= limites[0]) return serial;
+  window.tcaEliminarTemaBlueprint = function (idx) {
+    if (!state.blueprint || state.blueprint.lecciones.length <= 1) {
+      window.tcToast?.("El curso debe tener al menos 1 tema", "error");
+      return;
     }
-    return serial.slice(0, limites[0]);
+    syncInputsToBlueprint();
+    state.blueprint.lecciones.splice(idx, 1);
+    state.blueprint.lecciones.forEach((l, i) => { l.numero = i + 1; });
+    renderBlueprintEditor();
+  };
+
+  window.tcaAgregarTemaManual = function () {
+    if (!state.blueprint) return;
+    syncInputsToBlueprint();
+    const n = state.blueprint.lecciones.length + 1;
+    const ultima = state.blueprint.lecciones[state.blueprint.lecciones.length - 1];
+    state.blueprint.lecciones.push({
+      numero: n,
+      bloque_numero: ultima ? ultima.bloque_numero : 1,
+      bloque: ultima ? ultima.bloque : "Bloque 1: General",
+      titulo: `Tema ${n}: Nuevo Módulo Práctico`,
+      descripcion: "Desarrollo técnico y laboratorio aplicado."
+    });
+    renderBlueprintEditor();
+  };
+
+  function buildPayloadForPython(bp, tituloFinal) {
+    // Estructura 100% compatible con normalize_lessons() de generar_curso_ia.py
+    const bloquesMap = new Map();
+    bp.lecciones.forEach(l => {
+      const bKey = l.bloque || `Bloque ${l.bloque_numero || 1}`;
+      if (!bloquesMap.has(bKey)) {
+        bloquesMap.set(bKey, { titulo: bKey, lecciones: [] });
+      }
+      bloquesMap.get(bKey).lecciones.push({
+        numero: l.numero,
+        titulo: l.titulo,
+        descripcion: l.descripcion || ""
+      });
+    });
+
+    const payloadObj = {
+      titulo: tituloFinal,
+      subtitulo: bp.subtitulo,
+      descripcion: bp.descripcion_corta,
+      categoria: bp.categoria,
+      nivel: "De Cero a Arquitectura en Producción",
+      profesor: bp.profesor,
+      tipo_acceso: bp.tipo_acceso,
+      precio: bp.precio,
+      voice_name: bp.voz_ia,
+      bloques: Array.from(bloquesMap.values())
+    };
+
+    const jsonStr = JSON.stringify(payloadObj);
+    // GitHub workflow_dispatch inputs tienen un límite de 65535 chars
+    if (jsonStr.length <= 60000) return jsonStr;
+    payloadObj.bloques.forEach(b => {
+      b.lecciones.forEach(l => { l.descripcion = String(l.descripcion || "").slice(0, 140); });
+    });
+    return JSON.stringify(payloadObj).slice(0, 60000);
   }
 
-  window.tcPublicarCursoCompleto = async function () {
-    if (!cursoBorrador) return;
+  window.tcaPublicarYLanzarPipeline = async function () {
+    if (!state.blueprint) return;
     if (!window.TC_API?.cursos?.guardar || !window.TC_API?.lecciones?.guardar) {
-      alert("No está disponible TC_API en la página.");
+      alert("No está disponible TC_API en esta página.");
       return;
     }
 
-    const btn = document.getElementById("tc-btn-publicar");
+    syncInputsToBlueprint();
+    const bp = state.blueprint;
+    const btn = document.getElementById("tca-btn-lanzar");
     btn.disabled = true;
-    btn.textContent = "⏳ Guardando curso...";
+    btn.textContent = "⏳ Creando curso y lecciones en Supabase...";
 
     try {
       const sufijo = Date.now().toString().slice(-4);
-      const tituloFinal = String(cursoBorrador.titulo || "Curso TecnoCore").trim();
-      const slugBase = `${slugify(cursoBorrador.slug || tituloFinal)}-${sufijo}`;
-      const codigoCurso = `${slugify(cursoBorrador.codigo_curso || "TC-CUR").toUpperCase().slice(0, 14)}-${sufijo}`.slice(0, 25);
-      const temas = Array.isArray(cursoBorrador.temas) ? cursoBorrador.temas : [];
-      const bloquesUnicos = new Set(temas.map(t => Number(t.bloque_numero) || 1));
-      const totalEjercicios = temas.reduce((acc, t) => acc + (Array.isArray(t.ejercicios) ? t.ejercicios.length : 0), 0);
-      const tieneExamenes = Array.isArray(cursoBorrador.examenes) && cursoBorrador.examenes.length > 0;
+      const tituloFinal = bp.titulo;
+      const slugFinal = `${slugify(bp.slug || tituloFinal)}-${sufijo}`;
+      const codigoFinal = `${slugify(bp.codigo_curso || "TC-CUR").toUpperCase().slice(0, 14)}-${sufijo}`.slice(0, 25);
+      const bloquesUnicos = new Set(bp.lecciones.map(l => l.bloque_numero || 1));
+      const tieneEj = bp.opciones.ejercicios !== "no";
+      const tieneEx = bp.opciones.examenes !== "sin_examenes";
 
       const cursoPayload = {
-        codigo_curso: codigoCurso,
+        codigo_curso: codigoFinal,
         titulo: tituloFinal,
-        subtitulo: cursoBorrador.subtitulo,
-        slug: slugBase,
-        descripcion_corta: cursoBorrador.descripcion_corta,
-        descripcion_larga: cursoBorrador.descripcion_larga,
-        categoria: cursoBorrador.categoria,
+        subtitulo: bp.subtitulo,
+        slug: slugFinal,
+        descripcion_corta: bp.descripcion_corta,
+        descripcion_larga: bp.descripcion_larga,
+        categoria: bp.categoria,
         nivel: "desde_cero",
-        requisitos_previos: cursoBorrador.requisitos_previos,
-        entorno_practico: cursoBorrador.entorno_practico,
-        que_aprenderas: cursoBorrador.que_aprenderas,
-        etiquetas: cursoBorrador.etiquetas,
-        duracion_estimada_horas: Number(cursoBorrador.duracion_estimada_horas) || Math.max(1, temas.length),
+        requisitos_previos: bp.requisitos_previos,
+        entorno_practico: bp.entorno_practico,
+        que_aprenderas: bp.que_aprenderas,
+        etiquetas: bp.etiquetas,
+        duracion_estimada_horas: Math.max(1, bp.lecciones.length),
         total_bloques: Math.max(1, bloquesUnicos.size),
-        total_temas: temas.length,
-        total_ejercicios: totalEjercicios,
-        tipo_acceso: cursoBorrador.tipo_acceso,
-        precio: cursoBorrador.tipo_acceso === "gratis" ? 0 : Number(cursoBorrador.precio || 29),
-        peso_ejercicios: totalEjercicios > 0 ? (tieneExamenes ? 25 : 100) : 0,
-        peso_examenes_bloque: tieneExamenes ? (totalEjercicios > 0 ? 50 : 70) : 0,
-        peso_proyecto_final: tieneExamenes ? (totalEjercicios > 0 ? 25 : 30) : 0,
-        profesor_id: cursoBorrador.profesor?.id || window.currentUser?.id || undefined,
-        profesor_nombre: cursoBorrador.profesor?.nombre || undefined,
+        total_temas: bp.lecciones.length,
+        total_ejercicios: tieneEj ? bp.lecciones.length * 10 : 0,
+        tipo_acceso: bp.tipo_acceso,
+        precio: bp.tipo_acceso === "gratis" ? 0 : Number(bp.precio || 49),
+        peso_ejercicios: tieneEj ? (tieneEx ? 30 : 100) : 0,
+        peso_examenes_bloque: tieneEx ? (tieneEj ? 40 : 70) : 0,
+        peso_proyecto_final: tieneEx ? (tieneEj ? 30 : 30) : 0,
+        profesor_id: bp.profesor?.id || window.currentUser?.id || undefined,
+        profesor_nombre: bp.profesor?.nombre || undefined,
         estado: "publicado",
         destacado: true
       };
 
       const resCurso = await window.TC_API.cursos.guardar(cursoPayload);
-      const cursoGuardado = resCurso?.curso || resCurso;
-      cursoIdCreado = cursoGuardado?.id;
-      if (!cursoIdCreado) {
-        throw new Error("No se obtuvo el ID del curso al guardar.");
+      const cursoRow = resCurso?.curso || resCurso;
+      state.cursoId = cursoRow?.id;
+      state.cursoSlug = slugFinal;
+
+      if (!state.cursoId) {
+        throw new Error("Supabase no devolvió el ID del curso creado.");
       }
 
-      for (let i = 0; i < temas.length; i++) {
-        const t = temas[i];
-        const ejerciciosArr = Array.isArray(t.ejercicios) ? t.ejercicios : [];
-        const ejerciciosTxt = ejerciciosArr
-          .map((ej, k) => `${k + 1}. **${String(ej?.titulo || `Ejercicio ${k + 1}`)}**: ${String(ej?.enunciado || "")}`)
-          .join("\n\n");
-
+      // Insertar las lecciones iniciales en public.lecciones
+      for (let i = 0; i < bp.lecciones.length; i++) {
+        const l = bp.lecciones[i];
         await window.TC_API.lecciones.guardar({
-          curso_id: cursoIdCreado,
-          bloque_numero: Number(t.bloque_numero) || 1,
-          bloque_titulo: String(t.bloque_titulo || `Bloque ${Number(t.bloque_numero) || 1}`),
-          orden_leccion: i + 1,
+          curso_id: state.cursoId,
+          bloque_numero: Number(l.bloque_numero) || 1,
+          bloque_titulo: String(l.bloque || "Bloque 1"),
+          orden_leccion: l.numero,
           tipo_item: "leccion",
-          codigo_tema: `T${String(i + 1).padStart(2, "0")}`,
-          titulo: t.titulo,
-          slug: `${slugBase}-tema-${i + 1}-${slugify(t.titulo).slice(0, 30)}`,
-          resumen_corto: String(t.resumen_corto || t.titulo).slice(0, 220),
-          contenido_teoria: t.contenido_teoria,
+          codigo_tema: `T${String(l.numero).padStart(2, "0")}`,
+          titulo: l.titulo,
+          slug: `${slugFinal}-t${String(l.numero).padStart(2, "0")}-${slugify(l.titulo).slice(0, 28)}`,
+          resumen_corto: String(l.descripcion || l.titulo).slice(0, 220),
+          contenido_teoria: l.descripcion || l.titulo,
           duracion_minutos: 10,
-          tiene_actividad: ejerciciosArr.length > 0,
-          titulo_actividad: ejerciciosArr.length > 0 ? `Ejercicios: ${t.titulo}` : "",
-          instrucciones_actividad: ejerciciosTxt,
-          es_gratis_preview: cursoBorrador.tipo_acceso === "gratis" && i === 0,
+          tiene_actividad: tieneEj,
+          es_gratis_preview: bp.tipo_acceso === "gratis" && i === 0,
           estado: "publicado"
         });
       }
@@ -3855,26 +4331,28 @@ Genera exactamente ${opts.numTemas} elementos en "temas". Si "ejercicios" es "no
         window.cargarCursos();
       }
 
-      const monitorBox = document.getElementById("tc-monitor-box");
-      monitorBox.style.display = "block";
+      // Pasar a vista 4 (Telemetría en Vivo)
+      window.tcaIrPaso(4);
+      document.getElementById("tca-live-titulo").textContent = `${tituloFinal} (ID #${state.cursoId})`;
+      document.getElementById("tca-live-mensaje").textContent = "Curso y temario base guardados en Supabase. Conectando con GitHub Actions...";
+      renderLiveLessons(bp.lecciones.map(l => ({
+        numero: l.numero,
+        bloque: l.bloque,
+        titulo: l.titulo,
+        teoria_url: "",
+        boletin_url: "",
+        video_url: "",
+        estado: "pendiente"
+      })));
 
-      renderMonitor({
-        titulo_curso: tituloFinal,
-        temas: temas.map((t, idx) => ({
-          orden: idx + 1,
-          titulo: t.titulo,
-          estado: "pendiente",
-          paso: "Preparado en plataforma",
-          video_url: "",
-          pdf_apuntes_url: ""
-        }))
-      });
-
+      // Lanzar GitHub Actions Workflow Dispatch
       const ghToken = (localStorage.getItem("tc_gh_token") || "").trim();
       let ghRepo = (localStorage.getItem("tc_gh_repo") || "tecnocoreacademia/web").trim();
       if (ghRepo.includes("github.io")) ghRepo = "tecnocoreacademia/web";
       const geminiKey = (localStorage.getItem("tc_gemini_key") || "").trim();
       const wfNombre = (localStorage.getItem("tc_cur_wf_nombre") || "TecnoCore Curso Completo IA").trim();
+      const bucketAp = (localStorage.getItem("tc_cur_bucket_apuntes") || "apuntes").trim() || "apuntes";
+      const bucketBo = (localStorage.getItem("tc_cur_bucket_boletines") || "boletines").trim() || "boletines";
 
       if (ghToken && ghRepo) {
         const headersGH = {
@@ -3882,10 +4360,10 @@ Genera exactamente ${opts.numTemas} elementos en "temas". Si "ejercicios" es "no
           "Authorization": `Bearer ${ghToken}`,
           "Content-Type": "application/json"
         };
-        const wfRes = await fetchConTimeout(`https://api.github.com/repos/${ghRepo}/actions/workflows`, { headers: headersGH }, 15000);
+        const wfRes = await fetchTimeout(`https://api.github.com/repos/${ghRepo}/actions/workflows`, { headers: headersGH }, 15000);
         const wfData = await wfRes.json().catch(() => ({}));
         if (!wfRes.ok) {
-          throw new Error(wfData?.message || `Error consultando workflows (${wfRes.status})`);
+          throw new Error(wfData?.message || `Error consultando workflows en ${ghRepo} (${wfRes.status})`);
         }
 
         const wfObj = (wfData.workflows || []).find(w =>
@@ -3893,7 +4371,7 @@ Genera exactamente ${opts.numTemas} elementos en "temas". Si "ejercicios" es "no
         );
 
         if (wfObj) {
-          const dispRes = await fetchConTimeout(
+          const dispRes = await fetchTimeout(
             `https://api.github.com/repos/${ghRepo}/actions/workflows/${wfObj.id}/dispatches`,
             {
               method: "POST",
@@ -3901,10 +4379,10 @@ Genera exactamente ${opts.numTemas} elementos en "temas". Si "ejercicios" es "no
               body: JSON.stringify({
                 ref: "main",
                 inputs: {
-                  curso_id: String(cursoIdCreado),
-                  curso_json: prepararPayloadGitHub({ ...cursoBorrador, titulo: tituloFinal }),
-                  bucket_apuntes: localStorage.getItem("tc_cur_bucket_apuntes") || "apuntes",
-                  bucket_boletines: localStorage.getItem("tc_cur_bucket_boletines") || "boletines",
+                  curso_id: String(state.cursoId),
+                  curso_json: buildPayloadForPython(bp, tituloFinal),
+                  bucket_apuntes: bucketAp,
+                  bucket_boletines: bucketBo,
                   gemini_api_key: geminiKey
                 }
               })
@@ -3915,124 +4393,168 @@ Genera exactamente ${opts.numTemas} elementos en "temas". Si "ejercicios" es "no
             const errDisp = await dispRes.json().catch(() => ({}));
             throw new Error(errDisp?.message || `Error lanzando workflow (${dispRes.status})`);
           }
-          document.getElementById("tc-monitor-log").innerHTML =
-            `✅ Curso publicado y workflow <strong>${escHtml(wfObj.name)}</strong> lanzado.`;
+
+          state.wfId = wfObj.id;
+          state.ghRepo = ghRepo;
+          document.getElementById("tca-live-gh-status").innerHTML =
+            `🚀 Workflow <strong>${esc(wfObj.name)}</strong> despachado en <code>${esc(ghRepo)}</code>. Renderizando Mapa del Tesoro, PDFs 8-12 págs y vídeos 1080p...`;
         } else {
-          document.getElementById("tc-monitor-log").innerHTML =
-            `✅ Curso y ${temas.length} temas guardados. No se encontró el workflow <em>${escHtml(wfNombre)}</em>.`;
+          document.getElementById("tca-live-gh-status").innerHTML =
+            `⚠️ Curso guardado en BD, pero no se encontró el workflow <em>${esc(wfNombre)}</em> en ${esc(ghRepo)}.`;
         }
       } else {
-        document.getElementById("tc-monitor-log").innerHTML =
-          `✅ Curso y ${temas.length} temas guardados. Configura tu GitHub Token si deseas lanzar el pipeline automático.`;
+        document.getElementById("tca-live-gh-status").innerHTML =
+          `ℹ️ Curso guardado en BD. Configura tu GitHub Token en <strong>🔑 Credenciales & Buckets</strong> para lanzar el renderizado automático en la nube.`;
       }
 
-      detenerMonitor();
-      timerMonitor = setInterval(window.tcRefrescarProgresoVivo, 6000);
+      stopPolling();
+      state.pollTimer = setInterval(window.tcaSyncProgresoVivo, 5500);
     } catch (err) {
-      alert("Error al publicar el curso: " + err.message);
+      window.tcToast?.("Error: " + err.message, "error") || alert("Error: " + err.message);
     } finally {
       btn.disabled = false;
-      btn.textContent = "⚡ Publicar Curso y Lanzar Pipeline";
+      btn.textContent = "🚀 Guardar en Supabase y Lanzar Fábrica IA";
     }
   };
 
-  function renderMonitor(info) {
-    const temas = Array.isArray(info?.temas) ? info.temas : [];
-    const total = temas.length || 1;
-    const hechos = temas.filter(t => t.estado === "completado" || t.estado === "subido").length;
-    const pct = Math.min(100, Math.max(0, Math.round((hechos / total) * 100)));
+  function renderLiveLessons(items) {
+    const listEl = document.getElementById("tca-live-lessons-list");
+    if (!listEl) return;
+    listEl.innerHTML = items.map(it => {
+      const tUrl = safeUrl(it.teoria_url);
+      const bUrl = safeUrl(it.boletin_url);
+      const vUrl = safeUrl(it.video_url);
+      const listo = Boolean(tUrl && bUrl) || it.estado === "completado";
 
-    document.getElementById("tc-monitor-barra").style.width = `${pct}%`;
-    document.getElementById("tc-monitor-resumen").textContent =
-      `Curso: ${info?.titulo_curso || ""} · Completados: ${hechos} de ${total} (${pct}%)`;
-
-    const enlaces = [];
-    const playlistUrl = safeUrl(info?.playlist_url);
-    const bienvenidaUrl = safeUrl(info?.video_bienvenida_url);
-    const mapaUrl = safeUrl(info?.pdf_mapa_tesoro_url);
-
-    if (playlistUrl) enlaces.push(`<a href="${escHtml(playlistUrl)}" target="_blank" rel="noopener noreferrer" style="color:#fbbf24;font-weight:700">📑 Playlist</a>`);
-    if (bienvenidaUrl) enlaces.push(`<a href="${escHtml(bienvenidaUrl)}" target="_blank" rel="noopener noreferrer" style="color:#38bdf8;font-weight:700">🎬 Vídeo 0</a>`);
-    if (mapaUrl) enlaces.push(`<a href="${escHtml(mapaUrl)}" target="_blank" rel="noopener noreferrer" style="color:#4ade80;font-weight:700">🗺️ Mapa del Tesoro</a>`);
-    document.getElementById("tc-monitor-enlaces").innerHTML = enlaces.join("");
-
-    const etiquetaEstado = (st) => {
-      if (st === "completado" || st === "subido") return "✅ Listo";
-      if (st === "subiendo_youtube" || st === "renderizando_video") return "⚙️ Procesando";
-      if (st === "generando_pdf") return "📄 Generando PDF";
-      if (st === "error") return "❌ Error";
-      return "⏳ Pendiente";
-    };
-
-    document.getElementById("tc-monitor-lista").innerHTML = temas.map(t => {
-      const pdfUrl = safeUrl(t.pdf_apuntes_url);
-      const vidUrl = safeUrl(t.video_url);
       return `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:#081226;border:1px solid rgba(255,255,255,0.07);font-size:12.5px">
+        <div class="tca-live-row">
           <div>
-            <strong style="color:#fff">Tema ${Number(t.orden) || 1}: ${escHtml(t.titulo)}</strong>
-            <div style="font-size:11px;color:var(--muted)">${escHtml(t.paso || "")}</div>
+            <div style="font-family:var(--mono);font-size:10.5px;color:#38bdf8">${esc(it.bloque || "Bloque")} · TEMA ${String(it.numero).padStart(2, "0")}</div>
+            <strong style="font-size:13.5px;color:#fff">${esc(it.titulo)}</strong>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;white-space:nowrap">
-            ${pdfUrl ? `<a href="${escHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer" style="color:#4ade80;font-weight:700">📄 PDF</a>` : ""}
-            ${vidUrl ? `<a href="${escHtml(vidUrl)}" target="_blank" rel="noopener noreferrer" style="color:#38bdf8;font-weight:700">▶️ Vídeo</a>` : ""}
-            <span style="font-family:var(--mono);font-size:11.5px;color:#fbbf24">${etiquetaEstado(t.estado)}</span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            ${tUrl ? `<a href="${esc(tUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" style="padding:4px 9px;font-size:11px;min-height:auto;color:#38bdf8;border:1px solid rgba(56,189,248,0.35)">📘 Teoría PDF</a>` : ""}
+            ${bUrl ? `<a href="${esc(bUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" style="padding:4px 9px;font-size:11px;min-height:auto;color:#34d399;border:1px solid rgba(52,211,153,0.35)">🧪 Boletín Lab</a>` : ""}
+            ${vUrl ? `<a href="${esc(vUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" style="padding:4px 9px;font-size:11px;min-height:auto;color:#fbbf24;border:1px solid rgba(251,191,36,0.35)">▶️ YouTube</a>` : ""}
+            <span style="font-family:var(--mono);font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;background:${listo ? "rgba(52,211,153,0.16)" : "rgba(251,191,36,0.14)"};color:${listo ? "#34d399" : "#fbbf24"}">
+              ${listo ? "✅ COMPLETADO" : "⚙️ EN PRODUCCIÓN"}
+            </span>
           </div>
         </div>
       `;
     }).join("");
   }
 
-  window.tcRefrescarProgresoVivo = async function () {
-    if (!cursoIdCreado || pollingEnCurso) return;
-    pollingEnCurso = true;
+  window.tcaSyncProgresoVivo = async function () {
+    if (!state.cursoId || state.isPolling) return;
+    state.isPolling = true;
     try {
       const cfg = window.TC_CONFIG || {};
       if (!cfg.SUPABASE_URL || !cfg.SUPABASE_PUBLISHABLE_KEY) return;
 
-      const headers = {
+      const sbHeaders = {
         "apikey": cfg.SUPABASE_PUBLISHABLE_KEY,
         "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY}`
       };
 
-      const [cfgRes, lecRes] = await Promise.all([
-        fetchConTimeout(`${cfg.SUPABASE_URL}/rest/v1/configuracion?clave=eq.curso_job_actual&select=valor`, { headers }, 10000),
-        fetchConTimeout(`${cfg.SUPABASE_URL}/rest/v1/lecciones?curso_id=eq.${encodeURIComponent(cursoIdCreado)}&order=orden_leccion.asc`, { headers }, 10000)
+      const [cursoRes, lecRes] = await Promise.all([
+        fetchTimeout(`${cfg.SUPABASE_URL}/rest/v1/cursos?id=eq.${encodeURIComponent(state.cursoId)}&select=*`, { headers: sbHeaders }, 10000),
+        fetchTimeout(`${cfg.SUPABASE_URL}/rest/v1/lecciones?curso_id=eq.${encodeURIComponent(state.cursoId)}&order=orden_leccion.asc&select=*`, { headers: sbHeaders }, 10000)
       ]);
 
-      if (cfgRes.ok) {
-        const cfgFilas = await cfgRes.json().catch(() => []);
-        const val = cfgFilas?.[0]?.valor;
-        if (val && String(val.curso_id) === String(cursoIdCreado) && Array.isArray(val.temas) && val.temas.length) {
-          renderMonitor(val);
-          return;
+      let pct = 5;
+      let msgEstado = "";
+      let mapaUrl = "";
+      let playlistUrl = "";
+
+      if (cursoRes.ok) {
+        const cRows = await cursoRes.json().catch(() => []);
+        const cRow = cRows?.[0];
+        if (cRow) {
+          pct = Number(cRow.progreso ?? cRow.porcentaje ?? 0) || pct;
+          msgEstado = cRow.mensaje_estado || cRow.detalle_estado || "";
+          mapaUrl = safeUrl(cRow.mapa_tesoro_url || cRow.guia_url);
+          playlistUrl = safeUrl(cRow.playlist_youtube_url);
         }
       }
 
       if (lecRes.ok) {
-        const filas = await lecRes.json().catch(() => []);
-        if (Array.isArray(filas) && filas.length) {
-          renderMonitor({
-            titulo_curso: cursoBorrador?.titulo || "",
-            temas: filas.map((f, idx) => ({
-              orden: idx + 1,
-              titulo: f.titulo,
-              estado: f.video_url ? "completado" : "pendiente",
-              paso: f.video_url ? "Material disponible" : "En cola",
-              video_url: f.video_url || "",
-              pdf_apuntes_url: f.pdf_apuntes_url || ""
-            }))
+        const lRows = await lecRes.json().catch(() => []);
+        if (Array.isArray(lRows) && lRows.length) {
+          const mapeadas = lRows.map((r, i) => {
+            const tUrl = r.pdf_teoria_url || r.apuntes_url || r.pdf_apuntes_url || "";
+            const bUrl = r.pdf_ejercicios_url || r.boletin_url || r.pdf_boletin_url || "";
+            const vUrl = r.video_url || "";
+            return {
+              numero: r.numero || r.orden_leccion || (i + 1),
+              bloque: r.bloque || r.bloque_titulo || "Bloque",
+              titulo: r.titulo || `Tema ${i + 1}`,
+              teoria_url: tUrl,
+              boletin_url: bUrl,
+              video_url: vUrl,
+              estado: (tUrl && bUrl) || r.estado === "completado" ? "completado" : "pendiente"
+            };
           });
+
+          const hechas = mapeadas.filter(x => x.estado === "completado").length;
+          const calcPct = Math.round((hechas / mapeadas.length) * 100);
+          if (calcPct > pct) pct = calcPct;
+          renderLiveLessons(mapeadas);
         }
       }
+
+      // Actualizar barra y enlaces globales
+      document.getElementById("tca-live-bar").style.width = `${Math.max(4, Math.min(100, pct))}%`;
+      document.getElementById("tca-live-pct-badge").textContent = `${pct}%`;
+      if (msgEstado) {
+        document.getElementById("tca-live-mensaje").textContent = msgEstado;
+      }
+
+      const links = [];
+      if (state.cursoSlug) {
+        links.push(`<a href="curso-detalle.html?slug=${encodeURIComponent(state.cursoSlug)}" target="_blank" class="btn btn-primary" style="padding:5px 11px;font-size:11.5px;min-height:auto">🌐 Ver Curso en Web</a>`);
+      }
+      if (mapaUrl) {
+        links.push(`<a href="${esc(mapaUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-gold" style="padding:5px 11px;font-size:11.5px;min-height:auto">🗺️ Abrir Mapa del Tesoro PDF</a>`);
+      }
+      if (playlistUrl) {
+        links.push(`<a href="${esc(playlistUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" style="padding:5px 11px;font-size:11.5px;min-height:auto;border:1px solid rgba(239,68,68,0.4)">📺 Playlist YouTube</a>`);
+      }
+
+      // Consultar también el run de GitHub Actions si tenemos token
+      const ghToken = (localStorage.getItem("tc_gh_token") || "").trim();
+      if (ghToken && state.ghRepo && state.wfId) {
+        try {
+          const rRes = await fetchTimeout(
+            `https://api.github.com/repos/${state.ghRepo}/actions/workflows/${state.wfId}/runs?per_page=1`,
+            { headers: { "Accept": "application/vnd.github+json", "Authorization": `Bearer ${ghToken}` } },
+            8000
+          );
+          if (rRes.ok) {
+            const rData = await rRes.json();
+            const run = rData?.workflow_runs?.[0];
+            if (run?.html_url) {
+              links.push(`<a href="${esc(run.html_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" style="padding:5px 11px;font-size:11.5px;min-height:auto;border:1px solid rgba(56,189,248,0.35)">⚙️ Logs GitHub Actions (${esc(run.status)})</a>`);
+              if (run.status === "completed") {
+                stopPolling();
+                if (run.conclusion === "success") {
+                  document.getElementById("tca-live-bar").style.width = "100%";
+                  document.getElementById("tca-live-pct-badge").textContent = "100%";
+                  document.getElementById("tca-live-mensaje").textContent = "🎉 ¡Pipeline finalizado al 100%! Todos los PDFs y vídeos están publicados.";
+                }
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
+      document.getElementById("tca-live-global-links").innerHTML = links.join("");
     } catch (_) {
-      // Silencioso en polling periódico
     } finally {
-      pollingEnCurso = false;
+      state.isPolling = false;
     }
   };
-
-  inyectarBotonApertura();
-  document.addEventListener("DOMContentLoaded", inyectarBotonApertura);
 })();
 </script>
+</body>
+</html>

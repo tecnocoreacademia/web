@@ -2,29 +2,32 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS NIVEL SILICON VALLEY (v3.0)
+  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS NIVEL SILICON VALLEY (v4.0)
   Archivo: generar_curso_ia.py
-  Arquitectura de Ingeniería:
-    1. Preflight & Config Shield: Soporta CLI args, flags y env vars de GitHub
-       Actions (CURSO_ID, CURSO_JSON) con validación estricta al arranque.
-    2. SupabaseShield (Self-Healing ORM/Storage): Introspección OpenAPI de
-       columnas reales, filtrado automático ante errores PGRST204, checkpoints
-       idempotentes por lección y telemetría en vivo para admin.html.
-    3. GeminiArchitect (Cascade + JSON Self-Healing): Cascada inteligente
-       (gemini-2.5-pro -> gemini-2.5-flash -> gemini-2.0-flash), reparación de
-       JSON, generación en 3 fases profundas + diagramas SVG vectoriales.
-    4. SiliconValleyPDFEngine (Playwright Chromium):
-       - Mapa del Tesoro Ejecutivo (Roadmap, Skill Tree, Rúbrica, Cadencia)
-       - Apuntes Magistrales (8-12 págs/tema: Modelo Mental, Under the Hood,
-         SVG, Código Producción, Tablas Trade-offs, War Stories, Entrevista)
-       - Boletín de Laboratorio (10 Retos en 4 Niveles + Solucionario Code Review)
-    5. SiliconValleyVideoStudio (Keynote 1080p + Edge-TTS + FFmpeg Loudnorm):
-       - Diapositivas dark-mode 1920x1080 con progreso y diagramas SVG
-       - Sincronización exacta al milisegundo + Capítulos automáticos YouTube
-       - Miniatura 1280x720 de alto contraste
+  Arquitectura Blindada para Producción y GitHub Actions:
+    1. Preflight, Secret Masking & Signal Shield:
+       - Enmascaramiento automático de credenciales en logs y tracebacks.
+       - Captura de SIGTERM/SIGINT (cancelación/timeout en GitHub Actions) con
+         guardado limpio del estado en Supabase.
+       - Auditoría previa de binarios (ffmpeg/ffprobe) y librerías antes de
+         consumir tokens de IA.
+    2. SupabaseShield (Self-Healing ORM/Storage):
+       - Introspección OpenAPI de columnas reales, filtrado automático ante
+         errores PGRST204, resolución de conflictos 409 (upsert real) y
+         checkpoints idempotentes por lección.
+    3. GeminiArchitect (Fast-Fail Cascade + JSON Bracket Auto-Closer):
+       - Cascada configurable (GEMINI_MODELS: gemini-2.5-pro -> gemini-2.5-flash),
+         salto inmediato ante 404/403, backoff con jitter ante 429 y reparador
+         de JSON truncado.
+    4. Shared Chromium Pool (Playwright):
+       - Una sola instancia de navegador con contextos aislados y auto-reinicio
+         ante fallos para minimizar RAM y CPU en runners de GitHub Actions.
+    5. SiliconValleyPDFEngine & VideoStudio:
+       - Mapa del Tesoro, Apuntes Magistrales (8-12 págs), Boletín (10 retos +
+         solucionario), Vídeo Keynote 1080p con multi-voz TTS y FFmpeg blindado.
     6. YouTubePublisher (Resumable Chunked Upload + Quota Shield):
-       - Playlist automática por curso, capítulos SEO, miniatura personalizada
-       - Escudo ante quotaExceeded (403) para nunca abortar una generación
+       - Soporta token JSON directo o en Base64, reintentos por chunk, playlist
+         no bloqueante y escudo ante quotaExceeded (403).
 ================================================================================
 """
 
@@ -32,12 +35,15 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import html
 import json
 import logging
 import os
+import random
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -53,8 +59,76 @@ import requests
 
 
 # ==============================================================================
-# 1. LOGGING ESTRUCTURADO Y UTILIDADES DE RESILIENCIA
+# 0. ESTADO GLOBAL DE EJECUCIÓN PARA MANEJO DE SEÑALES Y FALLOS TEMPRANOS
 # ==============================================================================
+
+_RUNTIME_STATE: Dict[str, Any] = {
+    "curso_id": "",
+    "supabase_url": "",
+    "supabase_key": "",
+    "last_progress": 0,
+    "secrets": set(),
+    "interrupted": False,
+}
+
+
+def register_secret(secret_value: str) -> None:
+    if secret_value and len(secret_value.strip()) >= 6:
+        _RUNTIME_STATE["secrets"].add(secret_value.strip())
+
+
+def redact_secrets(text: str) -> str:
+    if not text:
+        return text
+    masked = text
+    for sec in _RUNTIME_STATE["secrets"]:
+        if sec in masked:
+            masked = masked.replace(sec, "***REDACTED***")
+    return masked
+
+
+def emergency_report_status(estado: str, mensaje: str) -> None:
+    cid = _RUNTIME_STATE.get("curso_id", "").strip()
+    surl = _RUNTIME_STATE.get("supabase_url", "").strip().rstrip("/")
+    skey = _RUNTIME_STATE.get("supabase_key", "").strip()
+    if not (cid and surl and skey):
+        return
+    safe_msg = redact_secrets(mensaje)[:240]
+    try:
+        requests.patch(
+            f"{surl}/rest/v1/cursos",
+            params={"id": f"eq.{cid}"},
+            headers={
+                "apikey": skey,
+                "Authorization": f"Bearer {skey}",
+                "Content-Type": "application/json",
+                "Prefer": "return=minimal",
+            },
+            data=json.dumps({
+                "estado": estado,
+                "mensaje_estado": safe_msg,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }, ensure_ascii=False),
+            timeout=12,
+        )
+    except Exception:
+        pass
+
+
+# ==============================================================================
+# 1. LOGGING ESTRUCTURADO CON ENMASCARAMIENTO Y UTILIDADES DE RESILIENCIA
+# ==============================================================================
+
+class SecretMaskingFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.msg, str):
+            record.msg = redact_secrets(record.msg)
+        if record.args:
+            record.args = tuple(
+                redact_secrets(a) if isinstance(a, str) else a for a in record.args
+            )
+        return True
+
 
 class ColorFormatter(logging.Formatter):
     COLORS = {
@@ -69,7 +143,7 @@ class ColorFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         color = self.COLORS.get(record.levelname, "")
         ts = datetime.now(timezone.utc).strftime("%H:%M:%S")
-        msg = super().format(record)
+        msg = redact_secrets(super().format(record))
         return f"{color}[{ts}] [{record.levelname:<8}]{self.RESET} {msg}"
 
 
@@ -79,6 +153,7 @@ def setup_logger() -> logging.Logger:
         logger.setLevel(logging.INFO)
         handler = logging.StreamHandler(sys.stdout)
         handler.setFormatter(ColorFormatter("%(message)s"))
+        handler.addFilter(SecretMaskingFilter())
         logger.addHandler(handler)
     return logger
 
@@ -109,12 +184,26 @@ def format_timestamp(seconds: float) -> str:
     return f"{mins:02d}:{secs:02d}"
 
 
+def run_async_safe(coro) -> Any:
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+    if loop and loop.is_running():
+        new_loop = asyncio.new_event_loop()
+        try:
+            return new_loop.run_until_complete(coro)
+        finally:
+            new_loop.close()
+    return asyncio.run(coro)
+
+
 def retry_call(
     fn,
     *,
     retries: int = 4,
     base_delay: float = 2.0,
-    max_delay: float = 30.0,
+    max_delay: float = 35.0,
     label: str = "operacion",
     retry_on: Tuple[type, ...] = (Exception,),
 ):
@@ -126,8 +215,12 @@ def retry_call(
             last_exc = exc
             if attempt == retries:
                 break
-            delay = min(max_delay, base_delay * (2 ** (attempt - 1)))
-            log.warning(f"Reintento {attempt}/{retries} en '{label}' tras error: {exc} (esperando {delay:.1f}s)")
+            jitter = random.uniform(0.1, 0.9)
+            delay = min(max_delay, base_delay * (2 ** (attempt - 1)) + jitter)
+            log.warning(
+                f"Reintento {attempt}/{retries} en '{label}' tras error: {redact_secrets(str(exc))} "
+                f"(esperando {delay:.1f}s)"
+            )
             time.sleep(delay)
     raise RuntimeError(f"Fallo definitivo en '{label}' tras {retries} intentos: {last_exc}") from last_exc
 
@@ -143,6 +236,7 @@ class Config:
     supabase_url: str
     supabase_key: str
     gemini_api_key: str
+    gemini_models: List[str] = field(default_factory=lambda: ["gemini-2.5-pro", "gemini-2.5-flash"])
     youtube_client_id: str = ""
     youtube_client_secret: str = ""
     youtube_refresh_token: str = ""
@@ -154,6 +248,7 @@ class Config:
     skip_video: bool = False
     skip_youtube: bool = False
     force_regenerate: bool = False
+    retry_videos: bool = False
     only_lesson: Optional[int] = None
     work_root: Path = field(default_factory=lambda: Path(tempfile.gettempdir()) / "tecnocore_sv_build")
 
@@ -167,15 +262,16 @@ class Config:
 
     @classmethod
     def from_cli_and_env(cls, argv: Optional[List[str]] = None) -> "Config":
-        parser = argparse.ArgumentParser(description="TecnoCore Silicon Valley Course Generator v3.0")
+        parser = argparse.ArgumentParser(description="TecnoCore Silicon Valley Course Generator v4.0")
         parser.add_argument("pos_curso_id", nargs="?", default=None, help="ID del curso en Supabase")
-        parser.add_argument("pos_curso_json", nargs="?", default=None, help="JSON del curso")
+        parser.add_argument("pos_curso_json", nargs="?", default=None, help="JSON del curso o ruta a archivo")
         parser.add_argument("--curso-id", dest="flag_curso_id", default=None)
         parser.add_argument("--curso-json", dest="flag_curso_json", default=None)
         parser.add_argument("--dry-run", action="store_true", help="Ejecuta validación sin llamadas externas")
         parser.add_argument("--skip-video", action="store_true", help="Omite renderizado de vídeo")
         parser.add_argument("--skip-youtube", action="store_true", help="Omite subida a YouTube")
         parser.add_argument("--force", action="store_true", help="Regenera lecciones aunque ya estén completadas")
+        parser.add_argument("--retry-videos", action="store_true", help="Solo genera/sube vídeos en lecciones sin vídeo")
         parser.add_argument("--only-lesson", type=int, default=None, help="Procesa solo el número de lección indicado")
         args = parser.parse_args(argv)
 
@@ -189,6 +285,29 @@ class Config:
             or args.pos_curso_json
             or os.getenv("CURSO_JSON", "").strip()
         )
+
+        supabase_url = (os.getenv("SUPABASE_URL") or os.getenv("VITE_SUPABASE_URL") or "").strip().rstrip("/")
+        supabase_key = (
+            os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+            or os.getenv("SUPABASE_SERVICE_KEY")
+            or os.getenv("SUPABASE_KEY")
+            or os.getenv("SUPABASE_ANON_KEY")
+            or ""
+        ).strip()
+        gemini_api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+
+        yt_cid = os.getenv("YOUTUBE_CLIENT_ID", "").strip()
+        yt_csec = os.getenv("YOUTUBE_CLIENT_SECRET", "").strip()
+        yt_ref = os.getenv("YOUTUBE_REFRESH_TOKEN", "").strip()
+        yt_tjson = os.getenv("YOUTUBE_TOKEN_JSON", "").strip()
+
+        # Registrar credenciales para enmascaramiento inmediato en logs y reportes
+        for sec in (supabase_key, gemini_api_key, yt_csec, yt_ref, yt_tjson):
+            register_secret(sec)
+
+        _RUNTIME_STATE["curso_id"] = str(curso_id or "")
+        _RUNTIME_STATE["supabase_url"] = supabase_url
+        _RUNTIME_STATE["supabase_key"] = supabase_key
 
         if not curso_id and not args.dry_run:
             raise ValueError("Falta 'curso_id' (pásalo como argumento o variable de entorno CURSO_ID).")
@@ -204,16 +323,6 @@ class Config:
             except json.JSONDecodeError as exc:
                 raise ValueError(f"CURSO_JSON inválido: {exc}") from exc
 
-        supabase_url = (os.getenv("SUPABASE_URL") or os.getenv("VITE_SUPABASE_URL") or "").strip().rstrip("/")
-        supabase_key = (
-            os.getenv("SUPABASE_SERVICE_ROLE_KEY")
-            or os.getenv("SUPABASE_SERVICE_KEY")
-            or os.getenv("SUPABASE_KEY")
-            or os.getenv("SUPABASE_ANON_KEY")
-            or ""
-        ).strip()
-        gemini_api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
-
         if not args.dry_run:
             missing = []
             if not supabase_url:
@@ -225,25 +334,127 @@ class Config:
             if missing:
                 raise EnvironmentError(f"Faltan variables de entorno críticas: {', '.join(missing)}")
 
+        env_models = os.getenv("GEMINI_MODELS", "").strip()
+        if env_models:
+            models = [m.strip() for m in env_models.split(",") if m.strip()]
+        else:
+            models = ["gemini-2.5-pro", "gemini-2.5-flash"]
+
+        env_skip_video = os.getenv("SKIP_VIDEO", "").strip().lower() in ("1", "true", "yes")
+        env_skip_yt = os.getenv("SKIP_YOUTUBE", "").strip().lower() in ("1", "true", "yes")
+        env_force = os.getenv("FORCE_REGENERATE", "").strip().lower() in ("1", "true", "yes")
+        env_retry_vid = os.getenv("RETRY_VIDEOS", "").strip().lower() in ("1", "true", "yes")
+
         return cls(
             curso_id=str(curso_id or "dry_run_course"),
             curso_data=curso_data,
             supabase_url=supabase_url,
             supabase_key=supabase_key,
             gemini_api_key=gemini_api_key,
-            youtube_client_id=os.getenv("YOUTUBE_CLIENT_ID", "").strip(),
-            youtube_client_secret=os.getenv("YOUTUBE_CLIENT_SECRET", "").strip(),
-            youtube_refresh_token=os.getenv("YOUTUBE_REFRESH_TOKEN", "").strip(),
-            youtube_token_json=os.getenv("YOUTUBE_TOKEN_JSON", "").strip(),
+            gemini_models=models,
+            youtube_client_id=yt_cid,
+            youtube_client_secret=yt_csec,
+            youtube_refresh_token=yt_ref,
+            youtube_token_json=yt_tjson,
             bucket_apuntes=os.getenv("SUPABASE_BUCKET_APUNTES", "apuntes").strip() or "apuntes",
             bucket_boletines=os.getenv("SUPABASE_BUCKET_BOLETINES", "boletines").strip() or "boletines",
             voice_name=os.getenv("TTS_VOICE", "es-ES-AlvaroNeural").strip() or "es-ES-AlvaroNeural",
             dry_run=args.dry_run,
-            skip_video=args.skip_video,
-            skip_youtube=args.skip_youtube,
-            force_regenerate=args.force,
+            skip_video=args.skip_video or env_skip_video,
+            skip_youtube=args.skip_youtube or env_skip_yt,
+            force_regenerate=args.force or env_force,
+            retry_videos=args.retry_videos or env_retry_vid,
             only_lesson=args.only_lesson,
         )
+
+    def preflight_check(self) -> None:
+        """Verifica dependencias del sistema antes de iniciar generación costosa."""
+        try:
+            import playwright  # noqa: F401
+        except ImportError as exc:
+            raise EnvironmentError(
+                "Playwright no está instalado. Ejecuta: pip install playwright && playwright install chromium"
+            ) from exc
+
+        if not self.skip_video:
+            for binary in ("ffmpeg", "ffprobe"):
+                if shutil.which(binary) is None:
+                    raise EnvironmentError(
+                        f"El binario '{binary}' no está instalado en el sistema (requerido para renderizar vídeo)."
+                    )
+
+        if self.has_youtube:
+            try:
+                import googleapiclient  # noqa: F401
+                import google.auth  # noqa: F401
+            except ImportError as exc:
+                raise EnvironmentError(
+                    "Faltan dependencias de YouTube API. Ejecuta: pip install google-api-python-client google-auth"
+                ) from exc
+
+        log.info(
+            f"Preflight OK · Modelos Gemini: {self.gemini_models} | "
+            f"Vídeo: {'OFF' if self.skip_video else 'ON'} | "
+            f"YouTube: {'ON' if self.has_youtube else 'OFF'}"
+        )
+
+
+# ==============================================================================
+# 2B. GESTOR COMPARTIDO DE CHROMIUM (PLAYWRIGHT POOL ANTI-OOM)
+# ==============================================================================
+
+class BrowserManager:
+    """
+    Mantiene una sola instancia de Chromium activa durante todo el pipeline,
+    aislando cada renderizado en un contexto limpio y reiniciando si cae.
+    """
+
+    def __init__(self):
+        self._pw = None
+        self._browser = None
+
+    def _ensure_browser(self):
+        if self._browser is not None and self._browser.is_connected():
+            return self._browser
+        self.close()
+        from playwright.sync_api import sync_playwright
+        self._pw = sync_playwright().start()
+        self._browser = self._pw.chromium.launch(
+            args=[
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-gpu",
+                "--disable-extensions",
+                "--font-render-hinting=none",
+            ]
+        )
+        return self._browser
+
+    def new_page(self, viewport: Optional[Dict[str, int]] = None):
+        browser = self._ensure_browser()
+        context = browser.new_context(viewport=viewport or {"width": 1280, "height": 800})
+        page = context.new_page()
+        return context, page
+
+    def close(self) -> None:
+        try:
+            if self._browser:
+                self._browser.close()
+        except Exception:
+            pass
+        try:
+            if self._pw:
+                self._pw.stop()
+        except Exception:
+            pass
+        self._browser = None
+        self._pw = None
+
+    def __enter__(self) -> "BrowserManager":
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        self.close()
 
 
 # ==============================================================================
@@ -255,6 +466,7 @@ class SupabaseShield:
     Cliente REST/Storage de Supabase blindado contra cambios de esquema:
     - Introspección OpenAPI automática de columnas reales por tabla.
     - Si una columna no existe (error PGRST204), la filtra automáticamente y reintenta.
+    - Manejo idempotente de duplicados (409 Conflict / 23505).
     - Telemetría en vivo para admin.html sin interrumpir el pipeline si falla un ping.
     """
 
@@ -305,7 +517,7 @@ class SupabaseShield:
         if not data:
             return False
         headers = {"Content-Type": "application/json", "Prefer": "return=minimal"}
-        for _ in range(10):
+        for _ in range(12):
             resp = self.session.patch(
                 f"{self.base_rest}/{table}",
                 params=filters,
@@ -326,46 +538,46 @@ class SupabaseShield:
             raise RuntimeError(f"Supabase PATCH {table} falló ({resp.status_code}): {resp.text[:300]}")
         return False
 
+    def _find_existing_lesson(self, curso_id: str, numero_leccion: int) -> Optional[Dict[str, Any]]:
+        for num_col in ("numero", "orden", "numero_leccion", "indice"):
+            try:
+                rows = self.select("lecciones", {"curso_id": f"eq.{curso_id}", num_col: f"eq.{numero_leccion}"})
+                if rows:
+                    return rows[0]
+            except Exception:
+                continue
+        return None
+
     def upsert_lesson_safe(
         self,
         curso_id: str,
         numero_leccion: int,
         payload: Dict[str, Any],
     ) -> Optional[Dict[str, Any]]:
-        existing = []
-        for num_col in ("numero", "orden", "numero_leccion", "indice"):
-            try:
-                rows = self.select("lecciones", {"curso_id": f"eq.{curso_id}", num_col: f"eq.{numero_leccion}"})
-                if rows:
-                    existing = rows
-                    break
-            except Exception:
-                continue
-
+        existing = self._find_existing_lesson(curso_id, numero_leccion)
         data = self._filter_payload("lecciones", payload)
         headers = {"Content-Type": "application/json", "Prefer": "return=representation"}
 
-        if existing:
-            row_id = existing[0].get("id")
-            if row_id is not None:
-                for _ in range(10):
-                    resp = self.session.patch(
-                        f"{self.base_rest}/lecciones",
-                        params={"id": f"eq.{row_id}"},
-                        headers=headers,
-                        data=json.dumps(data, ensure_ascii=False),
-                        timeout=20,
-                    )
-                    if resp.ok:
-                        res = resp.json()
-                        return res[0] if res else existing[0]
-                    match = re.search(r"Could not find the '([^']+)' column", resp.text)
-                    if match:
-                        data.pop(match.group(1), None)
-                        continue
-                    raise RuntimeError(f"Error actualizando lección {numero_leccion}: {resp.text[:300]}")
+        if existing and existing.get("id") is not None:
+            row_id = existing["id"]
+            for _ in range(12):
+                resp = self.session.patch(
+                    f"{self.base_rest}/lecciones",
+                    params={"id": f"eq.{row_id}"},
+                    headers=headers,
+                    data=json.dumps(data, ensure_ascii=False),
+                    timeout=20,
+                )
+                if resp.ok:
+                    res = resp.json()
+                    return res[0] if res else existing
+                match = re.search(r"Could not find the '([^']+)' column", resp.text)
+                if match:
+                    data.pop(match.group(1), None)
+                    continue
+                raise RuntimeError(f"Error actualizando lección {numero_leccion}: {resp.text[:300]}")
 
-        for _ in range(10):
+        for _ in range(12):
             resp = self.session.post(
                 f"{self.base_rest}/lecciones",
                 headers=headers,
@@ -375,6 +587,11 @@ class SupabaseShield:
             if resp.ok:
                 res = resp.json()
                 return res[0] if res else data
+            if resp.status_code == 409:
+                # Si hubo colisión de clave única, reintentar como actualización
+                retry_existing = self._find_existing_lesson(curso_id, numero_leccion)
+                if retry_existing and retry_existing.get("id") is not None:
+                    return self.upsert_lesson_safe(curso_id, numero_leccion, data)
             match = re.search(r"Could not find the '([^']+)' column", resp.text)
             if match:
                 data.pop(match.group(1), None)
@@ -424,6 +641,7 @@ class SupabaseShield:
         extra: Optional[Dict[str, Any]] = None,
     ) -> None:
         pct = max(0, min(100, int(progreso)))
+        _RUNTIME_STATE["last_progress"] = pct
         log.info(f"[TELEMETRÍA {pct:>3}%] {mensaje}")
         payload: Dict[str, Any] = {
             "estado": estado,
@@ -448,16 +666,9 @@ class SupabaseShield:
 class GeminiArchitect:
     """
     Orquestador de generación curricular de nivel Stanford CS / Stripe / Fireship.
-    - Cascada automática de modelos: gemini-2.5-pro -> gemini-2.5-flash -> gemini-2.0-flash.
-    - Reparación automática de JSON malformado.
-    - Prompts diseñados para profundidad real de ingeniería, diagramas SVG y cero relleno.
+    - Cascada rápida de modelos con salto inmediato ante 404/403.
+    - Reparación automática de JSON malformado o truncado por límite de tokens.
     """
-
-    MODELS = [
-        "gemini-2.5-pro",
-        "gemini-2.5-flash",
-        "gemini-2.0-flash",
-    ]
 
     SILICON_VALLEY_SYSTEM_PROMPT = """
 Eres el Principal Staff Engineer y Director Académico de TecnoCore Academia (estándar Silicon Valley: rigor de Stanford CS, claridad documental de Stripe/Vercel, ritmo visual de Fireship y profundidad práctica de ingeniería en producción).
@@ -472,42 +683,80 @@ REGLAS DE ORO DE CALIDAD PEDAGÓGICA (OBLIGATORIAS):
 7. FORMATO DE SALIDA: Devuelve EXCLUSIVAMENTE JSON válido que respete el esquema solicitado, sin bloques markdown externos ni texto adicional.
 """.strip()
 
-    def __init__(self, api_key: str):
+    def __init__(self, api_key: str, models: Optional[List[str]] = None):
         self.api_key = api_key
+        self.models = models or ["gemini-2.5-pro", "gemini-2.5-flash"]
         self.session = requests.Session()
 
     @staticmethod
-    def _extract_and_repair_json(raw_text: str) -> Dict[str, Any]:
+    def _close_truncated_json(text: str) -> str:
+        """Cierra cadenas, arreglos y objetos abiertos si una respuesta JSON se cortó."""
+        in_str = False
+        escape = False
+        stack: List[str] = []
+
+        for ch in text:
+            if escape:
+                escape = False
+                continue
+            if ch == "\\" and in_str:
+                escape = True
+                continue
+            if ch == '"':
+                in_str = not in_str
+                continue
+            if not in_str:
+                if ch == "{":
+                    stack.append("}")
+                elif ch == "[":
+                    stack.append("]")
+                elif ch in ("}", "]") and stack and stack[-1] == ch:
+                    stack.pop()
+
+        repaired = text.rstrip()
+        if in_str:
+            repaired += '"'
+        repaired = re.sub(r",\s*$", "", repaired)
+        while stack:
+            repaired += stack.pop()
+        return repaired
+
+    @classmethod
+    def _extract_and_repair_json(cls, raw_text: str) -> Dict[str, Any]:
         cleaned = raw_text.strip()
         if cleaned.startswith("```"):
             cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
             cleaned = re.sub(r"\s*```$", "", cleaned)
 
         start = cleaned.find("{")
-        end = cleaned.rfind("}")
-        if start != -1 and end != -1 and end > start:
-            cleaned = cleaned[start : end + 1]
+        if start != -1:
+            cleaned = cleaned[start:]
 
         try:
             return json.loads(cleaned)
         except json.JSONDecodeError:
             repaired = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", cleaned)
             repaired = re.sub(r",\s*([}\]])", r"\1", repaired)
-            return json.loads(repaired)
+            try:
+                return json.loads(repaired)
+            except json.JSONDecodeError:
+                closed = cls._close_truncated_json(repaired)
+                closed = re.sub(r",\s*([}\]])", r"\1", closed)
+                return json.loads(closed)
 
     def generate_json(
         self,
         user_prompt: str,
         *,
         temperature: float = 0.45,
-        max_output_tokens: int = 8192,
+        max_output_tokens: int = 16384,
         prefer_pro: bool = True,
     ) -> Dict[str, Any]:
-        models = self.MODELS if prefer_pro else self.MODELS[1:]
+        models = self.models if (prefer_pro or len(self.models) == 1) else self.models[1:]
         last_error = None
 
         for model in models:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            url = f"[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){model}:generateContent"
             payload = {
                 "systemInstruction": {
                     "parts": [{"text": self.SILICON_VALLEY_SYSTEM_PROMPT}]
@@ -529,13 +778,19 @@ REGLAS DE ORO DE CALIDAD PEDAGÓGICA (OBLIGATORIAS):
                         url,
                         params={"key": self.api_key},
                         json=payload,
-                        timeout=120,
+                        timeout=150,
                     )
-                    if resp.status_code == 429:
-                        wait_s = 4.0 * attempt
-                        log.warning(f"Rate limit 429 en {model} (intento {attempt}/3). Esperando {wait_s}s...")
+                    if resp.status_code in (400, 403, 404):
+                        last_error = RuntimeError(f"Modelo {model} no disponible (HTTP {resp.status_code}): {resp.text[:180]}")
+                        log.warning(f"Salto inmediato en {model} por HTTP {resp.status_code}.")
+                        break
+
+                    if resp.status_code in (429, 503):
+                        wait_s = (5.0 * attempt) + random.uniform(0.5, 2.0)
+                        log.warning(f"Saturación HTTP {resp.status_code} en {model} (intento {attempt}/3). Esperando {wait_s:.1f}s...")
                         time.sleep(wait_s)
                         continue
+
                     if not resp.ok:
                         raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:250]}")
 
@@ -555,10 +810,10 @@ REGLAS DE ORO DE CALIDAD PEDAGÓGICA (OBLIGATORIAS):
 
                 except Exception as exc:
                     last_error = exc
-                    log.warning(f"Fallo en {model} (intento {attempt}/3): {exc}")
+                    log.warning(f"Fallo en {model} (intento {attempt}/3): {redact_secrets(str(exc))}")
                     time.sleep(1.5 * attempt)
 
-            log.warning(f"Escalando al siguiente modelo tras agotar intentos en {model}...")
+            log.warning(f"Escalando al siguiente modelo tras finalizar intentos en {model}...")
 
         raise RuntimeError(f"Todos los modelos Gemini fallaron: {last_error}")
 
@@ -602,7 +857,7 @@ Devuelve un JSON con exactamente esta estructura:
       "entregable_portfolio": "Mini-proyecto verificable para GitHub/CV"
     }}
   ],
-  "svg_arquitectura_ruta": "<svg viewBox='0 0 900 220' xmlns='http://www.w3.org/2000/svg'>...diagrama SVG limpio con cajas oscuras (#0f172a), bordes cian (#38bdf8) y flechas mostrando la progresión de bloques del curso...</svg>",
+  "svg_arquitectura_ruta": "<svg viewBox='0 0 900 220' xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)'>...diagrama SVG limpio con cajas oscuras (#0f172a), bordes cian (#38bdf8) y flechas mostrando la progresión de bloques del curso...</svg>",
   "rubrica_evaluacion": [
     {{"componente": "Laboratorios Prácticos (10 retos/tema)", "peso": "40%", "criterio": "Código funcional, limpio y manejo de errores"}},
     {{"componente": "Exámenes de Bloque", "peso": "30%", "criterio": "Diagnóstico técnico y toma de decisiones bajo restricciones"}},
@@ -610,7 +865,7 @@ Devuelve un JSON con exactamente esta estructura:
   ]
 }}
 """
-        return self.generate_json(prompt, temperature=0.4, max_output_tokens=4500, prefer_pro=True)
+        return self.generate_json(prompt, temperature=0.4, max_output_tokens=8192, prefer_pro=True)
 
     def generar_blueprint_y_guion_video(
         self,
@@ -648,7 +903,7 @@ Devuelve JSON con exactamente esta estructura:
     "Objetivo medible 3",
     "Objetivo medible 4"
   ],
-  "svg_diagrama": "<svg viewBox='0 0 860 320' xmlns='http://www.w3.org/2000/svg'>...</svg>",
+  "svg_diagrama": "<svg viewBox='0 0 860 320' xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)'>...</svg>",
   "escenas_video": [
     {{
       "numero": 1,
@@ -668,7 +923,7 @@ Devuelve JSON con exactamente esta estructura:
   }}
 }}
 """
-        return self.generate_json(prompt, temperature=0.45, max_output_tokens=8192, prefer_pro=True)
+        return self.generate_json(prompt, temperature=0.45, max_output_tokens=16384, prefer_pro=True)
 
     def generar_teoria_profunda(
         self,
@@ -732,7 +987,7 @@ Devuelve JSON con exactamente esta estructura:
   ]
 }}
 """
-        return self.generate_json(prompt, temperature=0.35, max_output_tokens=8192, prefer_pro=True)
+        return self.generate_json(prompt, temperature=0.35, max_output_tokens=16384, prefer_pro=True)
 
     def generar_boletin_laboratorio(
         self,
@@ -780,7 +1035,7 @@ Devuelve JSON con exactamente esta estructura:
   ]
 }}
 """
-        return self.generate_json(prompt, temperature=0.35, max_output_tokens=8192, prefer_pro=True)
+        return self.generate_json(prompt, temperature=0.35, max_output_tokens=16384, prefer_pro=True)
 
 
 # ==============================================================================
@@ -834,9 +1089,7 @@ class SiliconValleyPDFEngine:
       @top-right { content: none; }
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -1043,18 +1296,8 @@ class SiliconValleyPDFEngine:
       border-bottom: 1px solid #1f2937;
     }
 
-    .dots {
-      display: inline-flex;
-      gap: 5px;
-    }
-
-    .dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      display: inline-block;
-    }
-
+    .dots { display: inline-flex; gap: 5px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
     .dot-r { background: #ef4444; }
     .dot-y { background: #f59e0b; }
     .dot-g { background: #10b981; }
@@ -1109,9 +1352,7 @@ class SiliconValleyPDFEngine:
       vertical-align: top;
     }
 
-    tr:nth-child(even) td {
-      background: #f8fafc;
-    }
+    tr:nth-child(even) td { background: #f8fafc; }
 
     .callout {
       border-radius: 9px;
@@ -1120,23 +1361,9 @@ class SiliconValleyPDFEngine:
       break-inside: avoid;
     }
 
-    .callout-pro_tip {
-      background: #ecfdf5;
-      border-left: 4px solid #10b981;
-      color: #064e3b;
-    }
-
-    .callout-warning {
-      background: #fef2f2;
-      border-left: 4px solid #ef4444;
-      color: #7f1d1d;
-    }
-
-    .callout-war_story {
-      background: #eef2ff;
-      border-left: 4px solid #6366f1;
-      color: #1e1b4b;
-    }
+    .callout-pro_tip { background: #ecfdf5; border-left: 4px solid #10b981; color: #064e3b; }
+    .callout-warning { background: #fef2f2; border-left: 4px solid #ef4444; color: #7f1d1d; }
+    .callout-war_story { background: #eef2ff; border-left: 4px solid #6366f1; color: #1e1b4b; }
 
     .callout-title {
       font-weight: 800;
@@ -1174,48 +1401,50 @@ class SiliconValleyPDFEngine:
       border-radius: 5px;
     }
 
-    .page-break {
-      page-break-before: always;
-    }
+    .page-break { page-break-before: always; }
     """
 
-    @staticmethod
-    def _sanitize_svg(svg_raw: str) -> str:
-        if not svg_raw or "<svg" not in svg_raw:
-            return """
-            <svg viewBox="0 0 860 140" xmlns="http://www.w3.org/2000/svg">
-              <rect width="860" height="140" rx="12" fill="#0f172a"/>
-              <rect x="40" y="40" width="220" height="60" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
-              <text x="150" y="75" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">1. Modelo Mental</text>
-              <line x1="260" y1="70" x2="320" y2="70" stroke="#38bdf8" stroke-width="2"/>
-              <rect x="320" y="40" width="220" height="60" rx="8" fill="#1e293b" stroke="#818cf8" stroke-width="2"/>
-              <text x="430" y="75" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">2. Arquitectura</text>
-              <line x1="540" y1="70" x2="600" y2="70" stroke="#818cf8" stroke-width="2"/>
-              <rect x="600" y="40" width="220" height="60" rx="8" fill="#1e293b" stroke="#34d399" stroke-width="2"/>
-              <text x="710" y="75" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">3. Producción</text>
-            </svg>
-            """
-        return re.sub(r"<script[\s\S]*?</script>", "", svg_raw, flags=re.IGNORECASE)
+    DEFAULT_SVG = """
+    <svg viewBox="0 0 860 140" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)">
+      <rect width="860" height="140" rx="12" fill="#0f172a"/>
+      <rect x="40" y="40" width="220" height="60" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+      <text x="150" y="75" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">1. Modelo Mental</text>
+      <line x1="260" y1="70" x2="320" y2="70" stroke="#38bdf8" stroke-width="2"/>
+      <rect x="320" y="40" width="220" height="60" rx="8" fill="#1e293b" stroke="#818cf8" stroke-width="2"/>
+      <text x="430" y="75" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">2. Arquitectura</text>
+      <line x1="540" y1="70" x2="600" y2="70" stroke="#818cf8" stroke-width="2"/>
+      <rect x="600" y="40" width="220" height="60" rx="8" fill="#1e293b" stroke="#34d399" stroke-width="2"/>
+      <text x="710" y="75" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">3. Producción</text>
+    </svg>
+    """
 
     @classmethod
-    def render_html_to_pdf(cls, html_content: str, output_pdf: Path) -> Path:
-        output_pdf.parent.mkdir(parents=True, exist_ok=True)
-        from playwright.sync_api import sync_playwright
+    def sanitize_svg(cls, svg_raw: str) -> str:
+        if not svg_raw or "<svg" not in svg_raw or "</svg>" not in svg_raw:
+            return cls.DEFAULT_SVG
+        cleaned = re.sub(r"<script[\s\S]*?</script>", "", svg_raw, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\son\w+\s*=\s*(['\"]).*?\1", "", cleaned, flags=re.IGNORECASE)
+        start = cleaned.find("<svg")
+        end = cleaned.rfind("</svg>")
+        if start == -1 or end == -1 or end <= start:
+            return cls.DEFAULT_SVG
+        return cleaned[start : end + 6]
 
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
-            try:
-                page = browser.new_page()
-                page.set_content(html_content, wait_until="domcontentloaded", timeout=45000)
-                page.wait_for_timeout(250)
-                page.pdf(
-                    path=str(output_pdf),
-                    format="A4",
-                    print_background=True,
-                    prefer_css_page_size=True,
-                )
-            finally:
-                browser.close()
+    @classmethod
+    def render_html_to_pdf(cls, html_content: str, output_pdf: Path, browser_mgr: BrowserManager) -> Path:
+        output_pdf.parent.mkdir(parents=True, exist_ok=True)
+        context, page = browser_mgr.new_page()
+        try:
+            page.set_content(html_content, wait_until="domcontentloaded", timeout=45000)
+            page.wait_for_timeout(200)
+            page.pdf(
+                path=str(output_pdf),
+                format="A4",
+                print_background=True,
+                prefer_css_page_size=True,
+            )
+        finally:
+            context.close()
 
         if not output_pdf.exists() or output_pdf.stat().st_size < 1024:
             raise RuntimeError(f"El PDF generado está vacío o corrupto: {output_pdf}")
@@ -1228,6 +1457,7 @@ class SiliconValleyPDFEngine:
         lecciones: List[Dict[str, Any]],
         mapa_data: Dict[str, Any],
         output_pdf: Path,
+        browser_mgr: BrowserManager,
     ) -> Path:
         hitos_html = ""
         for h in mapa_data.get("hitos_desbloqueables", []):
@@ -1262,10 +1492,10 @@ class SiliconValleyPDFEngine:
             </tr>
             """
 
-        filosofia = mapa_data.get("filosofia_estudio", {})
+        filosofia = mapa_data.get("filosofia_estudio") or {}
         roles = ", ".join(esc(r) for r in mapa_data.get("perfil_egreso_roles", []))
         stack = " · ".join(esc(s) for s in mapa_data.get("stack_herramientas", []))
-        svg_ruta = cls._sanitize_svg(mapa_data.get("svg_arquitectura_ruta", ""))
+        svg_ruta = cls.sanitize_svg(mapa_data.get("svg_arquitectura_ruta", ""))
 
         html_doc = f"""<!DOCTYPE html>
 <html lang="es">
@@ -1355,7 +1585,7 @@ class SiliconValleyPDFEngine:
   </div>
 </body>
 </html>"""
-        return cls.render_html_to_pdf(html_doc, output_pdf)
+        return cls.render_html_to_pdf(html_doc, output_pdf, browser_mgr)
 
     @classmethod
     def build_teoria_pdf(
@@ -1365,13 +1595,14 @@ class SiliconValleyPDFEngine:
         blueprint: Dict[str, Any],
         teoria: Dict[str, Any],
         output_pdf: Path,
+        browser_mgr: BrowserManager,
     ) -> Path:
         objetivos_li = "".join(f"<li>{esc(o)}</li>" for o in blueprint.get("objetivos_aprendizaje", []))
-        modelo = blueprint.get("modelo_mental", {})
-        svg_diag = cls._sanitize_svg(blueprint.get("svg_diagrama", ""))
+        modelo = blueprint.get("modelo_mental") or {}
+        svg_diag = cls.sanitize_svg(blueprint.get("svg_diagrama", ""))
 
         secciones_html = ""
-        for sec in teoria.get("secciones", []):
+        for idx_s, sec in enumerate(teoria.get("secciones", []), 1):
             parrafos_html = "".join(f"<p>{esc(p)}</p>" for p in sec.get("parrafos", []))
 
             code_html = ""
@@ -1397,8 +1628,9 @@ class SiliconValleyPDFEngine:
                 ths = "".join(f"<th>{esc(c)}</th>" for c in tc["columnas"])
                 trs = ""
                 for row in tc["filas"]:
-                    tds = "".join(f"<td>{esc(cell)}</td>" for cell in row)
-                    trs += f"<tr>{tds}</tr>"
+                    if isinstance(row, list):
+                        tds = "".join(f"<td>{esc(cell)}</td>" for cell in row)
+                        trs += f"<tr>{tds}</tr>"
                 tabla_html = f"<table><thead><tr>{ths}</tr></thead><tbody>{trs}</tbody></table>"
 
             callout_html = ""
@@ -1417,7 +1649,7 @@ class SiliconValleyPDFEngine:
             secciones_html += f"""
             <div class="section-block">
               <div class="section-header">
-                <h2 class="section-title">{sec.get('numero', '')}. {esc(sec.get('titulo'))}</h2>
+                <h2 class="section-title">{sec.get('numero', idx_s)}. {esc(sec.get('titulo'))}</h2>
                 <span class="section-badge">{esc(sec.get('badge', 'INGENIERÍA'))}</span>
               </div>
               {parrafos_html}
@@ -1514,7 +1746,7 @@ class SiliconValleyPDFEngine:
   </div>
 </body>
 </html>"""
-        return cls.render_html_to_pdf(html_doc, output_pdf)
+        return cls.render_html_to_pdf(html_doc, output_pdf, browser_mgr)
 
     @classmethod
     def build_boletin_pdf(
@@ -1523,13 +1755,14 @@ class SiliconValleyPDFEngine:
         leccion: Dict[str, Any],
         boletin: Dict[str, Any],
         output_pdf: Path,
+        browser_mgr: BrowserManager,
     ) -> Path:
         ejercicios = boletin.get("ejercicios", [])
         enunciados_html = ""
         soluciones_html = ""
 
-        for ex in ejercicios:
-            num = ex.get("numero", 0)
+        for idx_e, ex in enumerate(ejercicios, 1):
+            num = ex.get("numero", idx_e)
             criterios_li = "".join(f"<li>☐ {esc(c)}</li>" for c in ex.get("criterios_aceptacion", []))
             enunciados_html += f"""
             <div class="exercise-card">
@@ -1601,20 +1834,19 @@ class SiliconValleyPDFEngine:
   </div>
 </body>
 </html>"""
-        return cls.render_html_to_pdf(html_doc, output_pdf)
+        return cls.render_html_to_pdf(html_doc, output_pdf, browser_mgr)
 
 
 # ==============================================================================
-# 6. ESTUDIO DE VÍDEO KEYNOTE 1080P (SLIDES PLAYWRIGHT + EDGE-TTS + FFMPEG)
+# 6. ESTUDIO DE VÍDEO KEYNOTE 1080P (SLIDES PLAYWRIGHT + MULTI-TTS + FFMPEG)
 # ==============================================================================
 
 class SiliconValleyVideoStudio:
     """
     Produce vídeos educativos de ~10 minutos en Full HD (1920x1080):
-    - Diapositivas estilo Keynote de Silicon Valley renderizadas con Chromium.
-    - Locución neuronal natural en español con medición exacta de duración por escena.
-    - Generación automática de capítulos con marcas de tiempo para YouTube.
-    - Miniatura 1280x720 de alto impacto visual.
+    - Diapositivas estilo Keynote renderizadas en pool compartido Chromium.
+    - Cadena multi-voz neural (edge-tts con fallback de voces -> gTTS -> silencio).
+    - FFmpeg con escape seguro de rutas y timebase uniforme.
     """
 
     SLIDE_CSS = """
@@ -1647,11 +1879,7 @@ class SiliconValleyVideoStudio:
       align-items: center;
       z-index: 2;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
+    .brand { display: flex; align-items: center; gap: 14px; }
     .logo-badge {
       background: linear-gradient(135deg, #0284c7, #4f46e5);
       color: #ffffff;
@@ -1707,6 +1935,10 @@ class SiliconValleyVideoStudio:
       border-radius: 20px;
       padding: 32px 36px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .glass-card-warning {
+      background: rgba(69, 10, 10, 0.55);
+      border: 1px solid rgba(248, 113, 113, 0.45);
     }
     .bullet-list {
       list-style: none;
@@ -1779,6 +2011,11 @@ class SiliconValleyVideoStudio:
 
     def __init__(self, voice_name: str = "es-ES-AlvaroNeural"):
         self.voice_name = voice_name
+        self.fallback_voices = [
+            voice_name,
+            "es-ES-ElviraNeural",
+            "es-MX-JorgeNeural",
+        ]
 
     @staticmethod
     def _probe_duration(media_path: Path) -> float:
@@ -1797,22 +2034,32 @@ class SiliconValleyVideoStudio:
 
     def synthesize_speech(self, text: str, out_mp3: Path) -> float:
         out_mp3.parent.mkdir(parents=True, exist_ok=True)
-        clean_text = re.sub(r"[`*_#<>]", " ", text)
+        clean_text = re.sub(r"[`*_#<>]", " ", text or "")
         clean_text = re.sub(r"\s+", " ", clean_text).strip()
+        if not clean_text:
+            clean_text = "Continuamos con el siguiente bloque técnico de la lección."
 
-        # 1. Intento principal con edge-tts (voz neuronal de estudio)
+        # 1. Cadena de voces neuronales con edge-tts
         try:
             import edge_tts
 
-            async def _run_edge():
-                communicate = edge_tts.Communicate(clean_text, self.voice_name, rate="+3%")
-                await communicate.save(str(out_mp3))
+            seen = set()
+            for voice in self.fallback_voices:
+                if voice in seen:
+                    continue
+                seen.add(voice)
+                try:
+                    async def _run_edge(v=voice):
+                        communicate = edge_tts.Communicate(clean_text, v, rate="+3%")
+                        await communicate.save(str(out_mp3))
 
-            asyncio.run(_run_edge())
-            if out_mp3.exists() and out_mp3.stat().st_size > 1000:
-                return self._probe_duration(out_mp3)
-        except Exception as exc:
-            log.warning(f"edge-tts no disponible o limitado ({exc}); usando respaldo gTTS...")
+                    run_async_safe(_run_edge())
+                    if out_mp3.exists() and out_mp3.stat().st_size > 1000:
+                        return self._probe_duration(out_mp3)
+                except Exception as v_exc:
+                    log.debug(f"Voz {voice} falló ({v_exc}), probando siguiente voz...")
+        except ImportError:
+            log.warning("edge-tts no instalado; pasando directamente a gTTS.")
 
         # 2. Respaldo con gTTS
         try:
@@ -1851,44 +2098,42 @@ class SiliconValleyVideoStudio:
         leccion: Dict[str, Any],
         blueprint: Dict[str, Any],
         slides_dir: Path,
+        browser_mgr: BrowserManager,
     ) -> List[Path]:
         slides_dir.mkdir(parents=True, exist_ok=True)
         escenas = blueprint.get("escenas_video", [])
         total = max(1, len(escenas))
-        svg_raw = SiliconValleyPDFEngine._sanitize_svg(blueprint.get("svg_diagrama", ""))
+        svg_raw = SiliconValleyPDFEngine.sanitize_svg(blueprint.get("svg_diagrama", ""))
         png_paths: List[Path] = []
 
-        from playwright.sync_api import sync_playwright
+        context, page = browser_mgr.new_page(viewport={"width": 1920, "height": 1080})
+        try:
+            for idx, sc in enumerate(escenas, 1):
+                pct = int((idx / total) * 100)
+                bullets_html = "".join(
+                    f'<li><span class="bullet-icon">▸</span><span>{esc(b)}</span></li>'
+                    for b in sc.get("bullets", [])[:4]
+                )
+                code_str = (sc.get("codigo_o_terminal") or "").strip()
+                metrica = (sc.get("metrica_destacada") or "").strip()
+                layout = sc.get("layout", "mental_model")
+                left_card_cls = "glass-card glass-card-warning" if layout == "pro_tip_warning" else "glass-card"
 
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
-            try:
-                page = browser.new_page(viewport={"width": 1920, "height": 1080})
-                for idx, sc in enumerate(escenas, 1):
-                    pct = int((idx / total) * 100)
-                    bullets_html = "".join(
-                        f'<li><span class="bullet-icon">▸</span><span>{esc(b)}</span></li>'
-                        for b in sc.get("bullets", [])[:4]
-                    )
-                    code_str = (sc.get("codigo_o_terminal") or "").strip()
-                    metrica = (sc.get("metrica_destacada") or "").strip()
-                    layout = sc.get("layout", "mental_model")
+                if layout == "architecture_svg":
+                    right_panel = f'<div class="glass-card" style="display:flex;align-items:center;justify-content:center;">{svg_raw}</div>'
+                elif code_str:
+                    right_panel = f'<div class="code-panel">{esc(code_str)}</div>'
+                else:
+                    right_panel = f"""
+                    <div class="glass-card" style="display:flex;flex-direction:column;justify-content:center;gap:18px;">
+                      <div style="font-family:'JetBrains Mono',monospace;color:#38bdf8;font-size:20px;">CLAVE DE INGENIERÍA</div>
+                      <div style="font-size:28px;font-weight:700;line-height:1.35;color:#f8fafc;">{esc(metrica or blueprint.get('tldr_ejecutivo', ''))}</div>
+                    </div>
+                    """
 
-                    if layout == "architecture_svg":
-                        right_panel = f'<div class="glass-card" style="display:flex;align-items:center;justify-content:center;">{svg_raw}</div>'
-                    elif code_str:
-                        right_panel = f'<div class="code-panel">{esc(code_str)}</div>'
-                    else:
-                        right_panel = f"""
-                        <div class="glass-card" style="display:flex;flex-direction:column;justify-content:center;gap:18px;">
-                          <div style="font-family:'JetBrains Mono',monospace;color:#38bdf8;font-size:20px;">CLAVE DE INGENIERÍA</div>
-                          <div style="font-size:28px;font-weight:700;line-height:1.35;color:#f8fafc;">{esc(metrica or blueprint.get('tldr_ejecutivo', ''))}</div>
-                        </div>
-                        """
+                metrica_html = f'<div class="metric-box">⚡ {esc(metrica)}</div>' if metrica else ""
 
-                    metrica_html = f'<div class="metric-box">⚡ {esc(metrica)}</div>' if metrica else ""
-
-                    slide_html = f"""<!DOCTYPE html>
+                slide_html = f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="UTF-8"><style>{self.SLIDE_CSS}</style></head>
 <body>
   <div class="grid-bg"></div>
@@ -1906,7 +2151,7 @@ class SiliconValleyVideoStudio:
       <p class="slide-subtitle">{esc(sc.get('subtitulo_slide', blueprint.get('subtitulo_ingenieria', '')))}</p>
     </div>
     <div class="content-grid">
-      <div class="glass-card">
+      <div class="{left_card_cls}">
         <ul class="bullet-list">{bullets_html}</ul>
         {metrica_html}
       </div>
@@ -1922,12 +2167,12 @@ class SiliconValleyVideoStudio:
     </div>
   </div>
 </body></html>"""
-                    page.set_content(slide_html, wait_until="domcontentloaded")
-                    out_png = slides_dir / f"slide_{idx:03d}.png"
-                    page.screenshot(path=str(out_png), type="png")
-                    png_paths.append(out_png)
-            finally:
-                browser.close()
+                page.set_content(slide_html, wait_until="domcontentloaded")
+                out_png = slides_dir / f"slide_{idx:03d}.png"
+                page.screenshot(path=str(out_png), type="png")
+                png_paths.append(out_png)
+        finally:
+            context.close()
 
         return png_paths
 
@@ -1937,15 +2182,19 @@ class SiliconValleyVideoStudio:
         leccion: Dict[str, Any],
         blueprint: Dict[str, Any],
         out_jpg: Path,
+        browser_mgr: BrowserManager,
     ) -> Path:
         out_jpg.parent.mkdir(parents=True, exist_ok=True)
-        seo = blueprint.get("seo_youtube", {})
+        seo = blueprint.get("seo_youtube") or {}
         titulo_thumb = leccion["titulo"]
         metrica = ""
         for sc in blueprint.get("escenas_video", []):
             if sc.get("metrica_destacada"):
                 metrica = sc["metrica_destacada"]
                 break
+
+        tags = seo.get("tags") or ["SILICON VALLEY"]
+        fallback_tag = tags[0] if tags else "SILICON VALLEY"
 
         thumb_html = f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="UTF-8"><style>
@@ -2016,27 +2265,30 @@ body {{
   <h1 class="title">{esc(titulo_thumb)}</h1>
   <div class="bottom">
     <span class="pill">{esc(curso.get('titulo', 'Ingeniería Real'))}</span>
-    <span class="pill">⚡ {esc(metrica or seo.get('tags', ['SILICON VALLEY'])[0])}</span>
+    <span class="pill">⚡ {esc(metrica or fallback_tag)}</span>
   </div>
 </body></html>"""
 
-        from playwright.sync_api import sync_playwright
-
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
-            try:
-                page = browser.new_page(viewport={"width": 1280, "height": 720})
-                page.set_content(thumb_html, wait_until="domcontentloaded")
-                page.screenshot(path=str(out_jpg), type="jpeg", quality=92)
-            finally:
-                browser.close()
+        context, page = browser_mgr.new_page(viewport={"width": 1280, "height": 720})
+        try:
+            page.set_content(thumb_html, wait_until="domcontentloaded")
+            page.screenshot(path=str(out_jpg), type="jpeg", quality=92)
+        finally:
+            context.close()
         return out_jpg
+
+    @staticmethod
+    def _run_ffmpeg(cmd: List[str]) -> None:
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode != 0:
+            raise RuntimeError(f"FFmpeg error ({res.returncode}): {res.stderr[-500:]}")
 
     def build_lesson_video(
         self,
         leccion: Dict[str, Any],
         blueprint: Dict[str, Any],
         lesson_dir: Path,
+        browser_mgr: BrowserManager,
     ) -> Tuple[Path, str]:
         """
         Genera el vídeo MP4 completo y devuelve (ruta_mp4, bloques_capitulos_youtube).
@@ -2050,7 +2302,7 @@ body {{
         clips_dir = lesson_dir / "clips"
         clips_dir.mkdir(parents=True, exist_ok=True)
 
-        pngs = self.render_slides_batch(leccion, blueprint, slides_dir)
+        pngs = self.render_slides_batch(leccion, blueprint, slides_dir, browser_mgr)
 
         clip_paths: List[Path] = []
         chapters_lines: List[str] = []
@@ -2086,6 +2338,8 @@ body {{
                 "stillimage",
                 "-r",
                 "24",
+                "-video_track_timescale",
+                "24000",
                 "-pix_fmt",
                 "yuv420p",
                 "-af",
@@ -2102,16 +2356,17 @@ body {{
                 f"{padded_duration:.2f}",
                 str(clip_mp4),
             ]
-            subprocess.run(cmd, capture_output=True, check=True)
+            self._run_ffmpeg(cmd)
             clip_paths.append(clip_mp4)
 
         concat_txt = lesson_dir / "concat.txt"
         with open(concat_txt, "w", encoding="utf-8") as fh:
             for cp in clip_paths:
-                fh.write(f"file '{cp.resolve()}'\n")
+                escaped_path = str(cp.resolve()).replace("'", "'\\''")
+                fh.write(f"file '{escaped_path}'\n")
 
         final_mp4 = lesson_dir / f"T{leccion['numero']:02d}_{slugify(leccion['titulo'])}.mp4"
-        subprocess.run(
+        self._run_ffmpeg(
             [
                 "ffmpeg",
                 "-y",
@@ -2126,9 +2381,7 @@ body {{
                 "-movflags",
                 "+faststart",
                 str(final_mp4),
-            ],
-            capture_output=True,
-            check=True,
+            ]
         )
 
         shutil.rmtree(slides_dir, ignore_errors=True)
@@ -2145,15 +2398,25 @@ body {{
 class YouTubePublisher:
     """
     Sube clases a YouTube con:
-    - Reutilización o creación automática de Playlist del curso.
+    - Soporte para YOUTUBE_TOKEN_JSON crudo o codificado en Base64.
+    - Reutilización o creación no bloqueante de Playlist del curso.
     - Subida resumable por bloques de 8MB con reintentos ante cortes de red.
-    - Escudo ante cuota diaria excedida (quotaExceeded 403): no aborta el curso.
+    - Escudo ante cuota diaria excedida (quotaExceeded 403): nunca aborta el curso.
     """
 
     def __init__(self, cfg: Config):
         self.cfg = cfg
         self._service = None
         self._playlist_id: Optional[str] = None
+        self._quota_exhausted: bool = False
+
+    @staticmethod
+    def _parse_token_json(raw: str) -> Dict[str, Any]:
+        cleaned = raw.strip()
+        if cleaned.startswith("{"):
+            return json.loads(cleaned)
+        decoded = base64.b64decode(cleaned).decode("utf-8")
+        return json.loads(decoded)
 
     def _get_service(self):
         if self._service is not None:
@@ -2164,18 +2427,18 @@ class YouTubePublisher:
         from googleapiclient.discovery import build
 
         if self.cfg.youtube_token_json:
-            info = json.loads(self.cfg.youtube_token_json)
+            info = self._parse_token_json(self.cfg.youtube_token_json)
             creds = Credentials.from_authorized_user_info(info)
         else:
             creds = Credentials(
                 token=None,
                 refresh_token=self.cfg.youtube_refresh_token,
-                token_uri="https://oauth2.googleapis.com/token",
+                token_uri="[https://oauth2.googleapis.com/token](https://oauth2.googleapis.com/token)",
                 client_id=self.cfg.youtube_client_id,
                 client_secret=self.cfg.youtube_client_secret,
                 scopes=[
-                    "https://www.googleapis.com/auth/youtube.upload",
-                    "https://www.googleapis.com/auth/youtube",
+                    "[https://www.googleapis.com/auth/youtube.upload](https://www.googleapis.com/auth/youtube.upload)",
+                    "[https://www.googleapis.com/auth/youtube](https://www.googleapis.com/auth/youtube)",
                 ],
             )
         if not creds.valid:
@@ -2186,27 +2449,31 @@ class YouTubePublisher:
     def ensure_course_playlist(self, curso_titulo: str, curso_desc: str) -> Optional[str]:
         if self._playlist_id:
             return self._playlist_id
-        yt = self._get_service()
-        target_title = f"TecnoCore · {curso_titulo}"[:140]
+        try:
+            yt = self._get_service()
+            target_title = f"TecnoCore · {curso_titulo}"[:140]
 
-        resp = yt.playlists().list(part="snippet", mine=True, maxResults=50).execute()
-        for item in resp.get("items", []):
-            if item.get("snippet", {}).get("title", "").strip() == target_title:
-                self._playlist_id = item["id"]
-                return self._playlist_id
+            resp = yt.playlists().list(part="snippet", mine=True, maxResults=50).execute()
+            for item in resp.get("items", []):
+                if item.get("snippet", {}).get("title", "").strip() == target_title:
+                    self._playlist_id = item["id"]
+                    return self._playlist_id
 
-        created = yt.playlists().insert(
-            part="snippet,status",
-            body={
-                "snippet": {
-                    "title": target_title,
-                    "description": (curso_desc or "Curso completo de TecnoCore Academia.")[:4500],
+            created = yt.playlists().insert(
+                part="snippet,status",
+                body={
+                    "snippet": {
+                        "title": target_title,
+                        "description": (curso_desc or "Curso completo de TecnoCore Academia.")[:4500],
+                    },
+                    "status": {"privacyStatus": "unlisted"},
                 },
-                "status": {"privacyStatus": "unlisted"},
-            },
-        ).execute()
-        self._playlist_id = created["id"]
-        return self._playlist_id
+            ).execute()
+            self._playlist_id = created["id"]
+            return self._playlist_id
+        except Exception as exc:
+            log.warning(f"Playlist no disponible (se subirá el vídeo igualmente): {redact_secrets(str(exc))}")
+            return None
 
     def upload_lesson_video(
         self,
@@ -2218,6 +2485,9 @@ class YouTubePublisher:
         blueprint: Dict[str, Any],
         chapters_text: str,
     ) -> Dict[str, Any]:
+        if self._quota_exhausted:
+            return {"status": "quota_exceeded", "video_id": "", "video_url": "", "playlist_url": ""}
+
         from googleapiclient.errors import HttpError
         from googleapiclient.http import MediaFileUpload
 
@@ -2227,7 +2497,7 @@ class YouTubePublisher:
                 curso.get("titulo", "Curso TecnoCore"),
                 curso.get("descripcion", ""),
             )
-            seo = blueprint.get("seo_youtube", {})
+            seo = blueprint.get("seo_youtube") or {}
             title = (
                 seo.get("titulo_youtube")
                 or f"Tema {leccion['numero']:02d}: {leccion['titulo']} | {curso.get('titulo', 'TecnoCore')}"
@@ -2268,10 +2538,10 @@ class YouTubePublisher:
 
             response = None
             while response is None:
-                _, response = request.next_chunk()
+                _, response = request.next_chunk(num_retries=5)
 
             video_id = response["id"]
-            video_url = f"https://www.youtube.com/watch?v={video_id}"
+            video_url = f"[https://www.youtube.com/watch?v=](https://www.youtube.com/watch?v=){video_id}"
 
             if thumbnail_path.exists():
                 try:
@@ -2300,13 +2570,14 @@ class YouTubePublisher:
                 "status": "uploaded",
                 "video_id": video_id,
                 "video_url": video_url,
-                "playlist_url": f"https://www.youtube.com/playlist?list={playlist_id}" if playlist_id else "",
+                "playlist_url": f"[https://www.youtube.com/playlist?list=](https://www.youtube.com/playlist?list=){playlist_id}" if playlist_id else "",
             }
 
         except HttpError as http_err:
             err_str = str(http_err)
             if "quotaExceeded" in err_str or "uploadLimitExceeded" in err_str:
-                log.warning("⚠️ Cuota diaria de YouTube alcanzada. Marcando lección como pendiente sin abortar el curso.")
+                self._quota_exhausted = True
+                log.warning("⚠️ Cuota diaria de YouTube alcanzada. Marcando lecciones restantes como pendientes sin abortar.")
                 return {"status": "quota_exceeded", "video_id": "", "video_url": "", "playlist_url": ""}
             raise
 
@@ -2317,14 +2588,25 @@ class YouTubePublisher:
 
 def normalize_lessons(curso_data: Dict[str, Any]) -> List[Dict[str, Any]]:
     """
-    Acepta múltiples estructuras de curso_json (lista plana de lecciones,
-    o estructura jerárquica por bloques -> temas/lecciones) y las normaliza.
+    Acepta múltiples estructuras de curso_json (envuelta en 'curso'/'data',
+    lista plana de lecciones, o estructura jerárquica por bloques -> temas)
+    y garantiza numeración secuencial limpia.
     """
+    if not isinstance(curso_data, dict):
+        return []
+
+    root = curso_data
+    for wrapper in ("curso", "data", "payload"):
+        if isinstance(root.get(wrapper), dict) and not any(k in root for k in ("bloques", "lecciones", "temas")):
+            root = root[wrapper]
+
     normalized: List[Dict[str, Any]] = []
     counter = 1
 
-    if isinstance(curso_data.get("bloques"), list):
-        for b_idx, bloque in enumerate(curso_data["bloques"], 1):
+    if isinstance(root.get("bloques"), list):
+        for b_idx, bloque in enumerate(root["bloques"], 1):
+            if not isinstance(bloque, dict):
+                continue
             b_nombre = (
                 bloque.get("titulo")
                 or bloque.get("nombre")
@@ -2335,21 +2617,21 @@ def normalize_lessons(curso_data: Dict[str, Any]) -> List[Dict[str, Any]]:
                 if isinstance(item, str):
                     normalized.append({
                         "numero": counter,
-                        "bloque": b_nombre,
+                        "bloque": str(b_nombre).strip(),
                         "titulo": item.strip(),
                         "descripcion": "",
                     })
                 elif isinstance(item, dict):
                     normalized.append({
                         "numero": int(item.get("numero") or item.get("orden") or counter),
-                        "bloque": b_nombre,
+                        "bloque": str(b_nombre).strip(),
                         "titulo": (item.get("titulo") or item.get("nombre") or f"Tema {counter}").strip(),
                         "descripcion": (item.get("descripcion") or item.get("resumen") or "").strip(),
                     })
                 counter += 1
 
-    elif isinstance(curso_data.get("lecciones"), list) or isinstance(curso_data.get("temas"), list):
-        raw_list = curso_data.get("lecciones") or curso_data.get("temas") or []
+    elif isinstance(root.get("lecciones"), list) or isinstance(root.get("temas"), list):
+        raw_list = root.get("lecciones") or root.get("temas") or []
         for item in raw_list:
             if isinstance(item, str):
                 normalized.append({
@@ -2367,7 +2649,14 @@ def normalize_lessons(curso_data: Dict[str, Any]) -> List[Dict[str, Any]]:
                 })
             counter += 1
 
-    normalized.sort(key=lambda x: x["numero"])
+    # Si hay números duplicados (ej. cada bloque empieza en 1), renumerar secuencialmente
+    nums = [x["numero"] for x in normalized]
+    if len(nums) != len(set(nums)):
+        for idx, item in enumerate(normalized, 1):
+            item["numero"] = idx
+    else:
+        normalized.sort(key=lambda x: x["numero"])
+
     return normalized
 
 
@@ -2375,13 +2664,19 @@ class CoursePipelineOrchestrator:
     def __init__(self, cfg: Config):
         self.cfg = cfg
         self.db = SupabaseShield(cfg) if not cfg.dry_run else None
-        self.ai = GeminiArchitect(cfg.gemini_api_key) if not cfg.dry_run else None
+        self.ai = GeminiArchitect(cfg.gemini_api_key, models=cfg.gemini_models) if not cfg.dry_run else None
         self.studio = SiliconValleyVideoStudio(voice_name=cfg.voice_name)
         self.yt = YouTubePublisher(cfg) if cfg.has_youtube and not cfg.dry_run else None
         self.course_dir = cfg.work_root / slugify(cfg.curso_id)
 
     def _hydrate_course_from_supabase(self) -> Dict[str, Any]:
         curso = dict(self.cfg.curso_data)
+        for wrapper in ("curso", "data", "payload"):
+            if isinstance(curso.get(wrapper), dict):
+                inner = curso.pop(wrapper)
+                for k, v in inner.items():
+                    curso.setdefault(k, v)
+
         if not self.db:
             return curso
         try:
@@ -2411,12 +2706,12 @@ class CoursePipelineOrchestrator:
                 if existing_lessons:
                     curso["lecciones"] = existing_lessons
         except Exception as exc:
-            log.warning(f"No se pudo hidratar metadatos extra desde Supabase: {exc}")
+            log.warning(f"No se pudo hidratar metadatos extra desde Supabase: {redact_secrets(str(exc))}")
         return curso
 
-    def _is_lesson_already_done(self, numero: int) -> bool:
-        if self.cfg.force_regenerate or not self.db:
-            return False
+    def _get_existing_lesson_row(self, numero: int) -> Optional[Dict[str, Any]]:
+        if not self.db:
+            return None
         for num_col in ("numero", "orden", "numero_leccion"):
             try:
                 rows = self.db.select(
@@ -2424,22 +2719,37 @@ class CoursePipelineOrchestrator:
                     {"curso_id": f"eq.{self.cfg.curso_id}", num_col: f"eq.{numero}"},
                 )
                 if rows:
-                    row = rows[0]
-                    has_pdfs = bool(row.get("pdf_teoria_url") or row.get("apuntes_url")) and bool(
-                        row.get("pdf_ejercicios_url") or row.get("boletin_url")
-                    )
-                    if row.get("estado") == "completado" and has_pdfs:
-                        return True
+                    return rows[0]
             except Exception:
                 continue
-        return False
+        return None
+
+    def _should_skip_lesson(self, numero: int) -> Tuple[bool, Optional[Dict[str, Any]]]:
+        if self.cfg.force_regenerate or not self.db:
+            return False, None
+        row = self._get_existing_lesson_row(numero)
+        if not row:
+            return False, None
+        has_pdfs = bool(row.get("pdf_teoria_url") or row.get("apuntes_url")) and bool(
+            row.get("pdf_ejercicios_url") or row.get("boletin_url")
+        )
+        has_video = bool(row.get("video_url"))
+        if self.cfg.retry_videos:
+            if has_pdfs and has_video:
+                return True, row
+            return False, row
+        if row.get("estado") == "completado" and has_pdfs:
+            return True, row
+        return False, row
 
     def run(self) -> None:
         start_ts = time.time()
         log.info("====================================================================")
-        log.info("  TECNOCORE ACADEMIA · SILICON VALLEY COURSE ENGINE v3.0")
+        log.info("  TECNOCORE ACADEMIA · SILICON VALLEY COURSE ENGINE v4.0")
         log.info(f"  Curso ID: {self.cfg.curso_id}")
         log.info("====================================================================")
+
+        self.cfg.preflight_check()
 
         if self.cfg.dry_run:
             log.info("Modo --dry-run activo: verificando normalizador y dependencias locales...")
@@ -2464,152 +2774,181 @@ class CoursePipelineOrchestrator:
         total_lecciones = len(lecciones)
         curso_slug = slugify(curso.get("titulo") or self.cfg.curso_id)
 
-        # ----------------------------------------------------------------------
-        # FASE 1: MAPA DEL TESORO EJECUTIVO DEL CURSO
-        # ----------------------------------------------------------------------
-        self.db.report_progress(
-            self.cfg.curso_id,
-            5,
-            "Diseñando Mapa del Tesoro y Arquitectura Curricular Silicon Valley...",
-        )
-        mapa_data = self.ai.generar_mapa_tesoro_data(curso, lecciones)
-        mapa_pdf = self.course_dir / f"Mapa_del_Tesoro_{curso_slug}.pdf"
-        SiliconValleyPDFEngine.build_mapa_tesoro_pdf(curso, lecciones, mapa_data, mapa_pdf)
-
-        mapa_url = self.db.upload_file(
-            self.cfg.bucket_apuntes,
-            f"{curso_slug}/00_Mapa_del_Tesoro_{curso_slug}.pdf",
-            mapa_pdf,
-            "application/pdf",
-        )
-        self.db.report_progress(
-            self.cfg.curso_id,
-            10,
-            "Mapa del Tesoro desplegado en la nube. Iniciando fábrica de lecciones...",
-            extra={"mapa_tesoro_url": mapa_url, "guia_url": mapa_url},
-        )
-
-        # ----------------------------------------------------------------------
-        # FASE 2: PRODUCCIÓN DE CADA LECCIÓN (TEORÍA + LAB + VÍDEO + YOUTUBE)
-        # ----------------------------------------------------------------------
-        playlist_url_global = ""
-
-        for idx, leccion in enumerate(lecciones, 1):
-            num = leccion["numero"]
-            if self.cfg.only_lesson is not None and num != self.cfg.only_lesson:
-                continue
-
-            base_pct = 10 + int(((idx - 1) / total_lecciones) * 85)
-            titulo_lec = leccion["titulo"]
-            lec_slug = slugify(titulo_lec)
-
-            if self._is_lesson_already_done(num):
-                log.info(f"[SKIP] Lección {num:02d} ('{titulo_lec}') ya completada anteriormente.")
-                continue
-
-            lesson_dir = self.course_dir / f"tema_{num:02d}_{lec_slug}"
-            lesson_dir.mkdir(parents=True, exist_ok=True)
-
-            try:
-                # 2.1 Blueprint & Guion Keynote
+        with BrowserManager() as browser_mgr:
+            # ------------------------------------------------------------------
+            # FASE 1: MAPA DEL TESORO EJECUTIVO DEL CURSO
+            # ------------------------------------------------------------------
+            mapa_url = curso.get("mapa_tesoro_url") or curso.get("guia_url") or ""
+            if not mapa_url or self.cfg.force_regenerate:
                 self.db.report_progress(
                     self.cfg.curso_id,
-                    base_pct + 1,
-                    f"[{idx}/{total_lecciones}] Ingeniando arquitectura y guion de '{titulo_lec}'...",
+                    5,
+                    "Diseñando Mapa del Tesoro y Arquitectura Curricular Silicon Valley...",
                 )
-                blueprint = self.ai.generar_blueprint_y_guion_video(curso, leccion, total_lecciones)
-
-                # 2.2 Apuntes Magistrales (PDF 8-12 páginas)
-                self.db.report_progress(
-                    self.cfg.curso_id,
-                    base_pct + 2,
-                    f"[{idx}/{total_lecciones}] Redactando Apuntes Magistrales y Diagramas SVG...",
+                mapa_data = self.ai.generar_mapa_tesoro_data(curso, lecciones)
+                mapa_pdf = self.course_dir / f"Mapa_del_Tesoro_{curso_slug}.pdf"
+                SiliconValleyPDFEngine.build_mapa_tesoro_pdf(
+                    curso, lecciones, mapa_data, mapa_pdf, browser_mgr
                 )
-                teoria = self.ai.generar_teoria_profunda(curso, leccion, blueprint)
-                teoria_pdf = lesson_dir / f"T{num:02d}_Teoria_{lec_slug}.pdf"
-                SiliconValleyPDFEngine.build_teoria_pdf(curso, leccion, blueprint, teoria, teoria_pdf)
-                teoria_url = self.db.upload_file(
+                mapa_url = self.db.upload_file(
                     self.cfg.bucket_apuntes,
-                    f"{curso_slug}/T{num:02d}_Teoria_{lec_slug}.pdf",
-                    teoria_pdf,
+                    f"{curso_slug}/00_Mapa_del_Tesoro_{curso_slug}.pdf",
+                    mapa_pdf,
                     "application/pdf",
                 )
-
-                # 2.3 Boletín de Laboratorio (10 retos + Solucionario)
                 self.db.report_progress(
                     self.cfg.curso_id,
-                    base_pct + 3,
-                    f"[{idx}/{total_lecciones}] Generando Boletín de Laboratorio (10 retos + solucionario)...",
+                    10,
+                    "Mapa del Tesoro desplegado en la nube. Iniciando fábrica de lecciones...",
+                    extra={"mapa_tesoro_url": mapa_url, "guia_url": mapa_url},
                 )
-                boletin = self.ai.generar_boletin_laboratorio(curso, leccion)
-                boletin_pdf = lesson_dir / f"T{num:02d}_Ejercicios_{lec_slug}.pdf"
-                SiliconValleyPDFEngine.build_boletin_pdf(curso, leccion, boletin, boletin_pdf)
-                boletin_url = self.db.upload_file(
-                    self.cfg.bucket_boletines,
-                    f"{curso_slug}/T{num:02d}_Ejercicios_{lec_slug}.pdf",
-                    boletin_pdf,
-                    "application/pdf",
+            else:
+                self.db.report_progress(
+                    self.cfg.curso_id,
+                    10,
+                    "Mapa del Tesoro existente reutilizado. Iniciando fábrica de lecciones...",
                 )
 
-                # 2.4 Vídeo Keynote Full HD + Miniatura + YouTube
-                video_url = ""
-                youtube_id = ""
-                youtube_status = "omitido"
+            # ------------------------------------------------------------------
+            # FASE 2: PRODUCCIÓN DE CADA LECCIÓN (TEORÍA + LAB + VÍDEO + YOUTUBE)
+            # ------------------------------------------------------------------
+            playlist_url_global = curso.get("playlist_youtube_url") or ""
 
-                if not self.cfg.skip_video:
+            for idx, leccion in enumerate(lecciones, 1):
+                if _RUNTIME_STATE.get("interrupted"):
+                    raise KeyboardInterrupt("Ejecución interrumpida por señal externa.")
+
+                num = leccion["numero"]
+                if self.cfg.only_lesson is not None and num != self.cfg.only_lesson:
+                    continue
+
+                base_pct = 10 + int(((idx - 1) / total_lecciones) * 85)
+                titulo_lec = leccion["titulo"]
+                lec_slug = slugify(titulo_lec)
+
+                skip, existing_row = self._should_skip_lesson(num)
+                if skip:
+                    log.info(f"[SKIP] Lección {num:02d} ('{titulo_lec}') ya completada anteriormente.")
+                    continue
+
+                lesson_dir = self.course_dir / f"tema_{num:02d}_{lec_slug}"
+                lesson_dir.mkdir(parents=True, exist_ok=True)
+
+                try:
+                    # 2.1 Blueprint & Guion Keynote
                     self.db.report_progress(
                         self.cfg.curso_id,
-                        base_pct + 4,
-                        f"[{idx}/{total_lecciones}] Renderizando vídeo 1080p y locución neuronal...",
+                        base_pct + 1,
+                        f"[{idx}/{total_lecciones}] Ingeniando arquitectura y guion de '{titulo_lec}'...",
                     )
-                    thumb_jpg = lesson_dir / f"T{num:02d}_Thumb_{lec_slug}.jpg"
-                    self.studio.render_thumbnail(curso, leccion, blueprint, thumb_jpg)
-                    video_mp4, chapters_text = self.studio.build_lesson_video(leccion, blueprint, lesson_dir)
+                    blueprint = self.ai.generar_blueprint_y_guion_video(curso, leccion, total_lecciones)
 
-                    if self.yt:
+                    existing_teoria = (existing_row or {}).get("pdf_teoria_url") or (existing_row or {}).get("apuntes_url")
+                    existing_boletin = (existing_row or {}).get("pdf_ejercicios_url") or (existing_row or {}).get("boletin_url")
+
+                    # 2.2 Apuntes Magistrales (PDF 8-12 páginas)
+                    if self.cfg.retry_videos and existing_teoria:
+                        teoria_url = existing_teoria
+                    else:
                         self.db.report_progress(
                             self.cfg.curso_id,
-                            base_pct + 5,
-                            f"[{idx}/{total_lecciones}] Publicando clase en YouTube Studio...",
+                            base_pct + 2,
+                            f"[{idx}/{total_lecciones}] Redactando Apuntes Magistrales y Diagramas SVG...",
                         )
-                        yt_res = self.yt.upload_lesson_video(
-                            video_path=video_mp4,
-                            thumbnail_path=thumb_jpg,
-                            curso=curso,
-                            leccion=leccion,
-                            blueprint=blueprint,
-                            chapters_text=chapters_text,
+                        teoria = self.ai.generar_teoria_profunda(curso, leccion, blueprint)
+                        teoria_pdf = lesson_dir / f"T{num:02d}_Teoria_{lec_slug}.pdf"
+                        SiliconValleyPDFEngine.build_teoria_pdf(
+                            curso, leccion, blueprint, teoria, teoria_pdf, browser_mgr
                         )
-                        youtube_status = yt_res["status"]
-                        youtube_id = yt_res["video_id"]
-                        video_url = yt_res["video_url"]
-                        if yt_res.get("playlist_url"):
-                            playlist_url_global = yt_res["playlist_url"]
+                        teoria_url = self.db.upload_file(
+                            self.cfg.bucket_apuntes,
+                            f"{curso_slug}/T{num:02d}_Teoria_{lec_slug}.pdf",
+                            teoria_pdf,
+                            "application/pdf",
+                        )
 
-                # 2.5 Persistencia en tabla `lecciones`
-                lesson_payload = {
-                    "curso_id": self.cfg.curso_id,
-                    "numero": num,
-                    "orden": num,
-                    "numero_leccion": num,
-                    "bloque": leccion["bloque"],
-                    "titulo": titulo_lec,
-                    "descripcion": blueprint.get("tldr_ejecutivo", leccion.get("descripcion", "")),
-                    "pdf_teoria_url": teoria_url,
-                    "apuntes_url": teoria_url,
-                    "pdf_ejercicios_url": boletin_url,
-                    "boletin_url": boletin_url,
-                    "video_url": video_url,
-                    "youtube_id": youtube_id,
-                    "youtube_estado": youtube_status,
-                    "estado": "completado",
-                    "updated_at": datetime.now(timezone.utc).isoformat(),
-                }
-                self.db.upsert_lesson_safe(self.cfg.curso_id, num, lesson_payload)
-                log.info(f"✅ Lección {num:02d} ('{titulo_lec}') desplegada con éxito.")
+                    # 2.3 Boletín de Laboratorio (10 retos + Solucionario)
+                    if self.cfg.retry_videos and existing_boletin:
+                        boletin_url = existing_boletin
+                    else:
+                        self.db.report_progress(
+                            self.cfg.curso_id,
+                            base_pct + 3,
+                            f"[{idx}/{total_lecciones}] Generando Boletín de Laboratorio (10 retos + solucionario)...",
+                        )
+                        boletin = self.ai.generar_boletin_laboratorio(curso, leccion)
+                        boletin_pdf = lesson_dir / f"T{num:02d}_Ejercicios_{lec_slug}.pdf"
+                        SiliconValleyPDFEngine.build_boletin_pdf(
+                            curso, leccion, boletin, boletin_pdf, browser_mgr
+                        )
+                        boletin_url = self.db.upload_file(
+                            self.cfg.bucket_boletines,
+                            f"{curso_slug}/T{num:02d}_Ejercicios_{lec_slug}.pdf",
+                            boletin_pdf,
+                            "application/pdf",
+                        )
 
-            finally:
-                shutil.rmtree(lesson_dir, ignore_errors=True)
+                    # 2.4 Vídeo Keynote Full HD + Miniatura + YouTube
+                    video_url = (existing_row or {}).get("video_url") or ""
+                    youtube_id = (existing_row or {}).get("youtube_id") or ""
+                    youtube_status = (existing_row or {}).get("youtube_estado") or "omitido"
+
+                    if not self.cfg.skip_video and not video_url:
+                        self.db.report_progress(
+                            self.cfg.curso_id,
+                            base_pct + 4,
+                            f"[{idx}/{total_lecciones}] Renderizando vídeo 1080p y locución neuronal...",
+                        )
+                        thumb_jpg = lesson_dir / f"T{num:02d}_Thumb_{lec_slug}.jpg"
+                        self.studio.render_thumbnail(curso, leccion, blueprint, thumb_jpg, browser_mgr)
+                        video_mp4, chapters_text = self.studio.build_lesson_video(
+                            leccion, blueprint, lesson_dir, browser_mgr
+                        )
+
+                        if self.yt:
+                            self.db.report_progress(
+                                self.cfg.curso_id,
+                                base_pct + 5,
+                                f"[{idx}/{total_lecciones}] Publicando clase en YouTube Studio...",
+                            )
+                            yt_res = self.yt.upload_lesson_video(
+                                video_path=video_mp4,
+                                thumbnail_path=thumb_jpg,
+                                curso=curso,
+                                leccion=leccion,
+                                blueprint=blueprint,
+                                chapters_text=chapters_text,
+                            )
+                            youtube_status = yt_res["status"]
+                            youtube_id = yt_res["video_id"]
+                            video_url = yt_res["video_url"]
+                            if yt_res.get("playlist_url"):
+                                playlist_url_global = yt_res["playlist_url"]
+
+                    # 2.5 Persistencia en tabla `lecciones`
+                    lesson_payload = {
+                        "curso_id": self.cfg.curso_id,
+                        "numero": num,
+                        "orden": num,
+                        "numero_leccion": num,
+                        "bloque": leccion["bloque"],
+                        "titulo": titulo_lec,
+                        "descripcion": blueprint.get("tldr_ejecutivo", leccion.get("descripcion", "")),
+                        "pdf_teoria_url": teoria_url,
+                        "apuntes_url": teoria_url,
+                        "pdf_ejercicios_url": boletin_url,
+                        "boletin_url": boletin_url,
+                        "video_url": video_url,
+                        "youtube_id": youtube_id,
+                        "youtube_estado": youtube_status,
+                        "estado": "completado",
+                        "updated_at": datetime.now(timezone.utc).isoformat(),
+                    }
+                    self.db.upsert_lesson_safe(self.cfg.curso_id, num, lesson_payload)
+                    log.info(f"✅ Lección {num:02d} ('{titulo_lec}') desplegada con éxito.")
+
+                finally:
+                    shutil.rmtree(lesson_dir, ignore_errors=True)
 
         # ----------------------------------------------------------------------
         # FASE 3: CIERRE DE PIPELINE Y TELEMETRÍA FINAL
@@ -2634,39 +2973,40 @@ class CoursePipelineOrchestrator:
 
 
 # ==============================================================================
-# 9. PUNTO DE ENTRADA PRINCIPAL
+# 9. MANEJO DE SEÑALES Y PUNTO DE ENTRADA PRINCIPAL
 # ==============================================================================
 
+def _install_signal_handlers() -> None:
+    def _handle_signal(signum, frame):
+        sig_name = signal.Signals(signum).name
+        log.warning(f"⚠️ Señal {sig_name} recibida. Guardando estado en Supabase antes de salir...")
+        _RUNTIME_STATE["interrupted"] = True
+        pct = _RUNTIME_STATE.get("last_progress", 0)
+        emergency_report_status(
+            "interrumpido",
+            f"Ejecución detenida ({sig_name}) en progreso {pct}%. Relanza el workflow para continuar desde el checkpoint.",
+        )
+        sys.exit(143 if signum == signal.SIGTERM else 130)
+
+    signal.signal(signal.SIGTERM, _handle_signal)
+    signal.signal(signal.SIGINT, _handle_signal)
+
+
 def main(argv: Optional[List[str]] = None) -> int:
+    _install_signal_handlers()
     try:
         cfg = Config.from_cli_and_env(argv)
         orchestrator = CoursePipelineOrchestrator(cfg)
         orchestrator.run()
         return 0
+    except KeyboardInterrupt as k_exc:
+        log.warning(f"Ejecución interrumpida: {k_exc}")
+        return 130
     except Exception as exc:
-        log.critical(f"ERROR FATAL EN GENERADOR DE CURSOS: {exc}")
+        safe_err = redact_secrets(str(exc))
+        log.critical(f"ERROR FATAL EN GENERADOR DE CURSOS: {safe_err}")
         traceback.print_exc()
-        try:
-            cid = os.getenv("CURSO_ID", "").strip()
-            surl = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
-            skey = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or "").strip()
-            if cid and surl and skey:
-                requests.patch(
-                    f"{surl}/rest/v1/cursos",
-                    params={"id": f"eq.{cid}"},
-                    headers={
-                        "apikey": skey,
-                        "Authorization": f"Bearer {skey}",
-                        "Content-Type": "application/json",
-                    },
-                    data=json.dumps({
-                        "estado": "error",
-                        "mensaje_estado": f"Fallo en pipeline: {str(exc)[:220]}",
-                    }),
-                    timeout=15,
-                )
-        except Exception:
-            pass
+        emergency_report_status("error", f"Fallo en pipeline: {safe_err}")
         return 1
 
 

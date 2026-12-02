@@ -1105,7 +1105,7 @@ REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
                         url,
                         params={"key": self.api_key},
                         json=payload,
-                        timeout=240,
+                        timeout=150,
                     )
                     if resp.status_code in (400, 403, 404):
                         last_error = RuntimeError(f"Modelo {clean_model} no disponible (HTTP {resp.status_code}): {resp.text[:180]}")

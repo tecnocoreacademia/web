@@ -2726,25 +2726,63 @@ body {{
     def _build_3d_scene_html(
         title: str,
         subtitle: str,
+        layout: str = "mental_model",
+        bullets: Optional[List[str]] = None,
+        code_text: str = "",
+        metric_text: str = "",
+        svg_html: str = "",
         mood: str = "turbo",
         logo_uri: str = "",
         phase_progress: float = 0.5,
     ) -> str:
-        safe_title = html.escape(title or "Clase TecnoCore 3D")
-        safe_sub = html.escape(subtitle or "Aprendizaje visual paso a paso")
-        mood_colors = {
-            "turbo": ("#38bdf8", "#818cf8", "⚡ MODO TURBO 3D", "¡A darle caña con cabeza!"),
-            "bug": ("#fb923c", "#f43f5e", "🐛 CAZA DE BUGS 3D", "¡Aquí es donde se esconde la trampa!"),
-            "cafe": ("#c084fc", "#38bdf8", "☕ MODO CALMA 3D", "Despacito y con buena base"),
-            "exito": ("#4ade80", "#2dd4bf", "🚀 NIVEL DESBLOQUEADO", "Esto ya lo tienes dominado"),
+        safe_title = esc(title or "Clase TecnoCore")
+        safe_sub = esc(subtitle or "Explicación paso a paso")
+        safe_metric = esc(metric_text or "")
+        safe_code = esc((code_text or "").strip())
+        safe_bullets = [esc(b) for b in (bullets or [])[:4] if str(b).strip()]
+
+        mood_palettes = {
+            "turbo": ("#38bdf8", "#818cf8", "⚡ EN MARCHA", "0x070c1b"),
+            "bug": ("#fb923c", "#f43f5e", "🐛 OJO A ESTE FALLO", "0x140812"),
+            "cafe": ("#a78bfa", "#38bdf8", "☕ PASO A PASO", "0x0a091a"),
+            "exito": ("#34d399", "#38bdf8", "🚀 IDEA CLAVE", "0x061314"),
         }
-        primary_hex, secondary_hex, badge_txt, joke_txt = mood_colors.get(mood, mood_colors["turbo"])
+        primary_hex, secondary_hex, badge_txt, bg_hex = mood_palettes.get(mood, mood_palettes["turbo"])
         p = max(0.0, min(1.0, float(phase_progress)))
+
         logo_block = (
             f'<img src="{logo_uri}" alt="TecnoCore" '
-            f'style="height:52px;width:auto;object-fit:contain;background:rgba(255,255,255,0.96);'
-            f'padding:6px 14px;border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,0.35);" />'
+            f'style="height:46px;width:auto;object-fit:contain;background:rgba(255,255,255,0.96);'
+            f'padding:5px 12px;border-radius:10px;" />'
             if logo_uri else ""
+        )
+
+        bullets_items = "".join(
+            f'<li><span class="b-arrow">▸</span><span>{b}</span></li>' for b in safe_bullets
+        )
+        left_panel = f"""
+        <div class="glass-box {'glass-warn' if layout == 'pro_tip_warning' else ''}">
+          <ul class="b-list">{bullets_items}</ul>
+          {f'<div class="m-pill">💡 {safe_metric}</div>' if safe_metric else ''}
+        </div>
+        """
+
+        if layout == "architecture_svg" and svg_html:
+            right_panel = f'<div class="glass-box svg-box">{svg_html}</div>'
+        elif safe_code:
+            right_panel = f'<div class="code-box"><pre>{safe_code}</pre></div>'
+        else:
+            right_panel = f"""
+            <div class="glass-box accent-box">
+              <div class="kicker">PARA NO PERDERTE</div>
+              <div class="big-note">{safe_metric or safe_sub}</div>
+            </div>
+            """
+
+        shape_mode = (
+            "icosahedron" if layout in ("pro_tip_warning", "comparison_matrix")
+            else "torus_knot" if layout in ("architecture_svg", "mental_model")
+            else "octahedron_cluster"
         )
 
         return f"""<!DOCTYPE html>
@@ -2755,127 +2793,139 @@ body {{
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
     width: 1920px; height: 1080px; overflow: hidden;
-    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
     background: #050816; color: #f8fafc; position: relative;
   }}
   #webgl-canvas {{
     position: absolute; inset: 0; width: 1920px; height: 1080px; display: block;
+    opacity: 0.42;
   }}
-  .hud {{
-    position: relative; z-index: 10; width: 100%; height: 100%;
-    padding: 54px 72px; display: flex; flex-direction: column; justify-content: space-between;
-    pointer-events: none;
+  .stage {{
+    position: relative; z-index: 5; width: 100%; height: 100%;
+    padding: 46px 68px; display: flex; flex-direction: column; justify-content: space-between;
   }}
-  .top-row {{
-    display: flex; align-items: center; justify-content: space-between;
+  .top-bar {{ display: flex; align-items: center; justify-content: space-between; }}
+  .badge {{
+    background: rgba(15, 23, 42, 0.85); border: 1.5px solid {primary_hex};
+    color: {primary_hex}; padding: 10px 20px; border-radius: 999px;
+    font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 800;
   }}
-  .pill {{
-    background: rgba(15, 23, 42, 0.78);
-    border: 2px solid {primary_hex};
-    color: #f8fafc; padding: 12px 24px; border-radius: 999px;
-    font-size: 24px; font-weight: 800; backdrop-filter: blur(8px);
+  .head-group {{ margin-top: 8px; }}
+  .h-title {{
+    font-size: 52px; font-weight: 900; line-height: 1.12; letter-spacing: -0.02em;
+    color: #ffffff; text-shadow: 0 6px 24px rgba(0,0,0,0.6);
   }}
-  .bottom-card {{
-    max-width: 1120px;
-    background: rgba(15, 23, 42, 0.74);
-    border: 1px solid rgba(148, 163, 184, 0.28);
-    border-left: 8px solid {primary_hex};
-    border-radius: 24px; padding: 28px 36px;
-    backdrop-filter: blur(10px);
-    transform: perspective(1200px) rotateY({(p - 0.5) * 4:.2f}deg);
+  .h-sub {{ font-size: 25px; color: #cbd5e1; margin-top: 8px; }}
+  .grid-2 {{
+    display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 32px;
+    align-items: stretch; margin: 16px 0;
   }}
-  .joke-tag {{
-    display: inline-block; font-size: 22px; font-weight: 800; color: {primary_hex};
-    margin-bottom: 10px;
+  .glass-box {{
+    background: rgba(10, 16, 32, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 20px; padding: 28px 32px;
+    backdrop-filter: blur(6px);
   }}
-  .scene-title {{
-    font-size: 52px; font-weight: 900; line-height: 1.12; margin-bottom: 12px;
+  .glass-warn {{
+    background: rgba(45, 10, 18, 0.84);
+    border-color: rgba(251, 146, 60, 0.55);
   }}
-  .scene-sub {{
-    font-size: 28px; color: #cbd5e1; line-height: 1.35;
+  .accent-box {{ display: flex; flex-direction: column; justify-content: center; gap: 14px; }}
+  .kicker {{
+    font-family: 'JetBrains Mono', monospace; font-size: 19px;
+    color: {primary_hex}; font-weight: 800;
   }}
+  .big-note {{ font-size: 28px; font-weight: 700; line-height: 1.35; color: #f1f5f9; }}
+  .b-list {{ list-style: none; display: flex; flex-direction: column; gap: 18px; }}
+  .b-list li {{ display: flex; gap: 14px; font-size: 25px; line-height: 1.35; color: #e2e8f0; }}
+  .b-arrow {{ color: {primary_hex}; font-family: 'JetBrains Mono', monospace; font-weight: 800; }}
+  .m-pill {{
+    margin-top: 18px; padding: 14px 20px; border-radius: 12px;
+    background: rgba(56, 189, 248, 0.12); border: 1px solid {primary_hex};
+    color: #e0f2fe; font-size: 21px; font-weight: 700;
+  }}
+  .code-box {{
+    background: rgba(2, 6, 23, 0.92); border: 1px solid #334155;
+    border-radius: 20px; padding: 24px 26px; overflow: hidden;
+  }}
+  .code-box pre {{
+    font-family: 'JetBrains Mono', monospace; font-size: 20px; line-height: 1.45;
+    color: #34d399; white-space: pre-wrap;
+  }}
+  .svg-box {{ display: flex; align-items: center; justify-content: center; }}
+  .svg-box svg {{ max-width: 100%; max-height: 360px; }}
+  .prog-track {{
+    width: 100%; height: 7px; background: rgba(148, 163, 184, 0.2); border-radius: 999px; overflow: hidden;
+  }}
+  .prog-fill {{ height: 100%; width: {int(p * 100)}%; background: linear-gradient(90deg, {primary_hex}, {secondary_hex}); }}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 </head>
 <body>
   <canvas id="webgl-canvas" width="1920" height="1080"></canvas>
-  <div class="hud">
-    <div class="top-row">
-      <div class="pill">{badge_txt}</div>
-      {logo_block}
+  <div class="stage">
+    <div>
+      <div class="top-bar">
+        <span class="badge">{badge_txt}</span>
+        {logo_block}
+      </div>
+      <div class="head-group">
+        <div class="h-title">{safe_title}</div>
+        <div class="h-sub">{safe_sub}</div>
+      </div>
     </div>
-    <div class="bottom-card">
-      <div class="joke-tag">{html.escape(joke_txt)}</div>
-      <div class="scene-title">{safe_title}</div>
-      <div class="scene-sub">{safe_sub}</div>
+    <div class="grid-2">
+      {left_panel}
+      {right_panel}
     </div>
+    <div class="prog-track"><div class="prog-fill"></div></div>
   </div>
   <script>
     (function() {{
-      const progress = {p:.4f};
+      const p = {p:.4f};
       const canvas = document.getElementById("webgl-canvas");
-      const renderer = new THREE.WebGLRenderer({{ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true }});
+      const renderer = new THREE.WebGLRenderer({{ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true }});
       renderer.setSize(1920, 1080, false);
       renderer.setPixelRatio(1);
-      renderer.shadowMap.enabled = true;
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x070b19);
-      scene.fog = new THREE.FogExp2(0x070b19, 0.035);
+      scene.background = new THREE.Color({bg_hex});
 
       const camera = new THREE.PerspectiveCamera(45, 1920 / 1080, 0.1, 100);
-      const angle = progress * Math.PI * 2;
-      camera.position.set(Math.sin(angle) * 6.5, 2.6 + Math.cos(angle * 0.5) * 0.8, Math.cos(angle) * 6.5);
-      camera.lookAt(0.8, 0.3, 0);
+      camera.position.set(Math.sin(p * Math.PI * 1.5) * 7.5, 2.2, Math.cos(p * Math.PI * 1.5) * 7.5);
+      camera.lookAt(0, 0, 0);
 
-      scene.add(new THREE.AmbientLight(0xffffff, 0.75));
-      const dirLight = new THREE.DirectionalLight(0xffffff, 2.1);
-      dirLight.position.set(6, 10, 7);
-      dirLight.castShadow = true;
-      scene.add(dirLight);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+      const l1 = new THREE.PointLight("{primary_hex}", 3.0, 25);
+      l1.position.set(5, 5, 5);
+      scene.add(l1);
+      const l2 = new THREE.PointLight("{secondary_hex}", 2.5, 25);
+      l2.position.set(-5, -3, -5);
+      scene.add(l2);
 
-      const rimLight = new THREE.PointLight("{primary_hex}", 3.5, 22);
-      rimLight.position.set(-4, 3, 4);
-      scene.add(rimLight);
-
-      const secondLight = new THREE.PointLight("{secondary_hex}", 2.8, 22);
-      secondLight.position.set(4, -2, -4);
-      scene.add(secondLight);
-
-      const grid = new THREE.GridHelper(24, 24, "{primary_hex}", 0x1e293b);
-      grid.position.y = -2.2;
-      scene.add(grid);
-
-      const coreMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(2.1, 2.1, 2.1),
-        new THREE.MeshStandardMaterial({{ color: "{primary_hex}", roughness: 0.25, metalness: 0.65 }})
-      );
-      coreMesh.position.set(1.3, 0.4 + Math.sin(progress * Math.PI * 4) * 0.35, 0);
-      coreMesh.rotation.set(progress * Math.PI * 2, progress * Math.PI * 3, 0.3);
-      coreMesh.castShadow = true;
-      scene.add(coreMesh);
-
-      const ringMesh = new THREE.Mesh(
-        new THREE.TorusGeometry(1.75, 0.14, 20, 64),
-        new THREE.MeshStandardMaterial({{ color: "{secondary_hex}", roughness: 0.3, metalness: 0.8 }})
-      );
-      ringMesh.position.copy(coreMesh.position);
-      ringMesh.rotation.set(Math.PI / 3 + progress * 1.5, progress * 2.2, 0);
-      scene.add(ringMesh);
-
-      const orbGeo = new THREE.OctahedronGeometry(0.45, 0);
-      const orbMat = new THREE.MeshStandardMaterial({{ color: 0xf8fafc, roughness: 0.2, metalness: 0.5 }});
-      for (let i = 0; i < 8; i++) {{
-        const orb = new THREE.Mesh(orbGeo, orbMat);
-        const theta = (i / 8) * Math.PI * 2 + progress * Math.PI * 2;
-        const radius = 3.2 + (i % 2) * 0.8;
-        orb.position.set(
-          1.3 + Math.cos(theta) * radius,
-          0.3 + Math.sin(theta * 2) * 1.1,
-          Math.sin(theta) * radius
-        );
-        orb.rotation.set(theta, theta * 1.5, 0);
-        scene.add(orb);
+      const mode = "{shape_mode}";
+      if (mode === "icosahedron") {{
+        const geo = new THREE.IcosahedronGeometry(2.3, 0);
+        const mat = new THREE.MeshStandardMaterial({{ color: "{primary_hex}", wireframe: true }});
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.rotation.set(p * 3.1, p * 4.2, 0);
+        scene.add(mesh);
+      }} else if (mode === "torus_knot") {{
+        const geo = new THREE.TorusKnotGeometry(1.5, 0.35, 90, 14);
+        const mat = new THREE.MeshStandardMaterial({{ color: "{secondary_hex}", roughness: 0.35, metalness: 0.6 }});
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.rotation.set(p * 2.4, p * 3.6, 0);
+        scene.add(mesh);
+      }} else {{
+        const geo = new THREE.OctahedronGeometry(0.65, 0);
+        const mat = new THREE.MeshStandardMaterial({{ color: "{primary_hex}", roughness: 0.3, metalness: 0.5 }});
+        for (let i = 0; i < 6; i++) {{
+          const m = new THREE.Mesh(geo, mat);
+          const ang = (i / 6) * Math.PI * 2 + p * Math.PI;
+          m.position.set(Math.cos(ang) * 3.4, Math.sin(ang * 2 + p * 4) * 1.3, Math.sin(ang) * 3.4);
+          m.rotation.set(ang, ang * 1.4, 0);
+          scene.add(m);
+        }}
       }}
 
       renderer.render(scene, camera);
@@ -2883,7 +2933,6 @@ body {{
   </script>
 </body>
 </html>"""
-
     def _render_3d_segment_clip(
         self,
         still_img: Path,
@@ -2990,6 +3039,7 @@ body {{
         clip_paths: List[Path] = []
         chapters_lines: List[str] = []
         current_time = 0.0
+        svg_raw = SiliconValleyPDFEngine.sanitize_svg(blueprint.get("svg_diagrama", ""))
 
         for idx, (sc, png_path) in enumerate(zip(escenas, pngs), 1):
             mp3_path = audio_dir / f"voice_{idx:03d}.mp3"
@@ -3011,9 +3061,16 @@ body {{
                 duration_sec=padded_duration,
                 browser_mgr=browser_mgr,
                 scene_title=sc.get("titulo_slide", leccion["titulo"]),
-                scene_sub=sc.get("narracion", "")[:150],
+                scene_sub=sc.get("subtitulo_slide", "") or (sc.get("narracion", "")[:140]),
+                layout=sc.get("layout", "mental_model"),
+                bullets=sc.get("bullets") or [],
+                code_text=sc.get("codigo_o_terminal") or "",
+                metric_text=sc.get("metrica_destacada") or "",
+                svg_html=svg_raw,
                 mood=mood,
+                fps=8,
             )
+            
             clip_paths.append(clip_mp4)
 
         concat_txt = lesson_dir / "concat.txt"
@@ -3628,6 +3685,7 @@ class CoursePipelineOrchestrator:
                                 playlist_url_global = yt_res["playlist_url"]
 
                     # 2.5 Persistencia en tabla `lecciones` (con `profesor_id` entero real si existe)
+                    slug_base = slugify(titulo_lec, max_len=45) or f"leccion-{num}"
                     lesson_payload: Dict[str, Any] = {
                         "curso_id": self.cfg.curso_id,
                         "numero": num,
@@ -3635,6 +3693,7 @@ class CoursePipelineOrchestrator:
                         "numero_leccion": num,
                         "bloque": leccion["bloque"],
                         "titulo": titulo_lec,
+                        "slug": f"t{num:02d}-{slug_base}",
                         "descripcion": blueprint.get("tldr_ejecutivo", leccion.get("descripcion", "")),
                         "pdf_teoria_url": teoria_url,
                         "apuntes_url": teoria_url,

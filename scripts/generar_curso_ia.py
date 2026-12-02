@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS CERCANO Y BLINDADO (v6.2)
+  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS DEFINITIVO (v7.0)
   Archivo: scripts/generar_curso_ia.py
   Arquitectura Blindada para Producción y GitHub Actions:
     1. Preflight, Secret Masking & Signal Shield:
@@ -11,11 +11,20 @@
     2. SupabaseShield + Resolución Real de Profesores + Auto-Curación SQL:
        - Resuelve profesores reales de `public.profesores` a su `id` entero.
        - Maneja `(curso_id, bloque_numero, orden_leccion)` con merge-duplicates
-         y auto-curación ante errores 23505, 23502, 23514 y columnas dinámicas.
+         y auto-curación ante errores 23505, 23502, 23514, 42703 y 22P02.
     3. GeminiArchitect (Descubrimiento Verificado + Reparación JSON + URLs limpias):
        - Filtra solo modelos activos reales de generateContent sin modelos image.
        - Sanitización estricta de HTML y URLs sin corchetes [ ] ni paréntesis ( ).
-    4. Estudio 2D Ultra Ligero (Sin WebGL) + Mascota TecnoCore + Sync Audio/Subtítulos.
+    4. Estudio Motion Graphics 2D (16:9 HD) + Profe Byte con Logo TecnoCore:
+       - 7 plantillas visuales animadas: impacto_alerta, codigo_terminal, pasos,
+         comparativa, arquitectura, concepto_clave y resumen_cierre.
+       - Dibujos vectoriales animados (CPU, RAM, escudo, cohete, red, terminal,
+         engranajes, paquetes de datos) + Profe Byte 2D con puntero láser y
+         emblema oficial TecnoCore Academia + subtítulos karaoke en dorado.
+       - Reporte segundo a segundo del progreso real del vídeo y subida YouTube.
+    5. PDFs Oficiales con Logo TecnoCore Siempre Visible:
+       - Cabecera fija, pie de página fijo, marca de agua central en TODAS las
+         páginas, portada hero y sello final con el emblema TecnoCore Academia.
 ================================================================================
 """
 
@@ -42,7 +51,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import requests
 
@@ -118,7 +127,11 @@ def emergency_report_status(estado: str, mensaje: str) -> None:
 def _handle_termination_signal(signum: int, _frame: Any) -> None:
     if not _RUNTIME_STATE["interrupted"]:
         _RUNTIME_STATE["interrupted"] = True
-        sig_name = signal.Signals(signum).name if signum in signal.Signals._value2member_map_ else str(signum)
+        sig_name = (
+            signal.Signals(signum).name
+            if signum in signal.Signals._value2member_map_
+            else str(signum)
+        )
         msg = f"Ejecución interrumpida por señal {sig_name} en progreso {_RUNTIME_STATE['last_progress']}%."
         emergency_report_status("error", msg)
     raise SystemExit(128 + signum)
@@ -272,10 +285,6 @@ def sanitize_urls_recursive(data: Any, *, allow_html_tags: bool = True) -> Any:
 
 
 def run_async_safe(coro) -> Any:
-    """
-    Ejecuta una corrutina de forma segura incluso cuando Playwright mantiene un
-    bucle asyncio activo en el hilo principal.
-    """
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
@@ -355,7 +364,7 @@ class Config:
 
     @classmethod
     def from_cli_and_env(cls, argv: Optional[List[str]] = None) -> "Config":
-        parser = argparse.ArgumentParser(description="TecnoCore Course Generator v6.2 (2D Studio)")
+        parser = argparse.ArgumentParser(description="TecnoCore Course Generator v7.0 (Motion Graphics 2D)")
         parser.add_argument("pos_curso_id", nargs="?", default=None, help="ID del curso en Supabase")
         parser.add_argument("pos_curso_json", nargs="?", default=None, help="JSON del curso o ruta a archivo")
         parser.add_argument("--curso-id", dest="flag_curso_id", default=None)
@@ -501,13 +510,13 @@ class Config:
 
         log.info(
             f"Preflight OK · Modelos base: {self.gemini_models} | "
-            f"Vídeo 2D: {'OFF' if self.skip_video else 'ON'} | "
+            f"Estudio 2D Motion: {'OFF' if self.skip_video else 'ON'} | "
             f"YouTube: {'ON' if self.has_youtube else 'OFF'}"
         )
 
 
 # ==============================================================================
-# 2B. GESTOR COMPARTIDO DE CHROMIUM (2D ULTRARRÁPIDO SIN WEBGL/SWIFTSHADER)
+# 2B. GESTOR COMPARTIDO DE CHROMIUM (2D ULTRARRÁPIDO SIN WEBGL)
 # ==============================================================================
 
 class BrowserManager:
@@ -534,7 +543,7 @@ class BrowserManager:
 
     def new_page(self, viewport: Optional[Dict[str, int]] = None):
         browser = self._ensure_browser()
-        context = browser.new_context(viewport=viewport or {"width": 1280, "height": 800})
+        context = browser.new_context(viewport=viewport or {"width": 1280, "height": 720})
         page = context.new_page()
         return context, page
 
@@ -796,6 +805,32 @@ class SupabaseShield:
         data.pop("estado", None)
         return True
 
+    def _handle_not_null_23502(self, table: str, data: Dict[str, Any], error_text: str) -> bool:
+        if "23502" not in error_text and "violates not-null constraint" not in error_text.lower():
+            return False
+        m = re.search(r'null value in column "([^"]+)"', error_text)
+        if not m:
+            return False
+        col = m.group(1)
+        if col in data and data[col] is not None:
+            return False
+
+        title_base = str(data.get("titulo") or "leccion")
+        orden_num = int(data.get("orden_leccion") or data.get("numero") or 1)
+        if "slug" in col:
+            data[col] = f"{slugify(title_base, max_len=48)}-{orden_num:02d}-{random.randint(100, 999)}"
+        elif "codigo" in col:
+            data[col] = f"TC-LEC-{orden_num:02d}-{random.randint(1000, 9999)}"
+        elif "bloque_titulo" in col:
+            data[col] = f"Bloque {data.get('bloque_numero') or 1}"
+        elif "tipo" in col:
+            data[col] = "leccion"
+        else:
+            data[col] = title_base[:120]
+
+        log.debug(f"🛡️ Autocompletada columna obligatoria '{table}.{col}' tras 23502.")
+        return True
+
     def update_safe(self, table: str, filters: Dict[str, str], payload: Dict[str, Any]) -> bool:
         data = self._sanitize_payload(table, payload)
         if not data:
@@ -840,17 +875,27 @@ class SupabaseShield:
             if self._handle_check_constraint_23514(table, data, err):
                 continue
 
+            if self._handle_not_null_23502(table, data, err):
+                continue
+
             log.warning(f"Supabase PATCH {table} falló ({resp.status_code}): {err[:320]}")
             return False
         return False
 
     def upsert_leccion_safe(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         data = self._sanitize_payload("lecciones", payload)
-        conflict_targets = [
-            "curso_id,bloque_numero,orden_leccion",
-            "curso_id,numero",
-            "curso_id,orden",
+        schema = self._discover_schema("lecciones")
+
+        all_targets = [
+            ("curso_id,bloque_numero,orden_leccion", ("curso_id", "bloque_numero", "orden_leccion")),
+            ("curso_id,numero", ("curso_id", "numero")),
+            ("curso_id,orden", ("curso_id", "orden")),
         ]
+        conflict_targets = [
+            target
+            for target, cols in all_targets
+            if schema is None or all(c in schema for c in cols)
+        ] or ["curso_id,bloque_numero,orden_leccion"]
 
         for on_conflict in conflict_targets:
             attempt_data = dict(data)
@@ -883,6 +928,9 @@ class SupabaseShield:
                 if self._handle_check_constraint_23514("lecciones", attempt_data, err):
                     continue
 
+                if self._handle_not_null_23502("lecciones", attempt_data, err):
+                    continue
+
                 if "42P10" in err or "no unique or exclusion constraint matching" in err.lower():
                     break
 
@@ -890,16 +938,32 @@ class SupabaseShield:
                 break
 
         cid = str(data.get("curso_id", ""))
-        num = data.get("numero") or data.get("orden_leccion") or data.get("orden")
+        b_num = data.get("bloque_numero")
+        o_num = data.get("orden_leccion") or data.get("numero") or data.get("orden")
         existing = []
-        if cid and num is not None:
-            for col_cand in ("numero", "orden_leccion", "orden"):
+        if cid and o_num is not None:
+            if b_num is not None and (schema is None or "bloque_numero" in schema):
                 try:
-                    existing = self.select("lecciones", {"curso_id": f"eq.{cid}", col_cand: f"eq.{num}"})
-                    if existing:
-                        break
+                    existing = self.select(
+                        "lecciones",
+                        {
+                            "curso_id": f"eq.{cid}",
+                            "bloque_numero": f"eq.{b_num}",
+                            "orden_leccion": f"eq.{o_num}",
+                        },
+                    )
                 except Exception:
                     pass
+            if not existing:
+                for col_cand in ("orden_leccion", "numero", "orden"):
+                    if schema is not None and col_cand not in schema:
+                        continue
+                    try:
+                        existing = self.select("lecciones", {"curso_id": f"eq.{cid}", col_cand: f"eq.{o_num}"})
+                        if existing:
+                            break
+                    except Exception:
+                        pass
 
         if existing and existing[0].get("id") is not None:
             row_id = existing[0]["id"]
@@ -928,6 +992,8 @@ class SupabaseShield:
             if self._handle_bad_integer_syntax(insert_data, err):
                 continue
             if self._handle_check_constraint_23514("lecciones", insert_data, err):
+                continue
+            if self._handle_not_null_23502("lecciones", insert_data, err):
                 continue
             raise RuntimeError(f"No se pudo guardar lección en Supabase ({resp.status_code}): {err[:350]}")
 
@@ -1077,7 +1143,6 @@ class GeminiArchitect:
         seen = set()
 
         if discovered:
-            # Si la API nos devolvió los modelos reales activos, solo aceptamos los verificados
             discovered_set = set(discovered)
             preferred = [
                 re.sub(r"^models/", "", m).strip()
@@ -1291,18 +1356,26 @@ Devuelve un JSON con esta estructura exacta:
 
     def generate_lesson_script(self, course_meta: Dict[str, Any], lesson: Dict[str, Any]) -> Dict[str, Any]:
         prompt = f"""
-Crea el guion audiovisual y las escenas de pizarra 2D interactiva para esta clase de TecnoCore Academia.
-Tono: cercano, natural, de tú a tú, didáctico, con analogías cotidianas y ejemplos reales.
-Duración objetivo del guion completo: entre 280 y 420 palabras repartidas en 5 o 6 escenas dinámicas.
+Crea un guion audiovisual súper dinámico, visual y entretenido para una clase de YouTube en pantalla grande (16:9) de TecnoCore Academia.
+Tono: cercano, natural, de tú a tú, didáctico, con analogías cotidianas, humor ligero y ejemplos reales.
+Duración objetivo del guion completo: entre 320 y 460 palabras repartidas en 6 o 7 escenas muy dinámicas y variadas.
 
 CURSO: {course_meta.get('titulo')}
 LECCIÓN {lesson.get('numero')}: {lesson.get('titulo')}
 RESUMEN: {lesson.get('resumen_corto', '')}
 
-REGLAS IMPORTANTES:
+REGLAS IMPORTANTES PARA QUE EL VÍDEO TENGA MUCHÍSIMO MOVIMIENTO Y VARIEDAD VISUAL:
 - En la narración ("narracion"), escribe texto natural hablado en español de España, sin etiquetas HTML, sin asteriscos Markdown, sin corchetes [ ] y sin paréntesis ( ) rodeando URLs.
-- Cada escena controla nuestra pizarra digital 2D junto a la mascota de TecnoCore.
-- Tipos visuales permitidos para "tipo_visual": "concepto_clave", "pasos", "comparativa", "codigo_terminal", "arquitectura".
+- Alterna distintos tipos visuales ("tipo_visual") entre escenas para que no haya dos escenas seguidas iguales. Los valores permitidos son:
+  * "impacto_alerta": cartel llamativo con insignia/escudo central, dato de impacto y banner de protocolo abajo.
+  * "codigo_terminal": ventana estilo terminal/editor con código o ejemplo técnico animado línea a línea + 2 tarjetas explicativas.
+  * "pasos": secuencia numerada PASO 01, PASO 02, PASO 03... con etiquetas de acción a la derecha.
+  * "comparativa": pantalla dividida Antes / Error (izquierda) VS Buena Práctica / Solución (derecha).
+  * "arquitectura": diagrama animado con nodos conectados y paquetes de datos viajando entre ellos.
+  * "concepto_clave": tarjetas visuales con ilustraciones vectoriales animadas.
+  * "resumen_cierre": escena final con escudo animado TecnoCore y 2 tarjetas de repaso/acción.
+- Para cada elemento de "elementos", elige un "dibujo" vectorizado de esta lista para que la pizarra pinte un dibujo animado a medida:
+  "cpu", "ram", "disco", "escudo", "cohete", "rayo", "terminal", "red", "engranaje", "carpeta", "alerta", "check", "lupa", "candado", "nube".
 
 Devuelve un JSON exacto:
 {{
@@ -1310,23 +1383,26 @@ Devuelve un JSON exacto:
   "escenas": [
     {{
       "numero_escena": 1,
-      "titulo_pizarra": "Título breve para la pizarra 2D",
+      "etiqueta_superior": "CONCEPTO CLAVE · 01",
+      "titulo_pizarra": "Título breve y potente para la pizarra 2D",
       "subtitulo_pizarra": "Subtítulo o idea fuerza",
-      "tipo_visual": "concepto_clave",
+      "tipo_visual": "impacto_alerta",
+      "dato_destacado": "Dato o frase corta de impacto (opcional, ideal en impacto_alerta)",
+      "banner_inferior": "Mensaje de regla de oro o protocolo (opcional)",
       "elementos": [
-        {{"icono": "💡", "titulo": "Punto clave 1", "detalle": "Explicación visual corta"}},
-        {{"icono": "⚡", "titulo": "Punto clave 2", "detalle": "Explicación visual corta"}},
-        {{"icono": "🎯", "titulo": "Punto clave 3", "detalle": "Explicación visual corta"}}
+        {{"icono": "🧠", "dibujo": "cpu", "titulo": "Punto clave 1", "detalle": "Explicación visual corta", "etiqueta": "Clave"}},
+        {{"icono": "⚡", "dibujo": "rayo", "titulo": "Punto clave 2", "detalle": "Explicación visual corta", "etiqueta": "Rápido"}},
+        {{"icono": "🛡️", "dibujo": "escudo", "titulo": "Punto clave 3", "detalle": "Explicación visual corta", "etiqueta": "Seguro"}}
       ],
-      "bloque_codigo": "Opcional: comando o fragmento breve si tipo_visual es codigo_terminal",
-      "narracion": "Texto exacto que leerá el locutor en esta escena de forma natural y cercana."
+      "bloque_codigo": "Opcional: comando, pseudocódigo o esquema técnico si tipo_visual es codigo_terminal",
+      "narracion": "Texto exacto que leerá el locutor en esta escena de forma natural, cercana y expresiva."
     }}
   ],
   "descripcion_youtube": "Descripción atractiva para YouTube sin URLs entre corchetes ni paréntesis.",
   "etiquetas_youtube": ["TecnoCore", "Informatica", "Educacion"]
 }}
 """
-        return self.generate_json(prompt, temperature=0.6)
+        return self.generate_json(prompt, temperature=0.65)
 
     def generate_lesson_notes(
         self,
@@ -1397,21 +1473,21 @@ Devuelve un JSON con exactamente 10 ejercicios:
 
 
 # ==============================================================================
-# 5. ESTUDIO 2D CON MASCOTA TECNOCORE + SÍNTESIS DE VOZ SINCRONIZADA
+# 5. ESTUDIO MOTION GRAPHICS 2D (16:9 HD) + LOGO TECNOCORE + ROBOT PROFE BYTE
 # ==============================================================================
 
 _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<title>TecnoCore 2D Studio</title>
+<title>TecnoCore Motion Graphics 2D Studio</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     width: 1280px;
     height: 720px;
     overflow: hidden;
-    background: #070b14;
+    background: #060a14;
     font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
   }
   canvas {
@@ -1435,15 +1511,31 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     lessonNumber: 1,
     lessonTitle: 'Lección',
     sceneIndex: 1,
-    totalScenes: 5,
+    totalScenes: 6,
+    topTag: 'CONCEPTO CLAVE',
     boardTitle: 'Conceptos Clave',
     boardSubtitle: '',
     visualType: 'concepto_clave',
+    highlightStat: '',
+    bottomBanner: '',
     items: [],
     codeBlock: '',
     words: [],
     duration: 10.0
   };
+
+  // Partículas ambientales persistentes
+  const PARTICLES = [];
+  for (let i = 0; i < 42; i++) {
+    PARTICLES.push({
+      x: (i * 197) % W,
+      y: (i * 113) % H,
+      r: 1.4 + (i % 3) * 0.9,
+      speedY: 8 + (i % 5) * 4,
+      phase: i * 0.7,
+      gold: i % 3 === 0
+    });
+  }
 
   window.initScene = function (payload) {
     SCENE = Object.assign({}, SCENE, payload || {});
@@ -1453,8 +1545,24 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     return true;
   };
 
+  function clamp(v, a, b) {
+    return Math.max(a, Math.min(b, v));
+  }
+
+  function easeOutBack(x) {
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    const t = clamp(x, 0, 1);
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  }
+
+  function easeOutCubic(x) {
+    const t = clamp(x, 0, 1);
+    return 1 - Math.pow(1 - t, 3);
+  }
+
   function roundRect(x, y, w, h, r) {
-    const radius = Math.min(r, w / 2, h / 2);
+    const radius = Math.max(0, Math.min(r, w / 2, h / 2));
     ctx.beginPath();
     ctx.moveTo(x + radius, y);
     ctx.arcTo(x + w, y, x + w, y + h, radius);
@@ -1490,18 +1598,253 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     return lines;
   }
 
+  // ============================================================================
+  // EMBLEMA OFICIAL TECNOCORE ACADEMIA (VECTORIAL EN CANVAS)
+  // ============================================================================
+  function drawTecnoCoreCrest(cx, cy, radius, t, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha !== undefined ? alpha : 1.0;
+    ctx.translate(cx, cy);
+
+    // Resplandor radial dorado-cian
+    const glow = ctx.createRadialGradient(0, 0, radius * 0.1, 0, 0, radius * 1.35);
+    glow.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+    glow.addColorStop(0.6, 'rgba(251, 191, 36, 0.14)');
+    glow.addColorStop(1, 'rgba(6, 10, 20, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 1.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Fondo circular oscuro del escudo
+    ctx.fillStyle = '#091224';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.92, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Anillo exterior giratorio cian + dorado
+    ctx.save();
+    ctx.rotate(t * 0.45);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = Math.max(1.5, radius * 0.07);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.92, -0.35 * Math.PI, 0.65 * Math.PI);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.92, 0.78 * Math.PI, 1.52 * Math.PI);
+    ctx.stroke();
+    ctx.restore();
+
+    // Nodos de circuito laterales
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(-radius * 0.72, 0, radius * 0.06, 0, Math.PI * 2);
+    ctx.arc(radius * 0.72, 0, radius * 0.06, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Birrete / Estrella superior en dorado
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.moveTo(0, -radius * 0.68);
+    ctx.lineTo(radius * 0.34, -radius * 0.50);
+    ctx.lineTo(0, -radius * 0.34);
+    ctx.lineTo(-radius * 0.34, -radius * 0.50);
+    ctx.closePath();
+    ctx.fill();
+
+    // Columna central con símbolo terminal >_
+    roundRect(-radius * 0.26, -radius * 0.24, radius * 0.52, radius * 0.44, radius * 0.1);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = Math.max(1.2, radius * 0.05);
+    ctx.stroke();
+
+    // >_ dentro de la pantalla central
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = Math.max(1.6, radius * 0.07);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-radius * 0.13, -radius * 0.10);
+    ctx.lineTo(-radius * 0.02, -radius * 0.02);
+    ctx.lineTo(-radius * 0.13, radius * 0.06);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(radius * 0.03, radius * 0.07);
+    ctx.lineTo(radius * 0.15, radius * 0.07);
+    ctx.stroke();
+
+    // Libro abierto en la base del emblema
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = Math.max(1.5, radius * 0.065);
+    ctx.beginPath();
+    ctx.moveTo(0, radius * 0.34);
+    ctx.quadraticCurveTo(-radius * 0.24, radius * 0.24, -radius * 0.46, radius * 0.36);
+    ctx.lineTo(-radius * 0.46, radius * 0.56);
+    ctx.quadraticCurveTo(-radius * 0.24, radius * 0.44, 0, radius * 0.54);
+    ctx.quadraticCurveTo(radius * 0.24, radius * 0.44, radius * 0.46, radius * 0.56);
+    ctx.lineTo(radius * 0.46, radius * 0.36);
+    ctx.quadraticCurveTo(radius * 0.24, radius * 0.24, 0, radius * 0.34);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // ============================================================================
+  // DIBUJOS VECTORIALES ANIMADOS PARA LAS TARJETAS DE LA PIZARRA
+  // ============================================================================
+  function drawVectorProp(kind, cx, cy, size, t, accent) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    const pulse = 1 + Math.sin(t * 5) * 0.06;
+    ctx.scale(pulse, pulse);
+    const k = String(kind || '').toLowerCase();
+    const color = accent || '#38bdf8';
+
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (k.includes('cpu') || k.includes('chip') || k.includes('procesador')) {
+      roundRect(-size * 0.36, -size * 0.36, size * 0.72, size * 0.72, 6);
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.2)';
+      ctx.fill();
+      ctx.stroke();
+      for (let i = -1; i <= 1; i++) {
+        const off = i * size * 0.2;
+        ctx.beginPath();
+        ctx.moveTo(off, -size * 0.36); ctx.lineTo(off, -size * 0.52);
+        ctx.moveTo(off, size * 0.36);  ctx.lineTo(off, size * 0.52);
+        ctx.moveTo(-size * 0.36, off); ctx.lineTo(-size * 0.52, off);
+        ctx.moveTo(size * 0.36, off);  ctx.lineTo(size * 0.52, off);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#fbbf24';
+      roundRect(-size * 0.16, -size * 0.16, size * 0.32, size * 0.32, 3);
+      ctx.fill();
+    } else if (k.includes('ram') || k.includes('memoria')) {
+      roundRect(-size * 0.48, -size * 0.24, size * 0.96, size * 0.48, 5);
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.2)';
+      ctx.fill();
+      ctx.strokeStyle = '#10b981';
+      ctx.stroke();
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = (Math.floor(t * 4 + i) % 2 === 0) ? '#fbbf24' : '#38bdf8';
+        roundRect(-size * 0.36 + i * size * 0.26, -size * 0.12, size * 0.18, size * 0.24, 2);
+        ctx.fill();
+      }
+    } else if (k.includes('escudo') || k.includes('segur') || k.includes('candado')) {
+      ctx.beginPath();
+      ctx.moveTo(0, -size * 0.46);
+      ctx.lineTo(size * 0.38, -size * 0.30);
+      ctx.lineTo(size * 0.32, size * 0.14);
+      ctx.quadraticCurveTo(0, size * 0.48, 0, size * 0.48);
+      ctx.quadraticCurveTo(0, size * 0.48, -size * 0.32, size * 0.14);
+      ctx.lineTo(-size * 0.38, -size * 0.30);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.14, 0);
+      ctx.lineTo(-size * 0.03, size * 0.12);
+      ctx.lineTo(size * 0.16, -size * 0.12);
+      ctx.stroke();
+    } else if (k.includes('cohete')) {
+      ctx.rotate(-0.35 + Math.sin(t * 6) * 0.08);
+      ctx.beginPath();
+      ctx.moveTo(0, -size * 0.48);
+      ctx.quadraticCurveTo(size * 0.26, -size * 0.15, size * 0.18, size * 0.26);
+      ctx.lineTo(-size * 0.18, size * 0.26);
+      ctx.quadraticCurveTo(-size * 0.26, -size * 0.15, 0, -size * 0.48);
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+      ctx.fill();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(0, size * 0.38 + Math.sin(t * 18) * 3, size * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (k.includes('engranaje') || k.includes('sistema')) {
+      ctx.rotate(t * 1.4);
+      ctx.beginPath();
+      ctx.arc(0, 0, size * 0.26, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let a = 0; a < 8; a++) {
+        const ang = (a * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * size * 0.26, Math.sin(ang) * size * 0.26);
+        ctx.lineTo(Math.cos(ang) * size * 0.42, Math.sin(ang) * size * 0.42);
+        ctx.stroke();
+      }
+    } else if (k.includes('red') || k.includes('nube') || k.includes('disco')) {
+      ctx.beginPath();
+      ctx.ellipse(0, -size * 0.22, size * 0.38, size * 0.14, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.38, -size * 0.22);
+      ctx.lineTo(-size * 0.38, size * 0.24);
+      ctx.ellipse(0, size * 0.24, size * 0.38, size * 0.14, 0, Math.PI, 0, true);
+      ctx.lineTo(size * 0.38, -size * 0.22);
+      ctx.stroke();
+    } else if (k.includes('alerta')) {
+      ctx.strokeStyle = '#ef4444';
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+      ctx.beginPath();
+      ctx.moveTo(0, -size * 0.44);
+      ctx.lineTo(size * 0.44, size * 0.36);
+      ctx.lineTo(-size * 0.44, size * 0.36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(-2, -size * 0.14, 4, size * 0.26);
+      ctx.fillRect(-2, size * 0.18, 4, 4);
+    } else {
+      // Rayo / chispa tecnológica por defecto
+      ctx.strokeStyle = '#fbbf24';
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+      ctx.beginPath();
+      ctx.moveTo(size * 0.08, -size * 0.46);
+      ctx.lineTo(-size * 0.24, size * 0.04);
+      ctx.lineTo(0, size * 0.04);
+      ctx.lineTo(-size * 0.08, size * 0.46);
+      ctx.lineTo(size * 0.24, -size * 0.04);
+      ctx.lineTo(0, -size * 0.04);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // ============================================================================
+  // 1. FONDO ANIMADO CON REJILLA CIBER, CIRCUITOS Y PARTÍCULAS
+  // ============================================================================
   function drawBackground(t) {
     const grad = ctx.createLinearGradient(0, 0, W, H);
-    grad.addColorStop(0, '#070c18');
-    grad.addColorStop(0.55, '#0c1528');
-    grad.addColorStop(1, '#08101f');
+    grad.addColorStop(0, '#050914');
+    grad.addColorStop(0.5, '#0a1224');
+    grad.addColorStop(1, '#060c1a');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.05)';
+    // Rejilla animada sutil
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.045)';
     ctx.lineWidth = 1;
     const step = 48;
-    const offset = (t * 10) % step;
+    const offset = (t * 14) % step;
     for (let x = -step + offset; x < W; x += step) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
@@ -1515,139 +1858,225 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.stroke();
     }
 
-    const glow1 = ctx.createRadialGradient(210, 340, 20, 210, 340, 270);
-    glow1.addColorStop(0, 'rgba(14, 165, 233, 0.18)');
+    // Halos de luz ambiente
+    const glow1 = ctx.createRadialGradient(195, 340, 20, 195, 340, 290);
+    glow1.addColorStop(0, 'rgba(14, 165, 233, 0.20)');
     glow1.addColorStop(1, 'rgba(14, 165, 233, 0)');
     ctx.fillStyle = glow1;
-    ctx.fillRect(0, 0, 520, 650);
+    ctx.fillRect(0, 0, 520, 660);
 
-    const glow2 = ctx.createRadialGradient(930, 260, 30, 930, 260, 420);
-    glow2.addColorStop(0, 'rgba(99, 102, 241, 0.14)');
-    glow2.addColorStop(1, 'rgba(99, 102, 241, 0)');
+    const glow2 = ctx.createRadialGradient(860, 310, 40, 860, 310, 460);
+    glow2.addColorStop(0, 'rgba(251, 191, 36, 0.08)');
+    glow2.addColorStop(0.5, 'rgba(56, 189, 248, 0.09)');
+    glow2.addColorStop(1, 'rgba(6, 10, 20, 0)');
     ctx.fillStyle = glow2;
-    ctx.fillRect(420, 0, 860, 620);
+    ctx.fillRect(380, 0, 900, 650);
+
+    // Partículas flotantes doradas y cian
+    for (let i = 0; i < PARTICLES.length; i++) {
+      const p = PARTICLES[i];
+      const py = (H - ((p.y + t * p.speedY) % H));
+      const px = p.x + Math.sin(t * 1.3 + p.phase) * 14;
+      const alpha = 0.22 + 0.25 * Math.sin(t * 2.5 + p.phase);
+      ctx.fillStyle = p.gold
+        ? `rgba(251, 191, 36, ${alpha.toFixed(2)})`
+        : `rgba(56, 189, 248, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(px, py, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
+  // ============================================================================
+  // 2. BARRA SUPERIOR CON LOGO OFICIAL TECNOCORE ACADEMIA Y TIMELINE
+  // ============================================================================
   function drawHeader(t) {
-    roundRect(32, 20, W - 64, 56, 14);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    roundRect(28, 16, W - 56, 60, 14);
+    ctx.fillStyle = 'rgba(11, 18, 34, 0.90)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.28)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    roundRect(46, 31, 186, 34, 9);
-    const badgeGrad = ctx.createLinearGradient(46, 31, 232, 65);
-    badgeGrad.addColorStop(0, '#0284c7');
-    badgeGrad.addColorStop(1, '#4f46e5');
-    ctx.fillStyle = badgeGrad;
-    ctx.fill();
+    // Emblema oficial TecnoCore Academia arriba a la izquierda
+    drawTecnoCoreCrest(62, 46, 22, t, 1.0);
 
+    ctx.font = '800 18px Segoe UI, sans-serif';
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 14px Segoe UI, sans-serif';
-    ctx.fillText('⚡ TECNOCORE ACADEMIA', 58, 53);
-
+    ctx.fillText('Tecno', 92, 44);
+    const tecnoW = ctx.measureText('Tecno').width;
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillText('Core', 92 + tecnoW, 44);
+    const coreW = ctx.measureText('Core').width;
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '600 16px Segoe UI, sans-serif';
-    const titleStr = 'Tema ' + SCENE.lessonNumber + ' · ' + String(SCENE.lessonTitle || '');
-    ctx.fillText(titleStr.slice(0, 68), 250, 53);
+    ctx.fillText(' Academia', 92 + tecnoW + coreW, 44);
 
-    const pillText = 'Escena ' + SCENE.sceneIndex + ' / ' + SCENE.totalScenes;
-    roundRect(W - 180, 32, 134, 32, 9);
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '500 11.5px Segoe UI, sans-serif';
+    ctx.fillText('@tecnocore_academia · Formación Práctica 2D', 92, 62);
+
+    // Título de la lección en el centro
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '600 15px Segoe UI, sans-serif';
+    const lessonHeader = 'Tema ' + SCENE.lessonNumber + ' · ' + String(SCENE.lessonTitle || '');
+    ctx.fillText(lessonHeader.slice(0, 52), 375, 44);
+
+    // Puntos de progreso de escenas
+    const totalSc = Math.max(1, SCENE.totalScenes || 1);
+    const curSc = clamp(SCENE.sceneIndex || 1, 1, totalSc);
+    for (let s = 1; s <= totalSc; s++) {
+      const dotX = 375 + (s - 1) * 28;
+      const dotY = 58;
+      roundRect(dotX, dotY, 22, 5, 2.5);
+      if (s < curSc) {
+        ctx.fillStyle = '#38bdf8';
+      } else if (s === curSc) {
+        ctx.fillStyle = '#fbbf24';
+      } else {
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+      }
+      ctx.fill();
+    }
+
+    // Píldora dorada estilo vídeo de referencia arriba a la derecha
+    const tagText = String(SCENE.topTag || ('ESCENA ' + curSc + ' / ' + totalSc)).toUpperCase().slice(0, 24);
+    roundRect(W - 246, 28, 202, 36, 18);
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.12)';
     ctx.fill();
-    ctx.fillStyle = '#38bdf8';
-    ctx.font = 'bold 14px Segoe UI, sans-serif';
-    ctx.fillText(pillText, W - 158, 53);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 12.5px Segoe UI, sans-serif';
+    ctx.fillText(tagText, W - 230, 50);
   }
 
-  function drawMascot(t, isSpeaking) {
-    const cx = 195;
-    const bob = Math.sin(t * 3.1) * 7;
-    const cy = 335 + bob;
+  // ============================================================================
+  // 3. MASCOTA PROFE BYTE 2D CON LOGO TECNOCORE EN EL PECHO Y PUNTERO LÁSER
+  // ============================================================================
+  function drawMascot(t, isSpeaking, activeTargetY) {
+    const cx = 188;
+    const bob = Math.sin(t * 3.4) * 8;
+    const cy = 336 + bob;
 
     ctx.save();
 
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
+    // Sombra / propulsor holográfico en el suelo
+    const thrPulse = 68 - bob * 0.7 + Math.sin(t * 10) * 4;
+    const shadowGrad = ctx.createRadialGradient(cx, 536, 6, cx, 536, thrPulse);
+    shadowGrad.addColorStop(0, 'rgba(56, 189, 248, 0.42)');
+    shadowGrad.addColorStop(0.6, 'rgba(251, 191, 36, 0.14)');
+    shadowGrad.addColorStop(1, 'rgba(2, 6, 23, 0)');
+    ctx.fillStyle = shadowGrad;
     ctx.beginPath();
-    ctx.ellipse(cx, 535, 72 - bob * 0.6, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, 536, thrPulse, 15, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const antWave = Math.sin(t * 4.5) * 5;
+    // Antena animada con baliza dorada/cian
+    const antWave = Math.sin(t * 4.8) * 7;
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(cx, cy - 118);
-    ctx.lineTo(cx + antWave, cy - 152);
+    ctx.lineTo(cx + antWave, cy - 154);
     ctx.stroke();
 
-    ctx.fillStyle = isSpeaking ? '#22d3ee' : '#38bdf8';
+    ctx.fillStyle = isSpeaking ? '#fbbf24' : '#38bdf8';
     ctx.beginPath();
-    ctx.arc(cx + antWave, cy - 156, 9, 0, Math.PI * 2);
+    ctx.arc(cx + antWave, cy - 158, 9.5, 0, Math.PI * 2);
     ctx.fill();
 
-    roundRect(cx - 56, cy + 16, 112, 108, 28);
-    const bodyGrad = ctx.createLinearGradient(cx - 56, cy + 16, cx + 56, cy + 124);
+    // Cuerpo del robot
+    roundRect(cx - 62, cy + 14, 124, 118, 30);
+    const bodyGrad = ctx.createLinearGradient(cx - 62, cy + 14, cx + 62, cy + 132);
     bodyGrad.addColorStop(0, '#1e293b');
-    bodyGrad.addColorStop(1, '#0f172a');
+    bodyGrad.addColorStop(1, '#0b1222');
     ctx.fillStyle = bodyGrad;
     ctx.fill();
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    roundRect(cx - 28, cy + 44, 56, 40, 12);
-    ctx.fillStyle = 'rgba(14, 165, 233, 0.16)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    // ¡LOGO OFICIAL TECNOCORE EN EL PECHO DEL ROBOT!
+    drawTecnoCoreCrest(cx, cy + 56, 25, t, 1.0);
 
-    for (let b = 0; b < 4; b++) {
-      const amp = isSpeaking ? (8 + Math.abs(Math.sin(t * 14 + b * 1.7)) * 18) : 6;
-      ctx.fillStyle = '#38bdf8';
-      roundRect(cx - 18 + b * 10, cy + 76 - amp, 6, amp, 3);
+    // Barras ecualizadoras de voz debajo del logo en el pecho
+    for (let b = 0; b < 5; b++) {
+      const amp = isSpeaking ? (5 + Math.abs(Math.sin(t * 16 + b * 1.5)) * 12) : 4;
+      ctx.fillStyle = b % 2 === 0 ? '#fbbf24' : '#38bdf8';
+      roundRect(cx - 22 + b * 10, cy + 114 - amp, 6, amp, 3);
       ctx.fill();
     }
 
+    // Brazo izquierdo expresivo
+    const leftWave = isSpeaking ? Math.sin(t * 4.2) * 12 : Math.sin(t * 2.2) * 5;
     ctx.strokeStyle = '#64748b';
     ctx.lineWidth = 10;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(cx - 60, cy + 38);
-    ctx.lineTo(cx - 86, cy + 82 + Math.sin(t * 2.5) * 6);
+    ctx.moveTo(cx - 64, cy + 36);
+    ctx.lineTo(cx - 94, cy + 78 + leftWave);
     ctx.stroke();
 
-    const pointLift = isSpeaking ? Math.sin(t * 5.2) * 10 : 0;
+    ctx.fillStyle = '#fbbf24';
     ctx.beginPath();
-    ctx.moveTo(cx + 60, cy + 36);
-    ctx.lineTo(cx + 104, cy + 12 + pointLift);
+    ctx.arc(cx - 96, cy + 81 + leftWave, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brazo derecho apuntando hacia la pizarra + rayo láser holográfico
+    const targetY = clamp(activeTargetY || 280, 170, 480);
+    const handX = cx + 108;
+    const handY = cy + 6 + Math.sin(t * 5.0) * 8;
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(cx + 64, cy + 34);
+    ctx.lineTo(handX, handY);
     ctx.stroke();
 
     ctx.fillStyle = '#38bdf8';
     ctx.beginPath();
-    ctx.arc(cx + 108, cy + 10 + pointLift, 9, 0, Math.PI * 2);
+    ctx.arc(handX + 4, handY, 9.5, 0, Math.PI * 2);
     ctx.fill();
 
-    roundRect(cx - 74, cy - 118, 148, 122, 34);
-    const headGrad = ctx.createLinearGradient(cx - 74, cy - 118, cx + 74, cy + 4);
+    // Haz láser suave hacia el punto activo de la pizarra
+    const laserGrad = ctx.createLinearGradient(handX + 10, handY, 372, targetY);
+    laserGrad.addColorStop(0, 'rgba(56, 189, 248, 0.55)');
+    laserGrad.addColorStop(1, 'rgba(251, 191, 36, 0.12)');
+    ctx.strokeStyle = laserGrad;
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo(handX + 10, handY);
+    ctx.lineTo(372, targetY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Cabeza del robot
+    roundRect(cx - 76, cy - 118, 152, 122, 34);
+    const headGrad = ctx.createLinearGradient(cx - 76, cy - 118, cx + 76, cy + 4);
     headGrad.addColorStop(0, '#1e293b');
-    headGrad.addColorStop(1, '#0f172a');
+    headGrad.addColorStop(1, '#0b1222');
     ctx.fillStyle = headGrad;
     ctx.fill();
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2.6;
     ctx.stroke();
 
-    roundRect(cx - 56, cy - 98, 112, 82, 20);
+    // Visor digital
+    roundRect(cx - 58, cy - 98, 116, 82, 20);
     ctx.fillStyle = '#040812';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    const blinkCycle = t % 4.2;
-    const isBlinking = blinkCycle > 4.02;
+    // Ojos expresivos (parpadeo + mirada hacia la pizarra)
+    const lookX = 3;
+    const blinkCycle = t % 4.0;
+    const isBlinking = blinkCycle > 3.82;
     ctx.fillStyle = '#38bdf8';
     if (isBlinking) {
       roundRect(cx - 38, cy - 68, 24, 4, 2);
@@ -1656,183 +2085,524 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       ctx.fill();
     } else {
       ctx.beginPath();
-      ctx.arc(cx - 26, cy - 66, 11, 0, Math.PI * 2);
-      ctx.arc(cx + 26, cy - 66, 11, 0, Math.PI * 2);
+      ctx.arc(cx - 26 + lookX, cy - 66, 11.5, 0, Math.PI * 2);
+      ctx.arc(cx + 26 + lookX, cy - 66, 11.5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(cx - 23, cy - 69, 4, 0, Math.PI * 2);
-      ctx.arc(cx + 29, cy - 69, 4, 0, Math.PI * 2);
+      ctx.arc(cx - 22 + lookX, cy - 69, 4.2, 0, Math.PI * 2);
+      ctx.arc(cx + 30 + lookX, cy - 69, 4.2, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    ctx.fillStyle = '#22d3ee';
+    // Boca animada sincronizada con la voz
     if (isSpeaking) {
-      const mouthH = 6 + Math.abs(Math.sin(t * 18)) * 12;
-      roundRect(cx - 16, cy - 42, 32, mouthH, 6);
+      const mouthH = 6 + Math.abs(Math.sin(t * 20)) * 13;
+      ctx.fillStyle = '#fbbf24';
+      roundRect(cx - 18, cy - 42, 36, mouthH, 6);
       ctx.fill();
     } else {
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
-      ctx.arc(cx, cy - 42, 13, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.arc(cx, cy - 42, 14, 0.15 * Math.PI, 0.85 * Math.PI);
       ctx.stroke();
     }
 
-    roundRect(cx - 64, 548, 128, 28, 8);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    // Placa identificativa debajo de Profe Byte
+    roundRect(cx - 74, 548, 148, 28, 9);
+    ctx.fillStyle = 'rgba(11, 18, 34, 0.94)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+    ctx.lineWidth = 1.2;
     ctx.stroke();
-    ctx.fillStyle = '#7dd3fc';
-    ctx.font = 'bold 13px Segoe UI, sans-serif';
-    ctx.fillText('🤖 PROFE BYTE 2D', cx - 53, 566);
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 12.5px Segoe UI, sans-serif';
+    ctx.fillText('🤖 PROFE BYTE · 2D', cx - 61, 566);
 
     ctx.restore();
   }
 
+  // ============================================================================
+  // 4. PIZARRA INTERACTIVA 2D CON 7 MODOS DE MOTION GRAPHICS
+  // ============================================================================
   function drawBoard(t) {
-    const bx = 370;
-    const by = 94;
-    const bw = 878;
-    const bh = 482;
+    const bx = 362;
+    const by = 92;
+    const bw = 890;
+    const bh = 486;
 
+    // Marco principal de la pizarra
     roundRect(bx, by, bw, bh, 20);
-    ctx.fillStyle = 'rgba(13, 21, 38, 0.94)';
+    ctx.fillStyle = 'rgba(11, 18, 34, 0.94)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.34)';
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    roundRect(bx + 24, by + 22, bw - 48, 86, 14);
-    const topGrad = ctx.createLinearGradient(bx + 24, by + 22, bx + bw - 24, by + 108);
-    topGrad.addColorStop(0, 'rgba(14, 165, 233, 0.16)');
-    topGrad.addColorStop(1, 'rgba(99, 102, 241, 0.14)');
+    // Marca de agua oficial TecnoCore en el centro de la pizarra (como en video_1.mp4)
+    drawTecnoCoreCrest(bx + bw / 2, by + bh / 2 + 20, 155, t * 0.4, 0.08);
+
+    const progress = clamp(t / Math.max(0.1, SCENE.duration), 0, 1);
+    const vType = String(SCENE.visualType || 'concepto_clave').toLowerCase();
+    const items = SCENE.items || [];
+    let pointerY = by + 240;
+
+    // --------------------------------------------------------------------------
+    // MODO A: IMPACTO / ALERTA (Estilo 00:10-00:18 de video_1.mp4)
+    // --------------------------------------------------------------------------
+    if (vType === 'impacto_alerta') {
+      const pulseScale = 1 + Math.sin(t * 4) * 0.012;
+      ctx.save();
+      ctx.translate(bx + bw / 2, by + 210);
+      ctx.scale(pulseScale, pulseScale);
+      ctx.rotate(Math.sin(t * 1.5) * 0.012);
+
+      roundRect(-370, -145, 740, 290, 22);
+      const cardGrad = ctx.createLinearGradient(-370, -145, 370, 145);
+      cardGrad.addColorStop(0, 'rgba(30, 41, 59, 0.95)');
+      cardGrad.addColorStop(1, 'rgba(15, 23, 42, 0.98)');
+      ctx.fillStyle = cardGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      drawVectorProp((items[0] && items[0].dibujo) || 'rayo', 0, -76, 56, t, '#fbbf24');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 32px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(SCENE.boardTitle || '').slice(0, 40), 0, -8);
+
+      const subLines = wrapLines(SCENE.boardSubtitle || SCENE.highlightStat || '', 660, '600 18px Segoe UI, sans-serif').slice(0, 2);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '600 18px Segoe UI, sans-serif';
+      for (let i = 0; i < subLines.length; i++) {
+        ctx.fillText(subLines[i], 0, 32 + i * 26);
+      }
+
+      if (SCENE.highlightStat) {
+        roundRect(-240, 82, 480, 40, 12);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+        ctx.fill();
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = 'bold 17px Segoe UI, sans-serif';
+        ctx.fillText('⚡ ' + String(SCENE.highlightStat).slice(0, 46), 0, 108);
+      }
+      ctx.textAlign = 'left';
+      ctx.restore();
+
+      // Banner inferior estilo Protocolo de Seguridad
+      roundRect(bx + 54, by + 378, bw - 108, 82, 16);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.fill();
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      drawVectorProp('escudo', bx + 104, by + 419, 36, t, '#38bdf8');
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 14px Segoe UI, sans-serif';
+      ctx.fillText('REGLA DE ORO · TECNOCORE', bx + 144, by + 408);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 16px Segoe UI, sans-serif';
+      const bannerTxt = SCENE.bottomBanner || (items[0] && items[0].detalle) || SCENE.boardSubtitle || '';
+      ctx.fillText(String(bannerTxt).slice(0, 66), bx + 144, by + 436);
+
+      return by + 230;
+    }
+
+    // Cabecera común de la pizarra para los modos B..G
+    roundRect(bx + 22, by + 18, bw - 44, 78, 14);
+    const topGrad = ctx.createLinearGradient(bx + 22, by + 18, bx + bw - 22, by + 96);
+    topGrad.addColorStop(0, 'rgba(14, 165, 233, 0.18)');
+    topGrad.addColorStop(1, 'rgba(251, 191, 36, 0.12)');
     ctx.fillStyle = topGrad;
     ctx.fill();
 
     ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 26px Segoe UI, sans-serif';
-    ctx.fillText(String(SCENE.boardTitle || '').slice(0, 54), bx + 42, by + 60);
+    ctx.font = '800 25px Segoe UI, sans-serif';
+    ctx.fillText(String(SCENE.boardTitle || '').slice(0, 52), bx + 40, by + 54);
 
     if (SCENE.boardSubtitle) {
       ctx.fillStyle = '#94a3b8';
-      ctx.font = '500 16px Segoe UI, sans-serif';
-      ctx.fillText(String(SCENE.boardSubtitle).slice(0, 82), bx + 42, by + 90);
+      ctx.font = '500 15.5px Segoe UI, sans-serif';
+      ctx.fillText(String(SCENE.boardSubtitle).slice(0, 84), bx + 40, by + 81);
     }
 
-    const items = SCENE.items || [];
-    const progressRatio = Math.min(1, Math.max(0, t / Math.max(0.1, SCENE.duration)));
-
-    if (SCENE.visualType === 'codigo_terminal' && SCENE.codeBlock) {
-      roundRect(bx + 24, by + 124, bw - 48, 148, 12);
+    // --------------------------------------------------------------------------
+    // MODO B: TERMINAL DE CÓDIGO ANIMADA TIPO TYPEWRITER (Estilo 00:00-00:09)
+    // --------------------------------------------------------------------------
+    if (vType === 'codigo_terminal') {
+      roundRect(bx + 24, by + 110, bw - 48, 174, 14);
       ctx.fillStyle = '#030712';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(34, 197, 94, 0.45)';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      ctx.fillStyle = '#22c55e';
-      ctx.font = 'bold 13px Consolas, monospace';
-      ctx.fillText('$ terminal@tecnocore:~', bx + 40, by + 148);
+      // Barra macOS con 3 puntos
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(bx + 46, by + 130, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(bx + 64, by + 130, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(bx + 82, by + 130, 5.5, 0, Math.PI * 2); ctx.fill();
 
-      const codeLines = wrapLines(SCENE.codeBlock, bw - 88, '15px Consolas, monospace').slice(0, 5);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.font = '15px Consolas, monospace';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 13px Consolas, monospace';
+      ctx.fillText('tecnocore@lab:~/practica$', bx + 104, by + 135);
+
+      const rawCode = String(SCENE.codeBlock || 'echo "Hola TecnoCore Academia"');
+      const visibleChars = Math.max(1, Math.floor(rawCode.length * clamp(progress * 1.45, 0.1, 1)));
+      const typedCode = rawCode.slice(0, visibleChars) + (Math.floor(t * 3) % 2 === 0 ? ' █' : '');
+      const codeLines = wrapLines(typedCode, bw - 92, '16px Consolas, monospace').slice(0, 5);
+
       for (let i = 0; i < codeLines.length; i++) {
-        ctx.fillText(codeLines[i], bx + 40, by + 174 + i * 21);
+        ctx.fillStyle = i === 0 ? '#fbbf24' : '#38bdf8';
+        ctx.font = 'bold 16px Consolas, monospace';
+        ctx.fillText(codeLines[i], bx + 42, by + 166 + i * 24);
       }
 
       const subItems = items.slice(0, 2);
       const colW = (bw - 64) / 2;
       for (let i = 0; i < subItems.length; i++) {
         const cx = bx + 24 + i * (colW + 16);
-        const cy = by + 288;
+        const cy = by + 300;
+        const it = subItems[i] || {};
         roundRect(cx, cy, colW, 166, 14);
-        ctx.fillStyle = 'rgba(30, 41, 59, 0.72)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+        ctx.strokeStyle = i === 0 ? '#38bdf8' : '#fbbf24';
+        ctx.lineWidth = 1.6;
         ctx.stroke();
 
-        const it = subItems[i] || {};
-        ctx.fillStyle = '#38bdf8';
+        drawVectorProp(it.dibujo || (i === 0 ? 'terminal' : 'check'), cx + 38, cy + 42, 34, t, i === 0 ? '#38bdf8' : '#fbbf24');
+        ctx.fillStyle = '#f8fafc';
         ctx.font = 'bold 18px Segoe UI, sans-serif';
-        ctx.fillText((it.icono || '🔹') + ' ' + String(it.titulo || '').slice(0, 30), cx + 18, cy + 36);
+        ctx.fillText(String(it.titulo || '').slice(0, 28), cx + 68, cy + 48);
 
-        const dLines = wrapLines(it.detalle || '', colW - 36, '15px Segoe UI, sans-serif').slice(0, 4);
+        const dLines = wrapLines(it.detalle || '', colW - 40, '15px Segoe UI, sans-serif').slice(0, 3);
         ctx.fillStyle = '#cbd5e1';
         ctx.font = '15px Segoe UI, sans-serif';
         for (let l = 0; l < dLines.length; l++) {
-          ctx.fillText(dLines[l], cx + 18, cy + 68 + l * 22);
+          ctx.fillText(dLines[l], cx + 22, cy + 84 + l * 22);
         }
       }
-      return;
+      return by + 210;
     }
 
+    // --------------------------------------------------------------------------
+    // MODO C: COMPARATIVA VS (Antes / Error vs Buena Práctica)
+    // --------------------------------------------------------------------------
+    if (vType === 'comparativa') {
+      const colW = (bw - 96) / 2;
+      const leftItem = items[0] || { titulo: 'Forma incorrecta', detalle: 'Sin planificación ni control.' };
+      const rightItem = items[1] || { titulo: 'Método TecnoCore', detalle: 'Paso a paso, seguro y claro.' };
+
+      // Columna Izquierda (Roja)
+      roundRect(bx + 24, by + 114, colW, 348, 16);
+      ctx.fillStyle = 'rgba(127, 29, 29, 0.22)';
+      ctx.fill();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      drawVectorProp(leftItem.dibujo || 'alerta', bx + 24 + colW / 2, by + 178, 52, t, '#ef4444');
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = 'bold 13px Segoe UI, sans-serif';
+      ctx.fillText('❌ EVITA ESTO', bx + 44, by + 138);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 20px Segoe UI, sans-serif';
+      ctx.fillText(String(leftItem.titulo || '').slice(0, 28), bx + 44, by + 236);
+      const lLines = wrapLines(leftItem.detalle || '', colW - 40, '16px Segoe UI, sans-serif').slice(0, 6);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '16px Segoe UI, sans-serif';
+      for (let i = 0; i < lLines.length; i++) {
+        ctx.fillText(lLines[i], bx + 44, by + 270 + i * 24);
+      }
+
+      // Columna Derecha (Verde/Cian)
+      const rx = bx + bw - 24 - colW;
+      roundRect(rx, by + 114, colW, 348, 16);
+      ctx.fillStyle = 'rgba(6, 78, 59, 0.24)';
+      ctx.fill();
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      drawVectorProp(rightItem.dibujo || 'escudo', rx + colW / 2, by + 178, 52, t, '#10b981');
+      ctx.fillStyle = '#6ee7b7';
+      ctx.font = 'bold 13px Segoe UI, sans-serif';
+      ctx.fillText('✅ BUENA PRÁCTICA', rx + 20, by + 138);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 20px Segoe UI, sans-serif';
+      ctx.fillText(String(rightItem.titulo || '').slice(0, 28), rx + 20, by + 236);
+      const rLines = wrapLines(rightItem.detalle || '', colW - 40, '16px Segoe UI, sans-serif').slice(0, 6);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '16px Segoe UI, sans-serif';
+      for (let i = 0; i < rLines.length; i++) {
+        ctx.fillText(rLines[i], rx + 20, by + 270 + i * 24);
+      }
+
+      // Insignia central VS animada
+      ctx.save();
+      ctx.translate(bx + bw / 2, by + 286);
+      ctx.scale(1 + Math.sin(t * 6) * 0.08, 1 + Math.sin(t * 6) * 0.08);
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(0, 0, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#060a14';
+      ctx.font = '900 18px Segoe UI, sans-serif';
+      ctx.fillText('VS', -13, 6);
+      ctx.restore();
+
+      return by + 280;
+    }
+
+    // --------------------------------------------------------------------------
+    // MODO D: ARQUITECTURA CON PAQUETES DE DATOS VIAJANDO ENTRE NODOS
+    // --------------------------------------------------------------------------
+    if (vType === 'arquitectura') {
+      const nodes = items.slice(0, 3);
+      while (nodes.length < 3) {
+        nodes.push({ titulo: 'Nodo ' + (nodes.length + 1), detalle: 'Procesamiento de datos', dibujo: 'cpu' });
+      }
+      const nodeW = 246;
+      const nodeH = 230;
+      const gapX = (bw - 48 - nodeW * 3) / 2;
+      const ny = by + 132;
+
+      // Líneas de conexión y paquetes de datos animados
+      for (let i = 0; i < 2; i++) {
+        const x1 = bx + 24 + i * (nodeW + gapX) + nodeW;
+        const x2 = x1 + gapX;
+        const midY = ny + nodeH / 2;
+
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x1, midY);
+        ctx.lineTo(x2, midY);
+        ctx.stroke();
+
+        // Paquete de luz viajando ida y vuelta
+        const pktRatio = (t * 0.9 + i * 0.4) % 1;
+        const pktX = x1 + (x2 - x1) * pktRatio;
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(pktX, midY, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (let i = 0; i < 3; i++) {
+        const nx = bx + 24 + i * (nodeW + gapX);
+        const nd = nodes[i];
+        const active = Math.floor(progress * 3) === i;
+
+        roundRect(nx, ny, nodeW, nodeH, 16);
+        ctx.fillStyle = active ? 'rgba(14, 165, 233, 0.22)' : 'rgba(15, 23, 42, 0.90)';
+        ctx.fill();
+        ctx.strokeStyle = active ? '#fbbf24' : '#38bdf8';
+        ctx.lineWidth = active ? 2.4 : 1.5;
+        ctx.stroke();
+
+        drawVectorProp(nd.dibujo || (i === 0 ? 'cpu' : i === 1 ? 'ram' : 'disco'), nx + nodeW / 2, ny + 54, 48, t, active ? '#fbbf24' : '#38bdf8');
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 18px Segoe UI, sans-serif';
+        ctx.fillText(String(nd.titulo || '').slice(0, 22), nx + 18, ny + 114);
+
+        const dLines = wrapLines(nd.detalle || '', nodeW - 36, '14.5px Segoe UI, sans-serif').slice(0, 4);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '14.5px Segoe UI, sans-serif';
+        for (let l = 0; l < dLines.length; l++) {
+          ctx.fillText(dLines[l], nx + 18, ny + 142 + l * 20);
+        }
+      }
+
+      roundRect(bx + 24, by + 382, bw - 48, 76, 14);
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.10)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 15px Segoe UI, sans-serif';
+      ctx.fillText('🔄 FLUJO EN TIEMPO REAL:', bx + 42, by + 414);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '15px Segoe UI, sans-serif';
+      ctx.fillText(String(SCENE.bottomBanner || SCENE.boardSubtitle || 'Comunicación sincronizada entre componentes').slice(0, 74), bx + 42, by + 440);
+
+      return ny + 115;
+    }
+
+    // --------------------------------------------------------------------------
+    // MODO E: RESUMEN / CIERRE CON ESCUDO RADAR TECNOCORE (Estilo 00:29-00:37)
+    // --------------------------------------------------------------------------
+    if (vType === 'resumen_cierre') {
+      const centerX = bx + bw / 2;
+      const centerY = by + 216;
+
+      // Ondas de radar pulsantes
+      for (let r = 0; r < 3; r++) {
+        const wave = ((t * 0.65 + r * 0.33) % 1);
+        const rad = 46 + wave * 68;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${(0.45 * (1 - wave)).toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      drawTecnoCoreCrest(centerX, centerY, 54, t, 1.0);
+
+      const cards = items.slice(0, 2);
+      while (cards.length < 2) {
+        cards.push({
+          titulo: cards.length === 0 ? '¡Repasa los apuntes PDF!' : '¡Ponlo a prueba con los 10 retos!',
+          detalle: cards.length === 0 ? 'Tienes el esquema completo listo para descargar.' : 'Consolida lo aprendido paso a paso.',
+          dibujo: cards.length === 0 ? 'carpeta' : 'cohete'
+        });
+      }
+
+      const cw = (bw - 64) / 2;
+      for (let i = 0; i < 2; i++) {
+        const cx = bx + 24 + i * (cw + 16);
+        const cy = by + 332;
+        const it = cards[i];
+        roundRect(cx, cy, cw, 130, 14);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = i === 0 ? '#38bdf8' : '#fbbf24';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        drawVectorProp(it.dibujo || (i === 0 ? 'carpeta' : 'cohete'), cx + 38, cy + 44, 34, t, i === 0 ? '#38bdf8' : '#fbbf24');
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 17.5px Segoe UI, sans-serif';
+        ctx.fillText(String(it.titulo || '').slice(0, 30), cx + 66, cy + 48);
+
+        const dLines = wrapLines(it.detalle || '', cw - 36, '14.5px Segoe UI, sans-serif').slice(0, 2);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '14.5px Segoe UI, sans-serif';
+        for (let l = 0; l < dLines.length; l++) {
+          ctx.fillText(dLines[l], cx + 22, cy + 80 + l * 21);
+        }
+      }
+
+      return centerY;
+    }
+
+    // --------------------------------------------------------------------------
+    // MODO F y G: PASOS SECUENCIALES / CONCEPTOS CLAVE CON DIBUJOS ANIMADOS
+    // --------------------------------------------------------------------------
     const visibleItems = items.slice(0, 4);
     const count = Math.max(1, visibleItems.length);
-    const cardH = count <= 2 ? 156 : (count === 3 ? 104 : 78);
+    const cardH = count <= 2 ? 164 : (count === 3 ? 110 : 82);
     const gap = 12;
 
     for (let i = 0; i < visibleItems.length; i++) {
-      const revealThreshold = (i / count) * 0.65;
-      const alpha = Math.min(1, Math.max(0.22, (progressRatio - revealThreshold + 0.25) * 3.5));
-      const isHighlighted = Math.floor(progressRatio * count) === i;
+      const revealAt = (i / count) * 0.55;
+      const localT = clamp((progress - revealAt) / 0.25, 0, 1);
+      const slideOffset = (1 - easeOutBack(localT)) * 48;
+      const alpha = clamp(0.35 + localT * 0.65, 0.35, 1.0);
+      const isHighlighted = Math.floor(progress * count) === i;
 
-      const cy = by + 126 + i * (cardH + gap);
-      const cx = bx + 24;
-      const cw = bw - 48;
+      if (isHighlighted) {
+        pointerY = by + 114 + i * (cardH + gap) + cardH / 2;
+      }
+
+      const cy = by + 114 + i * (cardH + gap);
+      const cx = bx + 24 + slideOffset;
+      const cw = bw - 48 - slideOffset;
 
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      roundRect(cx, cy, cw, cardH, 14);
-      ctx.fillStyle = isHighlighted ? 'rgba(14, 165, 233, 0.16)' : 'rgba(30, 41, 59, 0.65)';
+      roundRect(cx, cy, cw, cardH, 15);
+      ctx.fillStyle = isHighlighted ? 'rgba(14, 165, 233, 0.18)' : 'rgba(15, 23, 42, 0.84)';
       ctx.fill();
-      ctx.strokeStyle = isHighlighted ? '#38bdf8' : 'rgba(148, 163, 184, 0.22)';
-      ctx.lineWidth = isHighlighted ? 2 : 1.2;
+      ctx.strokeStyle = isHighlighted ? '#fbbf24' : 'rgba(56, 189, 248, 0.28)';
+      ctx.lineWidth = isHighlighted ? 2.2 : 1.3;
       ctx.stroke();
 
+      // Caja izquierda con dibujo vectorial animado
+      const boxSize = Math.min(54, cardH - 22);
+      roundRect(cx + 16, cy + (cardH - boxSize) / 2, boxSize, boxSize, 12);
+      ctx.fillStyle = isHighlighted ? 'rgba(251, 191, 36, 0.16)' : 'rgba(56, 189, 248, 0.14)';
+      ctx.fill();
+
       const item = visibleItems[i] || {};
-      const iconStr = String(item.icono || '💡');
-      const titleStr = String(item.titulo || '');
-      const detailStr = String(item.detalle || '');
+      drawVectorProp(
+        item.dibujo || item.titulo || 'rayo',
+        cx + 16 + boxSize / 2,
+        cy + cardH / 2,
+        boxSize * 0.72,
+        t + i,
+        isHighlighted ? '#fbbf24' : '#38bdf8'
+      );
 
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 19px Segoe UI, sans-serif';
-      ctx.fillText(iconStr + '  ' + titleStr.slice(0, 56), cx + 22, cy + 32);
-
-      const maxDetailLines = count <= 2 ? 3 : (count === 3 ? 2 : 1);
-      const dLines = wrapLines(detailStr, cw - 44, '15px Segoe UI, sans-serif').slice(0, maxDetailLines);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = '15px Segoe UI, sans-serif';
-      for (let l = 0; l < dLines.length; l++) {
-        ctx.fillText(dLines[l], cx + 22, cy + 58 + l * 21);
+      const textLeft = cx + 28 + boxSize;
+      if (vType === 'pasos') {
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 11.5px Segoe UI, sans-serif';
+        ctx.fillText('PASO 0' + (i + 1), textLeft, cy + 24);
       }
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 18.5px Segoe UI, sans-serif';
+      const titleY = vType === 'pasos' ? cy + 46 : cy + 32;
+      ctx.fillText(String(item.titulo || '').slice(0, 46), textLeft, titleY);
+
+      const maxLines = count <= 2 ? 3 : (count === 3 ? 2 : 1);
+      const dLines = wrapLines(item.detalle || '', cw - boxSize - 185, '14.5px Segoe UI, sans-serif').slice(0, maxLines);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '14.5px Segoe UI, sans-serif';
+      for (let l = 0; l < dLines.length; l++) {
+        ctx.fillText(dLines[l], textLeft, titleY + 24 + l * 20);
+      }
+
+      // Píldora de estado a la derecha (como en video_1.mp4 00:22)
+      const badgeLabel = String(item.etiqueta || ('Clave #' + (i + 1))).slice(0, 18);
+      roundRect(cx + cw - 146, cy + 16, 128, 26, 8);
+      ctx.fillStyle = isHighlighted ? 'rgba(251, 191, 36, 0.22)' : 'rgba(56, 189, 248, 0.14)';
+      ctx.fill();
+      ctx.fillStyle = isHighlighted ? '#fbbf24' : '#7dd3fc';
+      ctx.font = 'bold 12px Segoe UI, sans-serif';
+      ctx.fillText(badgeLabel, cx + cw - 134, cy + 33);
 
       ctx.restore();
     }
+
+    return pointerY;
   }
 
+  // ============================================================================
+  // 5. SUBTÍTULOS KARAOKE CON PALABRA ACTIVA EN DORADO (SIN SOLAPAMIENTOS)
+  // ============================================================================
   function drawSubtitles(t) {
     const words = SCENE.words || [];
-    const barX = 32;
+    const barX = 28;
     const barY = 594;
-    const barW = W - 64;
-    const barH = 98;
+    const barW = W - 56;
+    const barH = 100;
 
     roundRect(barX, barY, barW, barH, 16);
-    ctx.fillStyle = 'rgba(9, 14, 26, 0.94)';
+    ctx.fillStyle = 'rgba(7, 12, 24, 0.96)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.30)';
+    ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    const pct = Math.min(1, Math.max(0, t / Math.max(0.1, SCENE.duration)));
-    roundRect(barX + 16, barY + barH - 10, (barW - 32) * pct, 4, 2);
-    ctx.fillStyle = '#38bdf8';
+    // Barra de progreso inferior dorada-cian
+    const pct = clamp(t / Math.max(0.1, SCENE.duration), 0, 1);
+    const barGrad = ctx.createLinearGradient(barX + 16, 0, barX + barW - 16, 0);
+    barGrad.addColorStop(0, '#38bdf8');
+    barGrad.addColorStop(1, '#fbbf24');
+    roundRect(barX + 16, barY + barH - 10, (barW - 32) * pct, 4.5, 2.2);
+    ctx.fillStyle = barGrad;
     ctx.fill();
 
     if (words.length === 0) return false;
@@ -1846,44 +2616,45 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
       }
     }
 
-    const windowSize = 14;
+    const windowSize = 12;
     const pageIdx = Math.floor(activeIdx / windowSize);
     const sliceStart = pageIdx * windowSize;
     const chunk = words.slice(sliceStart, sliceStart + windowSize);
 
-    ctx.font = '600 22px Segoe UI, sans-serif';
-    let totalW = 0;
-    const widths = chunk.map(w => {
-      const m = ctx.measureText(w.word + ' ').width;
-      totalW += m;
-      return m;
-    });
+    const spaceGap = 12;
+    ctx.font = '700 23px Segoe UI, sans-serif';
+    const widths = chunk.map(w => ctx.measureText(w.word).width);
+    const totalW = widths.reduce((acc, w) => acc + w, 0) + Math.max(0, chunk.length - 1) * spaceGap;
 
-    let cursorX = Math.max(barX + 28, (W - totalW) / 2);
-    const textY = barY + 52;
+    let cursorX = Math.max(barX + 32, (W - totalW) / 2);
+    const textY = barY + 54;
 
     for (let i = 0; i < chunk.length; i++) {
       const globalIdx = sliceStart + i;
       const isCurrent = globalIdx === activeIdx;
       const wObj = chunk[i];
+      const wWidth = widths[i];
 
       if (isCurrent) {
-        roundRect(cursorX - 6, textY - 24, widths[i] + 4, 34, 8);
-        ctx.fillStyle = 'rgba(14, 165, 233, 0.28)';
+        roundRect(cursorX - 7, textY - 25, wWidth + 14, 36, 9);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
         ctx.fill();
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = 'bold 23px Segoe UI, sans-serif';
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '800 23px Segoe UI, sans-serif';
       } else {
-        ctx.fillStyle = globalIdx < activeIdx ? '#e2e8f0' : '#94a3b8';
-        ctx.font = '600 22px Segoe UI, sans-serif';
+        ctx.fillStyle = globalIdx < activeIdx ? '#f1f5f9' : '#94a3b8';
+        ctx.font = '700 23px Segoe UI, sans-serif';
       }
 
       ctx.fillText(wObj.word, cursorX, textY);
-      cursorX += widths[i];
+      cursorX += wWidth + spaceGap;
     }
 
     const activeWord = words[activeIdx];
-    return activeWord ? (t >= activeWord.start && t <= activeWord.end + 0.15) : false;
+    return activeWord ? (t >= activeWord.start && t <= activeWord.end + 0.16) : false;
   }
 
   window.renderAt = function (t) {
@@ -1891,8 +2662,8 @@ _2D_MASCOT_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
     drawBackground(timeSec);
     drawHeader(timeSec);
     const speaking = drawSubtitles(timeSec);
-    drawMascot(timeSec, speaking);
-    drawBoard(timeSec);
+    const targetY = drawBoard(timeSec);
+    drawMascot(timeSec, speaking, targetY);
     return true;
   };
 })();
@@ -2039,6 +2810,8 @@ class SiliconValleyVideoStudio:
         duration: float,
         clip_out: Path,
         html_path: Path,
+        scene_label: str = "",
+        on_second_tick: Optional[Callable[[int, int, float], None]] = None,
     ) -> float:
         html_path.write_text(_2D_MASCOT_STUDIO_TEMPLATE, encoding="utf-8")
         context, page = self.browser_mgr.new_page(viewport={"width": 1280, "height": 720})
@@ -2051,11 +2824,17 @@ class SiliconValleyVideoStudio:
         )
 
         try:
+            t_wall_start = time.monotonic()
             page.goto(html_path.as_uri(), wait_until="domcontentloaded", timeout=15000)
             page.wait_for_function("typeof window.renderAt === 'function'", timeout=15000)
             page.evaluate("(payload) => window.initScene(payload)", scene_payload)
 
             total_frames = max(1, int(math.ceil(duration * self.fps)))
+            total_video_secs = max(1, int(math.ceil(duration)))
+            log.info(
+                f"   🎞️ {scene_label} Iniciando render 2D ({total_video_secs}s de vídeo · {total_frames} fotogramas a {self.fps} fps)..."
+            )
+
             ffmpeg_cmd = [
                 "ffmpeg",
                 "-y",
@@ -2093,11 +2872,31 @@ class SiliconValleyVideoStudio:
             )
 
             assert proc.stdin is not None
+            last_reported_sec = 0
+
             for frame_idx in range(total_frames):
                 t_sec = frame_idx / float(self.fps)
                 page.evaluate("(t) => window.renderAt(t)", t_sec)
                 png_bytes = page.screenshot(type="png")
                 proc.stdin.write(png_bytes)
+
+                current_num = frame_idx + 1
+                rendered_video_sec = min(total_video_secs, int(current_num // self.fps))
+                if rendered_video_sec > last_reported_sec or current_num == total_frames:
+                    last_reported_sec = max(1, rendered_video_sec)
+                    elapsed_wall = max(0.05, time.monotonic() - t_wall_start)
+                    real_fps = current_num / elapsed_wall
+                    rem_frames = max(0, total_frames - current_num)
+                    eta_s = rem_frames / max(0.5, real_fps)
+                    pct_scene = int(round((current_num / total_frames) * 100))
+
+                    log.info(
+                        f"      ⏱️ {scene_label} Segundo {last_reported_sec:02d}s/{total_video_secs:02d}s "
+                        f"({pct_scene:>3}%) · Frame {current_num}/{total_frames} · "
+                        f"Vel: {real_fps:.1f} fps · ETA escena: {eta_s:.1f}s"
+                    )
+                    if callable(on_second_tick):
+                        on_second_tick(last_reported_sec, total_video_secs, eta_s)
 
             proc.stdin.close()
             stderr_bytes = proc.stderr.read() if proc.stderr else b""
@@ -2106,6 +2905,10 @@ class SiliconValleyVideoStudio:
                 err_tail = stderr_bytes.decode("utf-8", errors="ignore")[-400:]
                 raise RuntimeError(f"FFmpeg falló al codificar clip 2D ({ret_code}): {err_tail}")
 
+            total_wall = time.monotonic() - t_wall_start
+            log.info(
+                f"   ✅ {scene_label} Escena completada en {total_wall:.1f}s reales ({total_video_secs}s de vídeo)."
+            )
             return duration
         except Exception as exc:
             if page_errors:
@@ -2125,17 +2928,19 @@ class SiliconValleyVideoStudio:
         lesson_title: str,
         script_data: Dict[str, Any],
         work_dir: Path,
+        on_scene_progress: Optional[Callable[[int, int, str, int, int], None]] = None,
     ) -> Tuple[Path, str]:
         work_dir.mkdir(parents=True, exist_ok=True)
         escenas = script_data.get("escenas") or []
         if not escenas:
             escenas = [{
                 "numero_escena": 1,
+                "etiqueta_superior": "RESUMEN · 01",
                 "titulo_pizarra": lesson_title,
                 "subtitulo_pizarra": course_title,
                 "tipo_visual": "concepto_clave",
                 "elementos": [
-                    {"icono": "💡", "titulo": lesson_title, "detalle": "Resumen práctico de la lección."}
+                    {"icono": "💡", "dibujo": "rayo", "titulo": lesson_title, "detalle": "Resumen práctico de la lección."}
                 ],
                 "narracion": f"Bienvenidos a la lección {lesson_num}: {lesson_title}.",
             }]
@@ -2146,13 +2951,21 @@ class SiliconValleyVideoStudio:
         total_scenes = len(escenas)
         html_template_path = work_dir / "studio_2d.html"
 
+        log.info(f"🎬 Estudio Motion Graphics 2D iniciado: {total_scenes} escenas en la lección {lesson_num}.")
+
         for idx, esc_item in enumerate(escenas, start=1):
             seg_audio = work_dir / f"seg_{idx:02d}.mp3"
             seg_clip = work_dir / f"seg_{idx:02d}.mp4"
-            narracion = str(esc_item.get("narracion") or esc_item.get("titulo_pizarra") or lesson_title)
+            board_title = str(esc_item.get("titulo_pizarra") or f"Escena {idx}")
+            narracion = str(esc_item.get("narracion") or board_title)
+            scene_label = f"[Escena {idx}/{total_scenes}]"
 
             dur_s, word_timings = self.synthesize_speech(narracion, seg_audio)
             padded_dur = dur_s + 0.35
+            log.info(
+                f"   🎙️ {scene_label} '{board_title}' ({esc_item.get('tipo_visual', 'concepto_clave')}) -> "
+                f"Audio listo ({dur_s:.1f}s · {len(word_timings)} palabras)"
+            )
 
             scene_payload = {
                 "courseTitle": course_title,
@@ -2160,14 +2973,21 @@ class SiliconValleyVideoStudio:
                 "lessonTitle": lesson_title,
                 "sceneIndex": idx,
                 "totalScenes": total_scenes,
-                "boardTitle": esc_item.get("titulo_pizarra") or lesson_title,
+                "topTag": esc_item.get("etiqueta_superior") or f"PARTE 0{idx} · TECNOCORE",
+                "boardTitle": board_title,
                 "boardSubtitle": esc_item.get("subtitulo_pizarra") or "",
                 "visualType": esc_item.get("tipo_visual") or "concepto_clave",
+                "highlightStat": esc_item.get("dato_destacado") or "",
+                "bottomBanner": esc_item.get("banner_inferior") or "",
                 "items": esc_item.get("elementos") or [],
                 "codeBlock": esc_item.get("bloque_codigo") or "",
                 "words": word_timings,
                 "duration": padded_dur,
             }
+
+            def _tick(sec_now: int, sec_tot: int, _eta: float) -> None:
+                if callable(on_scene_progress):
+                    on_scene_progress(idx, total_scenes, board_title, sec_now, sec_tot)
 
             clip_dur = self._render_2d_segment_clip(
                 scene_payload=scene_payload,
@@ -2175,14 +2995,15 @@ class SiliconValleyVideoStudio:
                 duration=padded_dur,
                 clip_out=seg_clip,
                 html_path=html_template_path,
+                scene_label=scene_label,
+                on_second_tick=_tick,
             )
             clip_paths.append(seg_clip)
-            chapters_lines.append(
-                f"{format_timestamp(elapsed)} {esc_item.get('titulo_pizarra') or f'Parte {idx}'}"
-            )
+            chapters_lines.append(f"{format_timestamp(elapsed)} {board_title}")
             elapsed += clip_dur
 
         final_mp4 = work_dir / f"leccion_{lesson_num:02d}.mp4"
+        log.info(f"🔗 Ensamblando {len(clip_paths)} escenas en vídeo MP4 final...")
         if len(clip_paths) == 1:
             shutil.copy2(clip_paths[0], final_mp4)
         else:
@@ -2209,21 +3030,86 @@ class SiliconValleyVideoStudio:
                 check=True,
             )
 
+        size_mb = final_mp4.stat().st_size / (1024 * 1024)
+        log.info(
+            f"📦 Vídeo MP4 final listo: {final_mp4.name} ({size_mb:.1f} MB · duración {format_timestamp(elapsed)})"
+        )
         return final_mp4, "\n".join(chapters_lines)
 
 
 # ==============================================================================
-# 6. RENDERIZADOR DE DOCUMENTOS PDF (APUNTES Y BOLETÍN DE EJERCICIOS)
+# 6. RENDERIZADOR DE DOCUMENTOS PDF CON LOGO TECNOCORE SIEMPRE VISIBLE
 # ==============================================================================
+
+_TECNOCORE_LOGO_SVG = """
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 56" width="210" height="45" style="display:inline-block;vertical-align:middle;">
+  <defs>
+    <linearGradient id="tcGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="tcCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+  </defs>
+  <circle cx="28" cy="28" r="24" fill="#091224" stroke="url(#tcCyan)" stroke-width="2.5"/>
+  <path d="M 10 14 A 24 24 0 0 1 46 14" fill="none" stroke="url(#tcGold)" stroke-width="2.5" stroke-linecap="round"/>
+  <polygon points="28,9 39,15 28,20 17,15" fill="url(#tcGold)"/>
+  <rect x="20" y="21" width="16" height="12" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4"/>
+  <polyline points="23,25 27,27 23,29" fill="none" stroke="#fbbf24" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="29" y1="29" x2="33" y2="29" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M 28 37 Q 21 34 15 38 L 15 44 Q 21 40 28 43 Q 35 40 41 44 L 41 38 Q 35 34 28 37 Z" fill="none" stroke="#38bdf8" stroke-width="1.6"/>
+  <text x="60" y="27" font-family="Segoe UI, Arial, sans-serif" font-weight="800" font-size="18" fill="#ffffff">Tecno<tspan fill="#fbbf24">Core</tspan></text>
+  <text x="60" y="43" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="11" letter-spacing="1.4" fill="#7dd3fc">ACADEMIA · MATERIAL OFICIAL</text>
+</svg>
+"""
+
+_TECNOCORE_WATERMARK_SVG = """
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="340" height="340">
+  <circle cx="110" cy="110" r="96" fill="none" stroke="#0284c7" stroke-width="6"/>
+  <circle cx="110" cy="110" r="82" fill="none" stroke="#f59e0b" stroke-width="3" stroke-dasharray="14 8"/>
+  <polygon points="110,34 154,58 110,78 66,58" fill="#f59e0b"/>
+  <rect x="78" y="84" width="64" height="46" rx="10" fill="none" stroke="#0284c7" stroke-width="5"/>
+  <polyline points="92,98 106,107 92,116" fill="none" stroke="#f59e0b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="114" y1="116" x2="130" y2="116" stroke="#0284c7" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 110 144 Q 82 132 56 148 L 56 172 Q 82 156 110 168 Q 138 156 164 172 L 164 148 Q 138 132 110 144 Z" fill="none" stroke="#0284c7" stroke-width="5"/>
+</svg>
+"""
+
 
 class DocumentPublisher:
     def __init__(self, browser_mgr: BrowserManager):
         self.browser_mgr = browser_mgr
 
-    def _html_to_pdf(self, html_doc: str, pdf_out: Path) -> Path:
+    @staticmethod
+    def _build_pdf_running_headers(course_title: str, lesson_num: int) -> Tuple[str, str]:
+        header_tpl = f"""
+        <div style="width:100%;font-family:'Segoe UI',sans-serif;font-size:8pt;color:#0f172a;
+                    border-bottom:1.5px solid #0284c7;padding:0 14mm 4px 14mm;
+                    display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#091224;border:2px solid #fbbf24;"></span>
+            <strong style="color:#091224;">Tecno<span style="color:#d97706;">Core</span> Academia</strong>
+          </div>
+          <div style="color:#475569;font-weight:600;">Tema {lesson_num} · {esc(course_title[:48])}</div>
+        </div>
+        """
+        footer_tpl = """
+        <div style="width:100%;font-family:'Segoe UI',sans-serif;font-size:8pt;color:#475569;
+                    border-top:1px solid #cbd5e1;padding:4px 14mm 0 14mm;
+                    display:flex;justify-content:space-between;align-items:center;">
+          <div><strong style="color:#091224;">Tecno<span style="color:#d97706;">Core</span> Academia</strong> · @tecnocore_academia</div>
+          <div>Página <span class="pageNumber"></span> de <span class="totalPages"></span></div>
+        </div>
+        """
+        return header_tpl, footer_tpl
+
+    def _html_to_pdf(self, html_doc: str, pdf_out: Path, course_title: str, lesson_num: int) -> Path:
         clean_doc = clean_html_and_urls(html_doc, allow_html_tags=True)
         temp_html = pdf_out.with_suffix(".html")
         temp_html.write_text(clean_doc, encoding="utf-8")
+        header_tpl, footer_tpl = self._build_pdf_running_headers(course_title, lesson_num)
 
         context, page = self.browser_mgr.new_page(viewport={"width": 1200, "height": 1600})
         try:
@@ -2232,7 +3118,10 @@ class DocumentPublisher:
                 path=str(pdf_out),
                 format="A4",
                 print_background=True,
-                margin={"top": "16mm", "bottom": "16mm", "left": "14mm", "right": "14mm"},
+                display_header_footer=True,
+                header_template=header_tpl,
+                footer_template=footer_tpl,
+                margin={"top": "20mm", "bottom": "18mm", "left": "14mm", "right": "14mm"},
             )
             return pdf_out
         finally:
@@ -2276,26 +3165,41 @@ class DocumentPublisher:
 <head>
 <meta charset="UTF-8" />
 <style>
-  body {{ font-family: 'Segoe UI', system-ui, sans-serif; color: #1e293b; line-height: 1.6; font-size: 11pt; }}
-  .hero {{ background: linear-gradient(135deg, #0f172a, #1e3a8a); color: #fff; padding: 22px 26px; border-radius: 12px; margin-bottom: 20px; }}
-  .hero .tag {{ font-size: 9pt; text-transform: uppercase; letter-spacing: 1px; color: #7dd3fc; font-weight: 700; }}
-  .hero h1 {{ margin: 6px 0 4px; font-size: 19pt; }}
+  body {{ font-family: 'Segoe UI', system-ui, sans-serif; color: #1e293b; line-height: 1.6; font-size: 11pt; position: relative; }}
+  .watermark {{
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-12deg);
+    opacity: 0.055;
+    z-index: -1;
+    pointer-events: none;
+  }}
+  .hero {{ background: linear-gradient(135deg, #060b19, #0f294a); color: #fff; padding: 20px 24px; border-radius: 14px; margin-bottom: 18px; border: 2px solid #f59e0b; }}
+  .hero-top {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid rgba(251,191,36,0.3); padding-bottom: 10px; }}
+  .hero-pill {{ background: rgba(251,191,36,0.16); border: 1px solid #fbbf24; color: #fbbf24; padding: 4px 12px; border-radius: 999px; font-size: 8.5pt; font-weight: 700; }}
+  .hero h1 {{ margin: 4px 0 4px; font-size: 18.5pt; color: #ffffff; }}
   .hero p {{ margin: 0; color: #cbd5e1; font-size: 10pt; }}
-  h2 {{ color: #0f172a; border-bottom: 2px solid #0284c7; padding-bottom: 4px; margin-top: 20px; font-size: 13.5pt; }}
+  h2 {{ color: #091224; border-bottom: 2px solid #0284c7; padding-bottom: 4px; margin-top: 20px; font-size: 13.5pt; }}
   h3 {{ color: #0369a1; margin-top: 14px; font-size: 11.5pt; }}
-  pre {{ background: #0f172a; color: #f8fafc; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 9.5pt; }}
+  pre {{ background: #091224; color: #f8fafc; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 9.5pt; border-left: 4px solid #fbbf24; }}
   table {{ width: 100%; border-collapse: collapse; margin: 14px 0; }}
-  th {{ background: #0284c7; color: #fff; text-align: left; padding: 8px 10px; font-size: 10pt; }}
+  th {{ background: #091224; color: #fbbf24; text-align: left; padding: 8px 10px; font-size: 10pt; }}
   td {{ border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 9.8pt; }}
   tr:nth-child(even) td {{ background: #f8fafc; }}
   .tip-box {{ background: #ecfeff; border-left: 4px solid #06b6d4; padding: 10px 14px; border-radius: 6px; margin: 12px 0; }}
   .warning-box {{ background: #fffbeb; border-left: 4px solid #f59e0b; padding: 10px 14px; border-radius: 6px; margin: 12px 0; }}
+  .closing-seal {{ margin-top: 26px; background: #091224; color: #fff; padding: 14px 18px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; border: 1.5px solid #38bdf8; page-break-inside: avoid; }}
   a {{ color: #0284c7; text-decoration: underline; word-break: break-all; }}
 </style>
 </head>
 <body>
+  <div class="watermark">{_TECNOCORE_WATERMARK_SVG}</div>
   <div class="hero">
-    <div class="tag">TecnoCore Academia · Apuntes Oficiales</div>
+    <div class="hero-top">
+      {_TECNOCORE_LOGO_SVG}
+      <span class="hero-pill">APUNTES · TEMA {lesson_num:02d}</span>
+    </div>
     <h1>Tema {lesson_num}: {esc(lesson_title)}</h1>
     <p>{esc(course_title)}</p>
   </div>
@@ -2303,9 +3207,16 @@ class DocumentPublisher:
   {body_html}
   {"<h2>Ideas clave para recordar</h2><ul>" + puntos_html + "</ul>" if puntos_html else ""}
   {"<h2>Glosario esencial</h2><table><thead><tr><th>Concepto</th><th>Definición</th></tr></thead><tbody>" + glosario_html + "</tbody></table>" if glosario_html else ""}
+  <div class="closing-seal">
+    {_TECNOCORE_LOGO_SVG}
+    <div style="text-align:right;font-size:9pt;color:#cbd5e1;">
+      <strong style="color:#fbbf24;">¡Sigue practicando con el boletín de 10 retos!</strong><br/>
+      Generado por TecnoCore Academia
+    </div>
+  </div>
 </body>
 </html>"""
-        return self._html_to_pdf(full_html, pdf_out)
+        return self._html_to_pdf(full_html, pdf_out, course_title, lesson_num)
 
     def build_exercises_pdf(
         self,
@@ -2332,7 +3243,7 @@ class DocumentPublisher:
             <div class="card">
               <div class="card-head">
                 <span class="badge">Reto #{num}</span>
-                <span class="diff">{dif}</span>
+                <span class="diff">{dif} · TecnoCore</span>
               </div>
               <p><strong>Enunciado:</strong> {enun}</p>
               {"<p class='hint'><strong>Pista:</strong> " + pista + "</p>" if pista else ""}
@@ -2348,31 +3259,54 @@ class DocumentPublisher:
 <head>
 <meta charset="UTF-8" />
 <style>
-  body {{ font-family: 'Segoe UI', system-ui, sans-serif; color: #1e293b; line-height: 1.55; font-size: 10.5pt; }}
-  .hero {{ background: linear-gradient(135deg, #064e3b, #0284c7); color: #fff; padding: 20px 24px; border-radius: 12px; margin-bottom: 18px; }}
+  body {{ font-family: 'Segoe UI', system-ui, sans-serif; color: #1e293b; line-height: 1.55; font-size: 10.5pt; position: relative; }}
+  .watermark {{
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-12deg);
+    opacity: 0.055;
+    z-index: -1;
+    pointer-events: none;
+  }}
+  .hero {{ background: linear-gradient(135deg, #060b19, #064e3b); color: #fff; padding: 20px 24px; border-radius: 14px; margin-bottom: 18px; border: 2px solid #fbbf24; }}
+  .hero-top {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid rgba(251,191,36,0.3); padding-bottom: 10px; }}
+  .hero-pill {{ background: rgba(251,191,36,0.16); border: 1px solid #fbbf24; color: #fbbf24; padding: 4px 12px; border-radius: 999px; font-size: 8.5pt; font-weight: 700; }}
   .hero h1 {{ margin: 4px 0; font-size: 18pt; }}
-  .card {{ border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; page-break-inside: avoid; }}
+  .card {{ border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; page-break-inside: avoid; background: rgba(255,255,255,0.92); }}
   .card-head {{ display: flex; justify-content: space-between; margin-bottom: 6px; }}
-  .badge {{ background: #0284c7; color: #fff; padding: 2px 10px; border-radius: 999px; font-weight: 700; font-size: 9pt; }}
-  .diff {{ color: #475569; font-weight: 600; font-size: 9pt; }}
+  .badge {{ background: #091224; color: #fbbf24; padding: 2px 10px; border-radius: 999px; font-weight: 700; font-size: 9pt; }}
+  .diff {{ color: #0284c7; font-weight: 700; font-size: 9pt; }}
   .hint {{ color: #0369a1; font-size: 9.8pt; }}
-  .sol {{ background: #f1f5f9; padding: 8px 12px; border-radius: 8px; margin-top: 6px; }}
+  .sol {{ background: #f1f5f9; border-left: 3px solid #0284c7; padding: 8px 12px; border-radius: 8px; margin-top: 6px; }}
+  .closing-seal {{ margin-top: 22px; background: #091224; color: #fff; padding: 14px 18px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; border: 1.5px solid #fbbf24; page-break-inside: avoid; }}
 </style>
 </head>
 <body>
+  <div class="watermark">{_TECNOCORE_WATERMARK_SVG}</div>
   <div class="hero">
-    <div>TecnoCore Academia · Boletín de 10 Retos Prácticos</div>
+    <div class="hero-top">
+      {_TECNOCORE_LOGO_SVG}
+      <span class="hero-pill">BOLETÍN 10 RETOS · TEMA {lesson_num:02d}</span>
+    </div>
     <h1>Ejercicios Tema {lesson_num}: {esc(lesson_title)}</h1>
-    <div>{esc(course_title)}</div>
+    <div style="color:#cbd5e1;">{esc(course_title)}</div>
   </div>
   {"".join(cards_html)}
+  <div class="closing-seal">
+    {_TECNOCORE_LOGO_SVG}
+    <div style="text-align:right;font-size:9pt;color:#cbd5e1;">
+      <strong style="color:#fbbf24;">¡Reto superado! Sigue avanzando en el curso.</strong><br/>
+      Boletín Oficial · TecnoCore Academia
+    </div>
+  </div>
 </body>
 </html>"""
-        return self._html_to_pdf(full_html, pdf_out)
+        return self._html_to_pdf(full_html, pdf_out, course_title, lesson_num)
 
 
 # ==============================================================================
-# 7. SUBIDA A YOUTUBE (CON CAPÍTULOS Y DESCRIPCIÓN LIMPIA)
+# 7. SUBIDA A YOUTUBE CON PROGRESO POR BLOQUES Y DESCRIPCIÓN LIMPIA
 # ==============================================================================
 
 class YouTubeUploader:
@@ -2430,13 +3364,22 @@ class YouTubeUploader:
         media = MediaFileUpload(str(video_path), chunksize=4 * 1024 * 1024, resumable=True, mimetype="video/mp4")
         request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
 
+        log.info(f"📤 Subiendo '{video_path.name}' a YouTube...")
         response = None
+        last_pct = -1
         while response is None:
-            _, response = request.next_chunk()
+            status, response = request.next_chunk()
+            if status:
+                pct = int(status.progress() * 100)
+                if pct != last_pct:
+                    last_pct = pct
+                    log.info(f"   ☁️ Subida YouTube: {pct}%")
 
         video_id = response.get("id")
         if video_id:
-            return f"https://www.youtube.com/watch?v={video_id}"
+            yt_url = f"https://www.youtube.com/watch?v={video_id}"
+            log.info(f"📺 Vídeo publicado en YouTube: {yt_url}")
+            return yt_url
         return None
 
 
@@ -2495,7 +3438,7 @@ class CourseOrchestrator:
         if not lessons and not self.cfg.dry_run:
             db_lessons = self.db.select(
                 "lecciones",
-                {"curso_id": f"eq.{self.cfg.curso_id}", "order": "numero.asc"},
+                {"curso_id": f"eq.{self.cfg.curso_id}", "order": "orden_leccion.asc"},
             )
             for idx, item in enumerate(db_lessons, start=1):
                 lcopy = dict(item)
@@ -2565,13 +3508,13 @@ class CourseOrchestrator:
 
                 self.db.report_telemetry(
                     base_pct + 1,
-                    f"[{idx}/{total}] Diseñando guion cercano y pizarra 2D de '{title}'...",
+                    f"[{idx}/{total}] Diseñando guion animado y pizarra Motion 2D de '{title}'...",
                 )
                 script_data = self.architect.generate_lesson_script(roadmap, lesson)
 
                 self.db.report_telemetry(
                     base_pct + 2,
-                    f"[{idx}/{total}] Escribiendo apuntes claros y ejemplos de '{title}'...",
+                    f"[{idx}/{total}] Generando apuntes PDF con logo TecnoCore de '{title}'...",
                 )
                 notes_data = self.architect.generate_lesson_notes(roadmap, lesson, script_data)
                 notes_pdf = self.publisher.build_notes_pdf(
@@ -2590,7 +3533,7 @@ class CourseOrchestrator:
 
                 self.db.report_telemetry(
                     base_pct + 3,
-                    f"[{idx}/{total}] Creando los 10 retos prácticos y soluciones de '{title}'...",
+                    f"[{idx}/{total}] Generando boletín de 10 retos PDF con logo TecnoCore de '{title}'...",
                 )
                 exercises_data = self.architect.generate_lesson_exercises(roadmap, lesson, notes_data)
                 boletin_pdf = self.publisher.build_exercises_pdf(
@@ -2611,17 +3554,33 @@ class CourseOrchestrator:
                 if not self.cfg.skip_video:
                     self.db.report_telemetry(
                         base_pct + 4,
-                        f"[{idx}/{total}] Renderizando clase 2D con mascota TecnoCore y voz sincronizada de '{title}'...",
+                        f"[{idx}/{total}] Grabando clase Motion 2D con Profe Byte TecnoCore de '{title}'...",
                     )
+                    last_db_ping = [0.0]
+
+                    def _notify_scene(s_idx: int, s_total: int, s_title: str, sec_now: int, sec_tot: int) -> None:
+                        now_mono = time.monotonic()
+                        if sec_now == 1 or sec_now == sec_tot or (now_mono - last_db_ping[0]) >= 6.0:
+                            last_db_ping[0] = now_mono
+                            self.db.report_telemetry(
+                                base_pct + 4,
+                                f"[{idx}/{total}] Escena {s_idx}/{s_total} ({sec_now}s/{sec_tot}s) · '{s_title[:36]}'...",
+                            )
+
                     video_mp4, chapters_text = self.studio.build_lesson_video(
                         course_title=roadmap.get("titulo") or course_meta["titulo"],
                         lesson_num=num,
                         lesson_title=title,
                         script_data=script_data,
                         work_dir=lesson_dir,
+                        on_scene_progress=_notify_scene,
                     )
 
                     if self.cfg.has_youtube:
+                        self.db.report_telemetry(
+                            base_pct + 5,
+                            f"[{idx}/{total}] Subiendo vídeo HD de '{title}' a YouTube...",
+                        )
                         yt_desc = (
                             f"{script_data.get('descripcion_youtube', '')}\n\n"
                             f"Apuntes PDF: {apuntes_url}\n"
@@ -2639,12 +3598,18 @@ class CourseOrchestrator:
                     str(notes_data.get("contenido_html") or ""),
                     allow_html_tags=True,
                 )
+                b_num = int(lesson.get("bloque_numero") or 1)
+                o_num = int(lesson.get("orden_leccion") or num)
                 leccion_payload: Dict[str, Any] = {
                     "curso_id": self.cfg.curso_id,
                     "numero": num,
                     "orden": num,
-                    "bloque_numero": int(lesson.get("bloque_numero") or 1),
-                    "orden_leccion": int(lesson.get("orden_leccion") or num),
+                    "bloque_numero": b_num,
+                    "bloque_titulo": str(lesson.get("bloque_titulo") or f"Bloque {b_num}"),
+                    "orden_leccion": o_num,
+                    "tipo": "leccion",
+                    "slug": f"{slugify(title, max_len=48)}-{o_num:02d}",
+                    "codigo": f"TC-LEC-{self.cfg.curso_id}-{o_num:02d}",
                     "titulo": title,
                     "descripcion": clean_html_and_urls(
                         str(notes_data.get("resumen_ejecutivo") or lesson.get("resumen_corto") or ""),
@@ -2653,8 +3618,10 @@ class CourseOrchestrator:
                     "contenido": clean_html_notes,
                     "contenido_html": clean_html_notes,
                     "apuntes_url": apuntes_url,
+                    "apuntes_pdf_url": apuntes_url,
                     "pdf_url": apuntes_url,
                     "boletin_url": boletin_url,
+                    "boletin_pdf_url": boletin_url,
                     "ejercicios_json": exercises_data.get("ejercicios") or [],
                     "video_url": video_url,
                     "youtube_url": video_url,
@@ -2677,7 +3644,7 @@ def main() -> None:
     try:
         cfg = Config.from_cli_and_env()
         log.info("====================================================================")
-        log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v6.2 (2D + MASCOTA)")
+        log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v7.0 (MOTION GRAPHICS 2D)")
         log.info(f"  Curso ID: {cfg.curso_id}")
         log.info("====================================================================")
         cfg.preflight_check()

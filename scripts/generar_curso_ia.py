@@ -2,24 +2,19 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS CERCANO Y BLINDADO (v4.2)
+  TECNOCORE ACADEMIA — GENERADOR AUTÓNOMO DE CURSOS CERCANO Y BLINDADO (v5.0)
   Archivo: scripts/generar_curso_ia.py
   Arquitectura Blindada para Producción y GitHub Actions:
     1. Preflight, Secret Masking & Signal Shield:
        - Enmascaramiento automático de credenciales en logs y tracebacks.
-       - Captura de SIGTERM/SIGINT (cancelación/timeout en GitHub Actions) con
-         guardado limpio del estado en Supabase.
-    2. SupabaseShield + Resolución Real de Profesores + Auto-Curación SQL:
-       - Lee los profesores reales desde `public.profesores` en Supabase.
-       - Resuelve slugs/nombres (ej. "profe-carlos") al `id` entero real de la BD
-         para evitar errores `invalid input syntax for type integer`.
-       - Introspección OpenAPI de tipos y columnas reales + auto-recuperación
-         ante errores NOT NULL (23502) y CHECK constraints (23514).
-    3. GeminiArchitect (Tono Amigo Cercano + Cascade + JSON Self-Healing):
-       - Todo el contenido (apuntes, guion de vídeo, ejercicios, solucionario)
-         redactado de tú a tú, súper natural, amigable y cercano.
-       - Usa exclusivamente los profesores reales de tu base de datos.
-    4. Shared Chromium Pool (Playwright) + VideoStudio 3D + YouTubePublisher.
+       - Captura de SIGTERM/SIGINT con guardado limpio del estado en Supabase.
+    2. SupabaseShield + Resolución Real de Profesores + Upsert Posicional:
+       - Resuelve profesores reales de `public.profesores` a su `id` entero.
+       - Maneja `(curso_id, bloque_numero, orden_leccion)` con merge-duplicates
+         y auto-curación ante errores 23505, 23502 y 23514.
+    3. GeminiArchitect (Tono Cercano + Director de Escenas 3D):
+       - Contenido natural de tú a tú + guion gráfico 3D literal por escena.
+    4. Shared Chromium Pool (WebGL SwiftShader) + VideoStudio 3D Full-Screen + YT.
 ================================================================================
 """
 
@@ -263,7 +258,7 @@ class Config:
 
     @classmethod
     def from_cli_and_env(cls, argv: Optional[List[str]] = None) -> "Config":
-        parser = argparse.ArgumentParser(description="TecnoCore Course Generator v4.2")
+        parser = argparse.ArgumentParser(description="TecnoCore Course Generator v5.0")
         parser.add_argument("pos_curso_id", nargs="?", default=None, help="ID del curso en Supabase")
         parser.add_argument("pos_curso_json", nargs="?", default=None, help="JSON del curso o ruta a archivo")
         parser.add_argument("--curso-id", dest="flag_curso_id", default=None)
@@ -415,7 +410,7 @@ class Config:
 
 
 # ==============================================================================
-# 2B. GESTOR COMPARTIDO DE CHROMIUM (PLAYWRIGHT POOL ANTI-OOM)
+# 2B. GESTOR COMPARTIDO DE CHROMIUM (PLAYWRIGHT POOL CON WEBGL HABILITADO)
 # ==============================================================================
 
 class BrowserManager:
@@ -433,7 +428,10 @@ class BrowserManager:
             args=[
                 "--no-sandbox",
                 "--disable-dev-shm-usage",
-                "--disable-gpu",
+                "--enable-webgl",
+                "--ignore-gpu-blocklist",
+                "--use-gl=angle",
+                "--use-angle=swiftshader",
                 "--disable-extensions",
                 "--font-render-hinting=none",
             ]
@@ -485,8 +483,9 @@ class BrowserManager:
 class SupabaseShield:
     """
     Cliente REST/Storage de Supabase blindado contra cambios de esquema,
-    errores de tipos (como pasar "profe-carlos" a una columna `integer`),
-    violaciones NOT NULL (23502) y restricciones CHECK (23514).
+    conflictos únicos (23505 en uq_lecciones_curso_posicion), errores de tipos
+    (como pasar "profe-carlos" a una columna `integer`), violaciones NOT NULL
+    (23502) y restricciones CHECK (23514).
     """
 
     PROFESOR_FK_COLS = {
@@ -496,6 +495,17 @@ class SupabaseShield:
         "autor_id",
         "creador_id",
         "teacher_id",
+    }
+
+    INT_COLS = {
+        "numero",
+        "orden",
+        "numero_leccion",
+        "bloque_numero",
+        "orden_leccion",
+        "progreso",
+        "porcentaje",
+        "total_lecciones",
     }
 
     def __init__(self, cfg: Config):
@@ -528,7 +538,6 @@ class SupabaseShield:
         return None
 
     def fetch_profesores(self) -> List[Dict[str, Any]]:
-        """Obtiene los profesores reales ya creados en Supabase."""
         if self._profesores_cache is not None:
             return self._profesores_cache
 
@@ -551,10 +560,6 @@ class SupabaseShield:
         return []
 
     def resolve_profesor(self, hint: Any = None) -> Optional[Dict[str, Any]]:
-        """
-        Dado un hint (ej: 1, "1", "profe-carlos", "Carlos", etc.), busca el profesor
-        real en `public.profesores` y devuelve su diccionario completo (con `id` int).
-        """
         profesores = self.fetch_profesores()
         if not profesores:
             return None
@@ -605,10 +610,6 @@ class SupabaseShield:
         return profesores[0]
 
     def _sanitize_payload(self, table: str, payload: Dict[str, Any]) -> Dict[str, Any]:
-        """
-        Filtra columnas inexistentes y asegura que las columnas `integer` reciban
-        siempre enteros reales (resolviendo strings tipo 'profe-carlos' contra la BD).
-        """
         schema = self._discover_schema(table)
         sanitized: Dict[str, Any] = {}
 
@@ -621,7 +622,7 @@ class SupabaseShield:
             is_int_col = (
                 col_type == "integer"
                 or key in self.PROFESOR_FK_COLS
-                or key in ("numero", "orden", "numero_leccion", "progreso", "porcentaje", "total_lecciones")
+                or key in self.INT_COLS
             )
 
             if is_int_col and val is not None:
@@ -708,10 +709,32 @@ class SupabaseShield:
             raise RuntimeError(f"Supabase PATCH {table} falló ({resp.status_code}): {resp.text[:300]}")
         return False
 
-    def _find_existing_lesson(self, curso_id: str, numero_leccion: int) -> Optional[Dict[str, Any]]:
-        for num_col in ("numero", "orden", "numero_leccion", "indice"):
+    def find_existing_lesson(
+        self,
+        curso_id: str,
+        numero_leccion: int,
+        bloque_numero: Optional[int] = None,
+        orden_leccion: Optional[int] = None,
+    ) -> Optional[Dict[str, Any]]:
+        if bloque_numero is not None and orden_leccion is not None:
             try:
-                rows = self.select("lecciones", {"curso_id": f"eq.{curso_id}", num_col: f"eq.{numero_leccion}"})
+                rows = self.select(
+                    "lecciones",
+                    {
+                        "curso_id": f"eq.{curso_id}",
+                        "bloque_numero": f"eq.{bloque_numero}",
+                        "orden_leccion": f"eq.{orden_leccion}",
+                    },
+                )
+                if rows:
+                    return rows[0]
+            except Exception:
+                pass
+
+        for num_col in ("orden_leccion", "numero", "orden", "numero_leccion", "indice"):
+            val_to_check = orden_leccion if (num_col == "orden_leccion" and orden_leccion is not None) else numero_leccion
+            try:
+                rows = self.select("lecciones", {"curso_id": f"eq.{curso_id}", num_col: f"eq.{val_to_check}"})
                 if rows:
                     return rows[0]
             except Exception:
@@ -723,9 +746,18 @@ class SupabaseShield:
         curso_id: str,
         numero_leccion: int,
         payload: Dict[str, Any],
+        *,
+        bloque_numero: Optional[int] = None,
+        orden_leccion: Optional[int] = None,
     ) -> Optional[Dict[str, Any]]:
-        existing = self._find_existing_lesson(curso_id, numero_leccion)
+        b_num = bloque_numero if bloque_numero is not None else payload.get("bloque_numero")
+        o_lec = orden_leccion if orden_leccion is not None else payload.get("orden_leccion")
+
+        existing = self.find_existing_lesson(
+            curso_id, numero_leccion, bloque_numero=b_num, orden_leccion=o_lec
+        )
         data = self._sanitize_payload("lecciones", payload)
+        schema = self._discover_schema("lecciones") or {}
         headers = {"Content-Type": "application/json", "Prefer": "return=representation"}
 
         def _apply_not_null_fallbacks(row: Dict[str, Any], err_text: str, attempt_idx: int) -> bool:
@@ -741,6 +773,8 @@ class SupabaseShield:
                 "contenido_markdown": row.get("resumen") or row.get("titulo") or "",
                 "duracion_minutos": 10,
                 "orden": numero_leccion,
+                "orden_leccion": o_lec or numero_leccion,
+                "bloque_numero": b_num or 1,
                 "bloque": "Bloque 1",
                 "tipo": "leccion",
                 "estado": "publicado",
@@ -789,45 +823,102 @@ class SupabaseShield:
                     return True
             return False
 
-        if existing and existing.get("id") is not None:
-            row_id = existing["id"]
+        def _patch_existing_row(target_filters: Dict[str, str], fallback_row: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+            patch_data = dict(data)
+            for imm_col in ("id", "curso_id", "bloque_numero", "orden_leccion"):
+                patch_data.pop(imm_col, None)
+            if not patch_data:
+                return fallback_row
             for attempt in range(20):
                 resp = self.session.patch(
                     f"{self.base_rest}/lecciones",
-                    params={"id": f"eq.{row_id}"},
+                    params=target_filters,
                     headers=headers,
-                    data=json.dumps(data, ensure_ascii=False),
+                    data=json.dumps(patch_data, ensure_ascii=False),
                     timeout=20,
                 )
                 if resp.ok:
                     res = resp.json()
-                    return res[0] if res else existing
+                    return res[0] if res else fallback_row
                 match = re.search(r"Could not find the '([^']+)' column", resp.text)
                 if match:
-                    data.pop(match.group(1), None)
+                    patch_data.pop(match.group(1), None)
                     continue
-                if self._handle_bad_integer_syntax(data, resp.text):
+                if self._handle_bad_integer_syntax(patch_data, resp.text):
                     continue
-                if '"23502"' in resp.text and _apply_not_null_fallbacks(data, resp.text, attempt):
+                if '"23502"' in resp.text and _apply_not_null_fallbacks(patch_data, resp.text, attempt):
                     continue
-                if '"23514"' in resp.text and _apply_check_constraint_fallback(data, resp.text):
+                if '"23514"' in resp.text and _apply_check_constraint_fallback(patch_data, resp.text):
                     continue
                 raise RuntimeError(f"Error actualizando lección {numero_leccion}: {resp.text}")
+            return fallback_row
+
+        if existing:
+            if existing.get("id") is not None:
+                return _patch_existing_row({"id": f"eq.{existing['id']}"}, existing)
+            if b_num is not None and o_lec is not None:
+                return _patch_existing_row(
+                    {
+                        "curso_id": f"eq.{curso_id}",
+                        "bloque_numero": f"eq.{b_num}",
+                        "orden_leccion": f"eq.{o_lec}",
+                    },
+                    existing,
+                )
+
+        use_merge_conflict = (
+            "curso_id" in schema
+            and "bloque_numero" in schema
+            and "orden_leccion" in schema
+            and "bloque_numero" in data
+            and "orden_leccion" in data
+        )
 
         for attempt in range(20):
+            post_params = (
+                {"on_conflict": "curso_id,bloque_numero,orden_leccion"}
+                if use_merge_conflict
+                else None
+            )
+            post_headers = dict(headers)
+            if use_merge_conflict:
+                post_headers["Prefer"] = "resolution=merge-duplicates,return=representation"
+
             resp = self.session.post(
                 f"{self.base_rest}/lecciones",
-                headers=headers,
+                params=post_params,
+                headers=post_headers,
                 data=json.dumps(data, ensure_ascii=False),
                 timeout=20,
             )
             if resp.ok:
                 res = resp.json()
                 return res[0] if res else data
-            if resp.status_code == 409:
-                retry_existing = self._find_existing_lesson(curso_id, numero_leccion)
+
+            if resp.status_code == 409 or '"23505"' in resp.text:
+                log.info(
+                    f"🔄 Fila ya existente para lección {numero_leccion} (bloque={b_num}, orden={o_lec}); "
+                    f"actualizando registro existente..."
+                )
+                retry_existing = self.find_existing_lesson(
+                    curso_id, numero_leccion, bloque_numero=b_num, orden_leccion=o_lec
+                )
                 if retry_existing and retry_existing.get("id") is not None:
-                    return self.upsert_lesson_safe(curso_id, numero_leccion, data)
+                    return _patch_existing_row({"id": f"eq.{retry_existing['id']}"}, retry_existing)
+                if b_num is not None and o_lec is not None:
+                    return _patch_existing_row(
+                        {
+                            "curso_id": f"eq.{curso_id}",
+                            "bloque_numero": f"eq.{b_num}",
+                            "orden_leccion": f"eq.{o_lec}",
+                        },
+                        data,
+                    )
+
+            if use_merge_conflict and ("42P10" in resp.text or "ON CONFLICT" in resp.text):
+                use_merge_conflict = False
+                continue
+
             match = re.search(r"Could not find the '([^']+)' column", resp.text)
             if match:
                 data.pop(match.group(1), None)
@@ -902,25 +993,24 @@ class SupabaseShield:
 
 
 # ==============================================================================
-# 4. MOTOR PEDAGÓGICO CERCANO CON GEMINI (AMIGO CERCANO + PROFESORES REALES)
+# 4. MOTOR PEDAGÓGICO CERCANO CON GEMINI (AMIGO CERCANO + DIRECTOR 3D VISUAL)
 # ==============================================================================
 class GeminiArchitect:
     """
     Orquestador de generación curricular de TecnoCore Academia con tono súper
-    natural, cercano, amigable y de tú a tú (como un colega experto que te
-    explica las cosas con ilusión, claridad y ejemplos reales), usando
-    exclusivamente los profesores reales de la base de datos.
+    natural, cercano, amigable y de tú a tú, y dirección de arte 3D literal
+    sincronizada con la voz en cada escena.
     """
 
     FRIENDLY_SYSTEM_PROMPT = """
-Eres el profesor y mentor principal de TecnoCore Academia. Tu forma de comunicar es SÚPER NATURAL, SÚPER CERCANA, AMIGABLE Y DE TÚ A TÚ, como un amigo cercano que domina la informática y se sienta contigo a tomar un café para explicártelo todo claro, sin rodeos y con buen rollo.
+Eres el profesor y director creativo 3D de TecnoCore Academia. Tu forma de comunicar es SÚPER NATURAL, SÚPER CERCANA, AMIGABLE Y DE TÚ A TÚ, como un amigo cercano que domina la informática y se sienta contigo a tomar un café para explicártelo todo claro, sin rodeos y con buen rollo.
 
 REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
 1. HABLA DE TÚ A TÚ COMO UN COLEGA CERCANO: Usa un español natural, cálido, directo y conversacional ("Fíjate en esto...", "Ojo aquí, que este fallo le pasa a todo el mundo al principio...", "Tranquilo, que parece un lío pero en cuanto veas este ejemplo lo vas a pillar volando", "Vamos al lío"). Prohibido sonar robótico, académico distante o corporativo.
 2. PROFESORES REALES DE LA BASE DE DATOS: Usa EXCLUSIVAMENTE el nombre y perfil del profesor real de TecnoCore que se te pasa en el contexto. PROHIBIDO inventar nombres de profesores ficticios ni usar identificadores tipo slug ("profe-carlos").
 3. CERO PAJA, MÁXIMA CLARIDAD: Nada de introducciones vacías tipo "En la era digital actual...". Ve directo al grano, baja los conceptos complejos a tierra con analogías de la vida real y explica el "por qué" de cada cosa.
-4. RIGOR TÉCNICO REAL EXPLICADO FÁCIL: Aunque el tono sea súper cercano y amigable, el contenido técnico debe ser de primer nivel: explica qué pasa por dentro (memoria, sistema de archivos, red, procesos, consultas, errores típicos en producción) y pon comandos/código 100% reales, modernos, bien comentados y con su salida exacta.
-5. IDIOMA Y FORMATO: Español natural y cercano (conservando términos técnicos habituales como terminal, kernel, pipeline, payload, servidor, etc.). Devuelve EXCLUSIVAMENTE JSON válido que cumpla el esquema pedido, sin texto fuera del JSON.
+4. RIGOR TÉCNICO REAL EXPLICADO FÁCIL: Aunque el tono sea súper cercano y amigable, el contenido técnico debe ser de primer nivel: explica qué pasa por dentro (hardware, memoria, sistema de archivos, red, procesos, consultas, errores típicos) y pon comandos/código 100% reales.
+5. IDIOMA Y FORMATO: Español natural y cercano. Devuelve EXCLUSIVAMENTE JSON válido que cumpla el esquema pedido, sin texto fuera del JSON.
 """.strip()
 
     DEFAULT_MODELS = [
@@ -1097,7 +1187,7 @@ REGLAS DE ESTILO Y CERCANÍA (OBLIGATORIAS EN TODO EL TEXTO):
 
         for model in models:
             clean_model = re.sub(r"^models/", "", model.strip())
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{clean_model}:generateContent"
+            url = f"[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){clean_model}:generateContent"
             payload = {
                 "systemInstruction": {
                     "parts": [{"text": self.FRIENDLY_SYSTEM_PROMPT}]
@@ -1206,7 +1296,7 @@ Devuelve un JSON con exactamente esta estructura (todo redactado de tú a tú, c
       "entregable_portfolio": "Proyecto práctico real que ya puedes enseñar"
     }}
   ],
-  "svg_arquitectura_ruta": "<svg viewBox='0 0 900 220' xmlns='http://www.w3.org/2000/svg'>...diagrama SVG limpio con cajas oscuras (#0f172a), bordes cian (#38bdf8) y flechas mostrando la ruta del curso...</svg>",
+  "svg_arquitectura_ruta": "<svg viewBox='0 0 900 220' xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)'>...diagrama SVG limpio con cajas oscuras (#0f172a), bordes cian (#38bdf8) y flechas mostrando la ruta del curso...</svg>",
   "rubrica_evaluacion": [
     {{"componente": "Retos Prácticos (10 por tema)", "peso": "40%", "criterio": "Que funcione limpio, lo entiendas y sepas por qué pasa cada cosa"}},
     {{"componente": "Repasos por Bloque", "peso": "30%", "criterio": "Saber detectar fallos y elegir la mejor solución"}},
@@ -1224,7 +1314,7 @@ Devuelve un JSON con exactamente esta estructura (todo redactado de tú a tú, c
         profe_ctx: str,
     ) -> Dict[str, Any]:
         prompt = f"""
-Genera la **GUÍA VISUAL Y EL GUION DE VÍDEO (9-11 MINUTOS)** para esta lección de TecnoCore Academia.
+Genera la **GUÍA VISUAL, EL GUION DE VÍDEO (9-11 MINUTOS) Y LA DIRECCIÓN DE ESCENAS 3D LITERALES** para esta lección de TecnoCore Academia.
 
 PROFESORES REALES EN LA BASE DE DATOS:
 {profe_ctx}
@@ -1237,12 +1327,20 @@ CONTEXTO DE LA CLASE:
 
 INSTRUCCIONES CLAVE PARA EL TONO Y EL GUION DE VOZ:
 - Todo el texto y la narración deben sonar **100% naturales, cercanos, amigables y de tú a tú**, como un amigo cercano que te explica la clase con ganas y claridad.
-- Crea exactamente **13 escenas** diseñadas para durar entre **9 y 11 minutos** en total (cada escena lleva una `narracion` natural y fluida de **95 a 125 palabras** -> ~1.450 palabras en total).
+- Crea exactamente **13 escenas** diseñadas para durar entre **9 y 11 minutos** en total (cada escena lleva una `narracion` natural y fluida de **95 a 125 palabras**).
 - En la escena 1, saluda al alumno de tú a tú con cercanía usando el nombre real del profesor titular de la base de datos.
-- En el resto de escenas, usa expresiones naturales de charla cercana ("Fíjate bien en lo que pasa aquí...", "Ojo con esto que es el típico despiste que nos ha pasado a todos...", "Vamos a probarlo juntos paso a paso...").
-- Cada escena lleva un `layout` entre:
-  `title_hero`, `mental_model`, `architecture_svg`, `code_walkthrough`, `terminal_live`, `comparison_matrix`, `pro_tip_warning`, `recap_takeaways`.
-- Incluye un `svg_diagrama` válido (viewBox='0 0 860 320', fondo `#0b1120`, acentos `#38bdf8`, `#818cf8`, `#34d399`, texto blanco claro) que explique visualmente el tema.
+
+REGLAS OBLIGATORIAS DE DIRECCIÓN 3D (`escena_3d` EN CADA ESCENA):
+- **PROHIBIDO** poner figuras abstractas girando de adorno (nada de cubos, esferas o nudos sin sentido detrás de texto).
+- **TODO LO QUE DIGA LA VOZ SE CONSTRUYE EN 3D A PANTALLA COMPLETA:** Diseña una maqueta 3D real en cada escena que represente literalmente lo que explica `narracion`.
+  - Ejemplo si hablas del interior de un PC: monta `pc_case`, `motherboard`, `cpu_chip`, `ram_stick`, `gpu_card`, `ssd_drive`, `psu_unit`, `cooling_fan` en sus posiciones reales, con `animacion: "ensamblar"` para que encajen en su sitio y `flujos` de pulsos de luz viajando de la RAM a la CPU.
+  - Ejemplo si hablas de redes/servidores/Linux/código: monta `server_rack`, `router_box`, `firewall_wall`, `cloud_node`, `database_cyl`, `memory_cell`, `disk_platter`, `terminal_screen`, `lock_key`, `gear`, `packet_orb` con `flujos` animados entre ellos.
+- **MODELOS 3D DISPONIBLES** (usa estos exactos en `objetos[].modelo`):
+  `pc_case`, `motherboard`, `cpu_chip`, `ram_stick`, `gpu_card`, `ssd_drive`, `psu_unit`, `cooling_fan`, `server_rack`, `router_box`, `firewall_wall`, `cloud_node`, `database_cyl`, `memory_cell`, `disk_platter`, `terminal_screen`, `lock_key`, `gear`, `packet_orb`, `chip_generic`, `box_plate`.
+- **ANIMACIONES DISPONIBLES** (`objetos[].animacion`):
+  `ensamblar` (entra y encaja en su posición), `pulsar` (late con brillo), `girar` (gira ventilador/engranaje/plato), `flotar` (levita suavemente), `resaltar` (brillo intenso protagonista), `estatico`.
+- **CÁMARA DINÁMICA (`camara`):** Mueve la cámara desde un plano general (`desde: [x, y, z]`) hasta un primer plano de la pieza protagonista (`hasta: [x, y, z]`) mirando hacia `mirar_a: [x, y, z]` (coordenadas típicas entre -5 y +8).
+- Incluye un `svg_diagrama` válido (viewBox='0 0 860 320', fondo `#0b1120`, acentos `#38bdf8`, `#818cf8`, `#34d399`, texto blanco claro) para los apuntes PDF.
 
 Devuelve JSON con exactamente esta estructura:
 {{
@@ -1258,16 +1356,45 @@ Devuelve JSON con exactamente esta estructura:
     "Lo que vas a dominar 3",
     "Lo que vas a dominar 4"
   ],
-  "svg_diagrama": "<svg viewBox='0 0 860 320' xmlns='http://www.w3.org/2000/svg'>...</svg>",
+  "svg_diagrama": "<svg viewBox='0 0 860 320' xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)'>...</svg>",
   "escenas_video": [
     {{
       "numero": 1,
       "layout": "title_hero",
-      "titulo_slide": "Título corto de la diapositiva (máx 8 palabras)",
+      "titulo_slide": "Título corto de la escena (máx 7 palabras)",
       "subtitulo_slide": "Subtítulo claro",
       "bullets": ["Idea clave 1", "Idea clave 2", "Idea clave 3"],
-      "codigo_o_terminal": "# Ejemplo claro si aplica o vacío",
+      "codigo_o_terminal": "# Comando o código corto si aplica o vacío",
       "metrica_destacada": "Dato o truco clave",
+      "escena_3d": {{
+        "entorno": "hardware_pc | red_servidores | sistema_archivos | memoria_cpu | base_datos | codigo_pipeline | ciberseguridad | nube_cluster",
+        "objetos": [
+          {{
+            "id": "obj_1",
+            "modelo": "motherboard",
+            "etiqueta": "Placa Base · Autopista de datos",
+            "pos": [0, 0.2, 0],
+            "escala": [1.0, 1.0, 1.0],
+            "rotacion": [0, 0, 0],
+            "color": "#10b981",
+            "animacion": "ensamblar",
+            "destacado": true
+          }}
+        ],
+        "flujos": [
+          {{
+            "desde": [-1.8, 0.6, 0],
+            "hasta": [1.8, 0.6, 0],
+            "color": "#38bdf8",
+            "etiqueta": "Flujo de datos"
+          }}
+        ],
+        "camara": {{
+          "desde": [0.0, 3.6, 7.2],
+          "hasta": [1.8, 2.5, 5.4],
+          "mirar_a": [0.0, 0.4, 0.0]
+        }}
+      }},
       "narracion": "Locución natural de 95-125 palabras hablándole de tú a tú como un amigo cercano, sin markdown ni símbolos raros..."
     }}
   ],
@@ -1795,7 +1922,7 @@ class SiliconValleyPDFEngine:
     """
 
     DEFAULT_SVG = """
-    <svg viewBox="0 0 860 140" xmlns="http://www.w3.org/2000/svg">
+    <svg viewBox="0 0 860 140" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)">
       <rect width="860" height="140" rx="12" fill="#0f172a"/>
       <rect x="40" y="40" width="220" height="60" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
       <text x="150" y="75" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">1. Idea Clave</text>
@@ -2275,177 +2402,812 @@ class SiliconValleyPDFEngine:
 
 
 # ==============================================================================
-# 6. ESTUDIO DE VÍDEO KEYNOTE 1080P + ESCENAS 3D DINÁMICAS + MULTI-TTS + FFMPEG
+# 6. ESTUDIO DE VÍDEO 1080P CON ESCENAS 3D LITERALES + MULTI-TTS + FFMPEG
 # ==============================================================================
 
-class SiliconValleyVideoStudio:
-    SLIDE_CSS = """
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      width: 1920px;
-      height: 1080px;
-      background: radial-gradient(circle at 15% 20%, #0f1c3f 0%, #060b19 55%, #03060f 100%);
-      color: #f8fafc;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 56px 76px 44px 76px;
-      overflow: hidden;
-      position: relative;
-    }
-    .grid-bg {
-      position: absolute;
-      inset: 0;
-      background-image:
-        linear-gradient(to right, rgba(56, 189, 248, 0.04) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
-      background-size: 64px 64px;
-      pointer-events: none;
-    }
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      z-index: 2;
-    }
-    .brand { display: flex; align-items: center; gap: 14px; }
-    .logo-badge {
-      background: linear-gradient(135deg, #0284c7, #4f46e5);
-      color: #ffffff;
-      font-family: 'JetBrains Mono', monospace;
-      font-weight: 800;
-      font-size: 20px;
-      padding: 8px 16px;
-      border-radius: 10px;
-      letter-spacing: 0.06em;
-      box-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
-    }
-    .chapter-tag {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 19px;
-      color: #38bdf8;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      padding: 8px 18px;
-      border-radius: 999px;
-    }
-    .main-stage {
-      z-index: 2;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 28px;
-      margin: 24px 0;
-    }
-    .slide-title {
-      font-size: 56px;
-      font-weight: 800;
-      line-height: 1.12;
-      letter-spacing: -0.025em;
-      background: linear-gradient(90deg, #ffffff 0%, #bae6fd 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    .slide-subtitle {
-      font-size: 26px;
-      color: #94a3b8;
-      font-weight: 500;
-    }
-    .content-grid {
-      display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 36px;
-      align-items: stretch;
-    }
-    .glass-card {
-      background: rgba(15, 23, 42, 0.78);
-      border: 1px solid rgba(148, 163, 184, 0.2);
-      border-radius: 20px;
-      padding: 32px 36px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
-    }
-    .glass-card-warning {
-      background: rgba(69, 10, 10, 0.55);
-      border: 1px solid rgba(248, 113, 113, 0.45);
-    }
-    .bullet-list {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 22px;
-    }
-    .bullet-list li {
-      font-size: 27px;
-      line-height: 1.38;
-      color: #e2e8f0;
-      display: flex;
-      align-items: flex-start;
-      gap: 16px;
-    }
-    .bullet-icon {
-      color: #38bdf8;
-      font-family: 'JetBrains Mono', monospace;
-      font-weight: 800;
-      font-size: 26px;
-    }
-    .code-panel {
-      background: #020617;
-      border: 1px solid #1e293b;
-      border-radius: 18px;
-      padding: 26px 28px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 21px;
-      line-height: 1.5;
-      color: #34d399;
-      white-space: pre-wrap;
-      overflow: hidden;
-    }
-    .metric-box {
-      margin-top: 20px;
-      background: linear-gradient(135deg, rgba(56,189,248,0.16), rgba(99,102,241,0.16));
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      border-radius: 14px;
-      padding: 18px 24px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 22px;
-      font-weight: 700;
-      color: #7dd3fc;
-    }
-    .footer-bar {
-      z-index: 2;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .progress-track {
-      width: 100%;
-      height: 8px;
-      background: rgba(148, 163, 184, 0.2);
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .progress-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #38bdf8, #818cf8);
-    }
-    .footer-meta {
-      display: flex;
-      justify-content: space-between;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 17px;
-      color: #64748b;
-    }
-    """
+_THREEJS_SCENE_TEMPLATE = """<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #030712;
+    color: #f8fafc;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    position: relative;
+  }
+  #webgl-canvas {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    display: block;
+    z-index: 1;
+  }
+  .vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 45%, rgba(3,7,18,0) 48%, rgba(2,6,23,0.72) 100%);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .hud-top {
+    position: absolute;
+    top: 34px;
+    left: 52px;
+    right: 52px;
+    z-index: 10;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+  }
+  .hud-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: rgba(6, 12, 28, 0.78);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    backdrop-filter: blur(8px);
+    padding: 12px 22px;
+    border-radius: 16px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+  }
+  .hud-pill {
+    background: linear-gradient(135deg, #0284c7, #4f46e5);
+    color: #ffffff;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 800;
+    font-size: 17px;
+    padding: 6px 14px;
+    border-radius: 9px;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+  .hud-title {
+    font-size: 27px;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: -0.015em;
+  }
+  .hud-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .hud-step {
+    background: rgba(6, 12, 28, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    color: #7dd3fc;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 18px;
+    padding: 10px 18px;
+    border-radius: 999px;
+  }
+  #labels-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    pointer-events: none;
+  }
+  .pin-3d {
+    position: absolute;
+    transform: translate(-50%, -115%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: opacity 0.1s linear;
+  }
+  .pin-badge {
+    background: rgba(5, 11, 26, 0.88);
+    border: 1.5px solid #38bdf8;
+    color: #f8fafc;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    padding: 7px 15px;
+    border-radius: 10px;
+    white-space: nowrap;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+  }
+  .pin-badge.highlight {
+    border-color: #34d399;
+    background: rgba(6, 28, 26, 0.92);
+    color: #a7f3d0;
+    font-size: 20px;
+    box-shadow: 0 0 24px rgba(52, 211, 153, 0.45);
+  }
+  .pin-stem {
+    width: 2px;
+    height: 22px;
+    background: linear-gradient(to bottom, #38bdf8, rgba(56,189,248,0.15));
+  }
+  .pin-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #38bdf8;
+    box-shadow: 0 0 12px #38bdf8;
+  }
+  .code-floating {
+    position: absolute;
+    top: 122px;
+    right: 52px;
+    z-index: 9;
+    max-width: 620px;
+    background: rgba(2, 6, 23, 0.86);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    border-radius: 14px;
+    padding: 16px 20px;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.6);
+  }
+  .code-floating-head {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: #38bdf8;
+    font-weight: 800;
+    margin-bottom: 8px;
+    letter-spacing: 0.05em;
+  }
+  .code-floating pre {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 17px;
+    line-height: 1.42;
+    color: #34d399;
+    white-space: pre-wrap;
+  }
+  .hud-bottom {
+    position: absolute;
+    bottom: 28px;
+    left: 110px;
+    right: 110px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  .subtitle-box {
+    background: rgba(3, 7, 18, 0.86);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    backdrop-filter: blur(8px);
+    padding: 16px 32px;
+    border-radius: 16px;
+    font-size: 27px;
+    font-weight: 600;
+    line-height: 1.38;
+    color: #f8fafc;
+    text-align: center;
+    max-width: 1580px;
+    box-shadow: 0 12px 35px rgba(0,0,0,0.65);
+  }
+  .progress-bar {
+    width: 100%;
+    height: 6px;
+    background: rgba(148, 163, 184, 0.22);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #38bdf8, #818cf8, #34d399);
+  }
+</style>
+__THREE_SCRIPT_TAG__
+</head>
+<body>
+  <canvas id="webgl-canvas" width="1920" height="1080"></canvas>
+  <div class="vignette"></div>
 
-    def __init__(self, voice_name: str = "es-ES-AlvaroNeural"):
+  <div class="hud-top">
+    <div class="hud-left">
+      <span class="hud-pill">TECNOCORE 3D</span>
+      <span class="hud-title" id="hud-title"></span>
+    </div>
+    <div class="hud-right">
+      __LOGO_HTML__
+      <span class="hud-step" id="hud-step"></span>
+    </div>
+  </div>
+
+  __FLOATING_CODE_HTML__
+
+  <div id="labels-layer"></div>
+
+  <div class="hud-bottom">
+    <div class="subtitle-box" id="subtitle-text"></div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+  </div>
+
+  <script>
+    const SCENE_DATA = __SCENE_DATA_JSON__;
+
+    document.getElementById("hud-title").textContent = SCENE_DATA.title || "Clase Visual 3D";
+    document.getElementById("hud-step").textContent = SCENE_DATA.stepLabel || "ESCENA 3D";
+
+    const canvas = document.getElementById("webgl-canvas");
+    const renderer = new THREE.WebGLRenderer({
+      canvas: canvas,
+      antialias: true,
+      alpha: false,
+      preserveDrawingBuffer: true
+    });
+    renderer.setSize(1920, 1080, false);
+    renderer.setPixelRatio(1);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.25;
+
+    const scene = new THREE.Scene();
+    const bgColors = {
+      hardware_pc: 0x050a18,
+      red_servidores: 0x040b1a,
+      sistema_archivos: 0x060919,
+      memoria_cpu: 0x050817,
+      base_datos: 0x040d19,
+      codigo_pipeline: 0x060a1a,
+      ciberseguridad: 0x0d0614,
+      nube_cluster: 0x040c1d
+    };
+    const bgHex = bgColors[SCENE_DATA.entorno] || 0x050a18;
+    scene.background = new THREE.Color(bgHex);
+    scene.fog = new THREE.FogExp2(bgHex, 0.032);
+
+    const camera = new THREE.PerspectiveCamera(42, 1920 / 1080, 0.1, 120);
+
+    // Iluminación de estudio 3D
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.85));
+    const hemi = new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 0.9);
+    scene.add(hemi);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.8);
+    keyLight.position.set(8, 12, 9);
+    scene.add(keyLight);
+
+    const rimCyan = new THREE.PointLight(0x38bdf8, 3.2, 30);
+    rimCyan.position.set(-7, 5, 6);
+    scene.add(rimCyan);
+
+    const rimPurple = new THREE.PointLight(0x818cf8, 2.8, 30);
+    rimPurple.position.set(7, 4, -6);
+    scene.add(rimPurple);
+
+    // Suelo técnico con rejilla limpia
+    const gridHelper = new THREE.GridHelper(28, 28, 0x1e3a5f, 0x0f1f38);
+    gridHelper.position.y = -0.02;
+    scene.add(gridHelper);
+
+    const floorGeo = new THREE.PlaneGeometry(36, 36);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x040814,
+      roughness: 0.75,
+      metalness: 0.25
+    });
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.y = -0.03;
+    scene.add(floorMesh);
+
+    function makeMat(hexColor, metalness = 0.55, roughness = 0.3, emissiveIntensity = 0.22) {
+      const c = new THREE.Color(hexColor || "#38bdf8");
+      return new THREE.MeshStandardMaterial({
+        color: c,
+        metalness: metalness,
+        roughness: roughness,
+        emissive: c,
+        emissiveIntensity: emissiveIntensity
+      });
+    }
+
+    function addEdges(mesh, colorHex = 0x7dd3fc, opacity = 0.35) {
+      const edges = new THREE.EdgesGeometry(mesh.geometry);
+      const line = new THREE.LineSegments(
+        edges,
+        new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: opacity })
+      );
+      mesh.add(line);
+    }
+
+    // Constructores 3D reales para cada pieza técnica
+    function createHardwareModel(spec) {
+      const g = new THREE.Group();
+      const col = spec.color || "#38bdf8";
+      const modelo = (spec.modelo || "chip_generic").toLowerCase();
+      const rotors = [];
+      const glowMeshes = [];
+
+      if (modelo === "pc_case") {
+        // Chasis de torre PC abierta con marco metálico, bahías y ventiladores frontales
+        const frame = new THREE.Mesh(
+          new THREE.BoxGeometry(3.4, 3.8, 1.9),
+          new THREE.MeshStandardMaterial({
+            color: 0x1e293b,
+            metalness: 0.7,
+            roughness: 0.3,
+            transparent: true,
+            opacity: 0.28
+          })
+        );
+        frame.position.y = 1.9;
+        addEdges(frame, 0x38bdf8, 0.65);
+        g.add(frame);
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.16, 2.0), makeMat("#0f172a", 0.8, 0.25, 0.05));
+        base.position.y = 0.08;
+        g.add(base);
+
+        for (let i = 0; i < 3; i++) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 10, 24), makeMat("#38bdf8", 0.3, 0.2, 0.85));
+          ring.position.set(1.68, 0.85 + i * 0.95, 0);
+          ring.rotation.y = Math.PI / 2;
+          g.add(ring);
+          glowMeshes.push(ring);
+        }
+      } else if (modelo === "motherboard") {
+        // Placa base con PCB, pistas de cobre, socket CPU y ranuras PCIe/RAM
+        const pcb = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 2.6), makeMat("#065f46", 0.3, 0.45, 0.15));
+        addEdges(pcb, 0x34d399, 0.5);
+        g.add(pcb);
+
+        // Pistas doradas
+        for (let i = -4; i <= 4; i++) {
+          const trace = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.02, 0.025), makeMat("#fbbf24", 0.9, 0.2, 0.35));
+          trace.position.set(0, 0.07, i * 0.24);
+          g.add(trace);
+        }
+        // Socket central
+        const socket = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, 0.85), makeMat("#cbd5e1", 0.85, 0.2, 0.1));
+        socket.position.set(-0.35, 0.09, -0.2);
+        g.add(socket);
+
+        // Ranuras RAM
+        for (let r = 0; r < 4; r++) {
+          const slot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 1.3), makeMat("#0f172a", 0.4, 0.5, 0.05));
+          slot.position.set(0.55 + r * 0.16, 0.1, -0.2);
+          g.add(slot);
+        }
+        // Ranuras PCIe
+        for (let p = 0; p < 2; p++) {
+          const pcie = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.12), makeMat("#38bdf8", 0.6, 0.3, 0.4));
+          pcie.position.set(-0.2, 0.1, 0.65 + p * 0.32);
+          g.add(pcie);
+        }
+      } else if (modelo === "cpu_chip") {
+        // Procesador con sustrato, pines dorados, IHS metálico y núcleo brillante
+        const sub = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 1.1), makeMat("#047857", 0.3, 0.4, 0.2));
+        g.add(sub);
+        const ihs = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.1, 0.86), makeMat("#e2e8f0", 0.9, 0.18, 0.12));
+        ihs.position.y = 0.09;
+        addEdges(ihs, 0x38bdf8, 0.6);
+        g.add(ihs);
+        const core = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.03, 0.45), makeMat(col, 0.4, 0.2, 0.9));
+        core.position.y = 0.15;
+        g.add(core);
+        glowMeshes.push(core);
+      } else if (modelo === "ram_stick") {
+        // Módulo de memoria RAM con chips DRAM y barra LED superior
+        const stick = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.55, 1.75), makeMat("#0f172a", 0.4, 0.4, 0.15));
+        stick.position.y = 0.28;
+        g.add(stick);
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 1.75), makeMat(col, 0.2, 0.2, 0.95));
+        led.position.y = 0.57;
+        g.add(led);
+        glowMeshes.push(led);
+        for (let c = -3; c <= 3; c++) {
+          const dram = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.22, 0.16), makeMat("#1e293b", 0.6, 0.3, 0.05));
+          dram.position.set(0, 0.28, c * 0.22);
+          g.add(dram);
+        }
+      } else if (modelo === "gpu_card") {
+        // Tarjeta gráfica con disipador, backplate y 2 ventiladores activos
+        const shroud = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.28, 0.95), makeMat("#1e293b", 0.75, 0.25, 0.15));
+        addEdges(shroud, 0x818cf8, 0.55);
+        g.add(shroud);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.05, 0.06), makeMat(col, 0.2, 0.2, 0.95));
+        strip.position.set(0, 0.15, 0.46);
+        g.add(strip);
+        glowMeshes.push(strip);
+        for (const fx of [-0.55, 0.55]) {
+          const fanGroup = new THREE.Group();
+          fanGroup.position.set(fx, 0.15, 0);
+          for (let b = 0; b < 6; b++) {
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 0.09), makeMat("#38bdf8", 0.5, 0.3, 0.5));
+            blade.rotation.y = (b / 6) * Math.PI * 2;
+            fanGroup.add(blade);
+          }
+          g.add(fanGroup);
+          rotors.push(fanGroup);
+        }
+      } else if (modelo === "ssd_drive") {
+        // Unidad SSD NVMe M.2
+        const board = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.06, 0.42), makeMat("#0f172a", 0.4, 0.4, 0.15));
+        g.add(board);
+        const ctrl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.28), makeMat(col, 0.7, 0.25, 0.75));
+        ctrl.position.set(-0.35, 0.05, 0);
+        g.add(ctrl);
+        glowMeshes.push(ctrl);
+        const nand = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 0.3), makeMat("#334155", 0.6, 0.3, 0.1));
+        nand.position.set(0.22, 0.05, 0);
+        g.add(nand);
+      } else if (modelo === "psu_unit") {
+        // Fuente de alimentación modular
+        const box = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.85, 1.15), makeMat("#1e293b", 0.8, 0.3, 0.1));
+        box.position.y = 0.42;
+        addEdges(box, 0xfbbf24, 0.45);
+        g.add(box);
+        const port = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.8), makeMat("#fbbf24", 0.5, 0.3, 0.7));
+        port.position.set(0.66, 0.42, 0);
+        g.add(port);
+        glowMeshes.push(port);
+      } else if (modelo === "cooling_fan") {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.07, 12, 28), makeMat("#334155", 0.7, 0.3, 0.2));
+        g.add(ring);
+        const hub = new THREE.Group();
+        for (let b = 0; b < 7; b++) {
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.03), makeMat(col, 0.4, 0.3, 0.65));
+          blade.rotation.z = (b / 7) * Math.PI * 2;
+          blade.rotation.x = 0.45;
+          hub.add(blade);
+        }
+        g.add(hub);
+        rotors.push(hub);
+      } else if (modelo === "server_rack") {
+        // Rack de servidores 19" con cuchillas y LEDs parpadeantes
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.2, 1.5), makeMat("#0f172a", 0.75, 0.3, 0.1));
+        cab.position.y = 1.6;
+        addEdges(cab, 0x38bdf8, 0.55);
+        g.add(cab);
+        for (let u = 0; u < 6; u++) {
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.34, 1.54), makeMat("#1e293b", 0.7, 0.3, 0.15));
+          blade.position.y = 0.42 + u * 0.46;
+          g.add(blade);
+          const led = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), makeMat(u % 2 === 0 ? "#34d399" : col, 0.2, 0.2, 1.0));
+          led.position.set(-0.62, 0.42 + u * 0.46, 0.79);
+          g.add(led);
+          glowMeshes.push(led);
+        }
+      } else if (modelo === "router_box") {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.28, 1.0), makeMat("#1e293b", 0.7, 0.3, 0.15));
+        body.position.y = 0.14;
+        addEdges(body, 0x38bdf8, 0.5);
+        g.add(body);
+        for (const ax of [-0.65, -0.22, 0.22, 0.65]) {
+          const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.9, 8), makeMat("#334155", 0.6, 0.3, 0.2));
+          ant.position.set(ax, 0.65, -0.35);
+          ant.rotation.x = -0.18;
+          g.add(ant);
+        }
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, 0.05), makeMat(col, 0.2, 0.2, 0.95));
+        bar.position.set(0, 0.16, 0.51);
+        g.add(bar);
+        glowMeshes.push(bar);
+      } else if (modelo === "firewall_wall") {
+        const wall = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, 2.4, 3.0),
+          new THREE.MeshStandardMaterial({
+            color: new THREE.Color(col || "#f43f5e"),
+            transparent: true,
+            opacity: 0.45,
+            emissive: new THREE.Color(col || "#f43f5e"),
+            emissiveIntensity: 0.7
+          })
+        );
+        wall.position.y = 1.2;
+        addEdges(wall, 0xfda4af, 0.85);
+        g.add(wall);
+        glowMeshes.push(wall);
+      } else if (modelo === "cloud_node") {
+        const positions = [[0, 0.4, 0, 0.75], [-0.65, 0.2, 0.1, 0.55], [0.68, 0.22, -0.1, 0.58], [0, 0.25, 0.55, 0.5]];
+        for (const [cx, cy, cz, cr] of positions) {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(cr, 20, 16), makeMat(col, 0.25, 0.35, 0.45));
+          puff.position.set(cx, cy + 0.6, cz);
+          g.add(puff);
+          glowMeshes.push(puff);
+        }
+      } else if (modelo === "database_cyl") {
+        for (let d = 0; d < 3; d++) {
+          const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.36, 28), makeMat("#1e293b", 0.75, 0.25, 0.15));
+          disc.position.y = 0.25 + d * 0.48;
+          g.add(disc);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.03, 10, 32), makeMat(col, 0.3, 0.2, 0.9));
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = 0.42 + d * 0.48;
+          g.add(ring);
+          glowMeshes.push(ring);
+        }
+      } else if (modelo === "memory_cell") {
+        for (let gx = -1; gx <= 1; gx++) {
+          for (let gz = -1; gz <= 1; gz++) {
+            const cell = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.35, 0.55), makeMat(col, 0.45, 0.3, 0.5));
+            cell.position.set(gx * 0.68, 0.2, gz * 0.68);
+            addEdges(cell, 0xe0f2fe, 0.5);
+            g.add(cell);
+            glowMeshes.push(cell);
+          }
+        }
+      } else if (modelo === "disk_platter") {
+        const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.1, 16), makeMat("#94a3b8", 0.9, 0.2, 0.1));
+        spindle.position.y = 0.55;
+        g.add(spindle);
+        const platterGroup = new THREE.Group();
+        for (let p = 0; p < 3; p++) {
+          const platter = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.04, 32), makeMat(col, 0.92, 0.12, 0.35));
+          platter.position.y = 0.25 + p * 0.32;
+          platterGroup.add(platter);
+        }
+        g.add(platterGroup);
+        rotors.push(platterGroup);
+      } else if (modelo === "terminal_screen") {
+        const stand = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.12, 0.5), makeMat("#334155", 0.8, 0.3, 0.1));
+        stand.position.y = 0.06;
+        g.add(stand);
+        const neck = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.7, 0.14), makeMat("#334155", 0.8, 0.3, 0.1));
+        neck.position.set(0, 0.4, -0.1);
+        g.add(neck);
+        const bezel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.55, 0.12), makeMat("#0f172a", 0.7, 0.25, 0.15));
+        bezel.position.y = 1.25;
+        addEdges(bezel, 0x38bdf8, 0.7);
+        g.add(bezel);
+        const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 1.38), makeMat(col, 0.1, 0.4, 0.65));
+        screen.position.set(0, 1.25, 0.07);
+        g.add(screen);
+        glowMeshes.push(screen);
+      } else if (modelo === "lock_key") {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.36), makeMat(col, 0.7, 0.25, 0.55));
+        body.position.y = 0.45;
+        g.add(body);
+        const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 10, 24, Math.PI), makeMat("#e2e8f0", 0.9, 0.2, 0.2));
+        shackle.position.y = 0.88;
+        g.add(shackle);
+        glowMeshes.push(body);
+      } else if (modelo === "gear") {
+        const gearGroup = new THREE.Group();
+        gearGroup.position.y = 0.8;
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.14, 10, 24), makeMat(col, 0.8, 0.25, 0.45));
+        gearGroup.add(rim);
+        for (let t = 0; t < 10; t++) {
+          const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.2), makeMat(col, 0.8, 0.25, 0.45));
+          const ang = (t / 10) * Math.PI * 2;
+          tooth.position.set(Math.cos(ang) * 0.82, Math.sin(ang) * 0.82, 0);
+          tooth.rotation.z = ang;
+          gearGroup.add(tooth);
+        }
+        g.add(gearGroup);
+        rotors.push(gearGroup);
+      } else if (modelo === "packet_orb") {
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.38, 20, 16), makeMat(col, 0.3, 0.2, 0.9));
+        orb.position.y = 0.45;
+        g.add(orb);
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.03, 8, 24), makeMat("#ffffff", 0.2, 0.2, 0.85));
+        halo.position.y = 0.45;
+        halo.rotation.x = Math.PI / 3;
+        g.add(halo);
+        glowMeshes.push(orb);
+      } else {
+        // chip_generic / box_plate
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.35, 1.1), makeMat(col, 0.65, 0.28, 0.45));
+        plate.position.y = 0.2;
+        addEdges(plate, 0x7dd3fc, 0.65);
+        g.add(plate);
+        glowMeshes.push(plate);
+      }
+
+      const pos = Array.isArray(spec.pos) && spec.pos.length === 3 ? spec.pos : [0, 0.2, 0];
+      const escArr = Array.isArray(spec.escala) && spec.escala.length === 3 ? spec.escala : [1, 1, 1];
+      const rotArr = Array.isArray(spec.rotacion) && spec.rotacion.length === 3 ? spec.rotacion : [0, 0, 0];
+
+      g.position.set(Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0);
+      g.scale.set(Number(escArr[0]) || 1, Number(escArr[1]) || 1, Number(escArr[2]) || 1);
+      g.rotation.set(Number(rotArr[0]) || 0, Number(rotArr[1]) || 0, Number(rotArr[2]) || 0);
+
+      scene.add(g);
+      return {
+        group: g,
+        basePos: g.position.clone(),
+        baseScale: g.scale.clone(),
+        anim: (spec.animacion || "flotar").toLowerCase(),
+        etiqueta: spec.etiqueta || "",
+        destacado: Boolean(spec.destacado),
+        rotors: rotors,
+        glowMeshes: glowMeshes
+      };
+    }
+
+    const builtObjects = (SCENE_DATA.objetos || []).map((o, idx) => {
+      const item = createHardwareModel(o);
+      item.index = idx;
+      return item;
+    });
+
+    // Flujos de datos luminosos (pulsos viajando entre componentes)
+    const builtFlows = (SCENE_DATA.flujos || []).map((fl) => {
+      const p1 = new THREE.Vector3(...(fl.desde || [-1.5, 0.5, 0]));
+      const p2 = new THREE.Vector3(...(fl.hasta || [1.5, 0.5, 0]));
+      const mid = p1.clone().add(p2).multiplyScalar(0.5);
+      mid.y += 0.65;
+      const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
+      const tubeGeo = new THREE.TubeGeometry(curve, 28, 0.032, 8, false);
+      const tubeMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(fl.color || "#38bdf8"),
+        transparent: true,
+        opacity: 0.55
+      });
+      const tube = new THREE.Mesh(tubeGeo, tubeMat);
+      scene.add(tube);
+
+      const pulses = [];
+      for (let k = 0; k < 3; k++) {
+        const pMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.095, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        const halo = new THREE.Mesh(
+          new THREE.SphereGeometry(0.18, 12, 12),
+          new THREE.MeshBasicMaterial({
+            color: new THREE.Color(fl.color || "#38bdf8"),
+            transparent: true,
+            opacity: 0.65
+          })
+        );
+        pMesh.add(halo);
+        scene.add(pMesh);
+        pulses.push({ mesh: pMesh, offset: k / 3 });
+      }
+      return { curve: curve, pulses: pulses };
+    });
+
+    // Crear etiquetas DOM flotantes vinculadas a cada objeto 3D
+    const labelsLayer = document.getElementById("labels-layer");
+    const labelNodes = builtObjects.map((obj) => {
+      if (!obj.etiqueta) return null;
+      const el = document.createElement("div");
+      el.className = "pin-3d";
+      el.innerHTML = `
+        <div class="pin-badge ${obj.destacado ? "highlight" : ""}">${obj.etiqueta}</div>
+        <div class="pin-stem"></div>
+        <div class="pin-dot"></div>
+      `;
+      labelsLayer.appendChild(el);
+      return el;
+    });
+
+    const camCfg = SCENE_DATA.camara || {};
+    const camFrom = new THREE.Vector3(...(camCfg.desde || [0, 3.6, 7.6]));
+    const camTo = new THREE.Vector3(...(camCfg.hasta || [1.8, 2.5, 5.4]));
+    const camLook = new THREE.Vector3(...(camCfg.mirar_a || [0, 0.5, 0]));
+
+    const subtitleChunks = SCENE_DATA.subtitleChunks || [SCENE_DATA.fallbackSubtitle || ""];
+    const subtitleEl = document.getElementById("subtitle-text");
+    const progressEl = document.getElementById("progress-fill");
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    window.renderAt = function(progress) {
+      const p = Math.max(0, Math.min(1, Number(progress) || 0));
+      const eased = easeInOutCubic(p);
+
+      // 1. Movimiento suave de cámara
+      camera.position.lerpVectors(camFrom, camTo, eased);
+      camera.lookAt(camLook);
+
+      // 2. Animación de cada pieza 3D
+      for (const obj of builtObjects) {
+        const phase = p * Math.PI * 4 + obj.index * 0.7;
+        for (const rotor of obj.rotors) {
+          rotor.rotation.y = p * Math.PI * 14;
+        }
+        for (const gm of obj.glowMeshes) {
+          if (gm.material && typeof gm.material.emissiveIntensity === "number") {
+            gm.material.emissiveIntensity = (obj.destacado ? 0.75 : 0.35) + Math.sin(phase) * 0.25;
+          }
+        }
+
+        if (obj.anim === "ensamblar") {
+          const entry = Math.min(1, p * 2.4);
+          const eEntry = easeInOutCubic(entry);
+          obj.group.position.set(
+            obj.basePos.x,
+            obj.basePos.y + (1 - eEntry) * 2.6,
+            obj.basePos.z
+          );
+          obj.group.scale.copy(obj.baseScale).multiplyScalar(0.65 + 0.35 * eEntry);
+        } else if (obj.anim === "girar") {
+          obj.group.rotation.y = p * Math.PI * 2;
+        } else if (obj.anim === "pulsar" || obj.anim === "resaltar") {
+          const pulseScale = 1 + Math.sin(phase) * 0.06;
+          obj.group.scale.copy(obj.baseScale).multiplyScalar(pulseScale);
+        } else if (obj.anim === "flotar") {
+          obj.group.position.y = obj.basePos.y + Math.sin(phase * 0.7) * 0.14;
+        }
+      }
+
+      // 3. Pulsos de datos viajando por los buses/cables 3D
+      for (const fl of builtFlows) {
+        for (const pulse of fl.pulses) {
+          const u = (p * 2.5 + pulse.offset) % 1.0;
+          const pt = fl.curve.getPoint(u);
+          pulse.mesh.position.copy(pt);
+        }
+      }
+
+      renderer.render(scene, camera);
+
+      // 4. Proyección 3D -> 2D de las etiquetas flotantes
+      for (let i = 0; i < builtObjects.length; i++) {
+        const el = labelNodes[i];
+        if (!el) continue;
+        const obj = builtObjects[i];
+        const worldPos = obj.group.position.clone();
+        worldPos.y += 0.65;
+        worldPos.project(camera);
+
+        if (worldPos.z > 1) {
+          el.style.opacity = "0";
+        } else {
+          const sx = (worldPos.x * 0.5 + 0.5) * 1920;
+          const sy = (-(worldPos.y * 0.5) + 0.5) * 1080;
+          const clampedX = Math.max(150, Math.min(1770, sx));
+          const clampedY = Math.max(145, Math.min(890, sy));
+          el.style.left = clampedX.toFixed(1) + "px";
+          el.style.top = clampedY.toFixed(1) + "px";
+          el.style.opacity = "1";
+        }
+      }
+
+      // 5. Subtítulo sincronizado y barra de progreso
+      const chunkIdx = Math.min(
+        subtitleChunks.length - 1,
+        Math.floor(p * subtitleChunks.length)
+      );
+      subtitleEl.textContent = subtitleChunks[chunkIdx] || "";
+      progressEl.style.width = (p * 100).toFixed(2) + "%";
+    };
+
+    window.renderAt(0);
+  </script>
+</body>
+</html>
+"""
+
+
+class SiliconValleyVideoStudio:
+    def __init__(self, voice_name: str = "es-ES-AlvaroNeural", cache_dir: Optional[Path] = None):
         self.voice_name = voice_name
         self.fallback_voices = [
             voice_name,
             "es-ES-ElviraNeural",
             "es-MX-JorgeNeural",
         ]
+        self.cache_dir = cache_dir or (Path(tempfile.gettempdir()) / "tecnocore_sv_build")
+        self._threejs_local_path: Optional[Path] = None
+
+    def _ensure_threejs_bundle(self) -> Optional[Path]:
+        if self._threejs_local_path and self._threejs_local_path.is_file():
+            return self._threejs_local_path
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        target = self.cache_dir / "three.min.js"
+        if target.is_file() and target.stat().st_size > 100_000:
+            self._threejs_local_path = target
+            return target
+        try:
+            resp = requests.get(
+                "[https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js](https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js)",
+                timeout=20,
+            )
+            if resp.ok and len(resp.content) > 100_000:
+                target.write_bytes(resp.content)
+                self._threejs_local_path = target
+                return target
+        except Exception as exc:
+            log.debug(f"No se pudo cachear three.min.js localmente ({exc}); se usará CDN.")
+        return None
 
     @staticmethod
     def _probe_duration(media_path: Path) -> float:
@@ -2525,98 +3287,96 @@ class SiliconValleyVideoStudio:
         )
         return est_seconds
 
-    def render_slides_batch(
-        self,
-        leccion: Dict[str, Any],
-        blueprint: Dict[str, Any],
-        slides_dir: Path,
-        browser_mgr: BrowserManager,
-        profesor_nombre: str = "TecnoCore",
-    ) -> List[Path]:
-        slides_dir.mkdir(parents=True, exist_ok=True)
-        escenas = blueprint.get("escenas_video", [])
-        total = max(1, len(escenas))
-        svg_raw = SiliconValleyPDFEngine.sanitize_svg(blueprint.get("svg_diagrama", ""))
-        subtitulo_def = blueprint.get("subtitulo_cercano") or blueprint.get("subtitulo_ingenieria") or ""
-        png_paths: List[Path] = []
+    @staticmethod
+    def _split_subtitle_chunks(narration: str, max_words: int = 16) -> List[str]:
+        clean = re.sub(r"\s+", " ", (narration or "")).strip()
+        if not clean:
+            return ["Observa cómo funciona este componente en 3D."]
+        sentences = re.split(r"(?<=[.!?])\s+", clean)
+        chunks: List[str] = []
+        for sent in sentences:
+            words = sent.split()
+            if len(words) <= max_words:
+                chunks.append(sent)
+            else:
+                for i in range(0, len(words), max_words):
+                    chunks.append(" ".join(words[i : i + max_words]))
+        return [c for c in chunks if c.strip()] or [clean[:120]]
 
-        logo_uri = SiliconValleyPDFEngine.get_logo_data_uri()
-        slide_logo_html = (
-            f'<img src="{logo_uri}" alt="TecnoCore" '
-            f'style="height:48px;width:auto;object-fit:contain;background:rgba(255,255,255,0.96);'
-            f'padding:5px 12px;border-radius:10px;" />'
-            if logo_uri else ""
+    @staticmethod
+    def _infer_fallback_3d_scene(sc: Dict[str, Any], leccion_titulo: str) -> Dict[str, Any]:
+        """
+        Si Gemini no devolvió `escena_3d` o vino vacía, construye una maqueta 3D
+        semántica real analizando el título y la narración de la escena.
+        """
+        raw_3d = sc.get("escena_3d")
+        if isinstance(raw_3d, dict) and isinstance(raw_3d.get("objetos"), list) and len(raw_3d["objetos"]) > 0:
+            return raw_3d
+
+        text_blob = normalize_plain(
+            f"{leccion_titulo} {sc.get('titulo_slide', '')} {sc.get('narracion', '')}"
         )
-        context, page = browser_mgr.new_page(viewport={"width": 1920, "height": 1080})
-        try:
-            for idx, sc in enumerate(escenas, 1):
-                pct = int((idx / total) * 100)
-                bullets_html = "".join(
-                    f'<li><span class="bullet-icon">▸</span><span>{esc(b)}</span></li>'
-                    for b in sc.get("bullets", [])[:4]
-                )
-                code_str = (sc.get("codigo_o_terminal") or "").strip()
-                metrica = (sc.get("metrica_destacada") or "").strip()
-                layout = sc.get("layout", "mental_model")
-                left_card_cls = "glass-card glass-card-warning" if layout == "pro_tip_warning" else "glass-card"
 
-                if layout == "architecture_svg":
-                    right_panel = f'<div class="glass-card" style="display:flex;align-items:center;justify-content:center;">{svg_raw}</div>'
-                elif code_str:
-                    right_panel = f'<div class="code-panel">{esc(code_str)}</div>'
-                else:
-                    right_panel = f"""
-                    <div class="glass-card" style="display:flex;flex-direction:column;justify-content:center;gap:18px;">
-                      <div style="font-family:'JetBrains Mono',monospace;color:#38bdf8;font-size:20px;">QUÉDATE CON ESTO</div>
-                      <div style="font-size:28px;font-weight:700;line-height:1.35;color:#f8fafc;">{esc(metrica or blueprint.get('tldr_ejecutivo', ''))}</div>
-                    </div>
-                    """
+        if any(w in text_blob for w in ("placa", "caja", "torre", "hardware", "cpu", "procesador", "ram", "gpu", "disco", "fuente", "metal")):
+            return {
+                "entorno": "hardware_pc",
+                "objetos": [
+                    {"id": "case", "modelo": "pc_case", "etiqueta": "Chasis · Estructura", "pos": [-2.5, 0.0, -0.5], "escala": [0.85, 0.85, 0.85], "color": "#38bdf8", "animacion": "estatico", "destacado": False},
+                    {"id": "mb", "modelo": "motherboard", "etiqueta": "Placa Base · Interconexión", "pos": [0.3, 0.15, 0.0], "escala": [1.05, 1.05, 1.05], "color": "#10b981", "animacion": "estatico", "destacado": False},
+                    {"id": "cpu", "modelo": "cpu_chip", "etiqueta": "CPU · El cerebro", "pos": [-0.1, 0.35, -0.2], "escala": [1.0, 1.0, 1.0], "color": "#38bdf8", "animacion": "ensamblar", "destacado": True},
+                    {"id": "ram", "modelo": "ram_stick", "etiqueta": "RAM · Memoria rápida", "pos": [1.0, 0.3, -0.2], "escala": [1.0, 1.0, 1.0], "color": "#a78bfa", "animacion": "ensamblar", "destacado": True},
+                    {"id": "gpu", "modelo": "gpu_card", "etiqueta": "GPU · Gráficos", "pos": [0.1, 0.35, 0.85], "escala": [0.95, 0.95, 0.95], "color": "#818cf8", "animacion": "ensamblar", "destacado": False},
+                ],
+                "flujos": [
+                    {"desde": [1.0, 0.65, -0.2], "hasta": [-0.1, 0.55, -0.2], "color": "#34d399", "etiqueta": "Bus RAM-CPU"},
+                    {"desde": [-0.1, 0.55, -0.2], "hasta": [0.1, 0.55, 0.85], "color": "#38bdf8", "etiqueta": "Bus PCIe"},
+                ],
+                "camara": {"desde": [-1.2, 4.2, 7.8], "hasta": [1.5, 2.7, 5.2], "mirar_a": [0.1, 0.5, 0.0]},
+            }
 
-                metrica_html = f'<div class="metric-box">💡 {esc(metrica)}</div>' if metrica else ""
+        if any(w in text_blob for w in ("red", "router", "servidor", "ip", "dns", "firewall", "paquete", "puerto", "ssh")):
+            return {
+                "entorno": "red_servidores",
+                "objetos": [
+                    {"id": "router", "modelo": "router_box", "etiqueta": "Router · Puerta de enlace", "pos": [-2.4, 0.1, 0.0], "escala": [1.0, 1.0, 1.0], "color": "#38bdf8", "animacion": "pulsar", "destacado": False},
+                    {"id": "fw", "modelo": "firewall_wall", "etiqueta": "Firewall · Filtro de tráfico", "pos": [0.0, 0.0, 0.0], "escala": [0.85, 0.85, 0.85], "color": "#f43f5e", "animacion": "pulsar", "destacado": True},
+                    {"id": "srv", "modelo": "server_rack", "etiqueta": "Servidor · Producción", "pos": [2.4, 0.0, 0.0], "escala": [0.9, 0.9, 0.9], "color": "#34d399", "animacion": "estatico", "destacado": True},
+                ],
+                "flujos": [
+                    {"desde": [-2.4, 0.5, 0.0], "hasta": [0.0, 1.1, 0.0], "color": "#38bdf8", "etiqueta": "Petición"},
+                    {"desde": [0.0, 1.1, 0.0], "hasta": [2.4, 1.2, 0.0], "color": "#34d399", "etiqueta": "Tráfico validado"},
+                ],
+                "camara": {"desde": [0.0, 3.8, 8.2], "hasta": [1.8, 2.6, 5.8], "mirar_a": [0.0, 1.0, 0.0]},
+            }
 
-                slide_html = f"""<!DOCTYPE html>
-<html lang="es"><head><meta charset="UTF-8"><style>{self.SLIDE_CSS}</style></head>
-<body>
-  <div class="grid-bg"></div>
-  <div class="topbar">
-    <div class="brand">
-      <span class="logo-badge">TECNOCORE</span>
-      <span style="font-size:20px;color:#cbd5e1;font-weight:600;">Tema {leccion['numero']:02d} · {esc(leccion['titulo'])}</span>
-    </div>
-    {slide_logo_html}
-    <span class="chapter-tag">PARTE {idx:02d}/{total:02d} · {esc(leccion['bloque'])}</span>
-  </div>
+        if any(w in text_blob for w in ("base de datos", "sql", "tabla", "consulta", "indice", "mysql", "postgres")):
+            return {
+                "entorno": "base_datos",
+                "objetos": [
+                    {"id": "term", "modelo": "terminal_screen", "etiqueta": "Consulta SQL", "pos": [-2.1, 0.0, 0.0], "escala": [0.95, 0.95, 0.95], "color": "#38bdf8", "animacion": "estatico", "destacado": False},
+                    {"id": "mem", "modelo": "memory_cell", "etiqueta": "Caché / Buffer Pool", "pos": [0.1, 0.1, 0.2], "escala": [0.9, 0.9, 0.9], "color": "#a78bfa", "animacion": "pulsar", "destacado": True},
+                    {"id": "db", "modelo": "database_cyl", "etiqueta": "Motor de Base de Datos", "pos": [2.3, 0.1, 0.0], "escala": [1.05, 1.05, 1.05], "color": "#34d399", "animacion": "ensamblar", "destacado": True},
+                ],
+                "flujos": [
+                    {"desde": [-2.1, 1.2, 0.0], "hasta": [0.1, 0.5, 0.2], "color": "#38bdf8", "etiqueta": "Query"},
+                    {"desde": [0.1, 0.5, 0.2], "hasta": [2.3, 0.8, 0.0], "color": "#34d399", "etiqueta": "Lectura/Escritura"},
+                ],
+                "camara": {"desde": [0.0, 3.6, 7.8], "hasta": [1.6, 2.5, 5.5], "mirar_a": [0.1, 0.8, 0.0]},
+            }
 
-  <div class="main-stage">
-    <div>
-      <h1 class="slide-title">{esc(sc.get('titulo_slide', leccion['titulo']))}</h1>
-      <p class="slide-subtitle">{esc(sc.get('subtitulo_slide', subtitulo_def))}</p>
-    </div>
-    <div class="content-grid">
-      <div class="{left_card_cls}">
-        <ul class="bullet-list">{bullets_html}</ul>
-        {metrica_html}
-      </div>
-      {right_panel}
-    </div>
-  </div>
-
-  <div class="footer-bar">
-    <div class="progress-track"><div class="progress-fill" style="width:{pct}%;"></div></div>
-    <div class="footer-meta">
-      <span>TECNOCORE ACADEMIA · CON {esc(profesor_nombre.upper())}</span>
-      <span>{pct}% DE LA CLASE</span>
-    </div>
-  </div>
-</body></html>"""
-                page.set_content(slide_html, wait_until="domcontentloaded")
-                out_png = slides_dir / f"slide_{idx:03d}.png"
-                page.screenshot(path=str(out_png), type="png")
-                png_paths.append(out_png)
-        finally:
-            context.close()
-
-        return png_paths
+        return {
+            "entorno": "codigo_pipeline",
+            "objetos": [
+                {"id": "screen", "modelo": "terminal_screen", "etiqueta": sc.get("titulo_slide", "Ejecución")[:28], "pos": [-1.8, 0.0, 0.0], "escala": [1.0, 1.0, 1.0], "color": "#38bdf8", "animacion": "estatico", "destacado": True},
+                {"id": "cpu", "modelo": "cpu_chip", "etiqueta": "Procesamiento", "pos": [0.6, 0.25, 0.3], "escala": [1.1, 1.1, 1.1], "color": "#818cf8", "animacion": "ensamblar", "destacado": True},
+                {"id": "mem", "modelo": "memory_cell", "etiqueta": "Estado y Memoria", "pos": [2.5, 0.15, -0.2], "escala": [0.95, 0.95, 0.95], "color": "#34d399", "animacion": "pulsar", "destacado": False},
+            ],
+            "flujos": [
+                {"desde": [-1.8, 1.1, 0.0], "hasta": [0.6, 0.5, 0.3], "color": "#38bdf8", "etiqueta": "Instrucciones"},
+                {"desde": [0.6, 0.5, 0.3], "hasta": [2.5, 0.4, -0.2], "color": "#34d399", "etiqueta": "Resultado"},
+            ],
+            "camara": {"desde": [-0.8, 3.8, 7.6], "hasta": [1.6, 2.4, 5.3], "mirar_a": [0.3, 0.7, 0.0]},
+        }
 
     def render_thumbnail(
         self,
@@ -2735,309 +3495,129 @@ body {{
         if res.returncode != 0:
             raise RuntimeError(f"FFmpeg error ({res.returncode}): {res.stderr[-500:]}")
 
-    @staticmethod
-    def _build_3d_scene_html(
-        title: str,
-        subtitle: str,
-        layout: str = "mental_model",
-        bullets: Optional[List[str]] = None,
-        code_text: str = "",
-        metric_text: str = "",
-        svg_html: str = "",
-        mood: str = "turbo",
-        logo_uri: str = "",
-        phase_progress: float = 0.5,
+    def _build_3d_scene_document(
+        self,
+        *,
+        scene_index: int,
+        total_scenes: int,
+        leccion: Dict[str, Any],
+        sc: Dict[str, Any],
+        logo_uri: str,
     ) -> str:
-        safe_title = esc(title or "Clase TecnoCore")
-        safe_sub = esc(subtitle or "Explicación paso a paso")
-        safe_metric = esc(metric_text or "")
-        safe_code = esc((code_text or "").strip())
-        safe_bullets = [esc(b) for b in (bullets or [])[:4] if str(b).strip()]
+        escena_3d = self._infer_fallback_3d_scene(sc, leccion.get("titulo", ""))
+        narration = sc.get("narracion", "")
+        subtitle_chunks = self._split_subtitle_chunks(narration, max_words=16)
 
-        mood_palettes = {
-            "turbo": ("#38bdf8", "#818cf8", "⚡ EN MARCHA", "0x070c1b"),
-            "bug": ("#fb923c", "#f43f5e", "🐛 OJO A ESTE FALLO", "0x140812"),
-            "cafe": ("#a78bfa", "#38bdf8", "☕ PASO A PASO", "0x0a091a"),
-            "exito": ("#34d399", "#38bdf8", "🚀 IDEA CLAVE", "0x061314"),
+        scene_payload = {
+            "title": sc.get("titulo_slide") or leccion.get("titulo", "Clase 3D"),
+            "stepLabel": f"TEMA {leccion['numero']:02d} · ESCENA {scene_index:02d}/{total_scenes:02d}",
+            "entorno": escena_3d.get("entorno", "hardware_pc"),
+            "objetos": escena_3d.get("objetos", []),
+            "flujos": escena_3d.get("flujos", []),
+            "camara": escena_3d.get("camara", {}),
+            "subtitleChunks": subtitle_chunks,
+            "fallbackSubtitle": subtitle_chunks[0] if subtitle_chunks else "",
         }
-        primary_hex, secondary_hex, badge_txt, bg_hex = mood_palettes.get(mood, mood_palettes["turbo"])
-        p = max(0.0, min(1.0, float(phase_progress)))
 
-        logo_block = (
-            f'<img src="{logo_uri}" alt="TecnoCore" '
-            f'style="height:46px;width:auto;object-fit:contain;background:rgba(255,255,255,0.96);'
-            f'padding:5px 12px;border-radius:10px;" />'
-            if logo_uri else ""
-        )
-
-        effective_bullets = safe_bullets if safe_bullets else [safe_sub]
-        bullets_items = "".join(
-            f'<li><span class="b-arrow">▸</span><span>{b}</span></li>' for b in effective_bullets
-        )
-        left_panel = f"""
-        <div class="glass-box {'glass-warn' if layout == 'pro_tip_warning' else ''}">
-          <ul class="b-list">{bullets_items}</ul>
-          {f'<div class="m-pill">💡 {safe_metric}</div>' if safe_metric else ''}
-        </div>
-        """
-
-        if layout == "architecture_svg" and svg_html:
-            right_panel = f'<div class="glass-box svg-box">{svg_html}</div>'
-        elif safe_code:
-            right_panel = f'<div class="code-box"><pre>{safe_code}</pre></div>'
+        three_local = self._ensure_threejs_bundle()
+        if three_local and three_local.is_file():
+            three_tag = f'<script src="{three_local.resolve().as_uri()}"></script>'
         else:
-            right_panel = f"""
-            <div class="glass-box accent-box">
-              <div class="kicker">PARA NO PERDERTE</div>
-              <div class="big-note">{safe_metric or safe_sub}</div>
-            </div>
-            """
+            three_tag = '<script src="[https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js](https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js)"></script>'
 
-        shape_mode = (
-            "icosahedron" if layout in ("pro_tip_warning", "comparison_matrix")
-            else "torus_knot" if layout in ("architecture_svg", "mental_model")
-            else "octahedron_cluster"
+        logo_html = (
+            f'<img src="{logo_uri}" alt="TecnoCore" '
+            f'style="height:42px;width:auto;object-fit:contain;background:rgba(255,255,255,0.96);'
+            f'padding:4px 10px;border-radius:9px;" />'
+            if logo_uri
+            else ""
         )
 
-        return f"""<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="utf-8" />
-<style>
-  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-  body {{
-    width: 1920px; height: 1080px; overflow: hidden;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    background: #050816; color: #f8fafc; position: relative;
-  }}
-  #webgl-canvas {{
-    position: absolute; inset: 0; width: 1920px; height: 1080px; display: block;
-    opacity: 0.42;
-  }}
-  .stage {{
-    position: relative; z-index: 5; width: 100%; height: 100%;
-    padding: 46px 68px; display: flex; flex-direction: column; justify-content: space-between;
-  }}
-  .top-bar {{ display: flex; align-items: center; justify-content: space-between; }}
-  .badge {{
-    background: rgba(15, 23, 42, 0.85); border: 1.5px solid {primary_hex};
-    color: {primary_hex}; padding: 10px 20px; border-radius: 999px;
-    font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 800;
-  }}
-  .head-group {{ margin-top: 8px; }}
-  .h-title {{
-    font-size: 52px; font-weight: 900; line-height: 1.12; letter-spacing: -0.02em;
-    color: #ffffff; text-shadow: 0 6px 24px rgba(0,0,0,0.6);
-  }}
-  .h-sub {{ font-size: 25px; color: #cbd5e1; margin-top: 8px; }}
-  .grid-2 {{
-    display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 32px;
-    align-items: stretch; margin: 16px 0;
-  }}
-  .glass-box {{
-    background: rgba(10, 16, 32, 0.82);
-    border: 1px solid rgba(148, 163, 184, 0.24);
-    border-radius: 20px; padding: 28px 32px;
-    backdrop-filter: blur(6px);
-  }}
-  .glass-warn {{
-    background: rgba(45, 10, 18, 0.84);
-    border-color: rgba(251, 146, 60, 0.55);
-  }}
-  .accent-box {{ display: flex; flex-direction: column; justify-content: center; gap: 14px; }}
-  .kicker {{
-    font-family: 'JetBrains Mono', monospace; font-size: 19px;
-    color: {primary_hex}; font-weight: 800;
-  }}
-  .big-note {{ font-size: 28px; font-weight: 700; line-height: 1.35; color: #f1f5f9; }}
-  .b-list {{ list-style: none; display: flex; flex-direction: column; gap: 18px; }}
-  .b-list li {{ display: flex; gap: 14px; font-size: 25px; line-height: 1.35; color: #e2e8f0; }}
-  .b-arrow {{ color: {primary_hex}; font-family: 'JetBrains Mono', monospace; font-weight: 800; }}
-  .m-pill {{
-    margin-top: 18px; padding: 14px 20px; border-radius: 12px;
-    background: rgba(56, 189, 248, 0.12); border: 1px solid {primary_hex};
-    color: #e0f2fe; font-size: 21px; font-weight: 700;
-  }}
-  .code-box {{
-    background: rgba(2, 6, 23, 0.92); border: 1px solid #334155;
-    border-radius: 20px; padding: 24px 26px; overflow: hidden;
-  }}
-  .code-box pre {{
-    font-family: 'JetBrains Mono', monospace; font-size: 20px; line-height: 1.45;
-    color: #34d399; white-space: pre-wrap;
-  }}
-  .svg-box {{ display: flex; align-items: center; justify-content: center; }}
-  .svg-box svg {{ width: 100%; height: auto; max-width: 100%; max-height: 380px; }}
-  .prog-track {{
-    width: 100%; height: 7px; background: rgba(148, 163, 184, 0.2); border-radius: 999px; overflow: hidden;
-  }}
-  .prog-fill {{ height: 100%; width: {int(p * 100)}%; background: linear-gradient(90deg, {primary_hex}, {secondary_hex}); }}
-</style>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-</head>
-<body>
-  <canvas id="webgl-canvas" width="1920" height="1080"></canvas>
-  <div class="stage">
-    <div>
-      <div class="top-bar">
-        <span class="badge">{badge_txt}</span>
-        {logo_block}
-      </div>
-      <div class="head-group">
-        <div class="h-title">{safe_title}</div>
-        <div class="h-sub">{safe_sub}</div>
-      </div>
-    </div>
-    <div class="grid-2">
-      {left_panel}
-      {right_panel}
-    </div>
-    <div class="prog-track"><div class="prog-fill"></div></div>
-  </div>
-  <script>
-    (function() {{
-      const p = {p:.4f};
-      const canvas = document.getElementById("webgl-canvas");
-      const renderer = new THREE.WebGLRenderer({{ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true }});
-      renderer.setSize(1920, 1080, false);
-      renderer.setPixelRatio(1);
+        code_text = (sc.get("codigo_o_terminal") or "").strip()
+        if code_text:
+            floating_code_html = (
+                '<div class="code-floating">'
+                '<div class="code-floating-head">TERMINAL / CÓDIGO EN VIVO</div>'
+                f"<pre>{esc(code_text[:420])}</pre>"
+                "</div>"
+            )
+        else:
+            floating_code_html = ""
 
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color({bg_hex});
+        safe_json = json.dumps(scene_payload, ensure_ascii=False).replace("</", "<\\/")
 
-      const camera = new THREE.PerspectiveCamera(45, 1920 / 1080, 0.1, 100);
-      camera.position.set(Math.sin(p * Math.PI * 1.5) * 7.5, 2.2, Math.cos(p * Math.PI * 1.5) * 7.5);
-      camera.lookAt(0, 0, 0);
-
-      scene.add(new THREE.AmbientLight(0xffffff, 0.9));
-      const l1 = new THREE.PointLight("{primary_hex}", 3.0, 25);
-      l1.position.set(5, 5, 5);
-      scene.add(l1);
-      const l2 = new THREE.PointLight("{secondary_hex}", 2.5, 25);
-      l2.position.set(-5, -3, -5);
-      scene.add(l2);
-
-      const mode = "{shape_mode}";
-      if (mode === "icosahedron") {{
-        const geo = new THREE.IcosahedronGeometry(2.3, 0);
-        const mat = new THREE.MeshStandardMaterial({{ color: "{primary_hex}", wireframe: true }});
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.rotation.set(p * 3.1, p * 4.2, 0);
-        scene.add(mesh);
-      }} else if (mode === "torus_knot") {{
-        const geo = new THREE.TorusKnotGeometry(1.5, 0.35, 90, 14);
-        const mat = new THREE.MeshStandardMaterial({{ color: "{secondary_hex}", roughness: 0.35, metalness: 0.6 }});
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.rotation.set(p * 2.4, p * 3.6, 0);
-        scene.add(mesh);
-      }} else {{
-        const geo = new THREE.OctahedronGeometry(0.65, 0);
-        const mat = new THREE.MeshStandardMaterial({{ color: "{primary_hex}", roughness: 0.3, metalness: 0.5 }});
-        for (let i = 0; i < 6; i++) {{
-          const m = new THREE.Mesh(geo, mat);
-          const ang = (i / 6) * Math.PI * 2 + p * Math.PI;
-          m.position.set(Math.cos(ang) * 3.4, Math.sin(ang * 2 + p * 4) * 1.3, Math.sin(ang) * 3.4);
-          m.rotation.set(ang, ang * 1.4, 0);
-          scene.add(m);
-        }}
-      }}
-
-      renderer.render(scene, camera);
-    }})();
-  </script>
-</body>
-</html>"""
+        return (
+            _THREEJS_SCENE_TEMPLATE
+            .replace("__THREE_SCRIPT_TAG__", three_tag)
+            .replace("__LOGO_HTML__", logo_html)
+            .replace("__FLOATING_CODE_HTML__", floating_code_html)
+            .replace("__SCENE_DATA_JSON__", safe_json)
+        )
 
     def _render_3d_segment_clip(
         self,
-        still_img: Path,
+        *,
+        scene_index: int,
+        total_scenes: int,
+        leccion: Dict[str, Any],
+        sc: Dict[str, Any],
         audio_mp3: Path,
         out_mp4: Path,
         duration_sec: float,
         browser_mgr: BrowserManager,
-        scene_title: str = "",
-        scene_sub: str = "",
-        layout: str = "mental_model",
-        bullets: Optional[List[str]] = None,
-        code_text: str = "",
-        metric_text: str = "",
-        svg_html: str = "",
-        mood: str = "turbo",
-        fps: int = 8,
+        logo_uri: str,
+        fps: int = 16,
     ) -> None:
         out_mp4.parent.mkdir(parents=True, exist_ok=True)
         dur = max(1.5, float(duration_sec or 0.0))
-        logo_uri = SiliconValleyPDFEngine.get_logo_data_uri()
         frames_dir = out_mp4.parent / f"{out_mp4.stem}_3d_frames"
         frames_dir.mkdir(parents=True, exist_ok=True)
 
-        total_frames = max(12, min(int(round(dur * fps)), 180))
-        rendered_count = 0
+        total_frames = max(24, min(int(round(dur * fps)), 480))
+        scene_html = self._build_3d_scene_document(
+            scene_index=scene_index,
+            total_scenes=total_scenes,
+            leccion=leccion,
+            sc=sc,
+            logo_uri=logo_uri,
+        )
 
+        rendered_count = 0
+        context, page = browser_mgr.new_page(viewport={"width": 1920, "height": 1080})
         try:
+            page.set_content(scene_html, wait_until="load", timeout=45000)
+            page.wait_for_function("typeof window.renderAt === 'function'", timeout=15000)
             for idx in range(total_frames):
                 prog = idx / max(1, total_frames - 1)
-                scene_html = self._build_3d_scene_html(
-                    title=scene_title,
-                    subtitle=scene_sub,
-                    layout=layout,
-                    bullets=bullets,
-                    code_text=code_text,
-                    metric_text=metric_text,
-                    svg_html=svg_html,
-                    mood=mood,
-                    logo_uri=logo_uri,
-                    phase_progress=prog,
-                )
+                page.evaluate("(p) => window.renderAt(p)", prog)
                 frame_path = frames_dir / f"frame_{idx:04d}.png"
-                browser_mgr.render_html_to_png(scene_html, frame_path, width=1920, height=1080)
-                if frame_path.exists() and frame_path.stat().st_size > 1000:
-                    rendered_count += 1
+                page.screenshot(path=str(frame_path), type="png")
+                rendered_count += 1
         except Exception as exc:
-            log.warning(f"⚠️ Renderizado 3D parcial ({exc}), usando respaldo animado con diapositiva.")
+            log.warning(f"⚠️ Aviso en captura 3D escena {scene_index}: {exc}")
+        finally:
+            context.close()
 
-        if rendered_count >= 6:
-            input_fps = max(6.0, rendered_count / dur)
-            self._run_ffmpeg(
-                [
-                    "ffmpeg", "-y",
-                    "-framerate", f"{input_fps:.4f}",
-                    "-i", str(frames_dir / "frame_%04d.png"),
-                    "-i", str(audio_mp3),
-                    "-t", f"{dur:.3f}",
-                    "-vf", "fps=24,format=yuv420p",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-                    "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-                    "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
-                    "-shortest", str(out_mp4),
-                ]
-            )
-        else:
-            self._run_ffmpeg(
-                [
-                    "ffmpeg", "-y", "-loop", "1", "-i", str(still_img), "-i", str(audio_mp3),
-                    "-t", f"{dur:.3f}",
-                    "-vf", (
-                        "scale=2048:1152,"
-                        "zoompan=z='min(zoom+0.0007,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1920x1080:fps=24,"
-                        "format=yuv420p"
-                    ),
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-                    "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-                    "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
-                    "-shortest", str(out_mp4),
-                ]
-            )
+        if rendered_count < 8:
+            raise RuntimeError(f"Renderizado 3D insuficiente en escena {scene_index} ({rendered_count} frames).")
 
-        for f in frames_dir.glob("*.png"):
-            try:
-                f.unlink()
-            except Exception:
-                pass
-        try:
-            frames_dir.rmdir()
-        except Exception:
-            pass
+        input_fps = max(8.0, rendered_count / dur)
+        self._run_ffmpeg(
+            [
+                "ffmpeg", "-y",
+                "-framerate", f"{input_fps:.4f}",
+                "-i", str(frames_dir / "frame_%04d.png"),
+                "-i", str(audio_mp3),
+                "-t", f"{dur:.3f}",
+                "-vf", "fps=24,format=yuv420p",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+                "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+                "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
+                "-shortest", str(out_mp4),
+            ]
+        )
+
+        shutil.rmtree(frames_dir, ignore_errors=True)
 
     def build_lesson_video(
         self,
@@ -3051,21 +3631,18 @@ body {{
         if not escenas:
             raise ValueError("El blueprint no contiene escenas de vídeo.")
 
-        slides_dir = lesson_dir / "slides"
         audio_dir = lesson_dir / "audio"
         clips_dir = lesson_dir / "clips"
         clips_dir.mkdir(parents=True, exist_ok=True)
-
-        pngs = self.render_slides_batch(
-            leccion, blueprint, slides_dir, browser_mgr, profesor_nombre=profesor_nombre
-        )
+        logo_uri = SiliconValleyPDFEngine.get_logo_data_uri()
+        self._ensure_threejs_bundle()
 
         clip_paths: List[Path] = []
         chapters_lines: List[str] = []
         current_time = 0.0
-        svg_raw = SiliconValleyPDFEngine.sanitize_svg(blueprint.get("svg_diagrama", ""))
+        total_scenes = len(escenas)
 
-        for idx, (sc, png_path) in enumerate(zip(escenas, pngs), 1):
+        for idx, sc in enumerate(escenas, 1):
             mp3_path = audio_dir / f"voice_{idx:03d}.mp3"
             duration = self.synthesize_speech(sc.get("narracion", ""), mp3_path)
             padded_duration = duration + 0.45
@@ -3076,23 +3653,17 @@ body {{
             current_time += padded_duration
 
             clip_mp4 = clips_dir / f"seg_{idx:03d}.mp4"
-            moods = ["turbo", "bug", "cafe", "exito"]
-            mood = moods[(idx - 1) % len(moods)]
             self._render_3d_segment_clip(
-                still_img=png_path,
+                scene_index=idx,
+                total_scenes=total_scenes,
+                leccion=leccion,
+                sc=sc,
                 audio_mp3=mp3_path,
                 out_mp4=clip_mp4,
                 duration_sec=padded_duration,
                 browser_mgr=browser_mgr,
-                scene_title=sc.get("titulo_slide", leccion["titulo"]),
-                scene_sub=sc.get("subtitulo_slide", "") or (sc.get("narracion", "")[:140]),
-                layout=sc.get("layout", "mental_model"),
-                bullets=sc.get("bullets") or [],
-                code_text=sc.get("codigo_o_terminal") or "",
-                metric_text=sc.get("metrica_destacada") or "",
-                svg_html=svg_raw,
-                mood=mood,
-                fps=8,
+                logo_uri=logo_uri,
+                fps=16,
             )
 
             clip_paths.append(clip_mp4)
@@ -3122,7 +3693,6 @@ body {{
             ]
         )
 
-        shutil.rmtree(slides_dir, ignore_errors=True)
         shutil.rmtree(audio_dir, ignore_errors=True)
         shutil.rmtree(clips_dir, ignore_errors=True)
 
@@ -3164,7 +3734,7 @@ class YouTubePublisher:
             creds = Credentials(
                 token=None,
                 refresh_token=self.cfg.youtube_refresh_token,
-                token_uri="https://oauth2.googleapis.com/token",
+                token_uri="[https://oauth2.googleapis.com/token](https://oauth2.googleapis.com/token)",
                 client_id=self.cfg.youtube_client_id,
                 client_secret=self.cfg.youtube_client_secret,
             )
@@ -3215,7 +3785,6 @@ class YouTubePublisher:
         if self._quota_exhausted:
             return {"status": "quota_exceeded", "video_id": "", "video_url": "", "playlist_url": ""}
 
-        from googleapiclient.errors import HttpError
         from googleapiclient.http import MediaFileUpload
 
         try:
@@ -3268,7 +3837,7 @@ class YouTubePublisher:
                 _, response = request.next_chunk(num_retries=5)
 
             video_id = response["id"]
-            video_url = f"https://www.youtube.com/watch?v={video_id}"
+            video_url = f"[https://www.youtube.com/watch?v=](https://www.youtube.com/watch?v=){video_id}"
 
             if thumbnail_path.exists():
                 try:
@@ -3297,7 +3866,7 @@ class YouTubePublisher:
                 "status": "uploaded",
                 "video_id": video_id,
                 "video_url": video_url,
-                "playlist_url": f"https://www.youtube.com/playlist?list={playlist_id}" if playlist_id else "",
+                "playlist_url": f"[https://www.youtube.com/playlist?list=](https://www.youtube.com/playlist?list=){playlist_id}" if playlist_id else "",
             }
 
         except Exception as yt_err:
@@ -3330,23 +3899,29 @@ def normalize_lessons(curso_data: Dict[str, Any]) -> List[Dict[str, Any]]:
         for b_idx, bloque in enumerate(root["bloques"], 1):
             if not isinstance(bloque, dict):
                 continue
+            b_num = int(bloque.get("numero") or bloque.get("orden") or b_idx)
             b_nombre = (
                 bloque.get("titulo")
                 or bloque.get("nombre")
-                or f"Bloque {b_idx}"
+                or f"Bloque {b_num}"
             )
             items = bloque.get("lecciones") or bloque.get("temas") or []
-            for item in items:
+            for item_idx, item in enumerate(items, 1):
                 if isinstance(item, str):
                     normalized.append({
                         "numero": counter,
+                        "bloque_numero": b_num,
+                        "orden_leccion": item_idx,
                         "bloque": str(b_nombre).strip(),
                         "titulo": item.strip(),
                         "descripcion": "",
                     })
                 elif isinstance(item, dict):
+                    ord_lec = int(item.get("orden_leccion") or item.get("orden") or item_idx)
                     normalized.append({
-                        "numero": int(item.get("numero") or item.get("orden") or counter),
+                        "numero": int(item.get("numero") or counter),
+                        "bloque_numero": int(item.get("bloque_numero") or b_num),
+                        "orden_leccion": ord_lec,
                         "bloque": str(b_nombre).strip(),
                         "titulo": (item.get("titulo") or item.get("nombre") or f"Tema {counter}").strip(),
                         "descripcion": (item.get("descripcion") or item.get("resumen") or "").strip(),
@@ -3355,18 +3930,35 @@ def normalize_lessons(curso_data: Dict[str, Any]) -> List[Dict[str, Any]]:
 
     elif isinstance(root.get("lecciones"), list) or isinstance(root.get("temas"), list):
         raw_list = root.get("lecciones") or root.get("temas") or []
+        block_index_map: Dict[str, int] = {}
+        block_lesson_counts: Dict[int, int] = {}
+
         for item in raw_list:
             if isinstance(item, str):
+                b_name = "Bloque General"
+                b_num = block_index_map.setdefault(b_name, len(block_index_map) + 1)
+                block_lesson_counts[b_num] = block_lesson_counts.get(b_num, 0) + 1
                 normalized.append({
                     "numero": counter,
-                    "bloque": "Bloque General",
+                    "bloque_numero": b_num,
+                    "orden_leccion": block_lesson_counts[b_num],
+                    "bloque": b_name,
                     "titulo": item.strip(),
                     "descripcion": "",
                 })
             elif isinstance(item, dict):
+                b_name = (item.get("bloque") or item.get("modulo") or "Bloque General").strip()
+                if item.get("bloque_numero") is not None:
+                    b_num = int(item["bloque_numero"])
+                else:
+                    b_num = block_index_map.setdefault(b_name, len(block_index_map) + 1)
+                block_lesson_counts[b_num] = block_lesson_counts.get(b_num, 0) + 1
+                ord_lec = int(item.get("orden_leccion") or item.get("orden") or block_lesson_counts[b_num])
                 normalized.append({
                     "numero": int(item.get("numero") or item.get("orden") or counter),
-                    "bloque": (item.get("bloque") or item.get("modulo") or "Bloque General").strip(),
+                    "bloque_numero": b_num,
+                    "orden_leccion": ord_lec,
+                    "bloque": b_name,
                     "titulo": (item.get("titulo") or item.get("nombre") or f"Tema {counter}").strip(),
                     "descripcion": (item.get("descripcion") or item.get("resumen") or "").strip(),
                 })
@@ -3379,6 +3971,17 @@ def normalize_lessons(curso_data: Dict[str, Any]) -> List[Dict[str, Any]]:
     else:
         normalized.sort(key=lambda x: x["numero"])
 
+    # Garantizar unicidad de pares (bloque_numero, orden_leccion)
+    seen_pos = set()
+    for item in normalized:
+        b_num = int(item.get("bloque_numero") or 1)
+        o_lec = int(item.get("orden_leccion") or item["numero"])
+        while (b_num, o_lec) in seen_pos:
+            o_lec += 1
+        seen_pos.add((b_num, o_lec))
+        item["bloque_numero"] = b_num
+        item["orden_leccion"] = o_lec
+
     return normalized
 
 
@@ -3387,7 +3990,7 @@ class CoursePipelineOrchestrator:
         self.cfg = cfg
         self.db = SupabaseShield(cfg) if not cfg.dry_run else None
         self.ai = GeminiArchitect(cfg.gemini_api_key, models=cfg.gemini_models) if not cfg.dry_run else None
-        self.studio = SiliconValleyVideoStudio(voice_name=cfg.voice_name)
+        self.studio = SiliconValleyVideoStudio(voice_name=cfg.voice_name, cache_dir=cfg.work_root)
         self.yt = YouTubePublisher(cfg) if cfg.has_youtube and not cfg.dry_run else None
         self.course_dir = cfg.work_root / slugify(cfg.curso_id)
 
@@ -3432,10 +4035,6 @@ class CoursePipelineOrchestrator:
         return curso
 
     def _resolve_course_profesor(self, curso: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
-        """
-        Carga los profesores reales de Supabase y resuelve el profesor titular del curso,
-        normalizando cualquier string (ej. 'profe-carlos') a su ID entero real.
-        """
         if not self.db:
             return None, []
 
@@ -3456,25 +4055,15 @@ class CoursePipelineOrchestrator:
             )
         return titular, todos_profesores
 
-    def _get_existing_lesson_row(self, numero: int) -> Optional[Dict[str, Any]]:
-        if not self.db:
-            return None
-        for num_col in ("numero", "orden", "numero_leccion"):
-            try:
-                rows = self.db.select(
-                    "lecciones",
-                    {"curso_id": f"eq.{self.cfg.curso_id}", num_col: f"eq.{numero}"},
-                )
-                if rows:
-                    return rows[0]
-            except Exception:
-                continue
-        return None
-
-    def _should_skip_lesson(self, numero: int) -> Tuple[bool, Optional[Dict[str, Any]]]:
+    def _should_skip_lesson(self, leccion: Dict[str, Any]) -> Tuple[bool, Optional[Dict[str, Any]]]:
         if self.cfg.force_regenerate or not self.db:
             return False, None
-        row = self._get_existing_lesson_row(numero)
+        row = self.db.find_existing_lesson(
+            self.cfg.curso_id,
+            leccion["numero"],
+            bloque_numero=leccion.get("bloque_numero"),
+            orden_leccion=leccion.get("orden_leccion"),
+        )
         if not row:
             return False, None
         has_pdfs = bool(row.get("pdf_teoria_url") or row.get("apuntes_url")) and bool(
@@ -3486,13 +4075,14 @@ class CoursePipelineOrchestrator:
                 return True, row
             return False, row
         if str(row.get("estado") or "").lower() in ("completado", "publicado", "disponible", "activo", "listo") and has_pdfs:
-            return True, row
+            if self.cfg.skip_video or has_video:
+                return True, row
         return False, row
 
     def run(self) -> None:
         start_ts = time.time()
         log.info("====================================================================")
-        log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v4.2")
+        log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v5.0 (3D REAL)")
         log.info(f"  Curso ID: {self.cfg.curso_id}")
         log.info("====================================================================")
 
@@ -3569,7 +4159,7 @@ class CoursePipelineOrchestrator:
                 )
 
             # ------------------------------------------------------------------
-            # FASE 2: PRODUCCIÓN DE CADA LECCIÓN (TEORÍA + LAB + VÍDEO + YOUTUBE)
+            # FASE 2: PRODUCCIÓN DE CADA LECCIÓN (TEORÍA + LAB + VÍDEO 3D + YT)
             # ------------------------------------------------------------------
             playlist_url_global = curso.get("playlist_youtube_url") or ""
 
@@ -3578,6 +4168,9 @@ class CoursePipelineOrchestrator:
                     raise KeyboardInterrupt("Ejecución interrumpida por señal externa.")
 
                 num = leccion["numero"]
+                b_num = leccion["bloque_numero"]
+                o_lec = leccion["orden_leccion"]
+
                 if self.cfg.only_lesson is not None and num != self.cfg.only_lesson:
                     continue
 
@@ -3585,7 +4178,7 @@ class CoursePipelineOrchestrator:
                 titulo_lec = leccion["titulo"]
                 lec_slug = slugify(titulo_lec)
 
-                skip, existing_row = self._should_skip_lesson(num)
+                skip, existing_row = self._should_skip_lesson(leccion)
                 if skip:
                     log.info(f"[SKIP] Lección {num:02d} ('{titulo_lec}') ya completada anteriormente.")
                     continue
@@ -3594,11 +4187,11 @@ class CoursePipelineOrchestrator:
                 lesson_dir.mkdir(parents=True, exist_ok=True)
 
                 try:
-                    # 2.1 Blueprint & Guion cercano
+                    # 2.1 Blueprint, Guion cercano y Escenas 3D
                     self.db.report_progress(
                         self.cfg.curso_id,
                         base_pct + 1,
-                        f"[{idx}/{total_lecciones}] Preparando esquema y guion cercano de '{titulo_lec}'...",
+                        f"[{idx}/{total_lecciones}] Diseñando guion cercano y escenas 3D de '{titulo_lec}'...",
                     )
                     blueprint = self.ai.generar_blueprint_y_guion_video(
                         curso, leccion, total_lecciones, profe_ctx
@@ -3608,7 +4201,7 @@ class CoursePipelineOrchestrator:
                     existing_boletin = (existing_row or {}).get("pdf_ejercicios_url") or (existing_row or {}).get("boletin_url")
 
                     # 2.2 Apuntes completos
-                    if self.cfg.retry_videos and existing_teoria:
+                    if existing_teoria and not self.cfg.force_regenerate:
                         teoria_url = existing_teoria
                     else:
                         self.db.report_progress(
@@ -3635,7 +4228,7 @@ class CoursePipelineOrchestrator:
                         )
 
                     # 2.3 Boletín de 10 retos + Solucionario
-                    if self.cfg.retry_videos and existing_boletin:
+                    if existing_boletin and not self.cfg.force_regenerate:
                         boletin_url = existing_boletin
                     else:
                         self.db.report_progress(
@@ -3660,16 +4253,50 @@ class CoursePipelineOrchestrator:
                             "application/pdf",
                         )
 
-                    # 2.4 Vídeo Full HD + Miniatura + YouTube
-                    video_url = (existing_row or {}).get("video_url") or ""
-                    youtube_id = (existing_row or {}).get("youtube_id") or ""
-                    youtube_status = (existing_row or {}).get("youtube_estado") or "omitido"
+                    # 2.4 Checkpoint de PDFs en Supabase ANTES de subir vídeo a YouTube
+                    slug_base = slugify(titulo_lec, max_len=45) or f"leccion-{num}"
+                    video_url = "" if self.cfg.force_regenerate else ((existing_row or {}).get("video_url") or "")
+                    youtube_id = "" if self.cfg.force_regenerate else ((existing_row or {}).get("youtube_id") or "")
+                    youtube_status = "pendiente" if not video_url else ((existing_row or {}).get("youtube_estado") or "uploaded")
 
+                    base_lesson_payload: Dict[str, Any] = {
+                        "curso_id": self.cfg.curso_id,
+                        "numero": num,
+                        "orden": num,
+                        "numero_leccion": num,
+                        "bloque_numero": b_num,
+                        "orden_leccion": o_lec,
+                        "bloque": leccion["bloque"],
+                        "titulo": titulo_lec,
+                        "slug": f"t{num:02d}-{slug_base}",
+                        "descripcion": blueprint.get("tldr_ejecutivo", leccion.get("descripcion", "")),
+                        "pdf_teoria_url": teoria_url,
+                        "apuntes_url": teoria_url,
+                        "pdf_ejercicios_url": boletin_url,
+                        "boletin_url": boletin_url,
+                        "video_url": video_url,
+                        "youtube_id": youtube_id,
+                        "youtube_estado": youtube_status,
+                        "estado": "publicado",
+                        "updated_at": datetime.now(timezone.utc).isoformat(),
+                    }
+                    if isinstance(profesor_id_int, int):
+                        base_lesson_payload["profesor_id"] = profesor_id_int
+
+                    self.db.upsert_lesson_safe(
+                        self.cfg.curso_id,
+                        num,
+                        base_lesson_payload,
+                        bloque_numero=b_num,
+                        orden_leccion=o_lec,
+                    )
+
+                    # 2.5 Vídeo 3D Full HD + Miniatura + YouTube
                     if not self.cfg.skip_video and not video_url:
                         self.db.report_progress(
                             self.cfg.curso_id,
                             base_pct + 4,
-                            f"[{idx}/{total_lecciones}] Montando vídeo 1080p y voz natural de '{titulo_lec}'...",
+                            f"[{idx}/{total_lecciones}] Renderizando escenas 3D 1080p y voz natural de '{titulo_lec}'...",
                         )
                         thumb_jpg = lesson_dir / f"T{num:02d}_Thumb_{lec_slug}.jpg"
                         self.studio.render_thumbnail(
@@ -3692,7 +4319,7 @@ class CoursePipelineOrchestrator:
                             self.db.report_progress(
                                 self.cfg.curso_id,
                                 base_pct + 5,
-                                f"[{idx}/{total_lecciones}] Subiendo clase a YouTube...",
+                                f"[{idx}/{total_lecciones}] Subiendo clase 3D a YouTube...",
                             )
                             yt_res = self.yt.upload_lesson_video(
                                 video_path=video_mp4,
@@ -3708,31 +4335,19 @@ class CoursePipelineOrchestrator:
                             if yt_res.get("playlist_url"):
                                 playlist_url_global = yt_res["playlist_url"]
 
-                    # 2.5 Persistencia en tabla `lecciones` (con `profesor_id` entero real si existe)
-                    slug_base = slugify(titulo_lec, max_len=45) or f"leccion-{num}"
-                    lesson_payload: Dict[str, Any] = {
-                        "curso_id": self.cfg.curso_id,
-                        "numero": num,
-                        "orden": num,
-                        "numero_leccion": num,
-                        "bloque": leccion["bloque"],
-                        "titulo": titulo_lec,
-                        "slug": f"t{num:02d}-{slug_base}",
-                        "descripcion": blueprint.get("tldr_ejecutivo", leccion.get("descripcion", "")),
-                        "pdf_teoria_url": teoria_url,
-                        "apuntes_url": teoria_url,
-                        "pdf_ejercicios_url": boletin_url,
-                        "boletin_url": boletin_url,
-                        "video_url": video_url,
-                        "youtube_id": youtube_id,
-                        "youtube_estado": youtube_status,
-                        "estado": "publicado",
-                        "updated_at": datetime.now(timezone.utc).isoformat(),
-                    }
-                    if isinstance(profesor_id_int, int):
-                        lesson_payload["profesor_id"] = profesor_id_int
+                            base_lesson_payload["video_url"] = video_url
+                            base_lesson_payload["youtube_id"] = youtube_id
+                            base_lesson_payload["youtube_estado"] = youtube_status
+                            base_lesson_payload["updated_at"] = datetime.now(timezone.utc).isoformat()
 
-                    self.db.upsert_lesson_safe(self.cfg.curso_id, num, lesson_payload)
+                            self.db.upsert_lesson_safe(
+                                self.cfg.curso_id,
+                                num,
+                                base_lesson_payload,
+                                bloque_numero=b_num,
+                                orden_leccion=o_lec,
+                            )
+
                     log.info(f"✅ Lección {num:02d} ('{titulo_lec}') lista y publicada.")
 
                 finally:
@@ -3754,7 +4369,7 @@ class CoursePipelineOrchestrator:
         self.db.report_progress(
             self.cfg.curso_id,
             100,
-            f"¡Curso completado al 100% en {format_timestamp(elapsed)}! Ya tienes todos los apuntes, retos y vídeos listos.",
+            f"¡Curso completado al 100% en {format_timestamp(elapsed)}! Ya tienes todos los apuntes, retos y vídeos 3D listos.",
             estado="completado",
             extra=final_extra,
         )

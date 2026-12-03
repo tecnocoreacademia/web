@@ -479,10 +479,179 @@ Devuelve EXCLUSIVAMENTE un JSON válido con la propuesta corregida y mejorada:
 # ==============================================================================
 # 3. REUNIÓN DE ESTRATEGIA -> MÁXIMO 3 PENDIENTES Y 1 IDEA TOP POR REUNIÓN
 # ==============================================================================
+EDIFICIOS_REUNION: List[Dict[str, Any]] = [
+    {
+        "clave": "codigo_web",
+        "titulo_reunion": "Ayuntamiento · Código Web, QA y Repositorio",
+        "participantes": [18, 3, 20],
+        "tipos_permitidos": ["mejora_web"],
+        "foco": (
+            "Enfoca la propuesta EXCLUSIVAMENTE en mejoras reales de código HTML/CSS/JS "
+            "sobre los archivos disponibles del repositorio (evitando páginas ignoradas)."
+        ),
+        "bocadillo_reunion": "Auditando código HTML/CSS/JS y enlaces...",
+    },
+    {
+        "clave": "cursos",
+        "titulo_reunion": "Estudio Profe Carlos · Nuevos Cursos Prácticos",
+        "participantes": [5, 6, 7, 8],
+        "tipos_permitidos": ["nuevo_curso"],
+        "foco": (
+            "Enfoca la propuesta EXCLUSIVAMENTE en un 'nuevo_curso' práctico e inédito "
+            "(Linux, Bash, MySQL, PHP, Python, JavaScript o Sistemas Operativos), sin repetir títulos ya creados."
+        ),
+        "bocadillo_reunion": "Diseñando temario, guion y retos del curso...",
+    },
+    {
+        "clave": "marketing",
+        "titulo_reunion": "Plaza Marketing · Campañas, Servicios y B2B",
+        "participantes": [9, 10, 11, 12],
+        "tipos_permitidos": ["campana_redes", "nuevo_servicio", "pack_b2b"],
+        "foco": (
+            "Enfoca la propuesta en captación, guiones de Reels/Shorts/TikTok, SEO, "
+            "nuevos servicios de tutorías/mentoría o packs para empresas/pymes."
+        ),
+        "bocadillo_reunion": "Preparando gancho, guion y campaña...",
+    },
+    {
+        "clave": "alumnos",
+        "titulo_reunion": "Campus Alumnos · Leads, Retención y Seguimiento",
+        "participantes": [13, 14, 15, 16],
+        "tipos_permitidos": ["nuevo_servicio", "campana_redes", "nuevo_curso"],
+        "foco": (
+            "Revisa las solicitudes recientes en 'leads_web' y necesidades reales de alumnos de FP SMR/ASIR "
+            "o principiantes para proponer algo que les ayude a avanzar y no abandonar."
+        ),
+        "bocadillo_reunion": "Revisando leads y necesidades de alumnos...",
+    },
+    {
+        "clave": "estrategia",
+        "titulo_reunion": "Torre Estrategia · Tendencias, Conversión y B2B",
+        "participantes": [1, 2, 3, 4],
+        "tipos_permitidos": ["nuevo_servicio", "pack_b2b", "nuevo_curso", "mejora_web"],
+        "foco": (
+            "Analiza tendencias, conversión, oferta de servicios y oportunidades B2B "
+            "para hacer crecer TecnoCore Academia con criterio."
+        ),
+        "bocadillo_reunion": "Cruzando tendencias, conversión y oferta...",
+    },
+]
 
-def celebrar_reunion_estrategica(sb: Any) -> None:
+
+def celebrar_reunion_edificio(
+    sb: Any,
+    edificio: Dict[str, Any],
+    claves_prohibidas: Set[str],
+    titulos_prohibidos: List[str],
+    cursos_act: List[Dict[str, Any]],
+    leads_rec: List[Dict[str, Any]],
+    archivos_disponibles: List[str],
+    codigo_web: str,
+) -> bool:
+    participantes: List[int] = edificio["participantes"]
+    tipos_validos: List[str] = edificio["tipos_permitidos"]
+
+    for ag_id in participantes:
+        sb.table("ia_agentes").update({
+            "estado": "en_reunion",
+            "tarea_actual": edificio["titulo_reunion"][:48],
+            "bocadillo": edificio["bocadillo_reunion"],
+            "fecha_actualizacion": datetime.now(timezone.utc).isoformat(),
+        }).eq("id", ag_id).execute()
+
+    reunion_row = sb.table("ia_reuniones").insert({
+        "titulo": edificio["titulo_reunion"],
+        "agentes_ids": participantes,
+        "estado": "activa",
+    }).execute().data[0]
+
+    prompt = f"""
+Eres el equipo del {edificio['titulo_reunion']} dentro de TecnoCore City (20 agentes IA de TecnoCore Academia, fundada por Profe Carlos, especialista en Linux, Bash, MySQL, PHP, Python, JavaScript y Sistemas Operativos para alumnos de FP SMR/ASIR y principiantes).
+
+INSTRUCCIÓN DE SALA / EDIFICIO:
+{edificio['foco']}
+
+Cursos actuales en Supabase:
+{json.dumps(cursos_act, ensure_ascii=False)}
+
+Últimas solicitudes de alumnos (leads_web):
+{json.dumps(leads_rec, ensure_ascii=False)}
+
+Archivos reales de código disponibles en el repositorio:
+{json.dumps(archivos_disponibles, ensure_ascii=False)}
+
+Fragmento del código actual de la web:
+{codigo_web[:9000]}
+
+LISTA NEGRA DE PROPUESTAS YA EXISTENTES O DESCARTADAS (PROHIBIDO REPETIRLAS):
+{json.dumps(titulos_prohibidos, ensure_ascii=False)}
+
+Proponed **1 ÚNICA iniciativa** 100% INÉDITA, REALISTA y ACCIONABLE usando EXCLUSIVAMENTE uno de estos tipos para esta reunión: {json.dumps(tipos_validos)}.
+- Si eliges "mejora_web", incluye en "datos_json" -> "archivos_objetivo": ["index.html"] y "especificacion_tecnica": "detalle exacto de qué añadir o mejorar en el código".
+
+Devuelve EXCLUSIVAMENTE un JSON válido:
+{{
+  "acta_reunion": "Resumen concreto de 3 líneas con lo acordado en este edificio",
+  "propuestas": [
+    {{
+      "tipo": "{tipos_validos[0]}",
+      "titulo": "Título claro y atractivo de la propuesta",
+      "resumen_ejecutivo": "Qué se va a hacer y por qué aportará valor real a TecnoCore Academia",
+      "precio_sugerido": 0.00,
+      "agente_autor_id": {participantes[0]},
+      "datos_json": {{}}
+    }}
+  ]
+}}
+"""
+    insertadas = 0
+    try:
+        resultado = llamar_gemini_json(prompt, temperature=0.8)
+        for prop in resultado.get("propuestas", [])[:1]:
+            titulo_limpio = str(prop.get("titulo") or "").strip()[:195]
+            clave = normalizar_clave(titulo_limpio)
+            if not titulo_limpio or clave in claves_prohibidas or "redes locales y subnetting sin miedo" in clave:
+                log.info(f"⏭️ Descartada propuesta duplicada en {edificio['clave']}: {titulo_limpio}")
+                continue
+
+            tipo_val = str(prop.get("tipo") or tipos_validos[0]).strip()
+            if tipo_val not in tipos_validos:
+                tipo_val = tipos_validos[0]
+
+            claves_prohibidas.add(clave)
+            titulos_prohibidos.append(titulo_limpio)
+            sb.table("ia_propuestas").insert({
+                "tipo": tipo_val,
+                "titulo": titulo_limpio,
+                "resumen_ejecutivo": prop.get("resumen_ejecutivo", ""),
+                "precio_sugerido": float(prop.get("precio_sugerido") or 0),
+                "agente_autor_id": int(prop.get("agente_autor_id") or participantes[0]),
+                "reunion_id": reunion_row["id"],
+                "datos_json": prop.get("datos_json") or {},
+                "estado": "pendiente",
+            }).execute()
+            insertadas += 1
+
+        sb.table("ia_reuniones").update({
+            "acta_resumen": resultado.get("acta_reunion", f"Reunión en {edificio['clave']} con {insertadas} propuesta."),
+            "estado": "finalizada",
+            "fecha_fin": datetime.now(timezone.utc).isoformat(),
+        }).eq("id", reunion_row["id"]).execute()
+        return insertadas > 0
+    finally:
+        for ag_id in participantes:
+            sb.table("ia_agentes").update({
+                "estado": "trabajando",
+                "tarea_actual": f"Listo tras reunión en {edificio['clave']}",
+                "bocadillo": "¡Propuesta enviada!",
+                "fecha_actualizacion": datetime.now(timezone.utc).isoformat(),
+            }).eq("id", ag_id).execute()
+
+
+def celebrar_reuniones_por_edificios(sb: Any) -> None:
     pendientes = sb.table("ia_propuestas").select("id").eq("estado", "pendiente").execute()
-    if len(pendientes.data or []) >= 3:
+    hueco = 3 - len(pendientes.data or [])
+    if hueco <= 0:
         log.info("📋 Ya hay 3 propuestas pendientes de revisión por Carlos (límite anti-agobio).")
         return
 
@@ -505,106 +674,43 @@ def celebrar_reunion_estrategica(sb: Any) -> None:
     claves_prohibidas: Set[str] = {normalizar_clave(t) for t in titulos_prohibidos}
     claves_prohibidas.update({normalizar_clave(c["titulo"]) for c in cursos_act if c.get("titulo")})
 
-    participantes = [1, 3, 5, 9, 18, 20]
-    for ag_id in participantes:
-        sb.table("ia_agentes").update({
-            "estado": "en_reunion",
-            "tarea_actual": "Analizando web real y métricas de TecnoCore Academia",
-            "bocadillo": "Revisando código real y datos...",
-            "fecha_actualizacion": datetime.now(timezone.utc).isoformat(),
-        }).eq("id", ag_id).execute()
+    total_reuniones = len(sb.table("ia_reuniones").select("id").execute().data or [])
+    offset = total_reuniones % len(EDIFICIOS_REUNION)
+    orden_edificios = EDIFICIOS_REUNION[offset:] + EDIFICIOS_REUNION[:offset]
 
-    reunion_row = sb.table("ia_reuniones").insert({
-        "titulo": "Comité Ejecutivo: Código Web, Nuevos Cursos y Captación",
-        "agentes_ids": participantes,
-        "estado": "activa",
-    }).execute().data[0]
+    creadas_en_ciclo = 0
+    for edificio in orden_edificios:
+        if creadas_en_ciclo >= hueco:
+            break
+        if creadas_en_ciclo > 0:
+            time.sleep(2)
+        if celebrar_reunion_edificio(
+            sb=sb,
+            edificio=edificio,
+            claves_prohibidas=claves_prohibidas,
+            titulos_prohibidos=titulos_prohibidos,
+            cursos_act=cursos_act,
+            leads_rec=leads_rec,
+            archivos_disponibles=archivos_disponibles,
+            codigo_web=codigo_web,
+        ):
+            creadas_en_ciclo += 1
 
-    prompt = f"""
-Eres el comité directivo real de TecnoCore City (20 agentes IA de TecnoCore Academia, fundada por Profe Carlos, especialista en Linux, Bash, MySQL, PHP, Python, JavaScript y Sistemas Operativos para alumnos de FP SMR/ASIR y principiantes).
 
-Cursos actuales en Supabase:
-{json.dumps(cursos_act, ensure_ascii=False)}
+def main() -> None:
+    if not SUPABASE_URL or not SUPABASE_KEY or not GEMINI_API_KEY:
+        log.error("❌ Faltan variables SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY o GEMINI_API_KEY.")
+        sys.exit(1)
 
-Últimas solicitudes de alumnos (leads_web):
-{json.dumps(leads_rec, ensure_ascii=False)}
+    from supabase import create_client
+    sb = create_client(SUPABASE_URL, SUPABASE_KEY)
+    uri_logo = logo_base64()
 
-Archivos reales de código disponibles en el repositorio:
-{json.dumps(archivos_disponibles, ensure_ascii=False)}
-
-Fragmento del código actual de la web:
-{codigo_web[:12000]}
-
-LISTA NEGRA DE PROPUESTAS YA EXISTENTES O DESCARTADAS (PROHIBIDO REPETIRLAS):
-{json.dumps(titulos_prohibidos, ensure_ascii=False)}
-
-Debatid en reunión y proponed **1 ÚNICA iniciativa** (la mejor y más prioritaria para no saturar a Carlos) 100% INÉDITA, REALISTA y ACCIONABLE:
-- Elige entre estos 5 tipos exactos permitidos por la base de datos:
-  1) "mejora_web": Una mejora real de diseño, conversión, interactividad, SEO o sección nueva sobre uno de los archivos disponibles ({json.dumps(archivos_disponibles)}). Incluye en "datos_json" -> "archivos_objetivo": ["index.html"] y "especificacion_tecnica": "detalle exacto de qué añadir o mejorar en el código".
-  2) "nuevo_curso": Un curso práctico inédito (Bash, SQL/MySQL, Python, PHP, JavaScript, Ubuntu Server, Git/GitHub, Virtualización...).
-  3) "campana_redes": Guiones listos para grabar (Shorts/Reels/TikTok) o reto de captación de leads.
-  4) "nuevo_servicio": Bono de tutorías, mentoría TFC o taller intensivo.
-  5) "pack_b2b": Formación o soporte técnico para empresas/pymes.
-
-Devuelve EXCLUSIVAMENTE un JSON válido:
-{{
-  "acta_reunion": "Resumen concreto de 3 líneas con lo acordado en esta sesión",
-  "propuestas": [
-    {{
-      "tipo": "mejora_web",
-      "titulo": "Título claro y atractivo de la propuesta",
-      "resumen_ejecutivo": "Qué se va a hacer y por qué aportará valor real a TecnoCore Academia",
-      "precio_sugerido": 0.00,
-      "agente_autor_id": 3,
-      "datos_json": {{
-        "archivos_objetivo": ["index.html"],
-        "especificacion_tecnica": "Descripción precisa de los bloques HTML/CSS/JS a incorporar"
-      }}
-    }}
-  ]
-}}
-"""
-    try:
-        resultado = llamar_gemini_json(prompt, temperature=0.8)
-        insertadas = 0
-        for prop in resultado.get("propuestas", [])[:1]:
-            titulo_limpio = str(prop.get("titulo") or "").strip()[:195]
-            clave = normalizar_clave(titulo_limpio)
-            if not titulo_limpio or clave in claves_prohibidas or "redes locales y subnetting sin miedo" in clave:
-                log.info(f"⏭️ Descartada propuesta duplicada: {titulo_limpio}")
-                continue
-
-            tipo_val = str(prop.get("tipo") or "nuevo_servicio").strip()
-            if tipo_val not in {"mejora_web", "nuevo_curso", "campana_redes", "nuevo_servicio", "pack_b2b"}:
-                tipo_val = "nuevo_servicio"
-
-            claves_prohibidas.add(clave)
-            sb.table("ia_propuestas").insert({
-                "tipo": tipo_val,
-                "titulo": titulo_limpio,
-                "resumen_ejecutivo": prop.get("resumen_ejecutivo", ""),
-                "precio_sugerido": float(prop.get("precio_sugerido") or 0),
-                "agente_autor_id": int(prop.get("agente_autor_id") or 20),
-                "reunion_id": reunion_row["id"],
-                "datos_json": prop.get("datos_json") or {},
-                "estado": "pendiente",
-            }).execute()
-            insertadas += 1
-
-        sb.table("ia_reuniones").update({
-            "acta_resumen": resultado.get("acta_reunion", f"Reunión completada con {insertadas} propuesta nueva."),
-            "estado": "finalizada",
-            "fecha_fin": datetime.now(timezone.utc).isoformat(),
-        }).eq("id", reunion_row["id"]).execute()
-    finally:
-        for ag_id in participantes:
-            sb.table("ia_agentes").update({
-                "estado": "trabajando",
-                "tarea_actual": "Propuesta enviada a bandeja de Carlos",
-                "bocadillo": "¡Propuesta real lista!",
-                "fecha_actualizacion": datetime.now(timezone.utc).isoformat(),
-            }).eq("id", ag_id).execute()
-
+    procesar_facturas_pendientes(sb, uri_logo)
+    revisar_propuestas_con_cambios(sb)
+    ejecutar_propuestas_aprobadas(sb)
+    celebrar_reuniones_por_edificios(sb)
+    log.info("🏙️ Ciclo completo de TecnoCore City finalizado con éxito.")
 
 # ==============================================================================
 # 4. EJECUTOR REAL DE PROYECTOS APROBADOS POR CARLOS (CÓDIGO + CURSOS + CAMPAÑAS)
@@ -819,20 +925,6 @@ def ejecutar_propuestas_aprobadas(sb: Any) -> None:
             }).in_("id", [3, 5, 7, 9, 18, 20]).execute()
 
 
-def main() -> None:
-    if not SUPABASE_URL or not SUPABASE_KEY or not GEMINI_API_KEY:
-        log.error("❌ Faltan variables SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY o GEMINI_API_KEY.")
-        sys.exit(1)
-
-    from supabase import create_client
-    sb = create_client(SUPABASE_URL, SUPABASE_KEY)
-    uri_logo = logo_base64()
-
-    procesar_facturas_pendientes(sb, uri_logo)
-    revisar_propuestas_con_cambios(sb)
-    ejecutar_propuestas_aprobadas(sb)
-    celebrar_reunion_estrategica(sb)
-    log.info("🏙️ Ciclo completo de TecnoCore City finalizado con éxito.")
 
 
 if __name__ == "__main__":

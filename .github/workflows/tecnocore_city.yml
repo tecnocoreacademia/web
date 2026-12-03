@@ -156,4 +156,4 @@ jobs:
             echo "| **Repositorio** | \`${{ github.repository }}\` |"
             echo "| **Disparador** | \`${{ github.event_name }}\` |"
             echo "| **Estado final** | **${JOB_STATUS}** |"
-          } >> "$GITHUB_STEP_SUMMARY"
+          } >> "$GITHUB_STEP_SUMMARY" 

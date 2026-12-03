@@ -234,19 +234,41 @@ def abrir_pull_request_github(repo: str, head_branch: str, titulo: str, cuerpo: 
 def commit_y_push_entregables(rutas_relativas: List[str], mensaje: str) -> bool:
     repo = configurar_git_local()
     try:
+        subprocess.run(["git", "rebase", "--abort"], cwd=str(REPO_ROOT), check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run(["git", "checkout", "main"], cwd=str(REPO_ROOT), check=False)
-        subprocess.run(["git", "pull", "--rebase", "origin", "main"], cwd=str(REPO_ROOT), check=False)
+
         for r in rutas_relativas:
             subprocess.run(["git", "add", r], cwd=str(REPO_ROOT), check=True)
+
         diff = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(REPO_ROOT))
-        if diff.returncode == 0:
-            return True
-        subprocess.run(["git", "commit", "-m", mensaje], cwd=str(REPO_ROOT), check=True)
+        if diff.returncode != 0:
+            subprocess.run(["git", "commit", "-m", mensaje], cwd=str(REPO_ROOT), check=True)
+
         if GITHUB_TOKEN and repo:
+            pull = subprocess.run(
+                ["git", "pull", "--rebase", "-X", "theirs", "origin", "main"],
+                cwd=str(REPO_ROOT),
+                check=False,
+            )
+            if pull.returncode != 0:
+                subprocess.run(["git", "checkout", "--theirs", "entregables_ia/"], cwd=str(REPO_ROOT), check=False)
+                subprocess.run(["git", "add", "entregables_ia/"], cwd=str(REPO_ROOT), check=False)
+                cont = subprocess.run(
+                    ["git", "-c", "core.editor=true", "rebase", "--continue"],
+                    cwd=str(REPO_ROOT),
+                    check=False,
+                )
+                if cont.returncode != 0:
+                    subprocess.run(["git", "rebase", "--abort"], cwd=str(REPO_ROOT), check=False)
+                    subprocess.run(["git", "fetch", "origin", "main"], cwd=str(REPO_ROOT), check=False)
+                    subprocess.run(["git", "reset", "--soft", "origin/main"], cwd=str(REPO_ROOT), check=False)
+                    subprocess.run(["git", "commit", "-m", mensaje], cwd=str(REPO_ROOT), check=False)
+
             subprocess.run(["git", "push", "origin", "main"], cwd=str(REPO_ROOT), check=True)
             log.info(f"📤 Entregable subido a GitHub (main): {', '.join(rutas_relativas)}")
         return True
     except Exception as e:
+        subprocess.run(["git", "rebase", "--abort"], cwd=str(REPO_ROOT), check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         log.warning(f"⚠️ Error subiendo entregables a Git: {e}")
         return False
 

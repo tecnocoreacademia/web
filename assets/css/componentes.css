@@ -75,6 +75,12 @@ h2 {
   transform: scale(0.97);
 }
 
+.btn:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .btn-gold {
   background: linear-gradient(180deg, var(--gold-light), var(--gold));
   color: #261b00;
@@ -305,4 +311,31 @@ h2 {
   font-size: 14px;
   font-weight: 700;
   min-height: 20px;
+}
+
+/* Estados de mensaje para Autenticación y Feedback Visual */
+.status-msg {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  display: none;
+}
+
+.status-msg:not(:empty) {
+  display: block;
+}
+
+.status-msg.err {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+}
+
+.status-msg.ok {
+  background: rgba(34, 197, 94, 0.15);
+  border: 1px solid rgba(34, 197, 94, 0.4);
+  color: #86efac;
 }

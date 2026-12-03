@@ -85,7 +85,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <button class="drawer-close" onclick="closeAuthModal()">✕</button>
         </div>
         <p style="color:var(--muted);font-size:13.5px;margin-bottom:16px" id="auth-sub">
-          Entra con tu cuenta de <strong>Alumno</strong>, <strong>Profesor</strong> o <strong>Administrador</strong>.
+          Entra con tu cuenta de <strong>Alumno</strong> (SMR/ASIR), <strong>Profesor</strong> o <strong>Administrador</strong>.
         </p>
 
         <form id="auth-form">
@@ -120,7 +120,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Lógica Drawer Bocadillo con optimización táctil y cierre automático al cambiar de sección
   const drawer = document.getElementById("left-drawer");
   const backdrop = document.getElementById("drawer-backdrop");
-  window.openDrawer = () => { drawer.classList.add("open"); backdrop.classList.add("open"); };
+  window.openDrawer = () => { drawer.classList.add("open"); backdrop.classList.add(
+  "open"); };
   window.closeDrawer = () => { drawer.classList.remove("open"); backdrop.classList.remove("open"); };
   document.getElementById("open-drawer").onclick = openDrawer;
   document.getElementById("close-drawer").onclick = closeDrawer;
@@ -148,6 +149,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     authMsg.className = "status-msg";
+    authMsg.textContent = "";
     authModal.classList.add("open");
   };
   window.closeAuthModal = () => authModal.classList.remove("open");
@@ -160,6 +162,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("auth-submit").textContent = isRegister ? "Registrarme y entrar →" : "Entrar en mi perfil →";
     e.target.textContent = isRegister ? "¿Ya tienes cuenta? Inicia sesión" : "¿Aún no tienes cuenta de alumno? Regístrate aquí";
     authMsg.className = "status-msg";
+    authMsg.textContent = "";
   };
 
   document.getElementById("auth-form").addEventListener("submit", async (e) => {
@@ -169,8 +172,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     const nombre = document.getElementById("auth-nombre").value.trim();
     const btn = document.getElementById("auth-submit");
 
+    const originalBtnText = btn.textContent;
     btn.disabled = true;
+    btn.textContent = "Verificando credenciales...";
     authMsg.className = "status-msg";
+    authMsg.textContent = "";
 
     if (isRegister) {
       const { error } = await window.db.auth.signUp({
@@ -179,22 +185,40 @@ document.addEventListener("DOMContentLoaded", async () => {
         options: { data: { nombre: nombre || email.split("@")[0] } }
       });
       btn.disabled = false;
+      btn.textContent = originalBtnText;
+
       if (error) {
         authMsg.className = "status-msg err";
-        authMsg.textContent = "❌ " + error.message;
+        let friendlyMessage = error.message;
+        if (error.message.toLowerCase().includes("already registered")) {
+          friendlyMessage = "Este correo ya está registrado en TecnoCore. Por favor, prueba a iniciar sesión.";
+        } else if (error.message.toLowerCase().includes("password")) {
+          friendlyMessage = "La contraseña es demasiado corta. Debe tener al menos 6 caracteres.";
+        } else if (error.message.toLowerCase().includes("email")) {
+          friendlyMessage = "El formato del correo electrónico no es válido. Comprueba que esté bien escrito.";
+        }
+        authMsg.textContent = "❌ " + friendlyMessage;
       } else {
         authMsg.className = "status-msg ok";
-        authMsg.textContent = "✅ Cuenta creada. Redirigiendo al Campus...";
-        setTimeout(() => location.href = "campus.html", 800);
+        authMsg.textContent = "✅ ¡Cuenta creada con éxito! Redirigiendo al Campus Virtual de TecnoCore...";
+        setTimeout(() => location.href = "campus.html", 1000);
       }
     } else {
       const { error } = await window.db.auth.signInWithPassword({ email, password });
       btn.disabled = false;
+      btn.textContent = originalBtnText;
+
       if (error) {
         authMsg.className = "status-msg err";
-        authMsg.textContent = "❌ Correo o contraseña incorrectos.";
+        let friendlyMessage = "Correo electrónico o contraseña incorrectos. Si eres alumno de FP SMR/ASIR y es tu primera vez, asegúrate de haberte registrado previamente.";
+        if (error.message.toLowerCase().includes("invalid login credentials")) {
+          friendlyMessage = "Credenciales no reconocidas. Comprueba tu email y contraseña o regístrate si aún no tienes cuenta.";
+        }
+        authMsg.textContent = "❌ " + friendlyMessage;
       } else {
-        location.href = "campus.html";
+        authMsg.className = "status-msg ok";
+        authMsg.textContent = "✅ ¡Acceso concedido! Entrando al Campus...";
+        setTimeout(() => location.href = "campus.html", 600);
       }
     }
   });

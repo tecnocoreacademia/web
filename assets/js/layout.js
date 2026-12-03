@@ -471,9 +471,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     applyTheme(localStorage.getItem(THEME_KEY) || "dark");
     initScrollAnimations();
-    applyTheme(localStorage.getItem(THEME_KEY) || "dark");
-  initScrollAnimations();
-  document.dispatchEvent(new CustomEvent("tc:ready", { detail: { user: sessionUser } }));
+    document.dispatchEvent(new CustomEvent("tc:ready", { detail: { user: sessionUser } }));
     return;
   }
 
@@ -716,13 +714,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   // INLINE VALIDATION HELPER (blur validation on required inputs)
   // =========================================================================
   document.querySelectorAll("form .tc-input[required], form .tc-textarea[required]").forEach((inp) => {
-    inp.addEventListener("blur", () => {
-      if (!inp.value.trim() || (inp.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inp.value))) {
-        inp.classList.add("tc-invalid");
-      } else {
-        inp.classList.remove("tc-invalid");
+    inp.addEventListener(
+      "blur",
+      () => {
+        if (!inp.value.trim() || (inp.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inp.value))) {
+          inp.classList.add("tc-invalid");
+        } else {
+          inp.classList.remove("tc-invalid");
+        }
       }
-    });
+    );
     inp.addEventListener("input", () => inp.classList.remove("tc-invalid"));
   });
 

@@ -120,11 +120,45 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.body.insertAdjacentHTML("afterbegin", shellHTML);
 
+  // Renderizado dinámico de cursos en index.html si existe el contenedor
+  const cursosGrid = document.getElementById("cursos-grid-dinamico");
+  if (cursosGrid) {
+    try {
+      const { data: cursos, error } = await window.db.from("cursos").select("*").order("id", { ascending: true });
+      if (error) throw error;
+
+      if (!cursos || cursos.length === 0) {
+        cursosGrid.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 30px;">No hay cursos publicados en este momento. Vuelve pronto.</div>`;
+      } else {
+        cursosGrid.innerHTML = cursos.map(c => {
+          const estado = c.estado || (c.publicado ? 'publicado' : 'proximamente');
+          const estadoTexto = estado === 'publicado' ? 'Publicado' : 'Próximamente';
+          const precioTxt = c.precio ? `${c.precio} €` : 'Gratuito';
+          return `
+            <div class="curso-card">
+              <div>
+                <span class="curso-tag ${estado}">${estadoTexto}</span>
+                <h3>${c.titulo || c.nombre || 'Curso TecnoCore'}</h3>
+                <p>${c.descripcion || 'Formación práctica orientada a ciclos SMR y ASIR.'}</p>
+              </div>
+              <div class="curso-footer">
+                <span class="curso-precio">${precioTxt}</span>
+                <a href="campus.html" class="btn btn-primary" style="padding: 8px 16px; font-size: 13px;">Ver detalles →</a>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+    } catch (err) {
+      console.error("Error al cargar cursos dinámicos:", err);
+      cursosGrid.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; color: var(--danger); padding: 30px;">Error al conectar con Supabase para cargar el catálogo.</div>`;
+    }
+  }
+
   // Lógica Drawer Bocadillo con optimización táctil y cierre automático al cambiar de sección
   const drawer = document.getElementById("left-drawer");
   const backdrop = document.getElementById("drawer-backdrop");
-  window.openDrawer = () => { drawer.classList.add("open"); backdrop.classList.add(
-  "open"); };
+  window.openDrawer = () => { drawer.classList.add("open"); backdrop.classList.add("open"); };
   window.closeDrawer = () => { drawer.classList.remove("open"); backdrop.classList.remove("open"); };
   document.getElementById("open-drawer").onclick = openDrawer;
   document.getElementById("close-drawer").onclick = closeDrawer;

@@ -609,19 +609,47 @@
   let sb = null;
   let canalRealtime = null;
 
+  // Extrae SIEMPRE la raíz limpia https://xxxxx.supabase.co sin rutas extra
+  function limpiarUrlSupabase(raw) {
+    const match = String(raw || "").match(/https:\/\/[a-z0-9-]+\.supabase\.co/i);
+    return match ? match[0].toLowerCase() : "";
+  }
+
   function obtenerSupabaseUrl() {
-    if (!SUPABASE_URL_DEFAULT.includes("TU-PROYECTO")) {
-      return SUPABASE_URL_DEFAULT.trim();
+    const desdeCodigo = limpiarUrlSupabase(SUPABASE_URL_DEFAULT);
+    if (desdeCodigo && !desdeCodigo.includes("tu-proyecto")) {
+      return desdeCodigo;
     }
-    return (localStorage.getItem("tecnocore_supabase_url") || "").trim();
+    const desdeStorage = limpiarUrlSupabase(localStorage.getItem("tecnocore_supabase_url"));
+    if (desdeStorage) {
+      localStorage.setItem("tecnocore_supabase_url", desdeStorage);
+    }
+    return desdeStorage;
+  }
+
+  function mostrarBannerUrl() {
+    const banner = document.getElementById("config-banner");
+    const input = document.getElementById("input-supabase-url");
+    if (banner) banner.style.display = "flex";
+    if (input) input.value = obtenerSupabaseUrl();
   }
 
   function inicializarClienteSupabase() {
     const url = obtenerSupabaseUrl();
     const badge = document.getElementById("conn-badge");
     const banner = document.getElementById("config-banner");
+    const topActions = document.querySelector(".top-actions");
 
-    if (url && url.startsWith("https://") && window.supabase) {
+    if (topActions && !document.getElementById("btn-editar-url")) {
+      const btnUrl = document.createElement("button");
+      btnUrl.id = "btn-editar-url";
+      btnUrl.className = "btn btn-light";
+      btnUrl.textContent = "⚙️ URL BD";
+      btnUrl.onclick = mostrarBannerUrl;
+      topActions.insertBefore(btnUrl, topActions.children[1]);
+    }
+
+    if (url && window.supabase) {
       sb = window.supabase.createClient(url, SUPABASE_PUBLISHABLE_KEY);
       badge.className = "status-pill status-ok mono";
       badge.textContent = "🟢 SUPABASE CONECTADO";
@@ -638,12 +666,12 @@
   }
 
   function guardarUrlSupabaseManual() {
-    const val = document.getElementById("input-supabase-url").value.trim().replace(/\/+$/, "");
-    if (!val.startsWith("https://") || !val.includes(".supabase.co")) {
-      alert("Introduce una URL válida de Supabase, por ejemplo: https://abcdefghijk.supabase.co");
+    const limpia = limpiarUrlSupabase(document.getElementById("input-supabase-url").value);
+    if (!limpia) {
+      alert("No detecto una URL válida. Debe tener el formato: https://abcdefghijk.supabase.co");
       return;
     }
-    localStorage.setItem("tecnocore_supabase_url", val);
+    localStorage.setItem("tecnocore_supabase_url", limpia);
     inicializarClienteSupabase();
     cargarTodoDesdeSupabase();
   }
@@ -863,7 +891,6 @@
     });
   }
 
-  // Modal de control individual de cada agente
   function abrirModalAgente(id) {
     const ag = agentesState.find(a => a.id === id);
     if (!ag) return;
@@ -905,7 +932,6 @@
     cerrarModalAgente();
   }
 
-  // Guardar aprobación/descarte de forma permanente en Supabase
   async function resolverPropuesta(id, nuevoEstado, feedback = null) {
     if (!sb) {
       alert("Conecta primero tu SUPABASE_URL arriba para guardar los cambios en la base de datos.");
@@ -932,9 +958,9 @@
     }
   }
 
-  // Convocar reunión real entre agentes y guardar acta + propuesta en Supabase
   async function convocarReunionIA() {
     if (!sb) {
+      mostrarBannerUrl();
       alert("Pega primero tu SUPABASE_URL en la barra superior para guardar reuniones y propuestas en Supabase.");
       return;
     }
@@ -944,18 +970,17 @@
     const elegidos = [1, 2, 7, 9, 20];
 
     try {
-      // 1. Mover agentes a la Sala de Reuniones en BD
-      await sb.from("ia_agentes").update({
+      const { error: errAg1 } = await sb.from("ia_agentes").update({
         estado: "en_reunion",
         tarea_actual: "En reunión estratégica en Sala Central",
         bocadillo: "Analizando oportunidades...",
         fecha_actualizacion: new Date().toISOString()
       }).in("id", elegidos);
+      if (errAg1) throw errAg1;
 
       document.getElementById("reunion-activa-texto").textContent = "Reunión en curso: Comité de Crecimiento y Lanzamientos...";
       await cargarTodoDesdeSupabase();
 
-      // 2. Crear acta de reunión en public.ia_reuniones
       const { data: reunionData, error: errReu } = await sb.from("ia_reuniones").insert({
         titulo: "Comité de Crecimiento: Nuevos Cursos y Campaña TikTok/Reels",
         agentes_ids: elegidos,
@@ -964,7 +989,6 @@
 
       if (errReu) throw errReu;
 
-      // 3. Crear propuesta real en public.ia_propuestas
       const propuestasCatalogo = [
         {
           tipo: "nuevo_servicio",
@@ -1002,7 +1026,6 @@
       });
       if (errProp) throw errProp;
 
-      // 4. Finalizar reunión y devolver agentes a sus puestos
       await sb.from("ia_reuniones").update({
         acta_resumen: `Reunión completada por Elena, Marcos, Mateo, Nerea y el Alcalde. Se elevó a bandeja ejecutiva: "${elegida.titulo}".`,
         estado: "finalizada",
@@ -1044,6 +1067,14 @@
       sb.from("cursos").select("id, estado"),
       sb.from("leads_web").select("id, estado_seguimiento")
     ]);
+
+    if (resAg.error) {
+      console.error("Error leyendo Supabase:", resAg.error);
+      document.getElementById("conn-badge").className = "status-pill status-warn mono";
+      document.getElementById("conn-badge").textContent = "⚠️ REVISA URL BD";
+      mostrarBannerUrl();
+      return;
+    }
 
     agentesState = (resAg.data && resAg.data.length) ? resAg.data : [...AGENTES_DEFAULT];
     propuestasState = resProp.data || [];

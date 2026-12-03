@@ -18,6 +18,7 @@
 
 import base64
 import html
+import time
 import json
 import logging
 import os
@@ -86,31 +87,49 @@ def detectar_repo_github() -> str:
         pass
     return ""
 
-
-def llamar_gemini_json(prompt: str, temperature: float = 0.75, preferir_pro: bool = False) -> Dict[str, Any]:
-    from google import genai
-    from google.genai import types
-
-    client = genai.Client(api_key=GEMINI_API_KEY)
+def llamar_gemini_json(prompt: str, temperature: float = 0.7, preferir_pro: bool = False) -> dict:
     modelos = (
         ("gemini-3.8-flash", "gemini-3.5-flash-lite")
         if preferir_pro
         else ("gemini-3.5-flash-lite", "gemini-3.8-flash")
     )
+
     for modelo in modelos:
-        try:
-            resp = client.models.generate_content(
-                model=modelo,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=temperature,
-                    response_mime_type="application/json",
-                ),
-            )
-            txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", (resp.text or "").strip(), flags=re.IGNORECASE)
-            return json.loads(txt)
-        except Exception as e:
-            log.warning(f"⚠️ Fallo con {modelo}: {e}")
+        for intento in range(1, 4):  # hasta 3 intentos por modelo
+            try:
+                resp = client.models.generate_content(
+                    model=modelo,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        temperature=temperature,
+                        response_mime_type="application/json",
+                    ),
+                )
+                texto = (resp.text or "").strip()
+                if not texto:
+                    raise ValueError("Respuesta vacía de Gemini")
+
+                # Limpia posibles bloques ```json ... ```
+                if texto.startswith("```"):
+                    texto = texto.split("\n", 1)[-1]
+                    if texto.endswith("```"):
+                        texto = texto.rsplit("```", 1)[0]
+                    texto = texto.strip()
+
+                return json.loads(texto)
+
+            except Exception as e:
+                err_str = str(e)
+                es_503 = "503" in err_str or "UNAVAILABLE" in err_str
+                log(f"⚠️ Fallo con {modelo} (intento {intento}/3): {e}")
+
+                if intento < 3:
+                    espera = (2 * intento) + (2 if es_503 else 0)
+                    log(f"⏳ Reintentando en {espera}s...")
+                    time.sleep(espera)
+                else:
+                    break
+
     raise RuntimeError("No se pudo obtener respuesta válida de Gemini.")
 
 
@@ -730,25 +749,39 @@ def ejecutar_propuestas_aprobadas(sb: Any) -> None:
             if prop["tipo"] == "nuevo_curso":
                 codigo = f"TC-{datetime.now().strftime('%y%m%d%H%M')}"
                 slug = slugify(prop["titulo"]) + f"-{prop['id']}"
-                nuevo_curso = {
-                    "codigo_curso": codigo,
-                    "titulo": prop["titulo"],
-                    "subtitulo": datos.get("subtitulo", "Formación práctica paso a paso en TecnoCore"),
-                    "slug": slug,
-                    "descripcion_corta": prop["resumen_ejecutivo"][:230],
-                    "descripcion_larga": datos.get("descripcion_larga", prop["resumen_ejecutivo"]),
-                    "categoria": datos.get("categoria", "Sistemas y Linux"),
-                    "nivel": datos.get("nivel", "desde_cero"),
-                    "total_temas": int(datos.get("total_temas") or 6),
-                    "total_bloques": max(1, (int(datos.get("total_temas") or 6) + 3) // 4),
-                    "tipo_acceso": "pago_unico" if float(prop["precio_sugerido"] or 0) > 0 else "gratis",
-                    "precio": float(prop["precio_sugerido"] or 0),
-                    "estado": "borrador",
-                }
-                res_c = sb.table("cursos").insert(nuevo_curso).execute()
-                curso_id = res_c.data[0]["id"]
+
+                existente = (
+                    sb.table("cursos")
+                    .select("id")
+                    .eq("titulo", prop["titulo"])
+                    .limit(1)
+                    .execute()
+                )
+
+                if existente.data:
+                    curso_id = existente.data[0]["id"]
+                    log.info(f"ℹ️ Reutilizando curso existente en BD (ID={curso_id}): {prop['titulo']}")
+                else:
+                    nuevo_curso = {
+                        "codigo_curso": codigo,
+                        "titulo": prop["titulo"],
+                        "subtitulo": datos.get("subtitulo", "Formación práctica paso a paso en TecnoCore"),
+                        "slug": slug,
+                        "descripcion_corta": prop["resumen_ejecutivo"][:230],
+                        "descripcion_larga": datos.get("descripcion_larga", prop["resumen_ejecutivo"]),
+                        "categoria": datos.get("categoria", "Sistemas y Linux"),
+                        "nivel": datos.get("nivel", "desde_cero"),
+                        "total_temas": int(datos.get("total_temas") or 6),
+                        "total_bloques": max(1, (int(datos.get("total_temas") or 6) + 3) // 4),
+                        "tipo_acceso": "pago_unico" if float(prop["precio_sugerido"] or 0) > 0 else "gratis",
+                        "precio": float(prop["precio_sugerido"] or 0),
+                        "estado": "borrador",
+                    }
+                    res_c = sb.table("cursos").insert(nuevo_curso).execute()
+                    curso_id = res_c.data[0]["id"]
+                    log.info(f"🎬 Curso creado en BD (ID={curso_id}).")
+
                 datos["curso_creado_id"] = curso_id
-                log.info(f"🎬 Curso creado en BD (ID={curso_id}).")
 
                 extra_curso = ejecutar_campana_o_servicio_real(prop)
                 datos.update(extra_curso)
@@ -756,7 +789,6 @@ def ejecutar_propuestas_aprobadas(sb: Any) -> None:
                 script_generador = BASE_DIR / "generar_curso_ia.py"
                 if script_generador.exists():
                     subprocess.run([sys.executable, str(script_generador), "--curso-id", str(curso_id)], check=False)
-
             elif prop["tipo"] == "mejora_web":
                 info_pr = ejecutar_mejora_web_real(prop)
                 datos.update(info_pr)

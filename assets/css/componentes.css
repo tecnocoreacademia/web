@@ -52,14 +52,14 @@ h2 {
   margin-bottom: 22px;
 }
 
-/* Botones táctiles refinados para maximizar conversión (mínimo 48px de alto y padding optimizado) */
+/* Botones táctiles (mínimo 48px de alto) */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 50px;
-  padding: 14px 24px;
+  padding: 12px 22px;
   border-radius: var(--radius-md);
   font-family: var(--font-sans);
   font-size: 15px;
@@ -67,12 +67,21 @@ h2 {
   text-decoration: none;
   border: none;
   cursor: pointer;
-  transition: transform 0.15s, box-shadow 0.2s, background 0.2s;
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s;
   width: 100%;
+}
+
+.btn:hover {
+  transform: translateY(-2px);
 }
 
 .btn:active {
   transform: scale(0.98);
+}
+
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.4), 0 8px 24px rgba(56, 189, 248, 0.25);
 }
 
 .btn-gold {
@@ -81,16 +90,30 @@ h2 {
   box-shadow: 0 8px 24px rgba(234, 179, 8, 0.3);
 }
 
+.btn-gold:hover {
+  box-shadow: 0 12px 30px rgba(234, 179, 8, 0.45);
+}
+
 .btn-sky {
   background: linear-gradient(180deg, #38BDF8, #0284C7);
   color: #031326;
   box-shadow: 0 8px 24px rgba(56, 189, 248, 0.28);
 }
 
+.btn-sky:hover {
+  box-shadow: 0 12px 30px rgba(56, 189, 248, 0.42);
+}
+
 .btn-outline {
   background: var(--bg-card);
   color: var(--text-main);
   border: 1.5px solid var(--border-bright);
+}
+
+.btn-outline:hover {
+  background: rgba(56, 189, 248, 0.05);
+  border-color: var(--sky);
+  box-shadow: 0 8px 24px rgba(56, 189, 248, 0.15);
 }
 
 .btn-group {
@@ -128,11 +151,18 @@ h2 {
   border: 1.5px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: 22px;
-  transition: border-color 0.2s, transform 0.2s;
+  transition: border-color 0.25s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .card:hover {
   border-color: var(--border-bright);
+  transform: translateY(-4px);
+  box-shadow: 0 16px 36px rgba(2, 132, 199, 0.18);
+}
+
+.card:focus-within {
+  border-color: var(--sky);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25), 0 16px 36px rgba(2, 132, 199, 0.18);
 }
 
 .card-ico {
@@ -145,6 +175,11 @@ h2 {
   place-items: center;
   font-size: 22px;
   margin-bottom: 14px;
+  transition: transform 0.2s ease;
+}
+
+.card:hover .card-ico {
+  transform: scale(1.05);
 }
 
 .card h3 {
@@ -167,6 +202,11 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  transition: gap 0.2s ease;
+}
+
+.card-link:hover {
+  gap: 8px;
 }
 
 /* Bloque destacado del Libro */
@@ -266,7 +306,7 @@ h2 {
   background: #060f1f;
   color: var(--text-main);
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: 16px; /* Evita zoom automático en iOS/Android */
 }
 
 .tc-input:focus {

@@ -64,6 +64,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <a href="index.html#libro" class="drawer-link" onclick="closeDrawer()">📕 Manual Digital 2026 <small style="color:#fca5a5">(Cerrado)</small></a>
         <a href="index.html#cursos" class="drawer-link" onclick="closeDrawer()">🐧 Cursos y Clases Enero 2027</a>
         <a href="index.html#reserva" class="drawer-link" onclick="closeDrawer()">🚀 Reservar Plaza</a>
+        <a href="verificar-diploma.html" class="drawer-link" onclick="closeDrawer()">🛡️ Verificar Diploma</a>
 
         <div class="drawer-sec">Plataforma Interna</div>
         <a href="campus.html" class="drawer-link ${isCampus ? 'active' : ''}">🎓 Entrar al Campus Virtual</a>
@@ -84,24 +85,27 @@ document.addEventListener("DOMContentLoaded", async () => {
           <button class="drawer-close" onclick="closeAuthModal()">✕</button>
         </div>
         <p style="color:var(--muted);font-size:13.5px;margin-bottom:16px" id="auth-sub">
-          Entra con tu cuenta de <strong>Alumno</strong>, <strong>Profesor</strong> o <strong>Administrador</strong>.
+          Entra con tu cuenta de <strong>Alumno</strong> (SMR/ASIR), <strong>Profesor</strong> o <strong>Administrador</strong>.
         </p>
 
-        <form id="auth-form">
+        <form id="auth-form" novalidate>
           <div class="field" id="field-reg-nombre" style="display:none">
             <label for="auth-nombre">Nombre y apellidos</label>
             <input type="text" id="auth-nombre" class="tc-input" placeholder="Ej. Carlos Prieto">
+            <small class="tc-help-text" id="help-nombre" style="display:none;color:var(--muted);font-size:11.5px;margin-top:4px;"></small>
           </div>
           <div class="field">
             <label for="auth-email">Correo electrónico</label>
             <input type="email" id="auth-email" class="tc-input" placeholder="tu@correo.com" required>
+            <small class="tc-help-text" id="help-email" style="display:none;font-size:11.5px;margin-top:4px;"></small>
           </div>
           <div class="field">
             <label for="auth-pass">Contraseña</label>
             <input type="password" id="auth-pass" class="tc-input" placeholder="Mínimo 6 caracteres" required>
+            <small class="tc-help-text" id="help-pass" style="display:none;font-size:11.5px;margin-top:4px;"></small>
           </div>
 
-          <button type="submit" class="btn btn-primary" id="auth-submit" style="width:100%">Entrar en mi perfil →</button>
+          <button type="submit" class="btn btn-primary" id="auth-submit" style="width:100%" disabled>Entrar en mi perfil →</button>
           <div id="auth-msg" class="status-msg"></div>
         </form>
 
@@ -116,19 +120,104 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.body.insertAdjacentHTML("afterbegin", shellHTML);
 
-  // Lógica Drawer Bocadillo
+  // Lógica Drawer Bocadillo con optimización táctil y cierre automático al cambiar de sección
   const drawer = document.getElementById("left-drawer");
   const backdrop = document.getElementById("drawer-backdrop");
-  window.openDrawer = () => { drawer.classList.add("open"); backdrop.classList.add("open"); };
+  window.openDrawer = () => { drawer.classList.add("open"); backdrop.classList.add(
+  "open"); };
   window.closeDrawer = () => { drawer.classList.remove("open"); backdrop.classList.remove("open"); };
   document.getElementById("open-drawer").onclick = openDrawer;
   document.getElementById("close-drawer").onclick = closeDrawer;
   backdrop.onclick = closeDrawer;
 
+  // Script auxiliar: cerrar menús al pulsar fuera o cambiar de sección en pantallas táctiles
+  document.querySelectorAll(".drawer-link").forEach(link => {
+    link.addEventListener("click", () => {
+      window.closeDrawer();
+    });
+  });
+
+  window.addEventListener("hashchange", () => {
+    window.closeDrawer();
+  });
+
   // Lógica Modal Auth
   let isRegister = false;
   const authModal = document.getElementById("auth-modal");
   const authMsg = document.getElementById("auth-msg");
+  const emailInput = document.getElementById("auth-email");
+  const passInput = document.getElementById("auth-pass");
+  const nombreInput = document.getElementById("auth-nombre");
+  const submitBtn = document.getElementById("auth-submit");
+  const helpEmail = document.getElementById("help-email");
+  const helpPass = document.getElementById("help-pass");
+
+  // Funciones de validación en tiempo real
+  const isValidEmail = (email) => {
+    const re = /^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$/;
+    return re.test(String(email).toLowerCase());
+  };
+
+  const updateFieldState = (input, isValid, message, helpEl) => {
+    if (input.value.trim() === "") {
+      input.classList.remove("is-valid", "is-error");
+      helpEl.style.display = "none";
+      return;
+    }
+    if (isValid) {
+      input.classList.remove("is-error");
+      input.classList.add("is-valid");
+      helpEl.style.display = "none";
+    } else {
+      input.classList.remove("is-valid");
+      input.classList.add("is-error");
+      helpEl.textContent = message;
+      helpEl.style.color = "#fca5a5";
+      helpEl.style.display = "block";
+    }
+  };
+
+  const checkFormValidity = () => {
+    const emailVal = emailInput.value.trim();
+    const passVal = passInput.value;
+    const emailOk = isValidEmail(emailVal);
+    const passOk = passVal.length >= 6;
+
+    if (emailOk && passOk) {
+      submitBtn.removeAttribute("disabled");
+      submitBtn.style.opacity = "1";
+      submitBtn.style.cursor = "pointer";
+    } else {
+      submitBtn.setAttribute("disabled", "true");
+      submitBtn.style.opacity = "0.6";
+      submitBtn.style.cursor = "not-allowed";
+    }
+  };
+
+  // Escuchas de eventos 'input' y 'blur'
+  emailInput.addEventListener("input", () => {
+    const val = emailInput.value.trim();
+    updateFieldState(emailInput, isValidEmail(val), "Introduce un correo electrónico válido (ej. tu@correo.com)", helpEmail);
+    checkFormValidity();
+  });
+  emailInput.addEventListener("blur", () => {
+    const val = emailInput.value.trim();
+    if (val !== "") {
+      updateFieldState(emailInput, isValidEmail(val), "Introduce un correo electrónico válido (ej. tu@correo.com)", helpEmail);
+    }
+  });
+
+  passInput.addEventListener("input", () => {
+    const val = passInput.value;
+    updateFieldState(passInput, val.length >= 6, "La contraseña debe tener al menos 6 caracteres", helpPass);
+    checkFormValidity();
+  });
+  passInput.addEventListener("blur", () => {
+    const val = passInput.value;
+    if (val !== "") {
+      updateFieldState(passInput, val.length >= 6, "La contraseña debe tener al menos 6 caracteres", helpPass);
+    }
+  });
 
   window.openAuthModal = () => {
     if (window.TC.user) {
@@ -136,7 +225,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     authMsg.className = "status-msg";
+    authMsg.textContent = "";
     authModal.classList.add("open");
+    checkFormValidity();
   };
   window.closeAuthModal = () => authModal.classList.remove("open");
 
@@ -148,17 +239,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("auth-submit").textContent = isRegister ? "Registrarme y entrar →" : "Entrar en mi perfil →";
     e.target.textContent = isRegister ? "¿Ya tienes cuenta? Inicia sesión" : "¿Aún no tienes cuenta de alumno? Regístrate aquí";
     authMsg.className = "status-msg";
+    authMsg.textContent = "";
+    checkFormValidity();
   };
 
   document.getElementById("auth-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const email = document.getElementById("auth-email").value.trim();
-    const password = document.getElementById("auth-pass").value;
-    const nombre = document.getElementById("auth-nombre").value.trim();
-    const btn = document.getElementById("auth-submit");
+    const email = emailInput.value.trim();
+    const password = passInput.value;
+    const nombre = nombreInput.value.trim();
+    const btn = submitBtn;
 
+    const originalBtnText = btn.textContent;
     btn.disabled = true;
+    btn.textContent = "Verificando credenciales...";
     authMsg.className = "status-msg";
+    authMsg.textContent = "";
 
     if (isRegister) {
       const { error } = await window.db.auth.signUp({
@@ -167,22 +263,40 @@ document.addEventListener("DOMContentLoaded", async () => {
         options: { data: { nombre: nombre || email.split("@")[0] } }
       });
       btn.disabled = false;
+      btn.textContent = originalBtnText;
+
       if (error) {
         authMsg.className = "status-msg err";
-        authMsg.textContent = "❌ " + error.message;
+        let friendlyMessage = error.message;
+        if (error.message.toLowerCase().includes("already registered")) {
+          friendlyMessage = "Este correo ya está registrado en TecnoCore. Por favor, prueba a iniciar sesión.";
+        } else if (error.message.toLowerCase().includes("password")) {
+          friendlyMessage = "La contraseña es demasiado corta. Debe tener al menos 6 caracteres.";
+        } else if (error.message.toLowerCase().includes("email")) {
+          friendlyMessage = "El formato del correo electrónico no es válido. Comprueba que esté bien escrito.";
+        }
+        authMsg.textContent = "❌ " + friendlyMessage;
       } else {
         authMsg.className = "status-msg ok";
-        authMsg.textContent = "✅ Cuenta creada. Redirigiendo al Campus...";
-        setTimeout(() => location.href = "campus.html", 800);
+        authMsg.textContent = "✅ ¡Cuenta creada con éxito! Redirigiendo al Campus Virtual de TecnoCore...";
+        setTimeout(() => location.href = "campus.html", 1000);
       }
     } else {
       const { error } = await window.db.auth.signInWithPassword({ email, password });
       btn.disabled = false;
+      btn.textContent = originalBtnText;
+
       if (error) {
         authMsg.className = "status-msg err";
-        authMsg.textContent = "❌ Correo o contraseña incorrectos.";
+        let friendlyMessage = "Correo electrónico o contraseña incorrectos. Si eres alumno de FP SMR/ASIR y es tu primera vez, asegúrate de haberte registrado previamente.";
+        if (error.message.toLowerCase().includes("invalid login credentials")) {
+          friendlyMessage = "Credenciales no reconocidas. Comprueba tu email y contraseña o regístrate si aún no tienes cuenta.";
+        }
+        authMsg.textContent = "❌ " + friendlyMessage;
       } else {
-        location.href = "campus.html";
+        authMsg.className = "status-msg ok";
+        authMsg.textContent = "✅ ¡Acceso concedido! Entrando al Campus...";
+        setTimeout(() => location.href = "campus.html", 600);
       }
     }
   });

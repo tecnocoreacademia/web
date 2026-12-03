@@ -131,6 +131,16 @@ body::before {
   text-decoration: none;
 }
 
+/* Menú desplegable drawer con desbordamiento suave para conversión móvil */
+.tc-menu-drawer {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  max-height: calc(100vh - var(--nav-top-h));
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 /* Barra de navegación inferior tipo App (Móvil) */
 .tc-tabbar {
   position: fixed;
@@ -197,6 +207,24 @@ body::before {
 .tc-footer-links a {
   color: var(--text-soft);
   text-decoration: none;
+}
+
+/* Adaptación específica para pantallas menores de 480px */
+@media (max-width: 479.98px) {
+  .container, .tc-header-inner {
+    padding: 0 20px;
+  }
+  
+  .tc-menu-drawer a, 
+  .tc-menu-drawer button {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+  }
+
+  body {
+    font-size: 15px;
+  }
 }
 
 /* Adaptación a pantallas medianas y grandes */

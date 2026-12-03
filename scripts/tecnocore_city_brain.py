@@ -872,6 +872,10 @@ def ejecutar_propuestas_aprobadas(sb: Any) -> None:
                     curso_id = existente.data[0]["id"]
                     log.info(f"ℹ️ Reutilizando curso existente en BD (ID={curso_id}): {prop['titulo']}")
                 else:
+                    nivel_raw = str(datos.get("nivel") or "desde_cero").strip().lower().replace(" ", "_")
+                    nivel_limpio = re.sub(r"[^a-z0-9_]+", "", nivel_raw)[:20] or "desde_cero"
+                    categoria_limpia = str(datos.get("categoria") or "Sistemas y Linux").strip()[:50] or "Sistemas y Linux"
+
                     nuevo_curso = {
                         "codigo_curso": codigo,
                         "titulo": prop["titulo"],
@@ -879,8 +883,8 @@ def ejecutar_propuestas_aprobadas(sb: Any) -> None:
                         "slug": slug,
                         "descripcion_corta": prop["resumen_ejecutivo"][:230],
                         "descripcion_larga": datos.get("descripcion_larga", prop["resumen_ejecutivo"]),
-                        "categoria": datos.get("categoria", "Sistemas y Linux"),
-                        "nivel": datos.get("nivel", "desde_cero"),
+                        "categoria": categoria_limpia,
+                        "nivel": nivel_limpio,
                         "total_temas": int(datos.get("total_temas") or 6),
                         "total_bloques": max(1, (int(datos.get("total_temas") or 6) + 3) // 4),
                         "tipo_acceso": "pago_unico" if float(prop["precio_sugerido"] or 0) > 0 else "gratis",

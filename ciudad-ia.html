@@ -36,11 +36,12 @@
     .topbar {
       background: var(--bg-card);
       border-bottom: 2px solid var(--border);
-      padding: 14px 26px;
+      padding: 14px 24px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 14px;
+      flex-wrap: wrap;
       position: sticky;
       top: 0;
       z-index: 50;
@@ -48,7 +49,7 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
     }
     .brand img {
       width: 44px;
@@ -57,81 +58,121 @@
       border-radius: 12px;
       border: 1.5px solid var(--border);
       padding: 3px;
+      background: #fff;
     }
     .brand h1 {
       margin: 0;
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 800;
     }
     .brand span {
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--blue);
       font-weight: 700;
     }
     .top-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       flex-wrap: wrap;
     }
+    .status-pill {
+      padding: 7px 12px;
+      border-radius: 12px;
+      font-size: 11.5px;
+      font-weight: 800;
+      border: 1.5px solid var(--border);
+    }
+    .status-ok { background: #ECFDF5; color: var(--emerald); border-color: #A7F3D0; }
+    .status-warn { background: #FFFBEB; color: var(--amber); border-color: #FDE68A; }
+
     .btn {
       border: none;
       border-radius: 12px;
-      padding: 10px 16px;
+      padding: 9px 14px;
       font-family: inherit;
       font-weight: 700;
-      font-size: 13px;
+      font-size: 12.5px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      gap: 7px;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
       text-decoration: none;
     }
     .btn:hover { transform: translateY(-1px); }
-    .btn-primary { background: var(--blue); color: #fff; box-shadow: 0 6px 16px rgba(37,99,235,0.25); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+    .btn-primary { background: var(--blue); color: #fff; box-shadow: 0 6px 16px rgba(37,99,235,0.24); }
     .btn-dark { background: var(--ink); color: #fff; }
     .btn-light { background: var(--bg-sand); color: var(--ink); border: 1.5px solid var(--border); }
     .btn-emerald { background: var(--emerald); color: #fff; }
     .btn-amber { background: var(--amber); color: #fff; }
     .btn-rose { background: #FFF1F2; color: var(--rose); border: 1.5px solid #FECDD3; }
 
+    /* Barra rápida de configuración URL si aún no se ha pegado */
+    .config-banner {
+      background: #141824;
+      color: #fff;
+      padding: 12px 24px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 2px solid #38BDF8;
+    }
+    .config-banner input {
+      background: #1E293B;
+      border: 1.5px solid #475569;
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 10px;
+      width: 340px;
+      max-width: 100%;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+    }
+
     /* Layout principal */
     .workspace {
       display: grid;
-      grid-template-columns: 1fr 440px;
+      grid-template-columns: 1fr 455px;
       gap: 20px;
-      padding: 20px 24px;
-      max-width: 1760px;
+      padding: 18px 24px 32px;
+      max-width: 1800px;
       margin: 0 auto;
     }
-    @media (max-width: 1200px) {
+    @media (max-width: 1240px) {
       .workspace { grid-template-columns: 1fr; }
     }
 
     /* KPIs superiores */
     .kpis {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-      margin-bottom: 16px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 900px) {
+      .kpis { grid-template-columns: repeat(2, 1fr); }
     }
     .kpi-card {
       background: var(--bg-card);
       border: 1.8px solid var(--border);
       border-radius: 16px;
-      padding: 12px 16px;
+      padding: 11px 14px;
     }
-    .kpi-label { font-size: 11px; font-weight: 700; color: var(--ink-soft); }
-    .kpi-val { font-size: 24px; font-weight: 800; margin-top: 2px; }
+    .kpi-label { font-size: 10.5px; font-weight: 700; color: var(--ink-soft); }
+    .kpi-val { font-size: 22px; font-weight: 800; margin-top: 2px; }
+    .kpi-sub { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
 
     /* Mapa de la Ciudad Virtual */
     .city-wrapper {
-      background: radial-gradient(circle at 50% 50%, #FFFDF9 0%, #F5F0E6 100%);
+      background: radial-gradient(circle at 50% 50%, #FFFDF9 0%, #F4EFE4 100%);
       border: 2.5px solid var(--border);
       border-radius: 26px;
       position: relative;
-      height: 700px;
+      height: 690px;
       overflow: hidden;
       box-shadow: 0 16px 36px rgba(20,24,36,0.06);
     }
@@ -143,8 +184,6 @@
         linear-gradient(to bottom, rgba(20,24,36,0.04) 1px, transparent 1px);
       background-size: 40px 40px;
     }
-
-    /* Caminos de la ciudad */
     .road-h {
       position: absolute;
       left: 8%;
@@ -172,44 +211,35 @@
     .building {
       position: absolute;
       width: 245px;
-      background: rgba(255,255,255,0.95);
+      background: rgba(255,255,255,0.96);
       border: 2.5px solid var(--border);
       border-radius: 20px;
-      padding: 12px 14px;
+      padding: 11px 14px;
       box-shadow: 0 10px 24px rgba(20,24,36,0.07);
       z-index: 5;
     }
     .building-tag {
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 800;
       padding: 3px 8px;
       border-radius: 999px;
       display: inline-block;
       margin-bottom: 4px;
     }
-    .building h3 {
-      margin: 0;
-      font-size: 14px;
-      font-weight: 800;
-    }
-    .building p {
-      margin: 2px 0 0;
-      font-size: 11px;
-      color: var(--ink-soft);
-    }
+    .building h3 { margin: 0; font-size: 13.5px; font-weight: 800; }
+    .building p { margin: 2px 0 0; font-size: 11px; color: var(--ink-soft); }
 
-    /* Posiciones de los 5 Distritos + Sala Central */
-    #b-distrito-1 { top: 24px; left: 26px; border-top: 5px solid var(--blue); }
-    #b-distrito-2 { top: 24px; right: 26px; border-top: 5px solid var(--emerald); }
-    #b-distrito-3 { bottom: 24px; left: 26px; border-top: 5px solid var(--amber); }
-    #b-distrito-4 { bottom: 24px; right: 26px; border-top: 5px solid var(--purple); }
-    #b-distrito-5 { top: 24px; left: 50%; transform: translateX(-50%); border-top: 5px solid var(--rose); }
+    #b-distrito-1 { top: 22px; left: 24px; border-top: 5px solid var(--blue); }
+    #b-distrito-2 { top: 22px; right: 24px; border-top: 5px solid var(--emerald); }
+    #b-distrito-3 { bottom: 22px; left: 24px; border-top: 5px solid var(--amber); }
+    #b-distrito-4 { bottom: 22px; right: 24px; border-top: 5px solid var(--purple); }
+    #b-distrito-5 { top: 22px; left: 50%; transform: translateX(-50%); border-top: 5px solid var(--rose); }
 
     #b-sala-reuniones {
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      width: 270px;
+      width: 276px;
       background: #141824;
       color: #FFFFFF;
       border: 3px solid #38BDF8;
@@ -218,29 +248,29 @@
     }
     #b-sala-reuniones p { color: #CBD5E1; }
 
-    /* Personitas (Agentes) */
+    /* Personitas */
     .agent-pawn {
       position: absolute;
-      width: 44px;
-      height: 58px;
+      width: 46px;
+      height: 60px;
       transform: translate(-50%, -50%);
-      transition: left 1.8s cubic-bezier(0.22, 1, 0.36, 1), top 1.8s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: left 1.7s cubic-bezier(0.22, 1, 0.36, 1), top 1.7s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 20;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
     }
-    .agent-pawn:hover { z-index: 40; transform: translate(-50%, -54%) scale(1.12); }
+    .agent-pawn:hover { z-index: 40; transform: translate(-50%, -55%) scale(1.13); }
 
     .speech-bubble {
       position: absolute;
-      bottom: 60px;
+      bottom: 61px;
       background: #FFFFFF;
       color: var(--ink);
       border: 1.5px solid var(--ink);
       border-radius: 10px;
-      padding: 4px 8px;
+      padding: 3px 8px;
       font-size: 10px;
       font-weight: 700;
       white-space: nowrap;
@@ -251,7 +281,7 @@
       pointer-events: none;
     }
     .agent-name-tag {
-      background: rgba(20,24,36,0.9);
+      background: rgba(20,24,36,0.92);
       color: #fff;
       font-size: 9.5px;
       font-weight: 700;
@@ -267,24 +297,20 @@
     }
     .walking-anim { animation: walkBounce 0.65s infinite ease-in-out; }
 
-    /* Panel lateral derecho: Bandeja de Aprobación + Facturas */
-    .sidebar {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
+    /* Panel lateral derecho */
+    .sidebar { display: flex; flex-direction: column; gap: 16px; }
     .panel-box {
       background: var(--bg-card);
       border: 2px solid var(--border);
       border-radius: 22px;
-      padding: 18px;
-      max-height: 760px;
+      padding: 16px;
+      max-height: 820px;
       overflow-y: auto;
     }
     .tabs {
       display: flex;
-      gap: 8px;
-      margin-bottom: 14px;
+      gap: 6px;
+      margin-bottom: 12px;
       background: var(--bg-sand);
       padding: 5px;
       border-radius: 14px;
@@ -293,10 +319,10 @@
       flex: 1;
       border: none;
       background: transparent;
-      padding: 8px 10px;
+      padding: 8px 8px;
       border-radius: 10px;
       font-weight: 700;
-      font-size: 12px;
+      font-size: 11.5px;
       cursor: pointer;
       color: var(--ink-soft);
     }
@@ -304,6 +330,27 @@
       background: #FFFFFF;
       color: var(--ink);
       box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .pill-filter {
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--ink-soft);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pill-filter.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
     }
 
     .proposal-card {
@@ -319,6 +366,7 @@
       align-items: center;
       gap: 8px;
       margin-bottom: 6px;
+      flex-wrap: wrap;
     }
     .badge-type {
       font-size: 10px;
@@ -329,27 +377,23 @@
       color: var(--blue);
     }
     .price-pill {
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 800;
       color: var(--emerald);
       background: #ECFDF5;
       padding: 3px 9px;
       border-radius: 999px;
     }
-    .proposal-card h4 { margin: 4px 0 6px; font-size: 15px; }
+    .proposal-card h4 { margin: 4px 0 6px; font-size: 14.5px; line-height: 1.3; }
     .proposal-card p { margin: 0 0 10px; font-size: 12.5px; color: var(--ink-soft); line-height: 1.45; }
-    .proposal-actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .proposal-actions { display: flex; gap: 7px; flex-wrap: wrap; }
 
-    /* Lista inferior de los 20 agentes */
+    /* Directorio de los 20 agentes */
     .roster-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
       gap: 10px;
-      margin-top: 16px;
+      margin-top: 14px;
     }
     .roster-item {
       background: var(--bg-card);
@@ -359,12 +403,41 @@
       display: flex;
       align-items: center;
       gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
     }
-    .dot-status {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      flex-shrink: 0;
+    .roster-item:hover { border-color: var(--blue); }
+    .dot-status { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Modal de inspección de agente */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(20,24,36,0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal-card {
+      background: #fff;
+      border: 2px solid var(--border);
+      border-radius: 22px;
+      max-width: 480px;
+      width: 100%;
+      padding: 22px;
+      box-shadow: 0 24px 48px rgba(0,0,0,0.2);
+    }
+    .modal-card input, .modal-card select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 13px;
+      margin-top: 4px;
+      margin-bottom: 12px;
     }
   </style>
 </head>
@@ -379,31 +452,52 @@
       </div>
     </div>
     <div class="top-actions">
-      <button class="btn btn-primary" onclick="simularRondaReunion()">⚡ Simular Reunión en Vivo</button>
+      <span id="conn-badge" class="status-pill status-warn mono">⏳ Comprobando Supabase...</span>
+      <button class="btn btn-primary" id="btn-reunion" onclick="convocarReunionIA()">⚡ Convocar Reunión IA</button>
       <button class="btn btn-light" onclick="cargarTodoDesdeSupabase()">🔄 Sincronizar BD</button>
       <a href="admin.html" class="btn btn-dark">← Volver al Panel Admin</a>
     </div>
   </header>
 
+  <!-- Barra de ayuda por si falta pegar la URL de Supabase -->
+  <div class="config-banner" id="config-banner">
+    <div style="font-size:13px;">
+      <strong>🔑 Último paso para guardar en BD:</strong> Pega tu <code>SUPABASE_URL</code> (de Project Settings → API) y pulsa Conectar:
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <input type="text" id="input-supabase-url" placeholder="https://xxxxxxxxxxxx.supabase.co" />
+      <button class="btn btn-emerald" onclick="guardarUrlSupabaseManual()">Conectar Ahora</button>
+    </div>
+  </div>
+
   <main class="workspace">
-    <!-- COLUMNA IZQUIERDA: MAPA DE LA CIUDAD + PLANTILLA -->
+    <!-- COLUMNA IZQUIERDA: KPIs + CIUDAD + PLANTILLA -->
     <div>
       <div class="kpis">
         <div class="kpi-card">
           <div class="kpi-label mono">AGENTES ACTIVOS</div>
           <div class="kpi-val" id="kpi-agentes">20 / 20</div>
+          <div class="kpi-sub">5 distritos operativos</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label mono">EN REUNIÓN AHORA</div>
           <div class="kpi-val" id="kpi-reunion" style="color:var(--blue);">0</div>
+          <div class="kpi-sub">Sala central</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label mono">PENDIENTES DE TU OK</div>
           <div class="kpi-val" id="kpi-pendientes" style="color:var(--amber);">0</div>
+          <div class="kpi-sub">Bandeja ejecutiva</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label mono">FACTURAS PDF EMITIDAS</div>
+          <div class="kpi-label mono">FACTURAS PDF</div>
           <div class="kpi-val" id="kpi-facturas" style="color:var(--emerald);">0</div>
+          <div class="kpi-sub" id="kpi-ingresos">0.00 € facturados</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label mono">PULSO ACADEMIA</div>
+          <div class="kpi-val" id="kpi-cursos" style="color:var(--purple);">—</div>
+          <div class="kpi-sub" id="kpi-leads">Cargando datos web...</div>
         </div>
       </div>
 
@@ -434,7 +528,7 @@
         <div class="building" id="b-distrito-3">
           <span class="building-tag mono" style="background:#FFFBEB;color:var(--amber);">DISTRITO 03 · AG 09-12</span>
           <h3>📣 Plaza Marketing</h3>
-          <p>Reels, Instagram, SEO y campañas email</p>
+          <p>Reels, TikTok, Instagram, SEO y campañas</p>
         </div>
 
         <div class="building" id="b-distrito-4">
@@ -447,7 +541,7 @@
         <div class="building" id="b-sala-reuniones">
           <span class="building-tag mono" style="background:#0EA5E9;color:#141824;">PLAZA CENTRAL</span>
           <h3>🤝 Sala de Reuniones IA</h3>
-          <p id="reunion-activa-texto">Sin reunión activa. Agentes en sus puestos.</p>
+          <p id="reunion-activa-texto">Sin reunión activa. Pulsa en cualquier agente para darle órdenes.</p>
         </div>
 
         <!-- CAPA DINÁMICA DE LOS 20 MUÑEQUITOS -->
@@ -458,68 +552,141 @@
       <div class="roster-grid" id="roster-grid"></div>
     </div>
 
-    <!-- COLUMNA DERECHA: BANDEJA DE APROBACIÓN HUMANA Y FACTURAS -->
+    <!-- COLUMNA DERECHA: BANDEJA DE APROBACIÓN, REUNIONES Y FACTURAS -->
     <aside class="sidebar">
       <div class="panel-box">
         <div class="tabs">
           <button class="tab-btn active" id="tab-propuestas" onclick="cambiarTab('propuestas')">📋 Propuestas IA</button>
-          <button class="tab-btn" id="tab-facturas" onclick="cambiarTab('facturas')">🧾 Facturas PDF</button>
+          <button class="tab-btn" id="tab-reuniones" onclick="cambiarTab('reuniones')">🤝 Actas</button>
+          <button class="tab-btn" id="tab-facturas" onclick="cambiarTab('facturas')">🧾 Facturas</button>
         </div>
 
         <div id="vista-propuestas"></div>
+        <div id="vista-reuniones" style="display:none;"></div>
         <div id="vista-facturas" style="display:none;"></div>
       </div>
     </aside>
   </main>
 
+  <!-- MODAL PARA INSPECCIONAR Y DAR ÓRDENES A UN AGENTE -->
+  <div class="modal-backdrop" id="agent-modal" onclick="if(event.target===this) cerrarModalAgente()">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span class="badge-type mono" id="modal-ag-codigo">AG-01</span>
+        <button class="btn btn-light" style="padding:4px 10px;" onclick="cerrarModalAgente()">✕</button>
+      </div>
+      <h3 id="modal-ag-nombre" style="margin:0 0 4px;">Elena · Radar de Tendencias</h3>
+      <p id="modal-ag-edificio" style="margin:0 0 14px;font-size:12.5px;color:var(--ink-soft);">Torre Estrategia</p>
+
+      <label style="font-size:12px;font-weight:700;">Estado actual</label>
+      <select id="modal-ag-estado">
+        <option value="trabajando">🟢 Trabajando en su edificio</option>
+        <option value="investigando">🟠 Investigando oportunidades</option>
+        <option value="en_reunion">🔵 En la Sala Central de Reuniones</option>
+        <option value="ejecutando">🟣 Ejecutando proyecto aprobado</option>
+      </select>
+
+      <label style="font-size:12px;font-weight:700;">Orden / Tarea asignada</label>
+      <input type="text" id="modal-ag-tarea" placeholder="Ej: Preparar propuesta de curso de Docker..." />
+
+      <label style="font-size:12px;font-weight:700;">Bocadillo en el mapa</label>
+      <input type="text" id="modal-ag-bocadillo" maxlength="120" placeholder="Ej: ¡Preparando temario nuevo!" />
+
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
+        <button class="btn btn-light" onclick="cerrarModalAgente()">Cancelar</button>
+        <button class="btn btn-primary" onclick="guardarOrdenAgente()">💾 Guardar Orden en BD</button>
+      </div>
+    </div>
+  </div>
+
 <script>
   // ==========================================================================
-  // CONFIGURACIÓN DE TU SUPABASE (Pega aquí tu URL y tu ANON_KEY pública)
+  // CONFIGURACIÓN DE SUPABASE (Tu Publishable Key ya está configurada)
   // ==========================================================================
-  const SUPABASE_URL = "https://TU-PROYECTO.supabase.co";
-  const SUPABASE_ANON_KEY = "TU-ANON-KEY";
+  const SUPABASE_URL_DEFAULT = "https://TU-PROYECTO.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Bu0THNHhyqM834euvk8W4w_iMTz4FGP";
 
-  const supabaseReady = !SUPABASE_URL.includes("TU-PROYECTO") && window.supabase;
-  const sb = supabaseReady ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+  let sb = null;
+  let canalRealtime = null;
 
-  // Coordenadas base de cada edificio en porcentaje dentro del mapa
+  function obtenerSupabaseUrl() {
+    if (!SUPABASE_URL_DEFAULT.includes("TU-PROYECTO")) {
+      return SUPABASE_URL_DEFAULT.trim();
+    }
+    return (localStorage.getItem("tecnocore_supabase_url") || "").trim();
+  }
+
+  function inicializarClienteSupabase() {
+    const url = obtenerSupabaseUrl();
+    const badge = document.getElementById("conn-badge");
+    const banner = document.getElementById("config-banner");
+
+    if (url && url.startsWith("https://") && window.supabase) {
+      sb = window.supabase.createClient(url, SUPABASE_PUBLISHABLE_KEY);
+      badge.className = "status-pill status-ok mono";
+      badge.textContent = "🟢 SUPABASE CONECTADO";
+      banner.style.display = "none";
+      suscribirRealtime();
+      return true;
+    } else {
+      sb = null;
+      badge.className = "status-pill status-warn mono";
+      badge.textContent = "🟠 FALTA SUPABASE_URL";
+      banner.style.display = "flex";
+      return false;
+    }
+  }
+
+  function guardarUrlSupabaseManual() {
+    const val = document.getElementById("input-supabase-url").value.trim().replace(/\/+$/, "");
+    if (!val.startsWith("https://") || !val.includes(".supabase.co")) {
+      alert("Introduce una URL válida de Supabase, por ejemplo: https://abcdefghijk.supabase.co");
+      return;
+    }
+    localStorage.setItem("tecnocore_supabase_url", val);
+    inicializarClienteSupabase();
+    cargarTodoDesdeSupabase();
+  }
+
   const ZONAS = {
-    1: [ {x: 10, y: 24}, {x: 16, y: 24}, {x: 10, y: 31}, {x: 16, y: 31} ], // Torre Estrategia
-    2: [ {x: 84, y: 24}, {x: 90, y: 24}, {x: 84, y: 31}, {x: 90, y: 31} ], // Estudio Profe Carlos
-    3: [ {x: 10, y: 74}, {x: 16, y: 74}, {x: 10, y: 81}, {x: 16, y: 81} ], // Plaza Marketing
-    4: [ {x: 84, y: 74}, {x: 90, y: 74}, {x: 84, y: 81}, {x: 90, y: 81} ], // Campus Alumnos
-    5: [ {x: 44, y: 24}, {x: 48, y: 24}, {x: 52, y: 24}, {x: 56, y: 24} ], // Ayuntamiento
+    1: [ {x: 10, y: 24}, {x: 16, y: 24}, {x: 10, y: 31}, {x: 16, y: 31} ],
+    2: [ {x: 84, y: 24}, {x: 90, y: 24}, {x: 84, y: 31}, {x: 90, y: 31} ],
+    3: [ {x: 10, y: 74}, {x: 16, y: 74}, {x: 10, y: 81}, {x: 16, y: 81} ],
+    4: [ {x: 84, y: 74}, {x: 90, y: 74}, {x: 84, y: 81}, {x: 90, y: 81} ],
+    5: [ {x: 44, y: 24}, {x: 48, y: 24}, {x: 52, y: 24}, {x: 56, y: 24} ],
     reunion: [
-      {x: 42, y: 44}, {x: 58, y: 44}, {x: 42, y: 58}, {x: 58, y: 58}, {x: 50, y: 61}
+      {x: 41, y: 44}, {x: 59, y: 44}, {x: 41, y: 58}, {x: 59, y: 58}, {x: 50, y: 61}, {x: 50, y: 41}
     ]
   };
 
   let agentesState = [];
   let propuestasState = [];
+  let reunionesState = [];
   let facturasState = [];
+  let filtroPropuestas = "pendiente";
+  let agenteEditandoId = null;
 
-  // Datos iniciales de respaldo si aún no conectaste las claves
   const AGENTES_DEFAULT = [
-    { id: 1,  codigo: 'AG-01', nombre: 'Elena',   rol_titulo: 'Radar de Tendencias',          distrito: 1, estado: 'investigando', tarea_actual: 'Analizando demanda FP Informática', bocadillo: '¡Linux y Bash suben un 40%!', avatar_color: '#2563EB' },
-    { id: 2,  codigo: 'AG-02', nombre: 'Marcos',  rol_titulo: 'Arquitecto de Servicios',      distrito: 1, estado: 'trabajando',   tarea_actual: 'Pack Rescate Exámenes ASIR',     bocadillo: 'Pack intensivo 29€',         avatar_color: '#2563EB' },
-    { id: 3,  codigo: 'AG-03', nombre: 'Sofía',   rol_titulo: 'Analista de Conversión',       distrito: 1, estado: 'trabajando',   tarea_actual: 'Optimizando página matrícula',   bocadillo: 'Bundle curso + tutoría',     avatar_color: '#2563EB' },
-    { id: 4,  codigo: 'AG-04', nombre: 'Hugo',    rol_titulo: 'Cazador B2B y Pymes',          distrito: 1, estado: 'investigando', tarea_actual: 'Dossier ciberseguridad pymes',   bocadillo: 'Taller empresas listo',       avatar_color: '#2563EB' },
-    { id: 5,  codigo: 'AG-05', nombre: 'Valeria', rol_titulo: 'Diseñadora Curricular',        distrito: 2, estado: 'trabajando',   tarea_actual: 'Temario SQL desde cero',         bocadillo: '3 bloques progresivos',      avatar_color: '#059669' },
-    { id: 6,  codigo: 'AG-06', nombre: 'Lucas',   rol_titulo: 'Guionista Didáctico',          distrito: 2, estado: 'trabajando',   tarea_actual: 'Analogías visuales TCP/IP',      bocadillo: 'Analogía súper clara',       avatar_color: '#059669' },
-    { id: 7,  codigo: 'AG-07', nombre: 'Mateo',   rol_titulo: 'Productor Audiovisual 2D',     distrito: 2, estado: 'trabajando',   tarea_actual: 'Coreografías Profe Carlos',      bocadillo: 'Render 2D listo',            avatar_color: '#059669' },
-    { id: 8,  codigo: 'AG-08', nombre: 'Clara',   rol_titulo: 'Maquetadora Editorial',        distrito: 2, estado: 'trabajando',   tarea_actual: 'Boletín 10 retos + soluciones',  bocadillo: 'PDFs maquetados',            avatar_color: '#059669' },
-    { id: 9,  codigo: 'AG-09', nombre: 'Nerea',   rol_titulo: 'Guionista Viral Reels',        distrito: 3, estado: 'investigando', tarea_actual: 'Clips cortos 45s para IG',       bocadillo: 'Gancho en 3 segundos',       avatar_color: '#D97706' },
-    { id: 10, codigo: 'AG-10', nombre: 'Diego',   rol_titulo: 'Copywriter Social',            distrito: 3, estado: 'trabajando',   tarea_actual: 'Carrusel comandos Linux',        bocadillo: 'Post listo para publicar',   avatar_color: '#D97706' },
-    { id: 11, codigo: 'AG-11', nombre: 'Paula',   rol_titulo: 'Especialista SEO',             distrito: 3, estado: 'trabajando',   tarea_actual: 'Artículo errores permisos chmod',bocadillo: 'SEO orgánico subiendo',      avatar_color: '#D97706' },
-    { id: 12, codigo: 'AG-12', nombre: 'Álvaro',  rol_titulo: 'Director de Campañas',         distrito: 3, estado: 'trabajando',   tarea_actual: 'Secuencia email leads_web',      bocadillo: 'Campaña lanzamiento',        avatar_color: '#D97706' },
-    { id: 13, codigo: 'AG-13', nombre: 'Iris',    rol_titulo: 'Tutora IA 24/7',               distrito: 4, estado: 'trabajando',   tarea_actual: 'Resolviendo dudas en aula',      bocadillo: 'Ayudando en Bash',           avatar_color: '#7C3AED' },
-    { id: 14, codigo: 'AG-14', nombre: 'Dani',    rol_titulo: 'Coord. Particulares',          distrito: 4, estado: 'trabajando',   tarea_actual: 'Clasificando leads_web',         bocadillo: '2 solicitudes nuevas',       avatar_color: '#7C3AED' },
-    { id: 15, codigo: 'AG-15', nombre: 'Sara',    rol_titulo: 'Coach Anti-Abandono',          distrito: 4, estado: 'trabajando',   tarea_actual: 'Revisando progreso alumnos',     bocadillo: 'Grupo activo al 92%',        avatar_color: '#7C3AED' },
-    { id: 16, codigo: 'AG-16', nombre: 'Leo',     rol_titulo: 'Mentor Proyectos Finales',     distrito: 4, estado: 'trabajando',   tarea_actual: 'Mentoría TFC Docker/Proxmox',   bocadillo: 'Revisando memoria TFC',      avatar_color: '#7C3AED' },
-    { id: 17, codigo: 'AG-17', nombre: 'Carmen',  rol_titulo: 'Contable y Facturación PDF',   distrito: 5, estado: 'trabajando',   tarea_actual: 'Facturas PDF matrículas',        bocadillo: 'Facturas al día',            avatar_color: '#E11D48' },
-    { id: 18, codigo: 'AG-18', nombre: 'Jorge',   rol_titulo: 'Auditor QA Web',               distrito: 5, estado: 'trabajando',   tarea_actual: 'Chequeo enlaces /embed/',        bocadillo: 'Web sin errores 404',        avatar_color: '#E11D48' },
-    { id: 19, codigo: 'AG-19', nombre: 'Martina', rol_titulo: 'Gestora de Diplomas',          distrito: 5, estado: 'trabajando',   tarea_actual: 'Verificando notas finales',      bocadillo: 'Diplomas listos',            avatar_color: '#E11D48' },
-    { id: 20, codigo: 'AG-20', nombre: 'Alcalde', rol_titulo: 'Director Operaciones IA',      distrito: 5, estado: 'trabajando',   tarea_actual: 'Coordinando TecnoCore City',     bocadillo: 'Todo listo para Carlos',     avatar_color: '#141824' }
+    { id: 1,  codigo: 'AG-01', nombre: 'Elena',   rol_titulo: 'Radar de Tendencias',          distrito: 1, edificio: 'Torre Estrategia',     estado: 'investigando', tarea_actual: 'Analizando demanda FP Informática', bocadillo: '¡Linux y Bash suben un 40%!', avatar_color: '#2563EB' },
+    { id: 2,  codigo: 'AG-02', nombre: 'Marcos',  rol_titulo: 'Arquitecto de Servicios',      distrito: 1, edificio: 'Torre Estrategia',     estado: 'trabajando',   tarea_actual: 'Pack Rescate Exámenes ASIR',     bocadillo: 'Pack intensivo 29€',         avatar_color: '#2563EB' },
+    { id: 3,  codigo: 'AG-03', nombre: 'Sofía',   rol_titulo: 'Analista de Conversión',       distrito: 1, edificio: 'Torre Estrategia',     estado: 'trabajando',   tarea_actual: 'Optimizando página matrícula',   bocadillo: 'Bundle curso + tutoría',     avatar_color: '#2563EB' },
+    { id: 4,  codigo: 'AG-04', nombre: 'Hugo',    rol_titulo: 'Cazador B2B y Pymes',          distrito: 1, edificio: 'Torre Estrategia',     estado: 'investigando', tarea_actual: 'Dossier ciberseguridad pymes',   bocadillo: 'Taller empresas listo',       avatar_color: '#2563EB' },
+    { id: 5,  codigo: 'AG-05', nombre: 'Valeria', rol_titulo: 'Diseñadora Curricular',        distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Temario SQL desde cero',         bocadillo: '3 bloques progresivos',      avatar_color: '#059669' },
+    { id: 6,  codigo: 'AG-06', nombre: 'Lucas',   rol_titulo: 'Guionista Didáctico',          distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Analogías visuales TCP/IP',      bocadillo: 'Analogía súper clara',       avatar_color: '#059669' },
+    { id: 7,  codigo: 'AG-07', nombre: 'Mateo',   rol_titulo: 'Productor Audiovisual 2D',     distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Coreografías Profe Carlos',      bocadillo: 'Render 2D listo',            avatar_color: '#059669' },
+    { id: 8,  codigo: 'AG-08', nombre: 'Clara',   rol_titulo: 'Maquetadora Editorial',        distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Boletín 10 retos + soluciones',  bocadillo: 'PDFs maquetados',            avatar_color: '#059669' },
+    { id: 9,  codigo: 'AG-09', nombre: 'Nerea',   rol_titulo: 'Guionista Viral Reels/TikTok', distrito: 3, edificio: 'Plaza Marketing',      estado: 'investigando', tarea_actual: 'Clips cortos 45s para TikTok/IG',bocadillo: 'Gancho en 3 segundos',       avatar_color: '#D97706' },
+    { id: 10, codigo: 'AG-10', nombre: 'Diego',   rol_titulo: 'Copywriter Social',            distrito: 3, edificio: 'Plaza Marketing',      estado: 'trabajando',   tarea_actual: 'Carrusel comandos Linux',        bocadillo: 'Post listo para publicar',   avatar_color: '#D97706' },
+    { id: 11, codigo: 'AG-11', nombre: 'Paula',   rol_titulo: 'Especialista SEO',             distrito: 3, edificio: 'Plaza Marketing',      estado: 'trabajando',   tarea_actual: 'Artículo errores permisos chmod',bocadillo: 'SEO orgánico subiendo',      avatar_color: '#D97706' },
+    { id: 12, codigo: 'AG-12', nombre: 'Álvaro',  rol_titulo: 'Director de Campañas',         distrito: 3, edificio: 'Plaza Marketing',      estado: 'trabajando',   tarea_actual: 'Secuencia email leads_web',      bocadillo: 'Campaña lanzamiento',        avatar_color: '#D97706' },
+    { id: 13, codigo: 'AG-13', nombre: 'Iris',    rol_titulo: 'Tutora IA 24/7',               distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Resolviendo dudas en aula',      bocadillo: 'Ayudando en Bash',           avatar_color: '#7C3AED' },
+    { id: 14, codigo: 'AG-14', nombre: 'Dani',    rol_titulo: 'Coord. Particulares',          distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Clasificando leads_web',         bocadillo: '2 solicitudes nuevas',       avatar_color: '#7C3AED' },
+    { id: 15, codigo: 'AG-15', nombre: 'Sara',    rol_titulo: 'Coach Anti-Abandono',          distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Revisando progreso alumnos',     bocadillo: 'Grupo activo al 92%',        avatar_color: '#7C3AED' },
+    { id: 16, codigo: 'AG-16', nombre: 'Leo',     rol_titulo: 'Mentor Proyectos Finales',     distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Mentoría TFC Docker/Proxmox',   bocadillo: 'Revisando memoria TFC',      avatar_color: '#7C3AED' },
+    { id: 17, codigo: 'AG-17', nombre: 'Carmen',  rol_titulo: 'Contable y Facturación PDF',   distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Facturas PDF matrículas',        bocadillo: 'Facturas al día',            avatar_color: '#E11D48' },
+    { id: 18, codigo: 'AG-18', nombre: 'Jorge',   rol_titulo: 'Auditor QA Web',               distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Chequeo enlaces /embed/',        bocadillo: 'Web sin errores 404',        avatar_color: '#E11D48' },
+    { id: 19, codigo: 'AG-19', nombre: 'Martina', rol_titulo: 'Gestora de Diplomas',          distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Verificando notas finales',      bocadillo: 'Diplomas listos',            avatar_color: '#E11D48' },
+    { id: 20, codigo: 'AG-20', nombre: 'Alcalde', rol_titulo: 'Director Operaciones IA',      distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Coordinando TecnoCore City',     bocadillo: 'Todo listo para Carlos',     avatar_color: '#141824' }
   ];
 
   function escapeHtml(str) {
@@ -559,7 +726,10 @@
       }
 
       return `
-        <div class="agent-pawn" style="left:${coords.x}%; top:${coords.y}%;" title="${escapeHtml(ag.nombre)} — ${escapeHtml(ag.tarea_actual)}">
+        <div class="agent-pawn"
+             style="left:${coords.x}%; top:${coords.y}%;"
+             onclick="abrirModalAgente(${ag.id})"
+             title="Clic para dar orden a ${escapeHtml(ag.nombre)}">
           ${ag.bocadillo ? `<div class="speech-bubble">${escapeHtml(ag.bocadillo)}</div>` : ""}
           ${svgPersonita(ag.avatar_color)}
           <span class="agent-name-tag mono">${escapeHtml(ag.nombre)}</span>
@@ -567,9 +737,11 @@
     }).join("");
 
     roster.innerHTML = agentesState.map((ag) => {
-      const colorDot = ag.estado === "en_reunion" ? "#0EA5E9" : (ag.estado === "investigando" ? "#D97706" : "#10B981");
+      const colorDot = ag.estado === "en_reunion" ? "#0EA5E9"
+        : (ag.estado === "investigando" ? "#D97706"
+        : (ag.estado === "ejecutando" ? "#7C3AED" : "#10B981"));
       return `
-        <div class="roster-item">
+        <div class="roster-item" onclick="abrirModalAgente(${ag.id})">
           <span class="dot-status" style="background:${colorDot};"></span>
           <div style="min-width:0;">
             <div style="font-size:12.5px;font-weight:800;">${escapeHtml(ag.codigo)} · ${escapeHtml(ag.nombre)}</div>
@@ -582,29 +754,59 @@
     const pendientes = propuestasState.filter(p => p.estado === "pendiente").length;
     document.getElementById("kpi-pendientes").textContent = pendientes;
     document.getElementById("kpi-facturas").textContent = facturasState.length;
+
+    const totalFacturado = facturasState.reduce((acc, f) => acc + Number(f.total || 0), 0);
+    document.getElementById("kpi-ingresos").textContent = `${totalFacturado.toFixed(2)} € facturados`;
+  }
+
+  function setFiltroPropuestas(nuevoFiltro) {
+    filtroPropuestas = nuevoFiltro;
+    renderizarPropuestas();
   }
 
   function renderizarPropuestas() {
     const cont = document.getElementById("vista-propuestas");
-    if (!propuestasState.length) {
-      cont.innerHTML = `<p style="font-size:13px;color:var(--ink-soft);">No hay propuestas pendientes ahora mismo. Pulsa <strong>Simular Reunión en Vivo</strong> o espera al siguiente ciclo del cerebro IA.</p>`;
+    const filtradas = propuestasState.filter(p => {
+      if (filtroPropuestas === "pendiente") return p.estado === "pendiente";
+      if (filtroPropuestas === "aprobada") return p.estado === "aprobada" || p.estado === "ejecutada";
+      return true;
+    });
+
+    const barraFiltros = `
+      <div class="filter-pills">
+        <button class="pill-filter ${filtroPropuestas === 'pendiente' ? 'active' : ''}" onclick="setFiltroPropuestas('pendiente')">
+          Pendientes (${propuestasState.filter(p => p.estado === 'pendiente').length})
+        </button>
+        <button class="pill-filter ${filtroPropuestas === 'aprobada' ? 'active' : ''}" onclick="setFiltroPropuestas('aprobada')">
+          Aprobadas (${propuestasState.filter(p => p.estado === 'aprobada' || p.estado === 'ejecutada').length})
+        </button>
+        <button class="pill-filter ${filtroPropuestas === 'todas' ? 'active' : ''}" onclick="setFiltroPropuestas('todas')">
+          Todas (${propuestasState.length})
+        </button>
+      </div>`;
+
+    if (!filtradas.length) {
+      cont.innerHTML = barraFiltros + `<p style="font-size:13px;color:var(--ink-soft);">No hay propuestas en esta vista. Pulsa <strong>⚡ Convocar Reunión IA</strong> para generar una nueva propuesta real en Supabase.</p>`;
       return;
     }
 
-    cont.innerHTML = propuestasState.map((p) => {
+    cont.innerHTML = barraFiltros + filtradas.map((p) => {
       const esPendiente = p.estado === "pendiente";
-      const badgeEstado = p.estado === "aprobada"
-        ? `<span class="price-pill">✅ APROBADA (En cola de ejecución)</span>`
-        : (p.estado === "ejecutada" ? `<span class="price-pill">🚀 EJECUTADA EN WEB</span>` : "");
+      let badgeEstado = "";
+      if (p.estado === "aprobada") badgeEstado = `<span class="price-pill">✅ APROBADA · Guardada en BD (En cola)</span>`;
+      else if (p.estado === "ejecutada") badgeEstado = `<span class="price-pill">🚀 EJECUTADA EN ACADEMIA</span>`;
+      else if (p.estado === "cambios_solicitados") badgeEstado = `<span class="badge-type" style="background:#FFFBEB;color:#D97706;">✏️ CAMBIOS SOLICITADOS</span>`;
+      else if (p.estado === "descartada") badgeEstado = `<span class="badge-type" style="background:#FFF1F2;color:#E11D48;">🗑️ DESCARTADA</span>`;
 
       return `
         <div class="proposal-card">
           <div class="proposal-header">
             <span class="badge-type mono">${escapeHtml(p.tipo.toUpperCase())}</span>
-            ${p.precio_sugerido > 0 ? `<span class="price-pill mono">${Number(p.precio_sugerido).toFixed(2)} €</span>` : ""}
+            ${Number(p.precio_sugerido) > 0 ? `<span class="price-pill mono">${Number(p.precio_sugerido).toFixed(2)} €</span>` : ""}
           </div>
           <h4>${escapeHtml(p.titulo)}</h4>
           <p>${escapeHtml(p.resumen_ejecutivo)}</p>
+          ${p.feedback_admin ? `<p style="font-size:11.5px;color:var(--amber);"><strong>Tu nota:</strong> ${escapeHtml(p.feedback_admin)}</p>` : ""}
           ${p.pdf_dossier_url ? `<div style="margin-bottom:10px;"><a href="${escapeHtml(p.pdf_dossier_url)}" target="_blank" class="btn btn-light" style="padding:6px 10px;font-size:11.5px;">📄 Ver Dossier PDF</a></div>` : ""}
           ${esPendiente ? `
             <div class="proposal-actions">
@@ -617,10 +819,28 @@
     }).join("");
   }
 
+  function renderizarReuniones() {
+    const cont = document.getElementById("vista-reuniones");
+    if (!reunionesState.length) {
+      cont.innerHTML = `<p style="font-size:13px;color:var(--ink-soft);">Aún no hay actas registradas. Pulsa <strong>⚡ Convocar Reunión IA</strong> para celebrar la primera sesión.</p>`;
+      return;
+    }
+    cont.innerHTML = reunionesState.map((r) => `
+      <div class="proposal-card">
+        <div class="proposal-header">
+          <span class="badge-type mono">${r.estado === 'activa' ? '🔵 EN CURSO' : '✅ FINALIZADA'}</span>
+          <span style="font-size:11px;color:var(--ink-soft);">${new Date(r.fecha_inicio).toLocaleString('es-ES')}</span>
+        </div>
+        <h4>${escapeHtml(r.titulo)}</h4>
+        <p>${escapeHtml(r.acta_resumen || 'Debate activo entre los distritos de TecnoCore City.')}</p>
+      </div>
+    `).join("");
+  }
+
   function renderizarFacturas() {
     const cont = document.getElementById("vista-facturas");
     if (!facturasState.length) {
-      cont.innerHTML = `<p style="font-size:13px;color:var(--ink-soft);">Aún no hay facturas emitidas. En cuanto una matrícula pase a <strong>activa</strong>, Agente 17 (Carmen) generará su PDF oficial aquí.</p>`;
+      cont.innerHTML = `<p style="font-size:13px;color:var(--ink-soft);">Sin facturas todavía. Cuando una matrícula pase a <strong>activa</strong>, Agente 17 (Carmen) emitirá su PDF aquí.</p>`;
       return;
     }
     cont.innerHTML = facturasState.map((f) => `
@@ -637,113 +857,222 @@
   }
 
   function cambiarTab(tab) {
-    document.getElementById("tab-propuestas").classList.toggle("active", tab === "propuestas");
-    document.getElementById("tab-facturas").classList.toggle("active", tab === "facturas");
-    document.getElementById("vista-propuestas").style.display = tab === "propuestas" ? "block" : "none";
-    document.getElementById("vista-facturas").style.display = tab === "facturas" ? "block" : "none";
+    ["propuestas", "reuniones", "facturas"].forEach(t => {
+      document.getElementById(`tab-${t}`).classList.toggle("active", tab === t);
+      document.getElementById(`vista-${t}`).style.display = tab === t ? "block" : "none";
+    });
   }
 
-  async function resolverPropuesta(id, nuevoEstado, feedback = null) {
+  // Modal de control individual de cada agente
+  function abrirModalAgente(id) {
+    const ag = agentesState.find(a => a.id === id);
+    if (!ag) return;
+    agenteEditandoId = id;
+    document.getElementById("modal-ag-codigo").textContent = ag.codigo;
+    document.getElementById("modal-ag-nombre").textContent = `${ag.nombre} · ${ag.rol_titulo}`;
+    document.getElementById("modal-ag-edificio").textContent = `Distrito 0${ag.distrito} · ${ag.edificio}`;
+    document.getElementById("modal-ag-estado").value = ag.estado;
+    document.getElementById("modal-ag-tarea").value = ag.tarea_actual || "";
+    document.getElementById("modal-ag-bocadillo").value = ag.bocadillo || "";
+    document.getElementById("agent-modal").style.display = "flex";
+  }
+
+  function cerrarModalAgente() {
+    document.getElementById("agent-modal").style.display = "none";
+    agenteEditandoId = null;
+  }
+
+  async function guardarOrdenAgente() {
+    if (!agenteEditandoId) return;
+    const cambios = {
+      estado: document.getElementById("modal-ag-estado").value,
+      tarea_actual: document.getElementById("modal-ag-tarea").value.trim() || "Trabajando en TecnoCore",
+      bocadillo: document.getElementById("modal-ag-bocadillo").value.trim() || null,
+      fecha_actualizacion: new Date().toISOString()
+    };
+
     if (sb) {
-      await sb.from("ia_propuestas").update({
-        estado: nuevoEstado,
-        feedback_admin: feedback,
-        fecha_resolucion: new Date().toISOString()
-      }).eq("id", id);
+      const { error } = await sb.from("ia_agentes").update(cambios).eq("id", agenteEditandoId);
+      if (error) {
+        alert("Error al guardar orden en Supabase: " + error.message);
+        return;
+      }
       await cargarTodoDesdeSupabase();
     } else {
-      const item = propuestasState.find(x => x.id === id);
-      if (item) item.estado = nuevoEstado;
+      agentesState = agentesState.map(a => a.id === agenteEditandoId ? { ...a, ...cambios } : a);
       renderizarCiudad();
-      renderizarPropuestas();
     }
+    cerrarModalAgente();
+  }
+
+  // Guardar aprobación/descarte de forma permanente en Supabase
+  async function resolverPropuesta(id, nuevoEstado, feedback = null) {
+    if (!sb) {
+      alert("Conecta primero tu SUPABASE_URL arriba para guardar los cambios en la base de datos.");
+      return;
+    }
+
+    const { error } = await sb.from("ia_propuestas").update({
+      estado: nuevoEstado,
+      feedback_admin: feedback,
+      fecha_resolucion: new Date().toISOString()
+    }).eq("id", id);
+
+    if (error) {
+      alert("Error guardando decisión en Supabase: " + error.message);
+      return;
+    }
+    await cargarTodoDesdeSupabase();
   }
 
   function pedirCambiosPropuesta(id) {
-    const nota = prompt("¿Qué cambios quieres que hagan los agentes en esta propuesta?");
+    const nota = prompt("¿Qué ajustes quieres que hagan los agentes en esta propuesta?");
     if (nota !== null && nota.trim() !== "") {
       resolverPropuesta(id, "cambios_solicitados", nota.trim());
     }
   }
 
-  // Simulación interactiva para ver a los muñequitos caminar a la sala de reuniones
-  async function simularRondaReunion() {
+  // Convocar reunión real entre agentes y guardar acta + propuesta en Supabase
+  async function convocarReunionIA() {
+    if (!sb) {
+      alert("Pega primero tu SUPABASE_URL en la barra superior para guardar reuniones y propuestas en Supabase.");
+      return;
+    }
+
+    const btn = document.getElementById("btn-reunion");
+    btn.disabled = true;
     const elegidos = [1, 2, 7, 9, 20];
-    agentesState = agentesState.map(ag => {
-      if (elegidos.includes(ag.id)) {
-        return { ...ag, estado: "en_reunion", bocadillo: "Debatiendo nuevo lanzamiento..." };
-      }
-      return ag;
-    });
-    document.getElementById("reunion-activa-texto").textContent = "Reunión en curso: Diseño de Pack Intensivo FP + Campaña Reels";
-    renderizarCiudad();
 
-    setTimeout(() => {
-      const nueva = {
-        id: Date.now(),
-        tipo: "nuevo_servicio",
-        titulo: "Pack Intensivo: Domina Linux y Bash para Exámenes FP (ASIR/SMR)",
-        resumen_ejecutivo: "Elena (AG-01) detectó un pico de búsquedas de exámenes prácticos de Linux. Marcos (AG-02) y Nerea (AG-09) proponen lanzar un pack de 4 clases grabadas + boletín de 30 ejercicios corregidos + 3 Reels gancho.",
-        precio_sugerido: 29.00,
-        estado: "pendiente"
-      };
-      propuestasState.unshift(nueva);
+    try {
+      // 1. Mover agentes a la Sala de Reuniones en BD
+      await sb.from("ia_agentes").update({
+        estado: "en_reunion",
+        tarea_actual: "En reunión estratégica en Sala Central",
+        bocadillo: "Analizando oportunidades...",
+        fecha_actualizacion: new Date().toISOString()
+      }).in("id", elegidos);
 
-      agentesState = agentesState.map(ag => {
-        if (elegidos.includes(ag.id)) {
-          return { ...ag, estado: "trabajando", bocadillo: "¡Propuesta enviada al Jefe!" };
+      document.getElementById("reunion-activa-texto").textContent = "Reunión en curso: Comité de Crecimiento y Lanzamientos...";
+      await cargarTodoDesdeSupabase();
+
+      // 2. Crear acta de reunión en public.ia_reuniones
+      const { data: reunionData, error: errReu } = await sb.from("ia_reuniones").insert({
+        titulo: "Comité de Crecimiento: Nuevos Cursos y Campaña TikTok/Reels",
+        agentes_ids: elegidos,
+        estado: "activa"
+      }).select().single();
+
+      if (errReu) throw errReu;
+
+      // 3. Crear propuesta real en public.ia_propuestas
+      const propuestasCatalogo = [
+        {
+          tipo: "nuevo_servicio",
+          titulo: "Pack Intensivo: Domina Linux y Bash para Exámenes FP (ASIR/SMR)",
+          resumen_ejecutivo: "Elena (AG-01) detectó alta demanda de prácticas de Linux. Marcos (AG-02) y Nerea (AG-09) proponen 4 clases grabadas + boletín de 30 ejercicios corregidos + 3 vídeos cortos en TikTok y Shorts.",
+          precio_sugerido: 29.00,
+          agente_autor_id: 2,
+          datos_json: { canal_promo: "TikTok + YouTube Shorts", formato: "Pack intensivo" }
+        },
+        {
+          tipo: "nuevo_curso",
+          titulo: "Curso Práctico: Redes Locales y Subnetting sin Miedo",
+          resumen_ejecutivo: "Consensuado entre Torre Estrategia y Estudio Profe Carlos: 6 temas visuales con simulaciones paso a paso y boletín de 60 retos prácticos.",
+          precio_sugerido: 24.90,
+          agente_autor_id: 5,
+          datos_json: { categoria: "Redes y Seguridad", nivel: "desde_cero", total_temas: 6 }
+        },
+        {
+          tipo: "campana_redes",
+          titulo: "Serie Viral 5 Vídeos Cortos: Trucos Reales de Terminal Linux",
+          resumen_ejecutivo: "Nerea (AG-09) y Diego (AG-10) proponen publicar 5 píldoras de 45 segundos en TikTok y YouTube Shorts llevando tráfico directo a los cursos de TecnoCore.",
+          precio_sugerido: 0.00,
+          agente_autor_id: 9,
+          datos_json: { plataformas: ["TikTok", "YouTube Shorts", "Instagram Reels"], piezas: 5 }
         }
-        return ag;
+      ];
+      const elegida = propuestasCatalogo[Math.floor(Math.random() * propuestasCatalogo.length)];
+
+      await new Promise(r => setTimeout(r, 2400));
+
+      const { error: errProp } = await sb.from("ia_propuestas").insert({
+        ...elegida,
+        reunion_id: reunionData.id,
+        estado: "pendiente"
       });
-      document.getElementById("reunion-activa-texto").textContent = "Reunión finalizada. Propuesta enviada a tu bandeja.";
-      renderizarCiudad();
-      renderizarPropuestas();
-    }, 3200);
+      if (errProp) throw errProp;
+
+      // 4. Finalizar reunión y devolver agentes a sus puestos
+      await sb.from("ia_reuniones").update({
+        acta_resumen: `Reunión completada por Elena, Marcos, Mateo, Nerea y el Alcalde. Se elevó a bandeja ejecutiva: "${elegida.titulo}".`,
+        estado: "finalizada",
+        fecha_fin: new Date().toISOString()
+      }).eq("id", reunionData.id);
+
+      await sb.from("ia_agentes").update({
+        estado: "trabajando",
+        tarea_actual: "Propuesta enviada a bandeja de Carlos",
+        bocadillo: "¡Propuesta lista para tu OK!",
+        fecha_actualizacion: new Date().toISOString()
+      }).in("id", elegidos);
+
+      document.getElementById("reunion-activa-texto").textContent = "Reunión finalizada. Nueva propuesta lista para aprobar.";
+      filtroPropuestas = "pendiente";
+      await cargarTodoDesdeSupabase();
+    } catch (e) {
+      alert("Error durante la reunión IA: " + (e.message || e));
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   async function cargarTodoDesdeSupabase() {
     if (!sb) {
       agentesState = [...AGENTES_DEFAULT];
-      propuestasState = [
-        {
-          id: 101,
-          tipo: "nuevo_curso",
-          titulo: "Curso Práctico: Redes Locales y Subnetting sin Miedo",
-          resumen_ejecutivo: "Propuesta consensuada entre Torre Estrategia y Estudio Profe Carlos: 6 temas visuales con simulaciones de paquetes y boletín de 60 retos.",
-          precio_sugerido: 24.90,
-          estado: "pendiente"
-        }
-      ];
       renderizarCiudad();
       renderizarPropuestas();
+      renderizarReuniones();
       renderizarFacturas();
       return;
     }
 
-    const [resAg, resProp, resFact] = await Promise.all([
+    const [resAg, resProp, resReu, resFact, resCursos, resLeads] = await Promise.all([
       sb.from("ia_agentes").select("*").order("id", { ascending: true }),
-      sb.from("ia_propuestas").select("*").order("fecha_creacion", { ascending: false }).limit(20),
-      sb.from("ia_facturas").select("*").order("fecha_emision", { ascending: false }).limit(20)
+      sb.from("ia_propuestas").select("*").order("fecha_creacion", { ascending: false }).limit(40),
+      sb.from("ia_reuniones").select("*").order("fecha_inicio", { ascending: false }).limit(20),
+      sb.from("ia_facturas").select("*").order("fecha_emision", { ascending: false }).limit(30),
+      sb.from("cursos").select("id, estado"),
+      sb.from("leads_web").select("id, estado_seguimiento")
     ]);
 
     agentesState = (resAg.data && resAg.data.length) ? resAg.data : [...AGENTES_DEFAULT];
     propuestasState = resProp.data || [];
+    reunionesState = resReu.data || [];
     facturasState = resFact.data || [];
+
+    const totalCursos = (resCursos.data || []).length;
+    const leadsNuevos = (resLeads.data || []).filter(l => l.estado_seguimiento === "nuevo").length;
+    document.getElementById("kpi-cursos").textContent = `${totalCursos} cursos`;
+    document.getElementById("kpi-leads").textContent = `${leadsNuevos} leads nuevos en web`;
 
     renderizarCiudad();
     renderizarPropuestas();
+    renderizarReuniones();
     renderizarFacturas();
   }
 
-  // Arrancar ciudad y suscribirse a cambios en tiempo real
-  cargarTodoDesdeSupabase();
-  if (sb) {
-    sb.channel("tecnocore-city-live")
+  function suscribirRealtime() {
+    if (!sb || canalRealtime) return;
+    canalRealtime = sb.channel("tecnocore-city-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "ia_agentes" }, cargarTodoDesdeSupabase)
       .on("postgres_changes", { event: "*", schema: "public", table: "ia_propuestas" }, cargarTodoDesdeSupabase)
+      .on("postgres_changes", { event: "*", schema: "public", table: "ia_reuniones" }, cargarTodoDesdeSupabase)
       .on("postgres_changes", { event: "*", schema: "public", table: "ia_facturas" }, cargarTodoDesdeSupabase)
       .subscribe();
   }
+
+  inicializarClienteSupabase();
+  cargarTodoDesdeSupabase();
 </script>
 </body>
 </html>

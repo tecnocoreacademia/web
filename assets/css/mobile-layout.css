@@ -138,7 +138,7 @@ body::before {
   max-height: calc(100vh - var(--nav-top-h));
   will-change: transform;
   transform: translate3d(0, 0, 0);
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* Barra de navegación inferior tipo App (Móvil) */
@@ -209,25 +209,21 @@ body::before {
   text-decoration: none;
 }
 
-/* Media queries avanzadas para viewports menores de 480px */
+/* Adaptación específica para pantallas menores de 480px */
 @media (max-width: 479.98px) {
-  .container {
+  .container, .tc-header-inner {
     padding: 0 20px;
   }
   
-  .tc-header-inner {
-    padding: 0 20px;
-  }
-
-  body {
-    font-size: 15px;
-  }
-
-  .tc-menu-drawer a,
+  .tc-menu-drawer a, 
   .tc-menu-drawer button {
     min-height: 48px;
     display: flex;
     align-items: center;
+  }
+
+  body {
+    font-size: 15px;
   }
 }
 

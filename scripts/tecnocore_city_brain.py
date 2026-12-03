@@ -894,10 +894,15 @@ def ejecutar_propuestas_aprobadas(sb: Any) -> None:
                     curso_id = existente.data[0]["id"]
                     log.info(f"ℹ️ Reutilizando curso existente en BD (ID={curso_id}): {prop['titulo']}")
                 else:
-                    nivel_raw = str(datos.get("nivel") or "desde_cero").strip().lower().replace(" ", "_")
-                    nivel_limpio = re.sub(r"[^a-z0-9_]+", "", nivel_raw)[:20] or "desde_cero"
-                    categoria_limpia = str(datos.get("categoria") or "Sistemas y Linux").strip()[:50] or "Sistemas y Linux"
+                    nivel_raw = str(datos.get("nivel") or "desde_cero").strip().lower()
+                    if any(k in nivel_raw for k in ("cero", "principiante", "basico", "básico", "inicial")):
+                        nivel_limpio = "desde_cero"
+                    elif any(k in nivel_raw for k in ("avanzado", "experto", "pro")):
+                        nivel_limpio = "avanzado"
+                    else:
+                        nivel_limpio = "intermedio"
 
+                    categoria_limpia = str(datos.get("categoria") or "Sistemas y Linux").strip()[:50] or "Sistemas y Linux"
                     nuevo_curso = {
                         "codigo_curso": codigo,
                         "titulo": prop["titulo"],

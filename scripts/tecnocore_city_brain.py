@@ -3,14 +3,16 @@
 """
 ================================================================================
   TECNOCORE CITY · CEREBRO AUTÓNOMO DE 20 AGENTES (scripts/tecnocore_city_brain.py)
-  - Genera facturas PDF oficiales para matrículas activas
+  - Genera facturas PDF oficiales para matrículas activas (desambiguando FK)
   - Revisa propuestas con cambios solicitados por Carlos
   - Organiza reuniones estratégicas leyendo código real del repo + Supabase
+    (máximo 3 propuestas pendientes en bandeja para no agobiar)
   - Ejecuta DE VERDAD los proyectos aprobados por Carlos:
       * mejora_web     -> Modifica archivos reales del repo y abre Pull Request
       * nuevo_curso    -> Crea curso en Supabase + genera temario en el repo
       * campana_redes  -> Genera guiones completos en entregables_ia/marketing/
       * nuevo_servicio -> Genera dossier y landing copy en entregables_ia/servicios/
+      * pack_b2b       -> Genera propuesta comercial B2B en entregables_ia/b2b/
 ================================================================================
 """
 
@@ -28,7 +30,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Set
 
 BASE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = BASE_DIR.parent
@@ -316,7 +318,11 @@ def procesar_facturas_pendientes(sb: Any, logo_uri: str) -> None:
     log.info("🧾 Agente 17 (Carmen) revisando matrículas activas sin factura...")
     res_mat = (
         sb.table("matriculas")
-        .select("id, usuario_id, curso_id, importe_pagado, estado_matricula, usuarios(nombre_completo, email), cursos(titulo)")
+        .select(
+            "id, usuario_id, curso_id, importe_pagado, estado_matricula, "
+            "usuarios!matriculas_usuario_id_fkey(nombre_completo, email), "
+            "cursos(titulo)"
+        )
         .eq("estado_matricula", "activa")
         .gt("importe_pagado", 0)
         .execute()
@@ -448,13 +454,13 @@ Devuelve EXCLUSIVAMENTE un JSON válido con la propuesta corregida y mejorada:
 
 
 # ==============================================================================
-# 3. REUNIÓN DE ESTRATEGIA -> PROPUESTAS REALES (CÓDIGO + CURSOS + CAMPAÑAS)
+# 3. REUNIÓN DE ESTRATEGIA -> MÁXIMO 3 PENDIENTES Y 1 IDEA TOP POR REUNIÓN
 # ==============================================================================
 
 def celebrar_reunion_estrategica(sb: Any) -> None:
     pendientes = sb.table("ia_propuestas").select("id").eq("estado", "pendiente").execute()
-    if len(pendientes.data or []) >= 5:
-        log.info("📋 Ya hay 5 propuestas pendientes de revisión por Carlos. Esperando decisiones.")
+    if len(pendientes.data or []) >= 3:
+        log.info("📋 Ya hay 3 propuestas pendientes de revisión por Carlos (límite anti-agobio).")
         return
 
     cursos_act = sb.table("cursos").select("titulo, categoria, precio, estado").execute().data or []
@@ -509,14 +515,13 @@ Fragmento del código actual de la web:
 LISTA NEGRA DE PROPUESTAS YA EXISTENTES O DESCARTADAS (PROHIBIDO REPETIRLAS):
 {json.dumps(titulos_prohibidos, ensure_ascii=False)}
 
-Debatid en reunión y proponed 2 iniciativas 100% INÉDITAS, REALISTAS y ACCIONABLES para que Carlos las apruebe con 1 clic:
-- Puedes elegir entre estos 4 tipos exactos:
+Debatid en reunión y proponed **1 ÚNICA iniciativa** (la mejor y más prioritaria para no saturar a Carlos) 100% INÉDITA, REALISTA y ACCIONABLE:
+- Elige entre estos 5 tipos exactos permitidos por la base de datos:
   1) "mejora_web": Una mejora real de diseño, conversión, interactividad, SEO o sección nueva sobre uno de los archivos disponibles ({json.dumps(archivos_disponibles)}). Incluye en "datos_json" -> "archivos_objetivo": ["index.html"] y "especificacion_tecnica": "detalle exacto de qué añadir o mejorar en el código".
   2) "nuevo_curso": Un curso práctico inédito (Bash, SQL/MySQL, Python, PHP, JavaScript, Ubuntu Server, Git/GitHub, Virtualización...).
   3) "campana_redes": Guiones listos para grabar (Shorts/Reels/TikTok) o reto de captación de leads.
   4) "nuevo_servicio": Bono de tutorías, mentoría TFC o taller intensivo.
-
-Intenta que al menos UNA de las 2 propuestas sea "mejora_web" (si hay archivos web disponibles) o "nuevo_curso", y la otra sea "campana_redes" o "nuevo_servicio".
+  5) "pack_b2b": Formación o soporte técnico para empresas/pymes.
 
 Devuelve EXCLUSIVAMENTE un JSON válido:
 {{
@@ -524,27 +529,13 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
   "propuestas": [
     {{
       "tipo": "mejora_web",
-      "titulo": "Título claro y atractivo de la mejora en la web",
-      "resumen_ejecutivo": "Qué se va a cambiar en el código y por qué mejorará la conversión o experiencia del alumno",
+      "titulo": "Título claro y atractivo de la propuesta",
+      "resumen_ejecutivo": "Qué se va a hacer y por qué aportará valor real a TecnoCore Academia",
       "precio_sugerido": 0.00,
       "agente_autor_id": 3,
       "datos_json": {{
         "archivos_objetivo": ["index.html"],
         "especificacion_tecnica": "Descripción precisa de los bloques HTML/CSS/JS a incorporar"
-      }}
-    }},
-    {{
-      "tipo": "nuevo_curso",
-      "titulo": "Título comercial atractivo y 100% nuevo",
-      "resumen_ejecutivo": "Por qué este curso atraerá alumnos a TecnoCore y qué incluye exactamente",
-      "precio_sugerido": 29.00,
-      "agente_autor_id": 5,
-      "datos_json": {{
-        "categoria": "Sistemas y Linux",
-        "nivel": "desde_cero",
-        "total_temas": 6,
-        "subtitulo": "Subtítulo gancho del curso",
-        "descripcion_larga": "Descripción completa del curso para publicarlo en public.cursos"
       }}
     }}
   ]
@@ -553,7 +544,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
     try:
         resultado = llamar_gemini_json(prompt, temperature=0.8)
         insertadas = 0
-        for prop in resultado.get("propuestas", []):
+        for prop in resultado.get("propuestas", [])[:1]:
             titulo_limpio = str(prop.get("titulo") or "").strip()[:195]
             clave = normalizar_clave(titulo_limpio)
             if not titulo_limpio or clave in claves_prohibidas or "redes locales y subnetting sin miedo" in clave:
@@ -561,7 +552,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
                 continue
 
             tipo_val = str(prop.get("tipo") or "nuevo_servicio").strip()
-            if tipo_val not in {"mejora_web", "nuevo_curso", "campana_redes", "nuevo_servicio"}:
+            if tipo_val not in {"mejora_web", "nuevo_curso", "campana_redes", "nuevo_servicio", "pack_b2b"}:
                 tipo_val = "nuevo_servicio"
 
             claves_prohibidas.add(clave)
@@ -578,7 +569,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
             insertadas += 1
 
         sb.table("ia_reuniones").update({
-            "acta_resumen": resultado.get("acta_reunion", f"Reunión completada con {insertadas} propuestas nuevas."),
+            "acta_resumen": resultado.get("acta_reunion", f"Reunión completada con {insertadas} propuesta nueva."),
             "estado": "finalizada",
             "fecha_fin": datetime.now(timezone.utc).isoformat(),
         }).eq("id", reunion_row["id"]).execute()
@@ -587,7 +578,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
             sb.table("ia_agentes").update({
                 "estado": "trabajando",
                 "tarea_actual": "Propuesta enviada a bandeja de Carlos",
-                "bocadillo": "¡Propuestas reales listas!",
+                "bocadillo": "¡Propuesta real lista!",
                 "fecha_actualizacion": datetime.now(timezone.utc).isoformat(),
             }).eq("id", ag_id).execute()
 
@@ -670,20 +661,20 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
 
 
 def ejecutar_campana_o_servicio_real(prop: Dict[str, Any]) -> Dict[str, Any]:
-    es_campana = prop["tipo"] == "campana_redes"
-    carpeta = "marketing" if es_campana else "servicios"
+    tipo = prop["tipo"]
+    carpeta = "marketing" if tipo == "campana_redes" else ("b2b" if tipo == "pack_b2b" else "servicios")
     slug = slugify(prop["titulo"])
 
     prompt = f"""
-Eres el departamento de {('Marketing & Growth' if es_campana else 'Producto y Servicios')} de TecnoCore Academia (Profe Carlos).
+Eres el departamento de {('Marketing & Growth' if tipo == 'campana_redes' else 'Producto y Servicios')} de TecnoCore Academia (Profe Carlos).
 Carlos ha APROBADO este proyecto y necesita el material FINAL, COMPLETO y LISTO PARA USAR hoy mismo:
-- Tipo: {prop['tipo']}
+- Tipo: {tipo}
 - Título: {prop['titulo']}
 - Resumen: {prop['resumen_ejecutivo']}
 - Precio: {prop.get('precio_sugerido', 0)} €
 - Detalles JSON: {json.dumps(prop.get('datos_json') or {}, ensure_ascii=False)}
 
-Genera todo el material real (si es campaña: guiones palabra por palabra con gancho de 3s, comandos/código en pantalla, CTA, copy y hashtags; si es servicio: estructura de sesiones, página de venta, copy para WhatsApp/Instagram y checklist de entrega).
+Genera todo el material real (si es campaña: guiones palabra por palabra con gancho de 3s, comandos/código en pantalla, CTA, copy y hashtags; si es curso/servicio/B2B: estructura de bloques/sesiones, página de venta, copy para WhatsApp/Instagram y checklist de entrega).
 
 Devuelve EXCLUSIVAMENTE un JSON válido:
 {{
@@ -728,7 +719,6 @@ def ejecutar_propuestas_aprobadas(sb: Any) -> None:
         log.info(f"🚀 Ejecutando propuesta aprobada #{prop['id']} ({prop['tipo']}): {prop['titulo']}")
         datos = dict(prop.get("datos_json") or {})
 
-        # Marcar agentes ejecutando en el mapa
         sb.table("ia_agentes").update({
             "estado": "ejecutando",
             "tarea_actual": f"Creando: {prop['titulo'][:45]}",
@@ -760,7 +750,6 @@ def ejecutar_propuestas_aprobadas(sb: Any) -> None:
                 datos["curso_creado_id"] = curso_id
                 log.info(f"🎬 Curso creado en BD (ID={curso_id}).")
 
-                # Generar dossier completo del temario y ejercicios en el repositorio
                 extra_curso = ejecutar_campana_o_servicio_real(prop)
                 datos.update(extra_curso)
 
@@ -773,7 +762,6 @@ def ejecutar_propuestas_aprobadas(sb: Any) -> None:
                 datos.update(info_pr)
 
             else:
-                # campana_redes o nuevo_servicio
                 info_entregable = ejecutar_campana_o_servicio_real(prop)
                 datos.update(info_entregable)
 

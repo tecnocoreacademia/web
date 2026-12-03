@@ -1,49 +1,44 @@
-name: TecnoCore City · Latido Autónomo IA
+name: TecnoCore City · 20 Agentes IA
 
 on:
+  workflow_dispatch: {}
   schedule:
-    - cron: '0 */4 * * *'
-  workflow_dispatch:
+    # Ejecuta cada 3 horas (ajusta si prefieres otro ritmo para no gastar cuota)
+    - cron: "0 */3 * * *"
 
 permissions:
   contents: write
   pull-requests: write
+  actions: read
 
 jobs:
-  run-tecnocore-city:
+  run-city-brain:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
     steps:
-      - name: Descargar código del repositorio
+      - name: Checkout del repositorio
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Configurar identidad Git IA
-        run: |
-          git config user.name "TecnoCore City IA"
-          git config user.email "ia@tecnocore.es"
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Configurar Python 3.11
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
+          cache: "pip"
 
-      - name: Instalar dependencias y Playwright
+      - name: Instalar dependencias Python y Playwright
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg
-          pip install --upgrade pip
-          pip install google-genai supabase playwright edge-tts gTTS google-api-python-client google-auth
-          playwright install chromium --with-deps
+          python -m pip install --upgrade pip
+          pip install supabase google-genai playwright
+          python -m playwright install chromium --with-deps
 
-      - name: Ejecutar Cerebro de los 20 Agentes
+      - name: Ejecutar cerebro autónomo de TecnoCore City
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
         run: python scripts/tecnocore_city_brain.py

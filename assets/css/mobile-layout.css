@@ -131,6 +131,13 @@ body::before {
   text-decoration: none;
 }
 
+/* Menú desplegable drawer con desbordamiento suave para conversión móvil */
+.tc-menu-drawer {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  max-height: calc(100vh - var(--nav-top-h));
+}
+
 /* Barra de navegación inferior tipo App (Móvil) */
 .tc-tabbar {
   position: fixed;

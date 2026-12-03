@@ -5,9 +5,12 @@
   TECNOCORE CITY · CEREBRO AUTÓNOMO DE 20 AGENTES (scripts/tecnocore_city_brain.py)
   - Genera facturas PDF oficiales para matrículas activas
   - Revisa propuestas con cambios solicitados por Carlos
-  - Organiza reuniones estratégicas con propuestas 100% inéditas (nunca repite
-    ideas descartadas o ya existentes)
-  - Ejecuta automáticamente los proyectos aprobados por Carlos (Admin)
+  - Organiza reuniones estratégicas leyendo código real del repo + Supabase
+  - Ejecuta DE VERDAD los proyectos aprobados por Carlos:
+      * mejora_web     -> Modifica archivos reales del repo y abre Pull Request
+      * nuevo_curso    -> Crea curso en Supabase + genera temario en el repo
+      * campana_redes  -> Genera guiones completos en entregables_ia/marketing/
+      * nuevo_servicio -> Genera dossier y landing copy en entregables_ia/servicios/
 ================================================================================
 """
 
@@ -21,11 +24,14 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Set
+from typing import Any, Dict, List, Optional, Set
 
 BASE_DIR = Path(__file__).resolve().parent
+REPO_ROOT = BASE_DIR.parent
 LOGO_PATH = BASE_DIR / "logo.png"
 
 ENV_FILE = BASE_DIR / ".env"
@@ -39,6 +45,8 @@ if ENV_FILE.exists():
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
 SUPABASE_KEY = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or "").strip()
+GITHUB_TOKEN = (os.getenv("GITHUB_TOKEN") or os.getenv("GH_PAT") or "").strip()
+GITHUB_REPOSITORY = os.getenv("GITHUB_REPOSITORY", "").strip()
 
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] [CITY-BRAIN] %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger("TecnoCoreCity")
@@ -53,7 +61,7 @@ def normalizar_clave(texto: str) -> str:
 def slugify(texto: str) -> str:
     norm = unicodedata.normalize("NFKD", str(texto or ""))
     limpio = "".join(c for c in norm if not unicodedata.combining(c))
-    return re.sub(r"[^a-zA-Z0-9]+", "-", limpio.lower()).strip("-")[:55] or "curso-tecnocore"
+    return re.sub(r"[^a-zA-Z0-9]+", "-", limpio.lower()).strip("-")[:50] or "tecnocore-item"
 
 
 def logo_base64() -> str:
@@ -62,12 +70,32 @@ def logo_base64() -> str:
     return ""
 
 
-def llamar_gemini_json(prompt: str, temperature: float = 0.8) -> Dict[str, Any]:
+def detectar_repo_github() -> str:
+    if GITHUB_REPOSITORY and "/" in GITHUB_REPOSITORY:
+        return GITHUB_REPOSITORY
+    try:
+        out = subprocess.check_output(
+            ["git", "remote", "get-url", "origin"], cwd=str(REPO_ROOT), text=True
+        ).strip()
+        m = re.search(r"github\.com[:/]([^/]+/[^/.]+)", out)
+        if m:
+            return m.group(1)
+    except Exception:
+        pass
+    return ""
+
+
+def llamar_gemini_json(prompt: str, temperature: float = 0.75, preferir_pro: bool = False) -> Dict[str, Any]:
     from google import genai
     from google.genai import types
 
     client = genai.Client(api_key=GEMINI_API_KEY)
-    for modelo in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"):
+    modelos = (
+        ("gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash")
+        if preferir_pro
+        else ("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash")
+    )
+    for modelo in modelos:
         try:
             resp = client.models.generate_content(
                 model=modelo,
@@ -81,7 +109,7 @@ def llamar_gemini_json(prompt: str, temperature: float = 0.8) -> Dict[str, Any]:
             return json.loads(txt)
         except Exception as e:
             log.warning(f"⚠️ Fallo con {modelo}: {e}")
-    raise RuntimeError("No se pudo obtener respuesta de Gemini.")
+    raise RuntimeError("No se pudo obtener respuesta válida de Gemini.")
 
 
 def html_a_pdf(html_str: str, destino_pdf: Path) -> None:
@@ -96,6 +124,188 @@ def html_a_pdf(html_str: str, destino_pdf: Path) -> None:
             page.goto(f_html.as_uri(), wait_until="load", timeout=45000)
             page.pdf(path=str(destino_pdf), format="A4", print_background=True)
             browser.close()
+
+
+# ==============================================================================
+# UTILIDADES GIT Y GITHUB (PARA TOCAR CÓDIGO Y SUBIR ENTREGABLES REALES)
+# ==============================================================================
+
+def listar_archivos_web_repo() -> List[Path]:
+    ignorados = {"ciudad-ia.html", "admin.html"}
+    carpetas_skip = {".git", ".github", "node_modules", "scripts", "entregables_ia", "__pycache__"}
+    encontrados: List[Path] = []
+
+    for ruta in sorted(REPO_ROOT.rglob("*")):
+        if not ruta.is_file():
+            continue
+        rel = ruta.relative_to(REPO_ROOT)
+        if any(part in carpetas_skip for part in rel.parts):
+            continue
+        if rel.name in ignorados:
+            continue
+        if ruta.suffix.lower() in {".html", ".css", ".js"}:
+            encontrados.append(ruta)
+    return encontrados[:12]
+
+
+def leer_contexto_codigo_web() -> str:
+    archivos = listar_archivos_web_repo()
+    if not archivos:
+        return "No se encontraron archivos HTML/CSS/JS públicos en la raíz del repositorio."
+    bloques = []
+    for f in archivos:
+        rel = f.relative_to(REPO_ROOT).as_posix()
+        contenido = f.read_text(encoding="utf-8", errors="replace")[:7000]
+        bloques.append(f"=== ARCHIVO: {rel} ===\n{contenido}")
+    return "\n\n".join(bloques)
+
+
+def configurar_git_local() -> str:
+    repo = detectar_repo_github()
+    subprocess.run(["git", "config", "user.name", "TecnoCore City IA"], cwd=str(REPO_ROOT), check=False)
+    subprocess.run(["git", "config", "user.email", "ia@tecnocore.es"], cwd=str(REPO_ROOT), check=False)
+    if GITHUB_TOKEN and repo:
+        remote_url = f"https://x-access-token:{GITHUB_TOKEN}@github.com/{repo}.git"
+        subprocess.run(["git", "remote", "set-url", "origin", remote_url], cwd=str(REPO_ROOT), check=False)
+    return repo
+
+
+def abrir_pull_request_github(repo: str, head_branch: str, titulo: str, cuerpo: str, base_branch: str = "main") -> Dict[str, Any]:
+    if not GITHUB_TOKEN or not repo:
+        return {}
+    url = f"https://api.github.com/repos/{repo}/pulls"
+    payload = json.dumps({
+        "title": f"🤖 {titulo}",
+        "body": cuerpo,
+        "head": head_branch,
+        "base": base_branch,
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {GITHUB_TOKEN}",
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+            "User-Agent": "TecnoCore-City-Agent",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return {
+                "pr_number": data.get("number"),
+                "pr_url": data.get("html_url"),
+                "rama": head_branch,
+            }
+    except urllib.error.HTTPError as e:
+        detalle = e.read().decode("utf-8", errors="replace")
+        log.warning(f"⚠️ No se pudo abrir PR via API GitHub ({e.code}): {detalle}")
+        return {}
+
+
+def commit_y_push_entregables(rutas_relativas: List[str], mensaje: str) -> bool:
+    repo = configurar_git_local()
+    try:
+        subprocess.run(["git", "checkout", "main"], cwd=str(REPO_ROOT), check=False)
+        subprocess.run(["git", "pull", "--rebase", "origin", "main"], cwd=str(REPO_ROOT), check=False)
+        for r in rutas_relativas:
+            subprocess.run(["git", "add", r], cwd=str(REPO_ROOT), check=True)
+        diff = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(REPO_ROOT))
+        if diff.returncode == 0:
+            return True
+        subprocess.run(["git", "commit", "-m", mensaje], cwd=str(REPO_ROOT), check=True)
+        if GITHUB_TOKEN and repo:
+            subprocess.run(["git", "push", "origin", "main"], cwd=str(REPO_ROOT), check=True)
+            log.info(f"📤 Entregable subido a GitHub (main): {', '.join(rutas_relativas)}")
+        return True
+    except Exception as e:
+        log.warning(f"⚠️ Error subiendo entregables a Git: {e}")
+        return False
+
+
+def crear_rama_y_pr_codigo(
+    prop_id: int,
+    titulo: str,
+    resumen: str,
+    archivos_modificados: Dict[str, str],
+) -> Dict[str, Any]:
+    repo = configurar_git_local()
+    rama = f"ia/prop-{prop_id}-{slugify(titulo)[:28]}"
+    try:
+        subprocess.run(["git", "checkout", "main"], cwd=str(REPO_ROOT), check=True)
+        subprocess.run(["git", "pull", "--rebase", "origin", "main"], cwd=str(REPO_ROOT), check=False)
+        subprocess.run(["git", "checkout", "-B", rama], cwd=str(REPO_ROOT), check=True)
+
+        rutas_guardadas = []
+        for rel_path, nuevo_contenido in archivos_modificados.items():
+            destino = (REPO_ROOT / rel_path).resolve()
+            if not str(destino).startswith(str(REPO_ROOT)):
+                continue
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            destino.write_text(nuevo_contenido, encoding="utf-8")
+            subprocess.run(["git", "add", rel_path], cwd=str(REPO_ROOT), check=True)
+            rutas_guardadas.append(rel_path)
+
+        if not rutas_guardadas:
+            subprocess.run(["git", "checkout", "main"], cwd=str(REPO_ROOT), check=False)
+            return {}
+
+        subprocess.run(
+            ["git", "commit", "-m", f"🤖 TecnoCore City (#{prop_id}): {titulo}"],
+            cwd=str(REPO_ROOT),
+            check=True,
+        )
+
+        info_pr: Dict[str, Any] = {"rama": rama, "archivos": rutas_guardadas}
+        if GITHUB_TOKEN and repo:
+            subprocess.run(["git", "push", "-u", "origin", rama, "--force"], cwd=str(REPO_ROOT), check=True)
+            cuerpo_pr = (
+                f"### 🤖 Propuesta ejecutada por TecnoCore City (#{prop_id})\n\n"
+                f"{resumen}\n\n"
+                f"**Archivos modificados:**\n"
+                + "\n".join(f"- `{p}`" for p in rutas_guardadas)
+            )
+            pr_api = abrir_pull_request_github(repo, rama, titulo, cuerpo_pr)
+            info_pr.update(pr_api)
+            log.info(f"🔀 Pull Request creado en GitHub: {info_pr.get('pr_url') or rama}")
+
+        subprocess.run(["git", "checkout", "main"], cwd=str(REPO_ROOT), check=False)
+        return info_pr
+    except Exception as e:
+        log.warning(f"⚠️ Error creando rama/PR para propuesta #{prop_id}: {e}")
+        subprocess.run(["git", "checkout", "main"], cwd=str(REPO_ROOT), check=False)
+        return {}
+
+
+def envolver_entregable_html(titulo: str, subtitulo: str, cuerpo_html: str) -> str:
+    return f"""<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{html.escape(titulo)} · TecnoCore City</title>
+  <style>
+    body {{ font-family: system-ui, -apple-system, sans-serif; background:#FBF9F5; color:#141824; margin:0; padding:32px 18px; line-height:1.6; }}
+    .wrap {{ max-width:860px; margin:0 auto; background:#fff; border:2px solid #E6DFD3; border-radius:22px; padding:32px; box-shadow:0 14px 34px rgba(20,24,36,.07); }}
+    .pill {{ display:inline-block; background:#EFF6FF; color:#2563EB; font-weight:800; font-size:12px; padding:4px 12px; border-radius:999px; }}
+    h1 {{ margin:10px 0 6px; font-size:26px; }}
+    .sub {{ color:#475569; margin-bottom:24px; }}
+    .block {{ background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:14px; padding:18px; margin-bottom:16px; }}
+    pre {{ background:#0F172A; color:#E2E8F0; padding:14px; border-radius:12px; overflow-x:auto; }}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="pill">🤖 PRODUCIDO POR TECNOCORE CITY · {datetime.now().strftime('%d/%m/%Y %H:%M')}</span>
+    <h1>{html.escape(titulo)}</h1>
+    <p class="sub">{html.escape(subtitulo)}</p>
+    {cuerpo_html}
+  </div>
+</body>
+</html>"""
 
 
 # ==============================================================================
@@ -238,7 +448,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con la propuesta corregida y mejorada:
 
 
 # ==============================================================================
-# 3. REUNIÓN DE ESTRATEGIA -> PROPUESTAS 100% NUEVAS (SIN REPETIR DESCARTADAS)
+# 3. REUNIÓN DE ESTRATEGIA -> PROPUESTAS REALES (CÓDIGO + CURSOS + CAMPAÑAS)
 # ==============================================================================
 
 def celebrar_reunion_estrategica(sb: Any) -> None:
@@ -258,57 +468,81 @@ def celebrar_reunion_estrategica(sb: Any) -> None:
         .data
         or []
     )
+    codigo_web = leer_contexto_codigo_web()
+    archivos_disponibles = [f.relative_to(REPO_ROOT).as_posix() for f in listar_archivos_web_repo()]
 
     titulos_prohibidos: List[str] = [p["titulo"] for p in historial_prop if p.get("titulo")]
     titulos_prohibidos.append("Curso Práctico: Redes Locales y Subnetting sin Miedo")
     claves_prohibidas: Set[str] = {normalizar_clave(t) for t in titulos_prohibidos}
     claves_prohibidas.update({normalizar_clave(c["titulo"]) for c in cursos_act if c.get("titulo")})
 
-    participantes = [1, 2, 5, 9, 20]
+    participantes = [1, 3, 5, 9, 18, 20]
     for ag_id in participantes:
         sb.table("ia_agentes").update({
             "estado": "en_reunion",
-            "tarea_actual": "En reunión estratégica para escalar TecnoCore Academia",
-            "bocadillo": "Buscando ideas inéditas para Carlos...",
+            "tarea_actual": "Analizando web real y métricas de TecnoCore Academia",
+            "bocadillo": "Revisando código real y datos...",
             "fecha_actualizacion": datetime.now(timezone.utc).isoformat(),
         }).eq("id", ag_id).execute()
 
     reunion_row = sb.table("ia_reuniones").insert({
-        "titulo": "Comité de Crecimiento y Nuevos Lanzamientos TecnoCore",
+        "titulo": "Comité Ejecutivo: Código Web, Nuevos Cursos y Captación",
         "agentes_ids": participantes,
         "estado": "activa",
     }).execute().data[0]
 
     prompt = f"""
-Eres el comité directivo de TecnoCore City (20 agentes IA de TecnoCore Academia, fundada por Profe Carlos, especialista en Linux, Bash, MySQL, PHP, Python, JavaScript y Sistemas Operativos para alumnos de FP SMR/ASIR y principiantes).
+Eres el comité directivo real de TecnoCore City (20 agentes IA de TecnoCore Academia, fundada por Profe Carlos, especialista en Linux, Bash, MySQL, PHP, Python, JavaScript y Sistemas Operativos para alumnos de FP SMR/ASIR y principiantes).
 
-Cursos actuales en catálogo:
+Cursos actuales en Supabase:
 {json.dumps(cursos_act, ensure_ascii=False)}
 
 Últimas solicitudes de alumnos (leads_web):
 {json.dumps(leads_rec, ensure_ascii=False)}
 
-LISTA NEGRA DE PROPUESTAS YA EXISTENTES O DESCARTADAS POR EL ADMINISTRADOR (PROHIBIDO REPETIRLAS O PROPONER TEMAS IDÉNTICOS):
+Archivos reales de código disponibles en el repositorio:
+{json.dumps(archivos_disponibles, ensure_ascii=False)}
+
+Fragmento del código actual de la web:
+{codigo_web[:12000]}
+
+LISTA NEGRA DE PROPUESTAS YA EXISTENTES O DESCARTADAS (PROHIBIDO REPETIRLAS):
 {json.dumps(titulos_prohibidos, ensure_ascii=False)}
 
-Debatid en reunión y proponed 2 iniciativas COMPLETAMENTE NUEVAS, VARIADAS y REALISTAS para que Carlos las apruebe:
-1) Un "nuevo_curso" inédito (varía temática entre Bash scripting, SQL/MySQL práctico, Python para automatización, PHP y APIs REST, JavaScript moderno, Administración Ubuntu Server, Git/GitHub, Virtualización, etc. Nunca repitas Redes Locales y Subnetting sin Miedo). Varía también el número de temas (entre 4 y 8) y el precio (por ejemplo 19.90, 27.50, 29.00 o 32.00).
-2) Un "nuevo_servicio" o "campana_redes" original (por ejemplo: Pack Rescate Exámenes FP, Mentoría Proyecto Final TFC, Reto Gratuito 5 Días por Email, o Serie de Reels/Shorts prácticos).
+Debatid en reunión y proponed 2 iniciativas 100% INÉDITAS, REALISTAS y ACCIONABLES para que Carlos las apruebe con 1 clic:
+- Puedes elegir entre estos 4 tipos exactos:
+  1) "mejora_web": Una mejora real de diseño, conversión, interactividad, SEO o sección nueva sobre uno de los archivos disponibles ({json.dumps(archivos_disponibles)}). Incluye en "datos_json" -> "archivos_objetivo": ["index.html"] y "especificacion_tecnica": "detalle exacto de qué añadir o mejorar en el código".
+  2) "nuevo_curso": Un curso práctico inédito (Bash, SQL/MySQL, Python, PHP, JavaScript, Ubuntu Server, Git/GitHub, Virtualización...).
+  3) "campana_redes": Guiones listos para grabar (Shorts/Reels/TikTok) o reto de captación de leads.
+  4) "nuevo_servicio": Bono de tutorías, mentoría TFC o taller intensivo.
+
+Intenta que al menos UNA de las 2 propuestas sea "mejora_web" (si hay archivos web disponibles) o "nuevo_curso", y la otra sea "campana_redes" o "nuevo_servicio".
 
 Devuelve EXCLUSIVAMENTE un JSON válido:
 {{
   "acta_reunion": "Resumen concreto de 3 líneas con lo acordado en esta sesión",
   "propuestas": [
     {{
+      "tipo": "mejora_web",
+      "titulo": "Título claro y atractivo de la mejora en la web",
+      "resumen_ejecutivo": "Qué se va a cambiar en el código y por qué mejorará la conversión o experiencia del alumno",
+      "precio_sugerido": 0.00,
+      "agente_autor_id": 3,
+      "datos_json": {{
+        "archivos_objetivo": ["index.html"],
+        "especificacion_tecnica": "Descripción precisa de los bloques HTML/CSS/JS a incorporar"
+      }}
+    }},
+    {{
       "tipo": "nuevo_curso",
       "titulo": "Título comercial atractivo y 100% nuevo",
-      "resumen_ejecutivo": "Por qué este proyecto atraerá alumnos a TecnoCore y qué incluye exactamente",
+      "resumen_ejecutivo": "Por qué este curso atraerá alumnos a TecnoCore y qué incluye exactamente",
       "precio_sugerido": 29.00,
       "agente_autor_id": 5,
       "datos_json": {{
         "categoria": "Sistemas y Linux",
         "nivel": "desde_cero",
-        "total_temas": 7,
+        "total_temas": 6,
         "subtitulo": "Subtítulo gancho del curso",
         "descripcion_larga": "Descripción completa del curso para publicarlo en public.cursos"
       }}
@@ -317,18 +551,22 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
 }}
 """
     try:
-        resultado = llamar_gemini_json(prompt, temperature=0.85)
+        resultado = llamar_gemini_json(prompt, temperature=0.8)
         insertadas = 0
         for prop in resultado.get("propuestas", []):
             titulo_limpio = str(prop.get("titulo") or "").strip()[:195]
             clave = normalizar_clave(titulo_limpio)
             if not titulo_limpio or clave in claves_prohibidas or "redes locales y subnetting sin miedo" in clave:
-                log.info(f"⏭️ Descartada automáticamente propuesta duplicada: {titulo_limpio}")
+                log.info(f"⏭️ Descartada propuesta duplicada: {titulo_limpio}")
                 continue
+
+            tipo_val = str(prop.get("tipo") or "nuevo_servicio").strip()
+            if tipo_val not in {"mejora_web", "nuevo_curso", "campana_redes", "nuevo_servicio"}:
+                tipo_val = "nuevo_servicio"
 
             claves_prohibidas.add(clave)
             sb.table("ia_propuestas").insert({
-                "tipo": prop.get("tipo", "nuevo_servicio"),
+                "tipo": tipo_val,
                 "titulo": titulo_limpio,
                 "resumen_ejecutivo": prop.get("resumen_ejecutivo", ""),
                 "precio_sugerido": float(prop.get("precio_sugerido") or 0),
@@ -349,48 +587,212 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
             sb.table("ia_agentes").update({
                 "estado": "trabajando",
                 "tarea_actual": "Propuesta enviada a bandeja de Carlos",
-                "bocadillo": "¡Ideas frescas listas!",
+                "bocadillo": "¡Propuestas reales listas!",
                 "fecha_actualizacion": datetime.now(timezone.utc).isoformat(),
             }).eq("id", ag_id).execute()
 
 
 # ==============================================================================
-# 4. EJECUTOR AUTOMÁTICO DE PROYECTOS APROBADOS POR CARLOS
+# 4. EJECUTOR REAL DE PROYECTOS APROBADOS POR CARLOS (CÓDIGO + CURSOS + CAMPAÑAS)
 # ==============================================================================
+
+def ejecutar_mejora_web_real(prop: Dict[str, Any]) -> Dict[str, Any]:
+    datos = prop.get("datos_json") or {}
+    objetivos = datos.get("archivos_objetivo") or []
+    if isinstance(objetivos, str):
+        objetivos = [objetivos]
+
+    disponibles = {f.relative_to(REPO_ROOT).as_posix(): f for f in listar_archivos_web_repo()}
+    seleccionados = [o for o in objetivos if o in disponibles]
+    if not seleccionados and "index.html" in disponibles:
+        seleccionados = ["index.html"]
+    elif not seleccionados and disponibles:
+        seleccionados = [next(iter(disponibles.keys()))]
+
+    if not seleccionados:
+        log.warning("⚠️ No hay archivos HTML/CSS/JS modificables en el repositorio.")
+        return {}
+
+    archivos_actuales = {
+        rel: disponibles[rel].read_text(encoding="utf-8", errors="replace")
+        for rel in seleccionados[:2]
+    }
+
+    prompt = f"""
+Eres el equipo de ingeniería frontend y conversión de TecnoCore Academia (propietario: Profe Carlos).
+Carlos ha APROBADO esta mejora web para aplicarla de verdad en el repositorio:
+- Título: {prop['titulo']}
+- Resumen: {prop['resumen_ejecutivo']}
+- Especificación técnica: {datos.get('especificacion_tecnica', prop['resumen_ejecutivo'])}
+- Notas extra del admin: {prop.get('feedback_admin') or 'Ninguna'}
+
+Archivos actuales completos que vas a actualizar:
+{json.dumps(archivos_actuales, ensure_ascii=False)}
+
+REGLAS ESTRICTAS:
+1. Mantén intacta toda la funcionalidad, estilos existentes, enlaces y scripts de Supabase que ya funcionan.
+2. Integra la mejora de forma limpia, responsive y coherente con la estética de TecnoCore Academia.
+3. Devuelve el código COMPLETO de cada archivo modificado (PROHIBIDO truncar o poner "... resto del código ...").
+
+Devuelve EXCLUSIVAMENTE un JSON válido:
+{{
+  "archivos": {{
+    "index.html": "<!DOCTYPE html>... CÓDIGO COMPLETO ..."
+  }},
+  "resumen_cambios": "Qué se añadió exactamente en el código"
+}}
+"""
+    generado = llamar_gemini_json(prompt, temperature=0.35, preferir_pro=True)
+    propuestos = generado.get("archivos") or {}
+
+    validos: Dict[str, str] = {}
+    for rel_path, contenido_nuevo in propuestos.items():
+        if rel_path not in archivos_actuales:
+            continue
+        txt = str(contenido_nuevo or "").strip()
+        if len(txt) < 200:
+            continue
+        if rel_path.endswith(".html") and "</html>" not in txt.lower():
+            log.warning(f"⚠️ HTML devuelto para {rel_path} parece incompleto, omitiendo.")
+            continue
+        validos[rel_path] = txt
+
+    if not validos:
+        return {}
+
+    info_pr = crear_rama_y_pr_codigo(
+        prop_id=prop["id"],
+        titulo=prop["titulo"],
+        resumen=generado.get("resumen_cambios") or prop["resumen_ejecutivo"],
+        archivos_modificados=validos,
+    )
+    return info_pr
+
+
+def ejecutar_campana_o_servicio_real(prop: Dict[str, Any]) -> Dict[str, Any]:
+    es_campana = prop["tipo"] == "campana_redes"
+    carpeta = "marketing" if es_campana else "servicios"
+    slug = slugify(prop["titulo"])
+
+    prompt = f"""
+Eres el departamento de {('Marketing & Growth' if es_campana else 'Producto y Servicios')} de TecnoCore Academia (Profe Carlos).
+Carlos ha APROBADO este proyecto y necesita el material FINAL, COMPLETO y LISTO PARA USAR hoy mismo:
+- Tipo: {prop['tipo']}
+- Título: {prop['titulo']}
+- Resumen: {prop['resumen_ejecutivo']}
+- Precio: {prop.get('precio_sugerido', 0)} €
+- Detalles JSON: {json.dumps(prop.get('datos_json') or {}, ensure_ascii=False)}
+
+Genera todo el material real (si es campaña: guiones palabra por palabra con gancho de 3s, comandos/código en pantalla, CTA, copy y hashtags; si es servicio: estructura de sesiones, página de venta, copy para WhatsApp/Instagram y checklist de entrega).
+
+Devuelve EXCLUSIVAMENTE un JSON válido:
+{{
+  "markdown_completo": "# Título\\n\\nContenido completo en Markdown...",
+  "html_bloques": "<div class='block'><h3>Bloque 1</h3><p>...</p></div>"
+}}
+"""
+    generado = llamar_gemini_json(prompt, temperature=0.65)
+    md_texto = str(generado.get("markdown_completo") or f"# {prop['titulo']}\n\n{prop['resumen_ejecutivo']}")
+    html_bloques = str(generado.get("html_bloques") or f"<div class='block'><pre>{html.escape(md_texto)}</pre></div>")
+
+    rel_md = f"entregables_ia/{carpeta}/{prop['id']}-{slug}.md"
+    rel_html = f"entregables_ia/{carpeta}/{prop['id']}-{slug}.html"
+
+    (REPO_ROOT / rel_md).parent.mkdir(parents=True, exist_ok=True)
+    (REPO_ROOT / rel_md).write_text(md_texto, encoding="utf-8")
+    (REPO_ROOT / rel_html).write_text(
+        envolver_entregable_html(prop["titulo"], prop["resumen_ejecutivo"], html_bloques),
+        encoding="utf-8",
+    )
+
+    commit_y_push_entregables(
+        [rel_md, rel_html],
+        f"🤖 Entregable IA (#{prop['id']}): {prop['titulo']}",
+    )
+
+    repo = detectar_repo_github()
+    url_github = f"https://github.com/{repo}/blob/main/{rel_md}" if repo else ""
+    return {
+        "entregable_md": rel_md,
+        "entregable_html": rel_html,
+        "entregable_url": url_github,
+    }
+
 
 def ejecutar_propuestas_aprobadas(sb: Any) -> None:
     aprobadas = sb.table("ia_propuestas").select("*").eq("estado", "aprobada").execute().data or []
+    if not aprobadas:
+        return
+
     for prop in aprobadas:
-        log.info(f"🚀 Ejecutando propuesta aprobada #{prop['id']}: {prop['titulo']}")
-        datos = prop.get("datos_json") or {}
+        log.info(f"🚀 Ejecutando propuesta aprobada #{prop['id']} ({prop['tipo']}): {prop['titulo']}")
+        datos = dict(prop.get("datos_json") or {})
 
-        if prop["tipo"] == "nuevo_curso":
-            codigo = f"TC-{datetime.now().strftime('%y%m%d%H%M')}"
-            nuevo_curso = {
-                "codigo_curso": codigo,
-                "titulo": prop["titulo"],
-                "subtitulo": datos.get("subtitulo", "Formación práctica paso a paso en TecnoCore"),
-                "slug": slugify(prop["titulo"]) + f"-{prop['id']}",
-                "descripcion_corta": prop["resumen_ejecutivo"][:230],
-                "descripcion_larga": datos.get("descripcion_larga", prop["resumen_ejecutivo"]),
-                "categoria": datos.get("categoria", "Sistemas y Linux"),
-                "nivel": datos.get("nivel", "desde_cero"),
-                "total_temas": int(datos.get("total_temas") or 5),
-                "total_bloques": max(1, (int(datos.get("total_temas") or 5) + 3) // 4),
-                "tipo_acceso": "pago_unico" if float(prop["precio_sugerido"]) > 0 else "gratis",
-                "precio": float(prop["precio_sugerido"]),
-                "estado": "borrador",
-            }
-            res_c = sb.table("cursos").insert(nuevo_curso).execute()
-            curso_id = res_c.data[0]["id"]
-            log.info(f"🎬 Curso creado en BD (ID={curso_id}). Lanzando Estudio Profe Carlos...")
+        # Marcar agentes ejecutando en el mapa
+        sb.table("ia_agentes").update({
+            "estado": "ejecutando",
+            "tarea_actual": f"Creando: {prop['titulo'][:45]}",
+            "bocadillo": f"🔨 Construyendo #{prop['id']}...",
+            "fecha_actualizacion": datetime.now(timezone.utc).isoformat(),
+        }).in_("id", [3, 5, 7, 9, 18, 20]).execute()
 
-            script_generador = BASE_DIR / "generar_curso_ia.py"
-            if script_generador.exists():
-                subprocess.run([sys.executable, str(script_generador), "--curso-id", str(curso_id)], check=False)
+        try:
+            if prop["tipo"] == "nuevo_curso":
+                codigo = f"TC-{datetime.now().strftime('%y%m%d%H%M')}"
+                slug = slugify(prop["titulo"]) + f"-{prop['id']}"
+                nuevo_curso = {
+                    "codigo_curso": codigo,
+                    "titulo": prop["titulo"],
+                    "subtitulo": datos.get("subtitulo", "Formación práctica paso a paso en TecnoCore"),
+                    "slug": slug,
+                    "descripcion_corta": prop["resumen_ejecutivo"][:230],
+                    "descripcion_larga": datos.get("descripcion_larga", prop["resumen_ejecutivo"]),
+                    "categoria": datos.get("categoria", "Sistemas y Linux"),
+                    "nivel": datos.get("nivel", "desde_cero"),
+                    "total_temas": int(datos.get("total_temas") or 6),
+                    "total_bloques": max(1, (int(datos.get("total_temas") or 6) + 3) // 4),
+                    "tipo_acceso": "pago_unico" if float(prop["precio_sugerido"] or 0) > 0 else "gratis",
+                    "precio": float(prop["precio_sugerido"] or 0),
+                    "estado": "borrador",
+                }
+                res_c = sb.table("cursos").insert(nuevo_curso).execute()
+                curso_id = res_c.data[0]["id"]
+                datos["curso_creado_id"] = curso_id
+                log.info(f"🎬 Curso creado en BD (ID={curso_id}).")
 
-        sb.table("ia_propuestas").update({"estado": "ejecutada"}).eq("id", prop["id"]).execute()
-        log.info(f"✅ Propuesta #{prop['id']} marcada como EJECUTADA.")
+                # Generar dossier completo del temario y ejercicios en el repositorio
+                extra_curso = ejecutar_campana_o_servicio_real(prop)
+                datos.update(extra_curso)
+
+                script_generador = BASE_DIR / "generar_curso_ia.py"
+                if script_generador.exists():
+                    subprocess.run([sys.executable, str(script_generador), "--curso-id", str(curso_id)], check=False)
+
+            elif prop["tipo"] == "mejora_web":
+                info_pr = ejecutar_mejora_web_real(prop)
+                datos.update(info_pr)
+
+            else:
+                # campana_redes o nuevo_servicio
+                info_entregable = ejecutar_campana_o_servicio_real(prop)
+                datos.update(info_entregable)
+
+            sb.table("ia_propuestas").update({
+                "estado": "ejecutada",
+                "datos_json": datos,
+            }).eq("id", prop["id"]).execute()
+            log.info(f"✅ Propuesta #{prop['id']} ejecutada y guardada como EJECUTADA.")
+
+        except Exception as e:
+            log.error(f"❌ Error ejecutando propuesta #{prop['id']}: {e}")
+
+        finally:
+            sb.table("ia_agentes").update({
+                "estado": "trabajando",
+                "tarea_actual": "Entregable finalizado en TecnoCore City",
+                "bocadillo": "✅ ¡Proyecto entregado!",
+                "fecha_actualizacion": datetime.now(timezone.utc).isoformat(),
+            }).in_("id", [3, 5, 7, 9, 18, 20]).execute()
 
 
 def main() -> None:

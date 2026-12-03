@@ -5,6 +5,10 @@ on:
     - cron: '0 */4 * * *'
   workflow_dispatch:
 
+permissions:
+  contents: write
+  pull-requests: write
+
 jobs:
   run-tecnocore-city:
     runs-on: ubuntu-latest
@@ -12,6 +16,13 @@ jobs:
     steps:
       - name: Descargar código del repositorio
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar identidad Git IA
+        run: |
+          git config user.name "TecnoCore City IA"
+          git config user.email "ia@tecnocore.es"
 
       - name: Configurar Python 3.11
         uses: actions/setup-python@v5
@@ -30,6 +41,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}

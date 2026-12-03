@@ -1,4 +1,4 @@
-name: TecnoCore Curso Completo IA
+name: TecnoCore Curso Completo IA (Serie Animada 2D v13)
 
 on:
   workflow_dispatch:
@@ -9,6 +9,11 @@ on:
         type: string
       tema:
         description: "Tema específico del curso (opcional)"
+        required: false
+        default: ""
+        type: string
+      num_temas:
+        description: "Forzar cantidad exacta de temas (opcional, máx 12)"
         required: false
         default: ""
         type: string
@@ -30,7 +35,7 @@ on:
           - retry-videos
           - force
       fps:
-        description: "FPS para renderizado de vídeo (opcional, ej: 30)"
+        description: "FPS para renderizado de vídeo 2D (opcional, ej: 24 o 30)"
         required: false
         default: ""
         type: string
@@ -39,8 +44,13 @@ on:
         required: false
         default: ""
         type: string
+      min_duracion:
+        description: "Duración mínima del vídeo en segundos (por defecto 245s)"
+        required: false
+        default: "245"
+        type: string
       only_lesson:
-        description: "Reservado para compatibilidad con API (opcional)"
+        description: "Alias de tema específico para compatibilidad con API (opcional)"
         required: false
         default: ""
         type: string
@@ -79,7 +89,7 @@ concurrency:
 
 jobs:
   generar-curso:
-    name: Generar PDFs, Vídeos 1080p y Publicar Curso
+    name: Generar PDFs, Serie Animada 2D 1080p y Publicar Curso
     runs-on: ubuntu-latest
     timeout-minutes: 180
 
@@ -115,42 +125,28 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-tecnocore-v7-${{ hashFiles('scripts/generar_curso_ia.py') }}
+          key: ${{ runner.os }}-pip-tecnocore-v13-${{ hashFiles('scripts/generar_curso_ia.py') }}
           restore-keys: |
-            ${{ runner.os }}-pip-tecnocore-v7-
+            ${{ runner.os }}-pip-tecnocore-v13-
 
       - name: Caché de binarios Playwright Chromium
         id: playwright-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-v7-${{ hashFiles('scripts/generar_curso_ia.py') }}
+          key: ${{ runner.os }}-playwright-chromium-v13-${{ hashFiles('scripts/generar_curso_ia.py') }}
           restore-keys: |
-            ${{ runner.os }}-playwright-chromium-v7-
+            ${{ runner.os }}-playwright-chromium-v13-
 
       - name: Instalar FFmpeg, dependencias Python y Chromium
         shell: bash
         run: |
           set -euo pipefail
           sudo apt-get update -o Acquire::Retries=3 -y
-          sudo apt-get install -o Acquire::Retries=3 -y --no-install-recommends \
-            ffmpeg \
-            fonts-liberation \
-            fonts-dejavu-core
+          sudo apt-get install -o Acquire::Retries=3 -y --no-install-recommends             ffmpeg             fonts-liberation             fonts-dejavu-core
 
           python -m pip install --upgrade pip
-          pip install --retries 3 --timeout 30 \
-            google-genai \
-            supabase \
-            requests \
-            pillow \
-            playwright \
-            edge-tts \
-            gTTS \
-            google-api-python-client \
-            google-auth \
-            google-auth-oauthlib \
-            google-auth-httplib2
+          pip install --retries 3 --timeout 30             google-genai             supabase             requests             pillow             playwright             edge-tts             gTTS             google-api-python-client             google-auth             google-auth-oauthlib             google-auth-httplib2
 
           if [ -f "requirements.txt" ]; then
             pip install --retries 3 --timeout 30 -r requirements.txt
@@ -161,7 +157,7 @@ jobs:
             playwright install chromium
           fi
 
-      - name: Validar entradas, secretos, librerías y sintaxis
+      - name: Validar entradas, secretos, librerías y motor 2D
         shell: bash
         env:
           CURSO_ID: ${{ inputs.curso_id }}
@@ -195,7 +191,8 @@ jobs:
           python -m py_compile scripts/generar_curso_ia.py
           python -c "import google.genai, supabase, requests, PIL, edge_tts, playwright"
           python scripts/generar_curso_ia.py --help > /dev/null
-          echo "✅ Sintaxis, dependencias y CLI de scripts/generar_curso_ia.py validados."
+          python scripts/generar_curso_ia.py --dry-run
+          echo "✅ Sintaxis, dependencias y estudio 2D interactivo v13 validados."
 
           mkdir -p /tmp/tecnocore_job
           if [ -n "${CURSO_JSON// }" ]; then
@@ -207,15 +204,17 @@ jobs:
             echo "ℹ️ CURSO_JSON vacío: el generador leerá el temario directamente desde Supabase."
           fi
 
-      - name: Ejecutar generador de curso completo con IA
+      - name: Ejecutar generador de curso completo con IA (Serie 2D v13)
         id: run-pipeline
         shell: bash
         env:
           CURSO_ID: ${{ inputs.curso_id }}
           TEMA: ${{ inputs.tema }}
+          NUM_TEMAS: ${{ inputs.num_temas }}
           MODO_EJECUCION: ${{ inputs.modo_ejecucion || 'normal' }}
           FPS: ${{ inputs.fps }}
           WORKERS: ${{ inputs.workers }}
+          MIN_DURACION: ${{ inputs.min_duracion || '245' }}
           ONLY_LESSON: ${{ inputs.only_lesson }}
           SUPABASE_BUCKET_APUNTES: ${{ inputs.bucket_apuntes || 'apuntes' }}
           SUPABASE_BUCKET_BOLETINES: ${{ inputs.bucket_boletines || 'boletines' }}
@@ -232,14 +231,23 @@ jobs:
           set -euo pipefail
 
           if [ "$MODO_EJECUCION" = "dry-run" ]; then
-            echo "✅ Modo dry-run completado: entorno, secretos y dependencias verificados sin generar recursos."
+            echo "✅ Modo dry-run completado: entorno, secretos y estudio 2D verificados."
             exit 0
           fi
 
           ARGS=(--curso-id "$CURSO_ID")
 
-          if [ -n "${TEMA// }" ]; then
-            ARGS+=(--tema "$TEMA")
+          TEMA_FINAL="${TEMA:-$ONLY_LESSON}"
+          if [ -n "${TEMA_FINAL// }" ]; then
+            ARGS+=(--tema "$TEMA_FINAL")
+          fi
+
+          if [ -n "${NUM_TEMAS// }" ]; then
+            ARGS+=(--num-temas "$NUM_TEMAS")
+          fi
+
+          if [ -f "/tmp/tecnocore_job/curso.json" ]; then
+            ARGS+=(--curso-json "/tmp/tecnocore_job/curso.json")
           fi
 
           case "$MODO_EJECUCION" in
@@ -258,8 +266,8 @@ jobs:
             ARGS+=(--workers "$WORKERS")
           fi
 
-          if [ -n "${ONLY_LESSON// }" ]; then
-            echo "⚠️ Aviso: only_lesson no está implementado aún en generar_curso_ia.py; se procesará el curso completo."
+          if [ -n "${MIN_DURACION// }" ]; then
+            ARGS+=(--min-duracion "$MIN_DURACION")
           fi
 
           echo "▶️ Ejecutando: python scripts/generar_curso_ia.py ${ARGS[*]}"
@@ -270,14 +278,15 @@ jobs:
         shell: bash
         env:
           CURSO_ID: ${{ inputs.curso_id }}
-          TEMA: ${{ inputs.tema }}
+          TEMA: ${{ inputs.tema || inputs.only_lesson }}
           MODO_EJECUCION: ${{ inputs.modo_ejecucion || 'normal' }}
           FPS: ${{ inputs.fps }}
           WORKERS: ${{ inputs.workers }}
+          MIN_DURACION: ${{ inputs.min_duracion || '245' }}
           JOB_STATUS: ${{ job.status }}
         run: |
           {
-            echo "## 🚀 TecnoCore Academia · Reporte de Generación"
+            echo "## 🚀 TecnoCore Academia · Reporte de Generación (Serie 2D v13)"
             echo ""
             echo "| Parámetro | Valor |"
             echo "| :--- | :--- |"
@@ -286,6 +295,7 @@ jobs:
             echo "| **Modo** | \`${MODO_EJECUCION}\` |"
             echo "| **FPS** | \`${FPS:-Por defecto}\` |"
             echo "| **Workers** | \`${WORKERS:-Por defecto}\` |"
+            echo "| **Duración mínima** | \`${MIN_DURACION}s\` |"
             echo "| **Estado final** | **${JOB_STATUS}** |"
           } >> "$GITHUB_STEP_SUMMARY"
 

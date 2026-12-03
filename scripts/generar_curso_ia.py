@@ -2,10 +2,10 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v12.0 (EDICIÓN MAESTRA)
+  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v13.0 · SERIE ANIMADA 2D INTERACTIVA
   Autor: Carlos José Prieto Delgado (TecnoCore Academia)
   Esquema BD: public.cursos + public.lecciones + public.usuarios + Storage
-  Motor visual: HTML5 + CSS3 + GSAP + SVG Generativo + Playwright + FFmpeg
+  Motor visual: Serie Animada 2D Cinemática (1920x1080) + Actor Interactivo + Playwright + FFmpeg
 ================================================================================
 """
 
@@ -933,8 +933,26 @@ def _svg_elemento_apartado(titulo_sec: str, logo_uri: str) -> str:
 
 
 # ==============================================================================
-# 6. DETECCIÓN DE CANTIDAD REAL DE TEMAS (HASTA 12) Y GENERACIÓN A MEDIDA
+# 6. DETECCIÓN DE CANTIDAD REAL DE TEMAS (HASTA 12) Y GUIONISTA SERIE 2D v13.0
 # ==============================================================================
+
+ARQUETIPOS_2D_VALIDOS = (
+    "hero_despiece",
+    "diagrama_flujo",
+    "consola_rib",
+    "radar_incidencia",
+    "auditoria_checklist",
+    "cierre_epico",
+)
+
+PROPS_ACTOR_VALIDOS = (
+    "none",
+    "bloque_extraido",
+    "capsula_dato",
+    "parche_verde",
+    "trofeo_xp",
+)
+
 
 def resolver_cantidad_temas(curso: Dict[str, Any], override_temas: Optional[int] = None) -> int:
     if override_temas is not None and override_temas > 0:
@@ -960,8 +978,8 @@ def planificar_temario_curso(
 
     desc_curso = curso.get("descripcion_larga") or curso.get("descripcion_corta") or ""
     prompt = f"""
-Eres Profe Carlos, director pedagógico de TecnoCore Academia.
-Diseña una hoja de ruta de EXACTAMENTE {num_temas} temas progresivos, divertidos, claros y muy visuales para el curso:
+Eres Profe Carlos, director pedagógico y creador de la serie animada 2D de TecnoCore Academia.
+Diseña una hoja de ruta de EXACTAMENTE {num_temas} temas progresivos, visuales, prácticos y claros para el curso:
 - Título: {curso.get('titulo')}
 - Subtítulo: {curso.get('subtitulo', '')}
 - Categoría: {curso.get('categoria', 'Tecnología')}
@@ -969,7 +987,7 @@ Diseña una hoja de ruta de EXACTAMENTE {num_temas} temas progresivos, divertido
 - Descripción: {desc_curso}
 
 REGLA CRÍTICA: La lista "temas" DEBE contener EXACTAMENTE {num_temas} objetos numerados del 1 al {num_temas}, ni uno menos.
-Para cada tema inventa un "concepto_objeto" libre y descriptivo (por ejemplo: "torre_pc_y_monitor", "rack_servidores_led", "robot_inteligencia", "cilindros_base_datos", "escudo_cortafuegos", "mapa_red_nodos", "motor_procesador", o el objeto concreto que mejor represente ese tema).
+Para cada tema define un "concepto_objeto" descriptivo y 4 "apartados_clave" concretos que luego se convertirán en escenas 2D interactivas.
 
 Devuelve EXCLUSIVAMENTE un JSON válido con comillas dobles estándar:
 {{
@@ -979,7 +997,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con comillas dobles estándar:
       "titulo": "Título llamativo y claro del tema",
       "subtitulo": "Frase gancho corta de 6-10 palabras",
       "resumen": "Resumen de 2 frases de lo que aprenderá el alumno",
-      "concepto_objeto": "torre_pc_y_monitor",
+      "concepto_objeto": "arquitectura_modular_2d",
       "apartados_clave": ["Apartado 1", "Apartado 2", "Apartado 3", "Apartado 4"]
     }}
   ]
@@ -1024,13 +1042,12 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
             break
 
     objetos_pool = [
-        "torre_pc_y_monitor",
-        "rack_servidores_led",
-        "robot_inteligencia",
-        "cilindros_base_datos",
-        "escudo_cortafuegos",
-        "mapa_red_nodos",
-        "motor_procesador",
+        "arquitectura_sistema_2d",
+        "flujo_paquetes_2d",
+        "consola_interactiva_2d",
+        "radar_diagnostico_2d",
+        "auditoria_produccion_2d",
+        "emblema_maestria_2d",
     ]
     while len(temas) < num_temas:
         n = len(temas) + 1
@@ -1042,9 +1059,9 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
             "concepto_objeto": objetos_pool[(n - 1) % len(objetos_pool)],
             "apartados_clave": [
                 "Arquitectura y fundamentos",
-                "Implementación paso a paso",
-                "Optimización y rendimiento",
-                "Caso práctico profesional",
+                "Flujo interno paso a paso",
+                "Consola y configuración real",
+                "Diagnóstico y auditoría final",
             ],
         })
 
@@ -1056,82 +1073,535 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
     return temas
 
 
+def _default_choreography_for_archetype(
+    arquetipo: str,
+    prop_titulo: str = "PIEZA CLAVE",
+    prop_subtitulo: str = "TecnoCore 2D",
+) -> List[Dict[str, Any]]:
+    if arquetipo == "hero_despiece":
+        return [
+            {"t": 0.00, "x": 84, "y": 0, "jump": 0, "facing": -1, "mode": "walk", "armAngle": 0, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "🏃 CORRIENDO AL BLOQUE...", "evento_escena": "ninguno"},
+            {"t": 0.24, "x": 24, "y": 0, "jump": 0, "facing": -1, "mode": "point", "armAngle": -32, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "👆 ¡ESTE BLOQUE CLAVE!", "evento_escena": "ninguno"},
+            {"t": 0.36, "x": 20, "y": 44, "jump": 58, "facing": -1, "mode": "carry", "armAngle": -18, "prop": "bloque_extraido", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "✊ ¡BLOQUE COGIDO!", "evento_escena": "robar_bloque_0"},
+            {"t": 0.58, "x": 56, "y": 0, "jump": 20, "facing": 1, "mode": "carry", "armAngle": -10, "prop": "bloque_extraido", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "🧊 EXPLICANDO PIEZA", "evento_escena": "robar_bloque_0"},
+            {"t": 1.00, "x": 64, "y": 0, "jump": 0, "facing": -1, "mode": "carry", "armAngle": -14, "prop": "bloque_extraido", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "🧊 DESGLOSE EN VIVO", "evento_escena": "robar_bloque_0"},
+        ]
+    if arquetipo == "diagrama_flujo":
+        return [
+            {"t": 0.00, "x": 20, "y": 0, "jump": 0, "facing": 1, "mode": "walk", "armAngle": 0, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "🏃 ENTRANDO AL DIAGRAMA...", "evento_escena": "ninguno"},
+            {"t": 0.26, "x": 48, "y": 95, "jump": 68, "facing": 1, "mode": "carry", "armAngle": -28, "prop": "capsula_dato", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "⚡ ¡DATO ATRAPADO!", "evento_escena": "ninguno"},
+            {"t": 0.52, "x": 42, "y": 0, "jump": 0, "facing": 1, "mode": "carry", "armAngle": -12, "prop": "capsula_dato", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "📦 ANALIZANDO ESTRUCTURA", "evento_escena": "ninguno"},
+            {"t": 0.72, "x": 64, "y": 24, "jump": 32, "facing": 1, "mode": "point", "armAngle": -38, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "👉 SEÑALANDO NODO DESTINO", "evento_escena": "ninguno"},
+            {"t": 1.00, "x": 66, "y": 24, "jump": 0, "facing": 1, "mode": "point", "armAngle": -35, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "👉 FLUJO VERIFICADO", "evento_escena": "ninguno"},
+        ]
+    if arquetipo == "consola_rib":
+        return [
+            {"t": 0.00, "x": 78, "y": 0, "jump": 0, "facing": -1, "mode": "walk", "armAngle": 0, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "🏃 A LA TERMINAL EN VIVO...", "evento_escena": "ninguno"},
+            {"t": 0.22, "x": 55, "y": 38, "jump": 36, "facing": -1, "mode": "point", "armAngle": -25, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "👆 EJECUTANDO COMANDOS", "evento_escena": "ninguno"},
+            {"t": 0.48, "x": 55, "y": 14, "jump": 16, "facing": -1, "mode": "point", "armAngle": -12, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "👆 APLICANDO PARÁMETROS", "evento_escena": "ninguno"},
+            {"t": 0.70, "x": 61, "y": 46, "jump": 38, "facing": 1, "mode": "point", "armAngle": -32, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "👉 ¡MIRA EL REGISTRO 1!", "evento_escena": "ninguno"},
+            {"t": 1.00, "x": 61, "y": 14, "jump": 0, "facing": 1, "mode": "point", "armAngle": -15, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "👉 ¡ESTADO ACTIVO!", "evento_escena": "ninguno"},
+        ]
+    if arquetipo == "radar_incidencia":
+        return [
+            {"t": 0.00, "x": 14, "y": 0, "jump": 0, "facing": 1, "mode": "walk", "armAngle": 0, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "🔍 BUSCANDO EL FALLO...", "evento_escena": "ninguno"},
+            {"t": 0.24, "x": 25, "y": 36, "jump": 32, "facing": 1, "mode": "point", "armAngle": -26, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "👉 ¡AQUÍ ESTÁ EL CORTE!", "evento_escena": "ninguno"},
+            {"t": 0.48, "x": 50, "y": 115, "jump": 75, "facing": 1, "mode": "carry", "armAngle": -35, "prop": "parche_verde", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "🦘 ¡SALTO AL PARCHE!", "evento_escena": "ninguno"},
+            {"t": 0.74, "x": 76, "y": 36, "jump": 0, "facing": 1, "mode": "carry", "armAngle": -16, "prop": "parche_verde", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "✅ APLICANDO SOLUCIÓN", "evento_escena": "ninguno"},
+            {"t": 1.00, "x": 82, "y": 20, "jump": 24, "facing": -1, "mode": "point", "armAngle": -24, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "👉 ¡SISTEMA RECUPERADO!", "evento_escena": "ninguno"},
+        ]
+    if arquetipo == "auditoria_checklist":
+        return [
+            {"t": 0.00, "x": 46, "y": 86, "jump": 45, "facing": 1, "mode": "point", "armAngle": -18, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "👆 CHECK 1: VERIFICADO", "evento_escena": "activar_check_0"},
+            {"t": 0.34, "x": 46, "y": 44, "jump": 18, "facing": 1, "mode": "point", "armAngle": -16, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "👆 CHECK 2: VERIFICADO", "evento_escena": "activar_check_1"},
+            {"t": 0.66, "x": 46, "y": 4, "jump": 18, "facing": 1, "mode": "point", "armAngle": -14, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "👆 CHECK 3: GUARDADO", "evento_escena": "activar_check_2"},
+            {"t": 1.00, "x": 82, "y": 26, "jump": 42, "facing": -1, "mode": "point", "armAngle": -34, "prop": "none", "prop_titulo": prop_titulo, "prop_subtitulo": prop_subtitulo, "tag": "👉 ¡100% COMPLETADO!", "evento_escena": "activar_check_2"},
+        ]
+    return [
+        {"t": 0.00, "x": 92, "y": 0, "jump": 0, "facing": -1, "mode": "walk", "armAngle": 0, "prop": "none", "prop_titulo": "+500 XP", "prop_subtitulo": "TecnoCore", "tag": "🏃 ¡ALLÁ VAMOS!", "evento_escena": "ninguno"},
+        {"t": 0.32, "x": 76, "y": 65, "jump": 70, "facing": -1, "mode": "carry", "armAngle": -28, "prop": "trofeo_xp", "prop_titulo": "+500 XP", "prop_subtitulo": "Logro", "tag": "🏆 ¡LOGRO DESBLOQUEADO!", "evento_escena": "ninguno"},
+        {"t": 0.65, "x": 76, "y": 0, "jump": 28, "facing": -1, "mode": "carry", "armAngle": -18, "prop": "trofeo_xp", "prop_titulo": "+500 XP", "prop_subtitulo": "Logro", "tag": "🎉 ¡ENHORABUENA!", "evento_escena": "ninguno"},
+        {"t": 1.00, "x": 76, "y": 0, "jump": 0, "facing": -1, "mode": "celebrate", "armAngle": -48, "prop": "trofeo_xp", "prop_titulo": "+500 XP", "prop_subtitulo": "Logro", "tag": "👋 ¡HASTA LA PRÓXIMA!", "evento_escena": "ninguno"},
+    ]
+
+
+def normalizar_escena_serie_animada(
+    escena_raw: Dict[str, Any],
+    idx_escena: int,
+    total_escenas: int,
+    tema: Dict[str, Any],
+) -> Dict[str, Any]:
+    esc_out = dict(escena_raw or {})
+    esc_out["numero"] = idx_escena
+
+    apartados = [str(a) for a in (tema.get("apartados_clave") or []) if str(a).strip()]
+    while len(apartados) < 4:
+        apartados.append(f"Fase {len(apartados) + 1} · {tema.get('titulo', 'Práctica')[:24]}")
+
+    arq = str(esc_out.get("arquetipo_2d", "")).strip().lower()
+    if arq not in ARQUETIPOS_2D_VALIDOS:
+        if idx_escena == total_escenas:
+            arq = "cierre_epico"
+        elif idx_escena == 1:
+            arq = "hero_despiece"
+        else:
+            ciclo_central = [
+                "diagrama_flujo",
+                "consola_rib",
+                "radar_incidencia",
+                "auditoria_checklist",
+                "hero_despiece",
+            ]
+            arq = ciclo_central[(idx_escena - 2) % len(ciclo_central)]
+    esc_out["arquetipo_2d"] = arq
+
+    chap = esc_out.get("capitulo_idx")
+    if not isinstance(chap, int) or not (0 <= chap <= 3):
+        chap = min(3, int(((idx_escena - 1) / max(1, total_escenas)) * 4))
+    esc_out["capitulo_idx"] = chap
+
+    esc_out["kicker_badge"] = str(esc_out.get("kicker_badge") or f"⚡ TEMA {tema.get('numero', 1):02d} · ESCENA {idx_escena:02d}").strip()
+    esc_out["titulo_escena"] = str(esc_out.get("titulo_escena") or tema.get("titulo", "Lección Interactiva")).strip()
+    esc_out["subtitulo_escena"] = str(esc_out.get("subtitulo_escena") or tema.get("subtitulo", "Explicación visual paso a paso")).strip()
+
+    narr = str(esc_out.get("narracion") or "").strip()
+    if not narr:
+        narr = (
+            f"Fíjate bien en esta parte de {tema.get('titulo', 'la lección')}. "
+            "Voy recorriendo cada componente en pantalla para que veas exactamente cómo se conectan "
+            "y cómo puedes aplicar este concepto en un entorno real sin cometer errores."
+        )
+    esc_out["narracion"] = narr
+
+    bloques = esc_out.get("bloques_despiece")
+    if not isinstance(bloques, list) or len(bloques) < 3:
+        bloques = [
+            {"etiqueta": apartados[0][:22], "subdato": "Bloque 1", "ancho_pct": 34, "gradiente": "linear-gradient(90deg,#0284C7,#2563EB)"},
+            {"etiqueta": apartados[1][:22], "subdato": "Bloque 2", "ancho_pct": 34, "gradiente": "linear-gradient(90deg,#6366F1,#7C3AED)"},
+            {"etiqueta": apartados[2][:16], "subdato": "Core", "ancho_pct": 18, "gradiente": "linear-gradient(90deg,#059669,#10B981)"},
+            {"etiqueta": "Reserva", "subdato": "Libre", "ancho_pct": 14, "gradiente": "rgba(148,163,184,0.22)"},
+        ]
+    esc_out["bloques_despiece"] = bloques[:4]
+    esc_out["barra_titulo"] = str(esc_out.get("barra_titulo") or f"ARQUITECTURA MODULAR · {tema.get('titulo', 'SISTEMA')[:34].upper()}")
+    esc_out["barra_subtitulo"] = str(esc_out.get("barra_subtitulo") or "Desglose por bloques")
+
+    misiones = esc_out.get("tarjetas_mision")
+    if not isinstance(misiones, list) or len(misiones) < 4:
+        misiones = apartados[:4]
+    esc_out["tarjetas_mision"] = [str(m)[:42] for m in misiones[:4]]
+
+    telemetria_rows = esc_out.get("telemetria_lateral")
+    if not isinstance(telemetria_rows, list) or len(telemetria_rows) < 4:
+        telemetria_rows = [
+            {"clave": "Módulo", "valor": f"Tema {tema.get('numero', 1):02d}"},
+            {"clave": "Enfoque", "valor": apartados[0][:22]},
+            {"clave": "Práctica", "valor": apartados[1][:22]},
+            {"clave": "Nivel", "valor": "100% Aplicado"},
+            {"clave": "Validación", "valor": "Verificado ✓"},
+        ]
+    esc_out["telemetria_lateral"] = telemetria_rows[:5]
+
+    diag = esc_out.get("diagrama_2d")
+    if not isinstance(diag, dict):
+        diag = {}
+    nodos = diag.get("nodos")
+    if not isinstance(nodos, list) or len(nodos) < 3:
+        nodos = [
+            {"id": "n1", "titulo": f"💻 {apartados[0][:16]}", "subtitulo": "Origen / Entrada", "color": "#38BDF8"},
+            {"id": "n2", "titulo": f"🎓 {apartados[1][:16]}", "subtitulo": "Secundario / Canal", "color": "#818CF8"},
+            {"id": "n3", "titulo": apartados[2][:16].upper(), "subtitulo": "Nodo Procesador", "color": "#38BDF8"},
+            {"id": "n4", "titulo": apartados[3][:16].upper(), "subtitulo": "Destino / Núcleo", "color": "#10B981"},
+        ]
+    diag["nodos"] = nodos[:4]
+    diag["etiqueta_enlace"] = str(diag.get("etiqueta_enlace") or "FLUJO ACTIVO 2D")[:22]
+    campos = diag.get("campos_paquete")
+    if not isinstance(campos, list) or len(campos) < 4:
+        campos = [
+            {"nombre": "Cabecera", "bytes": "Origen", "destacado": False},
+            {"nombre": "Control", "bytes": "Tipo", "destacado": False},
+            {"nombre": f"CLAVE · {apartados[0][:14].upper()}", "bytes": "Activo", "destacado": True},
+            {"nombre": "Carga Útil", "bytes": "Datos", "destacado": False},
+            {"nombre": "Integridad", "bytes": "CRC OK", "destacado": False},
+        ]
+    diag["campos_paquete"] = campos[:5]
+    diag["titulo_paquete"] = str(diag.get("titulo_paquete") or "ESTRUCTURA:")[:18]
+    diag["subtitulo_paquete"] = str(diag.get("subtitulo_paquete") or "En tiempo real")[:18]
+    esc_out["diagrama_2d"] = diag
+
+    cons = esc_out.get("consola_2d")
+    if not isinstance(cons, dict):
+        cons = {}
+    cons["titulo_ventana"] = str(cons.get("titulo_ventana") or f"TecnoCore-Shell · Tema {tema.get('numero', 1):02d} (En Vivo)")
+    lineas_cli = cons.get("lineas")
+    if not isinstance(lineas_cli, list) or len(lineas_cli) < 4:
+        lineas_cli = [
+            {"prompt": "tecnocore@lab:~$", "comando": "iniciar_modulo --verbose", "es_salida": False},
+            {"prompt": "", "comando": f"[OK] Cargando {apartados[0][:28]}", "es_salida": True},
+            {"prompt": "tecnocore@lab:~$", "comando": "ejecutar_practica --validar", "es_salida": False},
+            {"prompt": "", "comando": f"[OK] {apartados[1][:28]} activo", "es_salida": True},
+            {"prompt": "tecnocore@lab:~$", "comando": "verificar_estado --all", "es_salida": False},
+            {"prompt": "", "comando": "SUCCESS: 100% operativo sin errores", "es_salida": True},
+        ]
+    cons["lineas"] = lineas_cli[:10]
+    registros = cons.get("registros_panel")
+    if not isinstance(registros, list) or len(registros) < 3:
+        registros = [
+            {"titulo": f"01 · {apartados[0][:26]}", "detalle": "Inicializado y verificado", "color": "#38BDF8"},
+            {"titulo": f"02 · {apartados[1][:26]}", "detalle": "Enlazado en tiempo real", "color": "#818CF8"},
+            {"titulo": f"03 · {apartados[2][:26]}", "detalle": "Validado con éxito (OK)", "color": "#34D399"},
+        ]
+    cons["registros_panel"] = registros[:3]
+    cons["titulo_panel"] = str(cons.get("titulo_panel") or "Estado en vivo del sistema")
+    cons["pie_panel"] = str(cons.get("pie_panel") or "Latencia: 2 ms · Estado: ÓPTIMO")
+    esc_out["consola_2d"] = cons
+
+    rad = esc_out.get("radar_2d")
+    if not isinstance(rad, dict):
+        rad = {}
+    rad.setdefault("titulo_malo", "Error de configuración habitual")
+    rad.setdefault("desc_malo", f"Fallo típico al aplicar {apartados[0][:30]} sin validar parámetros previos.")
+    rad.setdefault("kpi_malo_1_lbl", "PÉRDIDA / ERROR")
+    rad.setdefault("kpi_malo_1_val", "100%")
+    rad.setdefault("kpi_malo_2_lbl", "ESTADO")
+    rad.setdefault("kpi_malo_2_val", "BLOQUEADO")
+    rad.setdefault("titulo_bueno", "Parche aplicado y validado")
+    rad.setdefault("desc_bueno", f"Solución limpia sobre {apartados[1][:30]} con verificación completa.")
+    rad.setdefault("kpi_bueno_1_lbl", "RENDIMIENTO")
+    rad.setdefault("kpi_bueno_1_val", "100% OK")
+    rad.setdefault("kpi_bueno_2_lbl", "ESTADO")
+    rad.setdefault("kpi_bueno_2_val", "ACTIVO")
+    esc_out["radar_2d"] = rad
+
+    aud = esc_out.get("auditoria_2d")
+    if not isinstance(aud, dict):
+        aud = {}
+    checks = aud.get("checks")
+    if not isinstance(checks, list) or len(checks) < 3:
+        checks = [
+            {"titulo": f"1. Validación de {apartados[0][:32]}", "detalle": "Comprobación funcional extremo a extremo sin errores."},
+            {"titulo": f"2. Optimización de {apartados[1][:32]}", "detalle": "Parámetros limpios, estructurados y sin conflictos."},
+            {"titulo": f"3. Consolidación de {apartados[2][:32]}", "detalle": "Cambios guardados y listos para entorno real."},
+        ]
+    aud["checks"] = checks[:3]
+    aud["badge_estado"] = str(aud.get("badge_estado") or "SISTEMA: [OK] 100%")
+    aud["pie_estado"] = str(aud.get("pie_estado") or "Listo para producción")
+    esc_out["auditoria_2d"] = aud
+
+    cierre = esc_out.get("cierre_2d")
+    if not isinstance(cierre, dict):
+        cierre = {}
+    cierre["badge_xp"] = str(cierre.get("badge_xp") or f"🎉 TEMA {tema.get('numero', 1):02d} COMPLETADO · +500 XP")
+    cierre["mensaje_final"] = str(
+        cierre.get("mensaje_final")
+        or f"¡Gran trabajo hoy! Ya dominas {tema.get('titulo', 'este módulo')} con ejemplos reales y resolución práctica."
+    )
+    tarjetas_cierre = cierre.get("tarjetas")
+    if not isinstance(tarjetas_cierre, list) or len(tarjetas_cierre) < 3:
+        tarjetas_cierre = [
+            {"kicker": "🔁 IDEA CLAVE 01", "titulo": apartados[0][:28], "color": "#38BDF8"},
+            {"kicker": "🧪 PRÁCTICA 02", "titulo": apartados[1][:28], "color": "#818CF8"},
+            {"kicker": "🚀 SIGUIENTE PASO", "titulo": "Boletín de 10 Retos", "color": "#34D399"},
+        ]
+    cierre["tarjetas"] = tarjetas_cierre[:3]
+    esc_out["cierre_2d"] = cierre
+
+    prop_titulo_def = str(bloques[0].get("etiqueta", apartados[0]))[:16]
+    prop_sub_def = str(bloques[0].get("subdato", "Clave 2D"))[:16]
+    if arq == "diagrama_flujo":
+        prop_titulo_def = str(diag["etiqueta_enlace"])[:14]
+        prop_sub_def = str(nodos[0].get("subtitulo", "Flujo 2D"))[:16]
+    elif arq == "radar_incidencia":
+        prop_titulo_def = "PARCHE OK"
+        prop_sub_def = str(rad["kpi_bueno_2_val"])[:15]
+
+    raw_keys = esc_out.get("coreografia_dinamica")
+    valid_keys: List[Dict[str, Any]] = []
+    if isinstance(raw_keys, list) and len(raw_keys) >= 2:
+        for k in raw_keys:
+            if not isinstance(k, dict):
+                continue
+            try:
+                t_val = max(0.0, min(1.0, float(k.get("t", 0.0))))
+                x_val = max(6.0, min(92.0, float(k.get("x", 75.0))))
+                y_val = max(0.0, min(165.0, float(k.get("y", 0.0))))
+                jump_val = max(0.0, min(95.0, float(k.get("jump", 0.0))))
+                facing_val = 1 if int(k.get("facing", -1)) >= 0 else -1
+                mode_val = str(k.get("mode", "point")).strip().lower()
+                if mode_val not in ("walk", "point", "carry", "celebrate"):
+                    mode_val = "point"
+                arm_val = max(-70.0, min(50.0, float(k.get("armAngle", -18.0))))
+                prop_val = str(k.get("prop", "none")).strip().lower()
+                if prop_val not in PROPS_ACTOR_VALIDOS:
+                    prop_val = "none"
+                valid_keys.append({
+                    "t": round(t_val, 3),
+                    "x": round(x_val, 1),
+                    "y": round(y_val, 1),
+                    "jump": round(jump_val, 1),
+                    "facing": facing_val,
+                    "mode": mode_val,
+                    "armAngle": round(arm_val, 1),
+                    "prop": prop_val,
+                    "prop_titulo": str(k.get("prop_titulo") or prop_titulo_def)[:16],
+                    "prop_subtitulo": str(k.get("prop_subtitulo") or prop_sub_def)[:16],
+                    "tag": str(k.get("tag") or "👉 EXPLICANDO EN VIVO")[:28],
+                    "evento_escena": str(k.get("evento_escena") or "ninguno")[:28],
+                })
+            except (TypeError, ValueError):
+                continue
+
+    if len(valid_keys) >= 2:
+        valid_keys.sort(key=lambda item: item["t"])
+        valid_keys[0]["t"] = 0.0
+        valid_keys[-1]["t"] = 1.0
+        esc_out["coreografia_dinamica"] = valid_keys
+    else:
+        esc_out["coreografia_dinamica"] = _default_choreography_for_archetype(
+            arq, prop_titulo=prop_titulo_def, prop_subtitulo=prop_sub_def
+        )
+
+    return esc_out
+
+
+def _generar_guion_12_escenas(
+    rotator: GeminiRotatorBlindado,
+    curso: Dict[str, Any],
+    tema: Dict[str, Any],
+) -> List[Dict[str, Any]]:
+    apartados = tema.get("apartados_clave") or ["Fundamentos", "Flujo", "Práctica", "Auditoría"]
+    prompt = f"""
+Eres el Director Creativo y Guionista de la Serie Animada 2D de TecnoCore Academia, protagonizada por Profe Carlos.
+Diseña el guion de 12 escenas animadas (> 4 minutos totales) para:
+- Curso: {curso.get('titulo')}
+- Tema {tema['numero']}: {tema['titulo']}
+- Subtítulo: {tema.get('subtitulo', '')}
+- Apartados clave: {json.dumps(apartados, ensure_ascii=False)}
+
+REGLAS DE DIRECCIÓN ARTÍSTICA Y COREOGRAFÍA INTERACTIVA (OBLIGATORIAS):
+1. TODA LA LECCIÓN DEBE SER EN 2D INTERACTIVO: cada escena usa uno de estos 6 arquetipos visuales 2D cargados con datos reales de ESTE tema (nunca genéricos):
+   - "hero_despiece": Portada + barra de despiece modular ("bloques_despiece", 4 bloques con ancho_pct que sumen 100) + 4 tarjetas de misión + 5 filas de telemetría lateral. Carlos corre hacia la barra, salta y COGE físicamente el bloque 0 (evento_escena="robar_bloque_0", prop="bloque_extraido") para enseñarlo en sus manos.
+   - "diagrama_flujo": Topología / flujo de datos 2D ("diagrama_2d" con 4 nodos conectados y paquetes luminosos viajando + inspector inferior de 5 campos donde 1 es destacado:true). Carlos salta, atrapa una cápsula de datos (prop="capsula_dato") y señala el nodo destino con su dedo índice (mode="point").
+   - "consola_rib": Terminal en vivo ("consola_2d" con 6-8 líneas de comandos/salidas reales del tema que se escriben solas) + panel lateral con 3 registros que se iluminan en verde mientras Carlos los señala con su dedo.
+   - "radar_incidencia": Comparativa dual izquierda (Fallo/Error rojo con KPIs malos) vs derecha (Solución verde con flujo limpio y KPIs buenos). Carlos señala el fallo a la izquierda (x~25) y da un SALTO GIGANTE al centro cogiendo el parche verde (prop="parche_verde") hasta aterrizar a la derecha (x~76).
+   - "auditoria_checklist": Checklist de 3 verificaciones clave ("auditoria_2d") con medidor 0%->100%. Carlos sube y baja tocando con su dedo índice cada check ("activar_check_0", "activar_check_1", "activar_check_2").
+   - "cierre_epico": Obligatorio en la escena 12: pantalla celebratoria con logo gigante orbital, insignia +500 XP, 3 tarjetas resumen y Carlos saltando al centro con el trofeo (prop="trofeo_xp") y saludando (mode="celebrate").
+
+2. COREOGRAFÍA DINÁMICA POR ESCENA ("coreografia_dinamica"):
+   - El muñeco NO hace movimientos fijos: diseña entre 4 y 5 keyframes (t de 0.0 a 1.0) sincronizados con lo que Carlos dice en "narracion" y con la posición real en pantalla (x entre 10 y 90, y entre 0 y 120, jump entre 0 y 80, facing -1 izquierda o 1 derecha, mode "walk" | "point" | "carry" | "celebrate", armAngle entre -55 y 15, prop "none" | "bloque_extraido" | "capsula_dato" | "parche_verde" | "trofeo_xp", tag corto con emoji, evento_escena).
+
+3. LOCUCIÓN NATURAL: Cada "narracion" debe tener entre 78 y 92 palabras en español de España cercano y energético, sin emojis, sin asteriscos y sin comillas dobles internas. La escena 1 debe usar "hero_despiece" y la escena 12 debe usar "cierre_epico".
+
+Devuelve EXCLUSIVAMENTE un JSON válido con las 12 escenas:
+{{
+  "escenas_video": [
+    {{
+      "numero": 1,
+      "arquetipo_2d": "hero_despiece",
+      "capitulo_idx": 0,
+      "kicker_badge": "⚡ TEMA {tema['numero']:02d} · LABORATORIO 2D",
+      "titulo_escena": "Título visual de la escena",
+      "subtitulo_escena": "Subtítulo explicativo breve",
+      "narracion": "Texto natural de 80-92 palabras que locutará Profe Carlos.",
+      "barra_titulo": "ESTRUCTURA PRINCIPAL DEL TEMA",
+      "barra_subtitulo": "4 bloques clave",
+      "bloques_despiece": [
+        {{"etiqueta": "Bloque 1", "subdato": "Detalle 1", "ancho_pct": 34, "gradiente": "linear-gradient(90deg,#0284C7,#2563EB)"}},
+        {{"etiqueta": "Bloque 2", "subdato": "Detalle 2", "ancho_pct": 34, "gradiente": "linear-gradient(90deg,#6366F1,#7C3AED)"}},
+        {{"etiqueta": "Bloque 3", "subdato": "Detalle 3", "ancho_pct": 18, "gradiente": "linear-gradient(90deg,#059669,#10B981)"}},
+        {{"etiqueta": "Extra", "subdato": "Libre", "ancho_pct": 14, "gradiente": "rgba(148,163,184,0.22)"}}
+      ],
+      "tarjetas_mision": ["Objetivo 1", "Objetivo 2", "Objetivo 3", "Objetivo 4"],
+      "telemetria_lateral": [
+        {{"clave": "Módulo", "valor": "Tema {tema['numero']:02d}"}},
+        {{"clave": "Bloque 1", "valor": "Valor 1"}},
+        {{"clave": "Bloque 2", "valor": "Valor 2"}},
+        {{"clave": "Práctica", "valor": "100% Real"}},
+        {{"clave": "Estado", "valor": "Activo ✓"}}
+      ],
+      "diagrama_2d": {{
+        "etiqueta_enlace": "FLUJO 2D",
+        "titulo_paquete": "ESTRUCTURA:",
+        "subtitulo_paquete": "En vivo",
+        "nodos": [
+          {{"id": "n1", "titulo": "💻 NODO A", "subtitulo": "Entrada", "color": "#38BDF8"}},
+          {{"id": "n2", "titulo": "🎓 NODO B", "subtitulo": "Apoyo", "color": "#818CF8"}},
+          {{"id": "n3", "titulo": "CORE", "subtitulo": "Procesa", "color": "#38BDF8"}},
+          {{"id": "n4", "titulo": "DESTINO", "subtitulo": "Salida", "color": "#10B981"}}
+        ],
+        "campos_paquete": [
+          {{"nombre": "Campo 1", "bytes": "Info", "destacado": false}},
+          {{"nombre": "Campo 2", "bytes": "Info", "destacado": false}},
+          {{"nombre": "CLAVE ACTIVA", "bytes": "Core", "destacado": true}},
+          {{"nombre": "Datos", "bytes": "Carga", "destacado": false}},
+          {{"nombre": "Control", "bytes": "OK", "destacado": false}}
+        ]
+      }},
+      "consola_2d": {{
+        "titulo_ventana": "TecnoCore Terminal · En Vivo",
+        "titulo_panel": "Registros activos",
+        "pie_panel": "Estado: ÓPTIMO",
+        "lineas": [
+          {{"prompt": "tecnocore@lab:~$", "comando": "comando_ejemplo --run", "es_salida": false}},
+          {{"prompt": "", "comando": "[OK] Resultado verificado", "es_salida": true}}
+        ],
+        "registros_panel": [
+          {{"titulo": "Registro 1", "detalle": "Activo en memoria", "color": "#38BDF8"}},
+          {{"titulo": "Registro 2", "detalle": "Enlazado correctamente", "color": "#818CF8"}},
+          {{"titulo": "Registro 3", "detalle": "Validado 100%", "color": "#34D399"}}
+        ]
+      }},
+      "radar_2d": {{
+        "titulo_malo": "Error frecuente",
+        "desc_malo": "Explicación corta del problema.",
+        "kpi_malo_1_lbl": "FALLO",
+        "kpi_malo_1_val": "100%",
+        "kpi_malo_2_lbl": "ESTADO",
+        "kpi_malo_2_val": "ERROR",
+        "titulo_bueno": "Solución aplicada",
+        "desc_bueno": "Explicación corta de la solución.",
+        "kpi_bueno_1_lbl": "ÉXITO",
+        "kpi_bueno_1_val": "100%",
+        "kpi_bueno_2_lbl": "ESTADO",
+        "kpi_bueno_2_val": "OK"
+      }},
+      "auditoria_2d": {{
+        "badge_estado": "AUDITORÍA: [OK]",
+        "pie_estado": "Listo para producción",
+        "checks": [
+          {{"titulo": "1. Primer control", "detalle": "Verificación práctica."}},
+          {{"titulo": "2. Segundo control", "detalle": "Verificación de estructura."}},
+          {{"titulo": "3. Tercer control", "detalle": "Guardado final."}}
+        ]
+      }},
+      "cierre_2d": {{
+        "badge_xp": "🎉 TEMA {tema['numero']:02d} COMPLETADO · +500 XP",
+        "mensaje_final": "Mensaje de cierre motivador.",
+        "tarjetas": [
+          {{"kicker": "🔁 REPASO", "titulo": "Concepto clave", "color": "#38BDF8"}},
+          {{"kicker": "🧪 PRÁCTICA", "titulo": "Laboratorio", "color": "#818CF8"}},
+          {{"kicker": "🚀 SIGUIENTE", "titulo": "10 Retos", "color": "#34D399"}}
+        ]
+      }},
+      "coreografia_dinamica": [
+        {{"t": 0.0, "x": 84, "y": 0, "jump": 0, "facing": -1, "mode": "walk", "armAngle": 0, "prop": "none", "prop_titulo": "Bloque 1", "prop_subtitulo": "Clave", "tag": "🏃 CORRIENDO...", "evento_escena": "ninguno"}},
+        {{"t": 0.35, "x": 22, "y": 42, "jump": 55, "facing": -1, "mode": "carry", "armAngle": -18, "prop": "bloque_extraido", "prop_titulo": "Bloque 1", "prop_subtitulo": "Clave", "tag": "✊ ¡COGIDO!", "evento_escena": "robar_bloque_0"}},
+        {{"t": 1.0, "x": 64, "y": 0, "jump": 0, "facing": -1, "mode": "carry", "armAngle": -14, "prop": "bloque_extraido", "prop_titulo": "Bloque 1", "prop_subtitulo": "Clave", "tag": "🧊 EXPLICANDO", "evento_escena": "robar_bloque_0"}}
+      ]
+    }}
+  ]
+}}
+"""
+    data = rotator.generar_json(prompt, temperatura=0.68)
+    escenas_raw = list(data.get("escenas_video", []))
+
+    arquetipos_12 = [
+        "hero_despiece",
+        "diagrama_flujo",
+        "consola_rib",
+        "radar_incidencia",
+        "diagrama_flujo",
+        "consola_rib",
+        "radar_incidencia",
+        "auditoria_checklist",
+        "diagrama_flujo",
+        "consola_rib",
+        "auditoria_checklist",
+        "cierre_epico",
+    ]
+
+    while len(escenas_raw) < 12:
+        idx = len(escenas_raw)
+        arq_fb = arquetipos_12[idx % len(arquetipos_12)]
+        ap_actual = str(apartados[idx % len(apartados)])
+        escenas_raw.append({
+            "numero": idx + 1,
+            "arquetipo_2d": arq_fb,
+            "capitulo_idx": min(3, idx // 3),
+            "titulo_escena": f"{ap_actual[:34]}",
+            "subtitulo_escena": f"Laboratorio 2D · {tema['titulo'][:36]}",
+            "narracion": (
+                f"Seguimos avanzando en {tema['titulo']} centrándonos ahora en {ap_actual}. "
+                "Fíjate bien en cómo interactúan cada una de las piezas en pantalla para que el flujo sea "
+                "rápido, limpio y completamente predecible. Cuando dominas esta mecánica paso a paso, "
+                "puedes detectar cualquier incidencia en segundos y construir soluciones profesionales "
+                "con total seguridad en cualquier entorno real."
+            ),
+        })
+
+    escenas_normalizadas: List[Dict[str, Any]] = []
+    for i, raw_item in enumerate(escenas_raw[:12], start=1):
+        if i == 1:
+            raw_item["arquetipo_2d"] = "hero_despiece"
+        elif i == 12:
+            raw_item["arquetipo_2d"] = "cierre_epico"
+        escenas_normalizadas.append(
+            normalizar_escena_serie_animada(raw_item, idx_escena=i, total_escenas=12, tema=tema)
+        )
+    return escenas_normalizadas
+
+
 def _generar_escenas_extra_duracion(
     rotator: GeminiRotatorBlindado,
     tema: Dict[str, Any],
     numero_inicial: int,
     cantidad: int = 2,
 ) -> List[Dict[str, Any]]:
+    apartados = tema.get("apartados_clave") or ["Diagnóstico", "Ejecución", "Verificación", "Producción"]
     prompt = f"""
-Eres Profe Carlos de TecnoCore Academia. Amplía la clase del tema "{tema['titulo']}"
-con {cantidad} escenas extra de caso práctico para que el vídeo supere los 4 minutos.
-En cada escena crea una lista libre "elementos_escena" (de 3 a 5 elementos a medida del tema) con:
-- "etiqueta": nombre corto del elemento o pieza
-- "detalle": explicación breve de 4-8 palabras
-- "color": color hex llamativo (ej. "#2563EB", "#059669", "#D97706", "#7C3AED")
-- "cae_del_cielo": true o false
+Eres el Director Creativo de la Serie Animada 2D de TecnoCore Academia.
+Amplía la clase del tema "{tema['titulo']}" con {cantidad} escenas extra de laboratorio práctico 2D
+para superar los 4 minutos totales. Usa arquetipos variados ("diagrama_flujo", "consola_rib", "radar_incidencia", "auditoria_checklist")
+y diseña una "coreografia_dinamica" de 4 keyframes donde Profe Carlos se mueva, salte, coja bloques o señale con el dedo.
 
 Devuelve EXCLUSIVAMENTE un JSON válido:
 {{
   "escenas_extra": [
     {{
       "numero": {numero_inicial},
-      "tipo_escena": "escena_generativa",
-      "coreografia_carlos": "paso_urbano_flow",
-      "concepto_objeto": "{tema.get('concepto_objeto', 'torre_pc_y_monitor')}",
+      "arquetipo_2d": "radar_incidencia",
+      "capitulo_idx": 2,
       "titulo_escena": "Caso práctico en vivo",
-      "subtitulo_escena": "Aplicando lo aprendido paso a paso",
-      "narracion": "Explicación natural y detallada de entre 85 y 100 palabras en español de España sin emojis ni asteriscos.",
-      "elementos_escena": [
-        {{"etiqueta": "Componente clave", "detalle": "Qué aporta al sistema", "color": "#2563EB", "cae_del_cielo": true}}
-      ],
-      "lineas_codigo": [
-        "# Laboratorio práctico TecnoCore",
-        "resultado = verificar_sistema()",
-        "print('Estado:', resultado)"
-      ]
+      "subtitulo_escena": "Resolviendo un reto real paso a paso",
+      "narracion": "Explicación natural y detallada de entre 85 y 100 palabras en español de España sin emojis ni asteriscos."
     }}
   ]
 }}
 """
+    extras_raw: List[Dict[str, Any]] = []
     try:
         res = rotator.generar_json(prompt, temperatura=0.65)
-        extras = res.get("escenas_extra", [])
-        for idx, esc_item in enumerate(extras):
-            esc_item["numero"] = numero_inicial + idx
-        return extras
+        extras_raw = list(res.get("escenas_extra", []))
     except Exception as e:
-        log.warning(f"⚠️ No se pudieron generar escenas extra vía IA ({e}); usando respaldo pedagógico.")
-        fallbacks = []
-        for idx in range(cantidad):
-            n = numero_inicial + idx
-            fallbacks.append({
-                "numero": n,
-                "tipo_escena": "escena_generativa",
-                "coreografia_carlos": "paso_urbano_flow",
-                "concepto_objeto": tema.get("concepto_objeto", "torre_pc_y_monitor"),
-                "titulo_escena": f"Laboratorio práctico #{idx + 1}",
-                "subtitulo_escena": tema["titulo"][:42],
-                "narracion": (
-                    f"Vamos a detenernos un momento en un caso práctico real sobre {tema['titulo']}. "
-                    "Cuando te enfrentas a este concepto en un entorno profesional o en un examen, "
-                    "el secreto está en dividir el problema en fases muy claras: primero analizas "
-                    "qué datos o recursos entran en juego, después aplicas el mecanismo principal con orden "
-                    "y finalmente verificas el resultado obtenido. Si dominas este flujo de trabajo paso a paso, "
-                    "evitarás los errores más habituales y ganarás muchísima seguridad resolviendo cualquier reto."
-                ),
-                "elementos_escena": [
-                    {"etiqueta": "1. Diagnóstico", "detalle": "Revisamos el punto de partida", "color": "#2563EB", "cae_del_cielo": True},
-                    {"etiqueta": "2. Ejecución", "detalle": "Aplicamos la regla del tema", "color": "#059669", "cae_del_cielo": True},
-                    {"etiqueta": "3. Verificación", "detalle": "Comprobamos que todo funciona", "color": "#D97706", "cae_del_cielo": False},
-                ],
-                "lineas_codigo": [
-                    "# Verificación paso a paso",
-                    "pasos = ['analizar', 'aplicar', 'validar']",
-                    "for p in pasos: print('OK ->', p)",
-                ],
-            })
-        return fallbacks
+        log.warning(f"⚠️ No se pudieron generar escenas extra vía IA ({e}); usando respaldo pedagógico 2D.")
+
+    arqs_extra = ["radar_incidencia", "consola_rib", "diagrama_flujo", "auditoria_checklist"]
+    while len(extras_raw) < cantidad:
+        idx = len(extras_raw)
+        n = numero_inicial + idx
+        ap = str(apartados[idx % len(apartados)])
+        extras_raw.append({
+            "numero": n,
+            "arquetipo_2d": arqs_extra[idx % len(arqs_extra)],
+            "capitulo_idx": 2,
+            "titulo_escena": f"Laboratorio práctico #{idx + 1}: {ap[:24]}",
+            "subtitulo_escena": tema["titulo"][:42],
+            "narracion": (
+                f"Vamos a detenernos un momento en un laboratorio práctico sobre {tema['titulo']}, "
+                f"aplicando directamente {ap}. Cuando te enfrentas a un caso real o a una prueba técnica, "
+                "la clave está en observar el flujo completo: primero detectas dónde se produce el cuello de botella, "
+                "después aplicas el ajuste exacto sobre la configuración y finalmente validas que todos los indicadores "
+                "pasen a verde al cien por cien. Con este método tendrás control total sobre el sistema."
+            ),
+        })
+
+    total_est = numero_inicial + cantidad - 1
+    out_extras: List[Dict[str, Any]] = []
+    for idx, item in enumerate(extras_raw[:cantidad]):
+        n = numero_inicial + idx
+        out_extras.append(
+            normalizar_escena_serie_animada(item, idx_escena=n, total_escenas=total_est, tema=tema)
+        )
+    return out_extras
 
 
 def _generar_apuntes_y_portada(
@@ -1224,120 +1694,6 @@ Devuelve EXCLUSIVAMENTE un JSON válido (todas las claves entre comillas dobles)
     return data
 
 
-def _generar_guion_12_escenas(
-    rotator: GeminiRotatorBlindado,
-    curso: Dict[str, Any],
-    tema: Dict[str, Any],
-) -> List[Dict[str, Any]]:
-    obj_def = tema.get("concepto_objeto", "torre_pc_y_monitor")
-    prompt = f"""
-Eres Profe Carlos, presentador 2D bailarín y dinámico de TecnoCore Academia.
-Crea el guion de 12 escenas animadas (> 4 minutos totales) para:
-- Curso: {curso.get('titulo')}
-- Tema {tema['numero']}: {tema['titulo']}
-- Concepto visual del tema: {obj_def}
-- Apartados clave: {json.dumps(tema.get('apartados_clave', []), ensure_ascii=False)}
-
-En cada escena inventa "elementos_escena" (entre 3 y 6 elementos libres adaptados exactamente a lo que se está explicando en ese momento) con:
-- "etiqueta": título corto del elemento
-- "detalle": frase breve explicativa (4-9 palabras)
-- "color": hex atractivo (ej. "#2563EB", "#059669", "#D97706", "#7C3AED", "#E11D48")
-- "cae_del_cielo": true si entra cayendo desde arriba con rebote, false si aparece flotando/desplegándose
-
-Elige para cada escena una "coreografia_carlos" variada entre:
-"entrada_moonwalk", "paso_urbano_flow", "empuje_epico", "malabares_datos", "robot_tech", "investigador_lupa", "celebracion_estrella".
-Y un "concepto_objeto" libre según la escena.
-
-REGLA OBLIGATORIA: Cada 'narracion' debe tener entre 78 y 92 palabras naturales en español de España, sin emojis ni asteriscos ni comillas internas.
-Devuelve EXCLUSIVAMENTE un JSON válido:
-{{
-  "escenas_video": [
-    {{
-      "numero": 1,
-      "tipo_escena": "escena_generativa",
-      "coreografia_carlos": "entrada_moonwalk",
-      "concepto_objeto": "{obj_def}",
-      "titulo_escena": "Título corto (máx 34 caracteres)",
-      "subtitulo_escena": "Subtítulo breve de apoyo",
-      "narracion": "Texto natural de 80-92 palabras que locutará Profe Carlos en esta escena.",
-      "elementos_escena": [
-        {{"etiqueta": "Elemento 1", "detalle": "Explicación breve", "color": "#2563EB", "cae_del_cielo": true}},
-        {{"etiqueta": "Elemento 2", "detalle": "Explicación breve", "color": "#059669", "cae_del_cielo": true}},
-        {{"etiqueta": "Elemento 3", "detalle": "Explicación breve", "color": "#D97706", "cae_del_cielo": false}}
-      ],
-      "lineas_codigo": [
-        "# Ejemplo práctico",
-        "si entrada == activa:",
-        "    ejecutar_accion()"
-      ]
-    }}
-  ]
-}}
-"""
-    data = rotator.generar_json(prompt, temperatura=0.68)
-    escenas = data.get("escenas_video", [])
-    coreos_12 = [
-        "entrada_moonwalk",
-        "paso_urbano_flow",
-        "empuje_epico",
-        "investigador_lupa",
-        "malabares_datos",
-        "robot_tech",
-        "paso_urbano_flow",
-        "malabares_datos",
-        "robot_tech",
-        "empuje_epico",
-        "investigador_lupa",
-        "celebracion_estrella",
-    ]
-    colores_pool = ["#2563EB", "#059669", "#D97706", "#7C3AED", "#E11D48"]
-    apartados = tema.get("apartados_clave") or ["Fundamentos", "Práctica", "Optimización"]
-
-    while len(escenas) < 12:
-        idx = len(escenas)
-        escenas.append({
-            "numero": idx + 1,
-            "tipo_escena": "escena_generativa",
-            "coreografia_carlos": coreos_12[idx % len(coreos_12)],
-            "concepto_objeto": obj_def,
-            "titulo_escena": f"Clave {idx + 1} del tema",
-            "subtitulo_escena": tema["titulo"][:42],
-            "narracion": (
-                f"Seguimos avanzando en {tema['titulo']}. Fíjate bien en cómo cada pieza encaja dentro "
-                "del sistema para que todo funcione con rapidez, orden y precisión. Cuando entiendes la lógica "
-                "que hay detrás de este mecanismo, puedes detectar fallos al instante y optimizar cualquier "
-                "configuración sin dudar ni un segundo."
-            ),
-            "elementos_escena": [
-                {
-                    "etiqueta": str(apartados[i % len(apartados)]),
-                    "detalle": "Pieza clave en acción dentro del tema",
-                    "color": colores_pool[i % len(colores_pool)],
-                    "cae_del_cielo": True,
-                }
-                for i in range(3)
-            ],
-            "lineas_codigo": ["# TecnoCore Demo", "estado = 'LISTO'", "print(estado)"],
-        })
-
-    for i, esc_item in enumerate(escenas[:12], start=1):
-        esc_item["numero"] = i
-        esc_item.setdefault("tipo_escena", "escena_generativa")
-        esc_item.setdefault("coreografia_carlos", coreos_12[(i - 1) % len(coreos_12)])
-        esc_item.setdefault("concepto_objeto", obj_def)
-        if not esc_item.get("elementos_escena"):
-            esc_item["elementos_escena"] = [
-                {
-                    "etiqueta": str(apartados[j % len(apartados)]),
-                    "detalle": "Elemento generado para esta explicación",
-                    "color": colores_pool[j % len(colores_pool)],
-                    "cae_del_cielo": True,
-                }
-                for j in range(3)
-            ]
-    return escenas[:12]
-
-
 def generar_paquete_leccion(
     rotator: GeminiRotatorBlindado,
     curso: Dict[str, Any],
@@ -1354,7 +1710,6 @@ def generar_paquete_leccion(
         "boletin_retos": bloque_bol.get("boletin_retos", {}),
         "escenas_video": escenas,
     }
-
 
 # ==============================================================================
 # 7. PLANTILLAS HTML NEO-EDITORIAL (PORTADA + ÍNDICE + PORTADAS POR APARTADO)
@@ -2056,7 +2411,7 @@ h1 {{
 
 
 # ==============================================================================
-# 8. ESTUDIO MOTION GRAPHICS 2D (ESCENOGRAFÍA GENERATIVA A MEDIDA + CARLOS)
+# 8. ESTUDIO SERIE ANIMADA 2D v13 (1920x1080 · PROFE CARLOS INTERACTIVO)
 # ==============================================================================
 
 def html_escena_video_2d(
@@ -2068,551 +2423,1379 @@ def html_escena_video_2d(
     logo_uri: str,
 ) -> str:
     num_escena = int(escena.get("numero", 1))
-    titulo_tema_corto = str(tema["titulo"])
-    if len(titulo_tema_corto) > 46:
-        titulo_tema_corto = titulo_tema_corto[:45].rstrip() + "…"
+    escena_norm = normalizar_escena_serie_animada(escena, num_escena, total_escenas, tema)
+    arq = escena_norm["arquetipo_2d"]
+    is_outro = arq == "cierre_epico" or num_escena == total_escenas
 
-    escena_payload = dict(escena)
-    escena_payload.setdefault("apartados_tema", tema.get("apartados_clave", [])[:4])
-    escena_json = json.dumps(escena_payload, ensure_ascii=False).replace("</", "<\\/")
+    titulo_tema_corto = str(tema.get("titulo", "Lección TecnoCore"))
+    if len(titulo_tema_corto) > 42:
+        titulo_tema_corto = titulo_tema_corto[:41].rstrip() + "…"
+
+    apartados_hud = [str(a)[:24] for a in (tema.get("apartados_clave") or ["1. Arquitectura", "2. Flujo 2D", "3. Práctica", "4. Auditoría"])[:4]]
+    while len(apartados_hud) < 4:
+        apartados_hud.append(f"Fase {len(apartados_hud) + 1}")
+
+    chap_idx = int(escena_norm.get("capitulo_idx", 0))
+    chap_pills_html = []
+    for idx_c, label_c in enumerate(apartados_hud):
+        cls_c = "chap-pill"
+        if is_outro or idx_c < chap_idx:
+            cls_c += " done"
+        elif idx_c == chap_idx:
+            cls_c += " active"
+        chap_pills_html.append(f'<span class="{cls_c}">{idx_c + 1}. {esc(label_c)}</span>')
+    chap_rail_str = "\n        ".join(chap_pills_html)
+
+    hud_counter_txt = "✨ CIERRE FINAL" if is_outro else f"ESCENA {num_escena:02d} / {total_escenas:02d}"
+    stage_cls = "cinema-stage outro-mode" if is_outro else "cinema-stage"
+
+    if arq == "hero_despiece":
+        bloques = escena_norm["bloques_despiece"]
+        segs_html = []
+        for idx_b, b in enumerate(bloques):
+            w_pct = max(10, min(60, int(b.get("ancho_pct", 25))))
+            grad = str(b.get("gradiente") or "linear-gradient(90deg,#0284C7,#2563EB)")
+            txt_col = "#94A3B8" if "rgba(" in grad else "#FFFFFF"
+            etq = esc(f"{b.get('etiqueta', 'Bloque')} · {b.get('subdato', '')}".strip(" ·"))
+            seg_id = ' id="vlsm-target-seg"' if idx_b == 0 else ""
+            segs_html.append(
+                f'<div class="vlsm-seg"{seg_id} data-orig="{etq}" style="width:{w_pct}%;background:{grad};color:{txt_col};">{etq}</div>'
+            )
+        misiones_html = "".join(
+            f'<div class="m-chip"><span class="m-idx mono">0{i+1}</span>{esc(m)}</div>'
+            for i, m in enumerate(escena_norm["tarjetas_mision"])
+        )
+        tele_html = "".join(
+            f'<div class="spec-row"><span style="color:var(--ink-dim);">{esc(r.get("clave",""))}</span><strong class="mono">{esc(r.get("valor",""))}</strong></div>'
+            for r in escena_norm["telemetria_lateral"]
+        )
+        stage_body_html = f"""
+        <div class="hero-bento">
+          <div>
+            <div class="neon-kicker mono">{esc(escena_norm["kicker_badge"])}</div>
+            <h1 class="hero-h1 display">{esc(escena_norm["titulo_escena"])}</h1>
+            <p class="hero-lead">{esc(escena_norm["subtitulo_escena"])}</p>
+            <div class="bento-card vlsm-visualizer">
+              <div style="display:flex;justify-content:space-between;font-size:15px;" class="mono">
+                <span style="color:var(--cyan);font-weight:800;">{esc(escena_norm["barra_titulo"])}</span>
+                <span style="color:var(--ink-dim);">{esc(escena_norm["barra_subtitulo"])}</span>
+              </div>
+              <div class="vlsm-bar mono">
+                {''.join(segs_html)}
+              </div>
+            </div>
+            <div class="mission-grid">
+              {misiones_html}
+            </div>
+          </div>
+          <div class="bento-card spec-tower">
+            <div class="mono" style="font-size:15px;color:var(--cyan);font-weight:800;">🛰️ TELEMETRÍA DE LECCIÓN</div>
+            {tele_html}
+          </div>
+        </div>"""
+
+    elif arq == "diagrama_flujo":
+        diag = escena_norm["diagrama_2d"]
+        nodos = diag["nodos"]
+        n0, n1, n2, n3 = nodos[0], nodos[1], nodos[2], nodos[3]
+        campos_html = []
+        for c in diag["campos_paquete"]:
+            cls_bit = "f-bit vlan-tag" if c.get("destacado") else "f-bit"
+            campos_html.append(
+                f'<div class="{cls_bit}">{esc(c.get("nombre",""))}<br><span style="opacity:0.78;font-size:12px;">{esc(c.get("bytes",""))}</span></div>'
+            )
+        stage_body_html = f"""
+        <div class="topo-wrap">
+          <div class="bento-card topo-stage-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <div>
+                <span class="mono" style="font-size:14px;color:var(--cyan);font-weight:800;">{esc(escena_norm["kicker_badge"])}</span>
+                <h2 class="display" style="margin:3px 0 0;font-size:28px;">{esc(escena_norm["titulo_escena"])}</h2>
+              </div>
+              <span class="mono" style="background:rgba(16,185,129,0.14);color:#34D399;border:1px solid rgba(16,185,129,0.4);padding:6px 15px;border-radius:999px;font-size:14px;font-weight:800;">● FLUJO ACTIVO</span>
+            </div>
+            <svg viewBox="0 0 1160 285" width="100%" height="285">
+              <defs>
+                <filter id="neonGlow" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="4" result="blur"/>
+                  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+              </defs>
+              <line x1="250" y1="68" x2="520" y2="142" stroke="rgba(56,189,248,0.48)" stroke-width="4.5" stroke-dasharray="8 5"/>
+              <line x1="250" y1="216" x2="520" y2="142" stroke="rgba(129,140,248,0.48)" stroke-width="4.5" stroke-dasharray="8 5"/>
+              <line x1="620" y1="142" x2="915" y2="142" stroke="#38BDF8" stroke-width="7"/>
+
+              <rect x="675" y="98" width="185" height="30" rx="8" fill="#0B1328" stroke="#38BDF8" stroke-width="1.6"/>
+              <text x="767" y="118" text-anchor="middle" fill="#38BDF8" font-family="JetBrains Mono" font-size="14" font-weight="bold">{esc(diag["etiqueta_enlace"])}</text>
+
+              <circle id="pkt-flow-0" cx="250" cy="68" r="10" fill="#38BDF8" filter="url(#neonGlow)"/>
+              <circle id="pkt-flow-1" cx="250" cy="216" r="10" fill="#818CF8" filter="url(#neonGlow)"/>
+              <circle id="pkt-flow-2" cx="915" cy="142" r="9" fill="#34D399" filter="url(#neonGlow)"/>
+
+              <rect x="30" y="24" width="220" height="86" rx="16" fill="rgba(14,165,233,0.15)" stroke="{esc(n0.get('color','#38BDF8'))}" stroke-width="2.5"/>
+              <text x="140" y="60" text-anchor="middle" fill="#F8FAFC" font-weight="800" font-size="17">{esc(n0.get("titulo",""))}</text>
+              <text x="140" y="85" text-anchor="middle" fill="#7DD3FC" font-family="JetBrains Mono" font-size="14">{esc(n0.get("subtitulo",""))}</text>
+
+              <rect x="30" y="172" width="220" height="86" rx="16" fill="rgba(99,102,241,0.16)" stroke="{esc(n1.get('color','#818CF8'))}" stroke-width="2.5"/>
+              <text x="140" y="208" text-anchor="middle" fill="#F8FAFC" font-weight="800" font-size="17">{esc(n1.get("titulo",""))}</text>
+              <text x="140" y="233" text-anchor="middle" fill="#C7D2FE" font-family="JetBrains Mono" font-size="14">{esc(n1.get("subtitulo",""))}</text>
+
+              <rect x="470" y="92" width="180" height="100" rx="18" fill="#0B1328" stroke="{esc(n2.get('color','#38BDF8'))}" stroke-width="2.8"/>
+              <text x="560" y="134" text-anchor="middle" fill="#FFFFFF" font-weight="800" font-size="17">{esc(n2.get("titulo",""))}</text>
+              <text x="560" y="158" text-anchor="middle" fill="#94A3B8" font-family="JetBrains Mono" font-size="13.5">{esc(n2.get("subtitulo",""))}</text>
+              <circle cx="526" cy="175" r="4" fill="#34D399"/>
+              <circle cx="542" cy="175" r="4" fill="#34D399"/>
+              <circle cx="558" cy="175" r="4" fill="#38BDF8"/>
+
+              <circle cx="995" cy="142" r="74" fill="rgba(16,185,129,0.15)" stroke="{esc(n3.get('color','#10B981'))}" stroke-width="3"/>
+              <text x="995" y="132" text-anchor="middle" fill="#F8FAFC" font-weight="800" font-size="18">{esc(n3.get("titulo",""))}</text>
+              <text x="995" y="156" text-anchor="middle" fill="#34D399" font-family="JetBrains Mono" font-size="14">{esc(n3.get("subtitulo",""))}</text>
+              <text x="995" y="178" text-anchor="middle" fill="#6EE7B7" font-family="JetBrains Mono" font-size="12.5">ACTIVO 2D</text>
+            </svg>
+          </div>
+          <div class="bento-card frame-bar">
+            <div class="mono" style="font-size:14.5px;color:var(--ink-dim);white-space:nowrap;">
+              <strong style="color:#fff;">{esc(diag["titulo_paquete"])}</strong><br>{esc(diag["subtitulo_paquete"])}
+            </div>
+            <div class="frame-fields mono">
+              {''.join(campos_html)}
+            </div>
+          </div>
+        </div>"""
+
+    elif arq == "consola_rib":
+        cons = escena_norm["consola_2d"]
+        regs_html = "".join(
+            f"""<div class="route-entry mono" id="rt-{i}">
+                  <strong style="color:{esc(r.get('color','#38BDF8'))};">{esc(r.get('titulo',''))}</strong><br>
+                  <span style="color:#94A3B8;font-size:14px;">{esc(r.get('detalle',''))}</span>
+                </div>"""
+            for i, r in enumerate(cons["registros_panel"])
+        )
+        stage_body_html = f"""
+        <div class="cli-split">
+          <div class="ios-box">
+            <div class="ios-top">
+              <div class="mac-dots">
+                <span style="background:#F43F5E;"></span>
+                <span style="background:#F59E0B;"></span>
+                <span style="background:#10B981;"></span>
+              </div>
+              <span class="mono" style="font-size:15px;color:#94A3B8;">{esc(cons["titulo_ventana"])}</span>
+              <span class="mono" style="font-size:14px;color:#38BDF8;font-weight:800;">● CLI EN VIVO</span>
+            </div>
+            <div class="ios-screen" id="cli-screen"></div>
+          </div>
+          <div class="bento-card rib-panel">
+            <div>
+              <span class="mono" style="font-size:14px;color:var(--cyan);font-weight:800;">📊 PANEL DE ESTADO EN VIVO</span>
+              <h3 class="display" style="margin:5px 0 8px;font-size:24px;">{esc(cons["titulo_panel"])}</h3>
+            </div>
+            {regs_html}
+            <div class="mono" style="font-size:14.5px;color:var(--ink-dim);border-top:1px solid var(--border-glass);padding-top:10px;">
+              {esc(cons["pie_panel"])}
+            </div>
+          </div>
+        </div>"""
+
+    elif arq == "radar_incidencia":
+        rad = escena_norm["radar_2d"]
+        stage_body_html = f"""
+        <div style="margin-bottom:14px;">
+          <span class="neon-kicker mono" style="margin-bottom:6px;">{esc(escena_norm["kicker_badge"])}</span>
+          <h2 class="display" style="margin:0;font-size:31px;">{esc(escena_norm["titulo_escena"])}</h2>
+        </div>
+        <div class="radar-split">
+          <div class="radar-card radar-bad">
+            <div>
+              <span class="mono" style="background:rgba(244,63,94,0.2);color:#FDA4AF;border:1px solid rgba(244,63,94,0.45);font-size:14px;font-weight:800;padding:5px 14px;border-radius:999px;">❌ INCIDENCIA DETECTADA</span>
+              <h3 class="display" style="margin:14px 0 8px;font-size:24px;color:#FFE4E6;">{esc(rad["titulo_malo"])}</h3>
+              <p style="margin:0;font-size:17px;color:#CBD5E1;line-height:1.45;">{esc(rad["desc_malo"])}</p>
+            </div>
+            <div class="pipe-box">
+              <svg viewBox="0 0 420 40" width="100%" height="36">
+                <line x1="24" y1="20" x2="198" y2="20" stroke="#F43F5E" stroke-width="4" stroke-dasharray="7 4"/>
+                <line x1="222" y1="20" x2="396" y2="20" stroke="#334155" stroke-width="4"/>
+                <circle cx="24" cy="20" r="8.5" fill="#F43F5E"/>
+                <circle cx="210" cy="20" r="13" fill="rgba(244,63,94,0.25)" stroke="#F43F5E" stroke-width="2.5"/>
+                <text x="210" y="25" text-anchor="middle" fill="#FDA4AF" font-weight="bold" font-size="15">✕</text>
+                <circle cx="396" cy="20" r="8.5" fill="#475569"/>
+              </svg>
+            </div>
+            <div class="kpi-pair">
+              <div class="kpi-mini">
+                <div class="mono" style="font-size:13px;color:var(--ink-dim);">{esc(rad["kpi_malo_1_lbl"])}</div>
+                <div class="mono" style="font-size:25px;font-weight:800;color:#FB7185;">{esc(rad["kpi_malo_1_val"])}</div>
+              </div>
+              <div class="kpi-mini">
+                <div class="mono" style="font-size:13px;color:var(--ink-dim);">{esc(rad["kpi_malo_2_lbl"])}</div>
+                <div class="mono" style="font-size:25px;font-weight:800;color:#FB7185;">{esc(rad["kpi_malo_2_val"])}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="radar-card radar-good">
+            <div>
+              <span class="mono" style="background:rgba(16,185,129,0.2);color:#6EE7B7;border:1px solid rgba(16,185,129,0.45);font-size:14px;font-weight:800;padding:5px 14px;border-radius:999px;">✅ SOLUCIÓN APLICADA</span>
+              <h3 class="display" style="margin:14px 0 8px;font-size:24px;color:#ECFDF5;">{esc(rad["titulo_bueno"])}</h3>
+              <p style="margin:0;font-size:17px;color:#CBD5E1;line-height:1.45;">{esc(rad["desc_bueno"])}</p>
+            </div>
+            <div class="pipe-box">
+              <svg viewBox="0 0 420 40" width="100%" height="36">
+                <line x1="24" y1="20" x2="396" y2="20" stroke="#10B981" stroke-width="4.5"/>
+                <circle cx="24" cy="20" r="8.5" fill="#10B981"/>
+                <circle cx="396" cy="20" r="8.5" fill="#10B981"/>
+                <circle id="radar-good-dot" cx="24" cy="20" r="7.5" fill="#6EE7B7"/>
+              </svg>
+            </div>
+            <div class="kpi-pair">
+              <div class="kpi-mini">
+                <div class="mono" style="font-size:13px;color:var(--ink-dim);">{esc(rad["kpi_bueno_1_lbl"])}</div>
+                <div class="mono" style="font-size:25px;font-weight:800;color:#34D399;">{esc(rad["kpi_bueno_1_val"])}</div>
+              </div>
+              <div class="kpi-mini">
+                <div class="mono" style="font-size:13px;color:var(--ink-dim);">{esc(rad["kpi_bueno_2_lbl"])}</div>
+                <div class="mono" style="font-size:25px;font-weight:800;color:#34D399;">{esc(rad["kpi_bueno_2_val"])}</div>
+              </div>
+            </div>
+          </div>
+        </div>"""
+
+    elif arq == "auditoria_checklist":
+        aud = escena_norm["auditoria_2d"]
+        gates_html = "".join(
+            f"""<div class="gate-row" id="gate-{i}">
+                  <div>
+                    <strong style="font-size:20px;">{esc(chk.get("titulo",""))}</strong>
+                    <div style="font-size:16px;color:var(--ink-dim);margin-top:3px;">{esc(chk.get("detalle",""))}</div>
+                  </div>
+                  <div class="gate-check">✓</div>
+                </div>"""
+            for i, chk in enumerate(aud["checks"])
+        )
+        stage_body_html = f"""
+        <div class="signoff-grid">
+          <div class="gate-list">
+            <div>
+              <span class="neon-kicker mono" style="margin-bottom:5px;">{esc(escena_norm["kicker_badge"])}</span>
+              <h2 class="display" style="margin:0;font-size:31px;">{esc(escena_norm["titulo_escena"])}</h2>
+            </div>
+            {gates_html}
+          </div>
+          <div class="bento-card score-card">
+            <div class="mono" style="font-size:14.5px;color:#34D399;font-weight:800;">ESTADO DE VALIDACIÓN</div>
+            <div class="display mono" id="score-pct" style="font-size:64px;font-weight:700;color:#fff;">0%</div>
+            <div class="mono" style="font-size:15px;color:var(--cyan);background:rgba(56,189,248,0.12);padding:8px 16px;border-radius:10px;border:1px solid rgba(56,189,248,0.3);">
+              {esc(aud["badge_estado"])}
+            </div>
+            <div style="font-size:16px;color:var(--ink-dim);">{esc(aud["pie_estado"])}</div>
+          </div>
+        </div>"""
+
+    else:
+        cierre = escena_norm["cierre_2d"]
+        cards_outro = "".join(
+            f"""<div class="outro-action-card" id="outro-card-{i}">
+                  <div class="mono" style="font-size:14px;color:{esc(tc.get('color','#38BDF8'))};font-weight:800;">{esc(tc.get('kicker',''))}</div>
+                  <div style="font-size:18px;font-weight:700;margin-top:5px;">{esc(tc.get('titulo',''))}</div>
+                </div>"""
+            for i, tc in enumerate(cierre["tarjetas"])
+        )
+        stage_body_html = f"""
+        <div class="outro-stage">
+          <div class="logo-showcase">
+            <svg viewBox="0 0 128 128" width="156" height="156" style="flex-shrink:0;" class="logo-pulse-core">
+              <defs>
+                <linearGradient id="tcCoreGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#38BDF8"/>
+                  <stop offset="55%" stop-color="#6366F1"/>
+                  <stop offset="100%" stop-color="#10B981"/>
+                </linearGradient>
+                <clipPath id="clipOutroLogo">
+                  <circle cx="64" cy="64" r="30"/>
+                </clipPath>
+              </defs>
+              <g id="logo-orbit-1">
+                <circle cx="64" cy="64" r="56" fill="none" stroke="rgba(56,189,248,0.42)" stroke-width="2.4" stroke-dasharray="14 8"/>
+              </g>
+              <g id="logo-orbit-2">
+                <circle cx="64" cy="64" r="45" fill="none" stroke="rgba(52,211,153,0.52)" stroke-width="2.2" stroke-dasharray="8 6"/>
+              </g>
+              <polygon points="64,22 100,43 100,85 64,106 28,85 28,43" fill="#081024" stroke="url(#tcCoreGrad)" stroke-width="3.4"/>
+              <image href="{logo_uri}" x="36" y="36" width="56" height="56" preserveAspectRatio="xMidYMid meet" clip-path="url(#clipOutroLogo)"/>
+            </svg>
+            <div style="flex:1;position:relative;z-index:2;">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                <span class="mono" style="background:rgba(16,185,129,0.2);color:#6EE7B7;border:1px solid rgba(16,185,129,0.45);font-size:14.5px;font-weight:800;padding:5px 14px;border-radius:999px;">
+                  {esc(cierre["badge_xp"])}
+                </span>
+              </div>
+              <h2 class="display" style="margin:0;font-size:48px;line-height:1.06;letter-spacing:-0.02em;">
+                TECNOCORE <span class="grad-text">ACADEMIA</span>
+              </h2>
+              <p style="margin:10px 0 0;font-size:19px;color:#CBD5E1;line-height:1.45;">
+                {esc(cierre["mensaje_final"])}
+              </p>
+            </div>
+          </div>
+          <div class="outro-cards-row">
+            {cards_outro}
+          </div>
+        </div>"""
+
+    choreo_json = json.dumps(escena_norm["coreografia_dinamica"], ensure_ascii=False).replace("</", "<\/")
+    subtitulo_narr_json = json.dumps(escena_norm["narracion"], ensure_ascii=False).replace("</", "<\/")
+
+    cli_lines_formatted = []
+    for ln in escena_norm["consola_2d"]["lineas"]:
+        pr = esc(ln.get("prompt", ""))
+        cmd = esc(ln.get("comando", ""))
+        if ln.get("es_salida"):
+            cli_lines_formatted.append(f'<span class="t-ok">{cmd}</span>')
+        else:
+            cli_lines_formatted.append(f'<span class="t-pr">{pr}</span> <span class="t-vl">{cmd}</span>')
+    cli_html_json = json.dumps("\n".join(cli_lines_formatted), ensure_ascii=False).replace("</", "<\/")
+
     total_frames = max(1, int(math.ceil(duracion_seg * fps)))
 
     return f"""<!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<style>
-{CSS_NEO_EDITORIAL_BASE}
-html, body {{
-  width: 1920px;
-  height: 1080px;
-  overflow: hidden;
-  background: radial-gradient(circle at 50% 35%, #FFFDF9 0%, #FBF9F5 55%, #EFE9DC 100%);
-}}
-#stage {{
-  position: relative;
-  width: 1920px;
-  height: 1080px;
-  overflow: hidden;
-}}
-.studio-grid {{
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(to right, rgba(20,24,36,0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(20,24,36,0.035) 1px, transparent 1px);
-  background-size: 64px 64px;
-}}
-.studio-floor {{
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 195px;
-  background: linear-gradient(180deg, #F2ECE0 0%, #E7DFCE 100%);
-  border-top: 2px solid #DFD6C5;
-}}
-.hud-top {{
-  position: absolute;
-  top: 34px;
-  left: 48px;
-  right: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  z-index: 30;
-}}
-.brand-pill {{
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  background: rgba(255,255,255,0.94);
-  border: 2px solid var(--border);
-  border-radius: 20px;
-  padding: 10px 22px;
-  box-shadow: 0 8px 24px rgba(20,24,36,0.06);
-}}
-.brand-pill img {{
-  width: 46px;
-  height: 46px;
-  object-fit: contain;
-}}
-.hud-title {{
-  font-size: 21px;
-  font-weight: 800;
-  color: var(--ink);
-}}
-.hud-sub {{
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--blue);
-}}
-.scene-counter {{
-  background: var(--ink);
-  color: #FFFFFF;
-  font-size: 18px;
-  font-weight: 700;
-  padding: 12px 22px;
-  border-radius: 16px;
-}}
-.kinetic-header {{
-  position: absolute;
-  top: 130px;
-  left: 84px;
-  max-width: 1180px;
-  z-index: 15;
-}}
-.kinetic-kicker {{
-  display: inline-block;
-  background: var(--blue-soft);
-  color: var(--blue);
-  border: 1.5px solid #BFDBFE;
-  font-size: 16px;
-  font-weight: 800;
-  padding: 6px 16px;
-  border-radius: 999px;
-  margin-bottom: 10px;
-}}
-.kinetic-h1 {{
-  margin: 0;
-  font-size: 52px;
-  line-height: 1.08;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}}
-#ambient-layer {{
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 6;
-}}
-.ambient-chip {{
-  position: absolute;
-  background: rgba(255,255,255,0.88);
-  border: 1.5px solid var(--border);
-  border-radius: 14px;
-  padding: 8px 14px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ink-soft);
-  box-shadow: 0 6px 16px rgba(20,24,36,0.05);
-}}
-#props-layer {{
-  position: absolute;
-  inset: 0;
-  z-index: 12;
-}}
-.center-hero {{
-  position: absolute;
-  left: 115px;
-  bottom: 205px;
-  width: 390px;
-  height: 360px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}}
-.impact-ring {{
-  position: absolute;
-  bottom: -6px;
-  width: 310px;
-  height: 32px;
-  border-radius: 50%;
-  border: 4px solid #38BDF8;
-  background: rgba(56,189,248,0.14);
-  opacity: 0;
-}}
-.dynamic-grid {{
-  position: absolute;
-  left: 535px;
-  top: 300px;
-  width: 710px;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 18px;
-}}
-.dyn-card {{
-  background: #FFFFFF;
-  border: 2.5px solid var(--border);
-  border-left-width: 8px;
-  border-radius: 20px;
-  padding: 18px 22px;
-  box-shadow: 0 14px 30px rgba(20,24,36,0.08);
-}}
-.dyn-title {{
-  font-size: 23px;
-  font-weight: 800;
-  margin-bottom: 6px;
-  color: var(--ink);
-}}
-.dyn-desc {{
-  font-size: 17px;
-  color: var(--ink-soft);
-  line-height: 1.35;
-}}
-.code-line {{
-  font-size: 20px;
-  line-height: 1.55;
-  padding: 3px 10px;
-  border-radius: 8px;
-}}
-.code-line.active {{
-  background: rgba(56,189,248,0.18);
-  color: #38BDF8;
-}}
-#carlos-actor {{
-  position: absolute;
-  left: 1310px;
-  bottom: 175px;
-  width: 345px;
-  height: 455px;
-  z-index: 20;
-  transform-origin: 50% 95%;
-}}
-.caption-bar {{
-  position: absolute;
-  left: 160px;
-  right: 160px;
-  bottom: 42px;
-  background: rgba(20,24,36,0.94);
-  color: #FFFFFF;
-  border-radius: 22px;
-  padding: 20px 36px;
-  text-align: center;
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.35;
-  z-index: 40;
-  box-shadow: 0 14px 34px rgba(20,24,36,0.22);
-}}
-.caption-highlight {{
-  color: #FBBF24;
-}}
-</style>
+  <meta charset="UTF-8" />
+  <title>TecnoCore Serie Animada 2D · Escena {num_escena:02d}</title>
+  <style>
+    :root {{
+      --bg-void: #040710;
+      --bg-panel: rgba(12, 18, 34, 0.86);
+      --border-glass: rgba(148, 163, 184, 0.20);
+      --ink: #F8FAFC;
+      --ink-dim: #94A3B8;
+      --cyan: #38BDF8;
+      --blue: #3B82F6;
+      --indigo: #6366F1;
+      --emerald: #10B981;
+      --amber: #F59E0B;
+      --rose: #F43F5E;
+    }}
+    * {{ box-sizing: border-box; }}
+    html, body {{
+      margin: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: #040710;
+      color: var(--ink);
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    }}
+    .mono {{ font-family: 'Consolas', 'DejaVu Sans Mono', 'Liberation Mono', monospace; }}
+    .display {{ font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }}
+
+    .cinema-stage {{
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background:
+        radial-gradient(circle at 14% 18%, rgba(14, 165, 233, 0.18) 0%, transparent 44%),
+        radial-gradient(circle at 86% 78%, rgba(99, 102, 241, 0.20) 0%, transparent 48%),
+        radial-gradient(circle at 50% 50%, #0B1124 0%, #040710 100%);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }}
+    .cinema-stage.outro-mode {{
+      background:
+        radial-gradient(circle at 32% 45%, rgba(14, 165, 233, 0.24) 0%, transparent 50%),
+        radial-gradient(circle at 75% 55%, rgba(16, 185, 129, 0.24) 0%, transparent 52%),
+        radial-gradient(circle at 50% 50%, #0A1328 0%, #040710 100%);
+    }}
+    .dot-matrix {{
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1.4px, transparent 1.4px);
+      background-size: 36px 36px;
+      pointer-events: none;
+    }}
+    .stage-floor-line {{
+      position: absolute;
+      left: 3%;
+      right: 3%;
+      bottom: 112px;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.42), rgba(99, 102, 241, 0.42), transparent);
+      z-index: 4;
+    }}
+
+    .hud-top {{
+      position: relative;
+      z-index: 15;
+      padding: 18px 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1.5px solid var(--border-glass);
+      background: rgba(6, 10, 20, 0.78);
+    }}
+    .brand-chip {{
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.04em;
+    }}
+    .brand-tri {{
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }}
+    .brand-tri img {{
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+    }}
+    .chapter-rail {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }}
+    .chap-pill {{
+      font-size: 14.5px;
+      font-weight: 700;
+      padding: 6px 15px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.68);
+      color: #64748B;
+    }}
+    .chap-pill.done {{
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.16);
+      color: #34D399;
+    }}
+    .chap-pill.active {{
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.22);
+      color: #FFFFFF;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.30);
+    }}
+    .hud-counter {{
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.14);
+      border: 1.5px solid rgba(56, 189, 248, 0.38);
+      padding: 6px 15px;
+      border-radius: 10px;
+    }}
+
+    .stage-main {{
+      position: relative;
+      z-index: 6;
+      flex: 1;
+      padding: 24px 48px 132px 48px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      overflow: hidden;
+    }}
+    .bento-card {{
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-glass);
+      border-radius: 24px;
+      box-shadow: 0 22px 52px rgba(0, 0, 0, 0.45);
+    }}
+
+    .hero-bento {{
+      display: grid;
+      grid-template-columns: 1.35fr 0.65fr;
+      gap: 26px;
+      height: 100%;
+      align-items: center;
+    }}
+    .neon-kicker {{
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1.5px solid rgba(56, 189, 248, 0.42);
+      color: var(--cyan);
+      font-size: 15px;
+      font-weight: 800;
+      padding: 6px 16px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }}
+    .hero-h1 {{
+      margin: 0 0 14px;
+      font-size: 48px;
+      line-height: 1.1;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }}
+    .grad-text {{
+      background: linear-gradient(90deg, #38BDF8, #818CF8, #34D399);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }}
+    .hero-lead {{
+      margin: 0 0 20px;
+      font-size: 19px;
+      line-height: 1.5;
+      color: var(--ink-dim);
+      max-width: 920px;
+    }}
+    .vlsm-visualizer {{
+      padding: 18px 22px;
+      margin-bottom: 18px;
+      border-color: rgba(56, 189, 248, 0.36);
+      max-width: 960px;
+    }}
+    .vlsm-bar {{
+      display: flex;
+      height: 48px;
+      border-radius: 12px;
+      overflow: hidden;
+      gap: 7px;
+      margin-top: 10px;
+      background: rgba(15, 23, 42, 0.94);
+      padding: 4px;
+      border: 1.5px solid rgba(148, 163, 184, 0.22);
+    }}
+    .vlsm-seg {{
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14.5px;
+      font-weight: 800;
+      border-radius: 8px;
+      color: #fff;
+      padding: 0 8px;
+      text-align: center;
+    }}
+    .vlsm-seg.stolen {{
+      background: rgba(56, 189, 248, 0.08) !important;
+      border: 2px dashed rgba(56, 189, 248, 0.65);
+      color: rgba(125, 211, 252, 0.72);
+    }}
+    .mission-grid {{
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 13px;
+      max-width: 960px;
+    }}
+    .m-chip {{
+      background: rgba(15, 23, 42, 0.78);
+      border: 1.5px solid var(--border-glass);
+      border-radius: 15px;
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 16.5px;
+      font-weight: 700;
+    }}
+    .m-idx {{
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--cyan);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }}
+    .spec-tower {{
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      border-color: rgba(56, 189, 248, 0.30);
+    }}
+    .spec-row {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+      font-size: 16.5px;
+    }}
+    .spec-row:last-child {{ border-bottom: none; padding-bottom: 0; }}
+
+    .topo-wrap {{
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      height: 100%;
+      justify-content: center;
+    }}
+    .topo-stage-card {{
+      padding: 18px 26px;
+      border-color: rgba(56, 189, 248, 0.28);
+    }}
+    .frame-bar {{
+      padding: 14px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: rgba(8, 13, 26, 0.94);
+    }}
+    .frame-fields {{
+      display: flex;
+      gap: 9px;
+      flex: 1;
+    }}
+    .f-bit {{
+      flex: 1;
+      background: rgba(30, 41, 59, 0.70);
+      border: 1.5px solid rgba(148, 163, 184, 0.22);
+      border-radius: 11px;
+      padding: 9px 8px;
+      text-align: center;
+      font-size: 14.5px;
+      font-weight: 700;
+    }}
+    .f-bit.vlan-tag {{
+      background: rgba(14, 165, 233, 0.26);
+      border: 2px solid var(--cyan);
+      color: #7DD3FC;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.40);
+    }}
+
+    .cli-split {{
+      display: grid;
+      grid-template-columns: 1.22fr 0.78fr;
+      gap: 24px;
+      height: 100%;
+      align-items: stretch;
+    }}
+    .ios-box {{
+      background: #060A14;
+      border: 2px solid rgba(56, 189, 248, 0.38);
+      border-radius: 24px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.58);
+    }}
+    .ios-top {{
+      background: #0F172A;
+      padding: 13px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1.5px solid rgba(148, 163, 184, 0.18);
+    }}
+    .mac-dots {{ display: flex; gap: 8px; }}
+    .mac-dots span {{ width: 14px; height: 14px; border-radius: 50%; }}
+    .ios-screen {{
+      padding: 20px 24px;
+      font-family: 'Consolas', 'DejaVu Sans Mono', monospace;
+      font-size: 17px;
+      line-height: 1.65;
+      color: #E2E8F0;
+      white-space: pre-wrap;
+      overflow: hidden;
+    }}
+    .t-pr {{ color: #38BDF8; font-weight: 700; }}
+    .t-vl {{ color: #34D399; }}
+    .t-ok {{ color: #4ADE80; font-weight: 700; }}
+    .caret {{
+      display: inline-block;
+      width: 11px;
+      height: 19px;
+      background: var(--cyan);
+      vertical-align: middle;
+    }}
+    .rib-panel {{
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }}
+    .route-entry {{
+      background: rgba(15, 23, 42, 0.88);
+      border: 1.5px solid rgba(148, 163, 184, 0.18);
+      border-left: 6px solid #334155;
+      border-radius: 14px;
+      padding: 13px 16px;
+      font-size: 16px;
+      opacity: 0.35;
+      transform: translateX(10px);
+    }}
+    .route-entry.learned {{
+      opacity: 1;
+      transform: translateX(0);
+      border-left-color: var(--emerald);
+      background: rgba(16, 185, 129, 0.14);
+    }}
+
+    .radar-split {{
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      height: 100%;
+      align-items: stretch;
+    }}
+    .radar-card {{
+      border-radius: 24px;
+      padding: 22px 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }}
+    .radar-bad {{
+      background: rgba(45, 12, 22, 0.72);
+      border: 2px solid rgba(244, 63, 94, 0.48);
+    }}
+    .radar-good {{
+      background: rgba(10, 38, 30, 0.72);
+      border: 2px solid rgba(16, 185, 129, 0.48);
+    }}
+    .pipe-box {{
+      background: rgba(6, 10, 20, 0.82);
+      border: 1.5px solid rgba(148, 163, 184, 0.18);
+      border-radius: 16px;
+      padding: 12px 18px;
+    }}
+    .kpi-pair {{
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }}
+    .kpi-mini {{
+      background: rgba(6, 10, 20, 0.78);
+      border: 1.5px solid rgba(148, 163, 184, 0.18);
+      border-radius: 15px;
+      padding: 12px;
+      text-align: center;
+    }}
+
+    .signoff-grid {{
+      display: grid;
+      grid-template-columns: 1.35fr 0.65fr;
+      gap: 26px;
+      height: 100%;
+      align-items: center;
+    }}
+    .gate-list {{
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }}
+    .gate-row {{
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-glass);
+      border-radius: 18px;
+      padding: 16px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }}
+    .gate-row.verified {{
+      border-color: rgba(16, 185, 129, 0.60);
+      background: rgba(16, 185, 129, 0.15);
+      transform: translateX(6px);
+    }}
+    .gate-check {{
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      border: 2px solid #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 20px;
+      color: transparent;
+      flex-shrink: 0;
+    }}
+    .gate-row.verified .gate-check {{
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #fff;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.55);
+    }}
+    .score-card {{
+      padding: 26px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      border-color: rgba(16, 185, 129, 0.45);
+    }}
+
+    .outro-stage {{
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 22px;
+      max-width: 1180px;
+    }}
+    .logo-showcase {{
+      background: linear-gradient(135deg, rgba(14, 23, 45, 0.92), rgba(10, 16, 32, 0.96));
+      border: 2px solid rgba(56, 189, 248, 0.46);
+      border-radius: 30px;
+      padding: 28px 36px;
+      display: flex;
+      align-items: center;
+      gap: 30px;
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.58), 0 0 48px rgba(56, 189, 248, 0.16);
+    }}
+    .outro-cards-row {{
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }}
+    .outro-action-card {{
+      background: rgba(13, 20, 38, 0.88);
+      border: 1.5px solid rgba(148, 163, 184, 0.24);
+      border-radius: 20px;
+      padding: 18px 20px;
+    }}
+    .outro-action-card.lit {{
+      border-color: #34D399;
+      background: rgba(16, 185, 129, 0.16);
+      transform: translateY(-4px);
+      box-shadow: 0 12px 28px rgba(16, 185, 129, 0.22);
+    }}
+    .spark {{
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      pointer-events: none;
+    }}
+
+    .cartoon-actor {{
+      position: absolute;
+      left: 75%;
+      bottom: 112px;
+      width: 310px;
+      height: 360px;
+      transform: translate(-50%, 0px);
+      z-index: 20;
+    }}
+    .actor-ground-shadow {{
+      position: absolute;
+      left: 75%;
+      bottom: 100px;
+      width: 156px;
+      height: 24px;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.58) 0%, rgba(14, 165, 233, 0.20) 55%, transparent 75%);
+      z-index: 18;
+    }}
+    .actor-action-tag {{
+      position: absolute;
+      top: -16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(8, 13, 26, 0.95);
+      border: 1.5px solid rgba(56, 189, 248, 0.62);
+      color: #7DD3FC;
+      font-size: 14px;
+      font-weight: 800;
+      padding: 5px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.38);
+    }}
+
+    .subtitle-bar {{
+      position: absolute;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      z-index: 25;
+      width: 1280px;
+      background: rgba(6, 10, 20, 0.94);
+      border: 1.5px solid rgba(56, 189, 248, 0.40);
+      border-radius: 18px;
+      padding: 13px 28px;
+      text-align: center;
+      font-size: 23px;
+      font-weight: 700;
+      line-height: 1.38;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72);
+    }}
+    .w-tok {{ color: #94A3B8; }}
+    .w-tok.on {{
+      color: #FFFFFF;
+      text-shadow: 0 0 16px rgba(56, 189, 248, 0.65);
+    }}
+    .w-tok.now {{ color: #38BDF8; }}
+
+    .progress-rail {{
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      z-index: 30;
+    }}
+    .progress-fill {{
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38BDF8, #818CF8, #10B981);
+    }}
+  </style>
 </head>
 <body>
-<div id="stage">
-  <div class="studio-grid"></div>
-  <div class="studio-floor"></div>
-  <div id="ambient-layer"></div>
+  <div class="{stage_cls}" id="cinema-stage">
+    <div class="dot-matrix"></div>
+    <div class="stage-floor-line"></div>
 
-  <div class="hud-top">
-    <div class="brand-pill">
-      <img src="{logo_uri}" alt="TecnoCore Logo">
-      <div>
-        <div class="hud-sub mono">TECNOCORE ACADEMIA · PROFE CARLOS · TEMA {tema['numero']}</div>
-        <div class="hud-title">{esc(titulo_tema_corto)}</div>
+    <span class="spark" id="spark-0" style="left:16%;bottom:24%;background:#38BDF8;"></span>
+    <span class="spark" id="spark-1" style="left:32%;bottom:18%;background:#34D399;"></span>
+    <span class="spark" id="spark-2" style="left:52%;bottom:22%;background:#818CF8;"></span>
+    <span class="spark" id="spark-3" style="left:70%;bottom:20%;background:#38BDF8;"></span>
+    <span class="spark" id="spark-4" style="left:84%;bottom:26%;background:#34D399;"></span>
+
+    <header class="hud-top">
+      <div class="brand-chip mono">
+        <span class="brand-tri">
+          <img src="{logo_uri}" alt="TC">
+        </span>
+        <span>TECNOCORE ACADEMIA · {esc(titulo_tema_corto.upper())}</span>
       </div>
+
+      <div class="chapter-rail">
+        {chap_rail_str}
+      </div>
+
+      <span class="hud-counter mono">{hud_counter_txt}</span>
+    </header>
+
+    <div class="stage-main">
+      {stage_body_html}
     </div>
-    <div class="scene-counter mono">ESCENA {num_escena:02d} / {total_escenas:02d}</div>
-  </div>
 
-  <div class="kinetic-header" id="kinetic-header">
-    <div class="kinetic-kicker mono">{esc(escena.get('subtitulo_escena', '').upper())}</div>
-    <h1 class="kinetic-h1">{esc(escena.get('titulo_escena', ''))}</h1>
-  </div>
+    <div class="actor-ground-shadow" id="actor-shadow"></div>
 
-  <div id="props-layer"></div>
+    <div class="cartoon-actor" id="cartoon-actor">
+      <div class="actor-action-tag mono" id="actor-tag">🏃 EN ESCENA</div>
+      <svg viewBox="0 0 220 265" width="310" height="360" id="actor-svg">
+        <defs>
+          <linearGradient id="propBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#0284C7"/>
+            <stop offset="100%" stop-color="#2563EB"/>
+          </linearGradient>
+          <linearGradient id="propGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#10B981"/>
+            <stop offset="100%" stop-color="#059669"/>
+          </linearGradient>
+          <clipPath id="clipChestLogo">
+            <rect x="112" y="121" width="12" height="12" rx="3"/>
+          </clipPath>
+        </defs>
 
-  <div id="carlos-actor">
-    <svg id="carlos-svg" viewBox="0 0 220 290" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <clipPath id="clip-carlos-chest">
-          <rect x="97" y="143" width="26" height="26" rx="6"/>
-        </clipPath>
-      </defs>
-      <ellipse id="carlos-shadow" cx="110" cy="276" rx="52" ry="9" fill="rgba(20,24,36,0.16)"/>
+        <g id="actor-flip-group" transform="translate(110, 0) scale(1, 1) translate(-110, 0)">
+          <g id="actor-squash-group" transform="translate(110, 255) scale(1, 1) translate(-110, -255)">
 
-      <g id="leg-l">
-        <rect x="88" y="196" width="17" height="58" rx="8.5" fill="#1E293B"/>
-        <path d="M82 252 h25 a7 7 0 0 1 7 7 v7 H77 a5 5 0 0 1 -5 -5 a9 9 0 0 1 10 -9 z" fill="#FFFFFF" stroke="#141824" stroke-width="2.5"/>
-        <line x1="77" y1="262" x2="112" y2="262" stroke="#2563EB" stroke-width="2.5"/>
-      </g>
+            <g id="back-arm" transform="rotate(0, 96, 108)">
+              <path d="M96 108 L76 132 L86 140 L104 118 Z" fill="#0B0F19" stroke="#1E293B" stroke-width="1.2"/>
+              <circle cx="80" cy="137" r="7.5" fill="#E5B089"/>
+            </g>
 
-      <g id="leg-r">
-        <rect x="115" y="196" width="17" height="58" rx="8.5" fill="#1E293B"/>
-        <path d="M113 252 h25 a9 9 0 0 1 10 9 a5 5 0 0 1 -5 5 h-37 v-7 a7 7 0 0 1 7 -7 z" fill="#FFFFFF" stroke="#141824" stroke-width="2.5"/>
-        <line x1="114" y1="262" x2="147" y2="262" stroke="#2563EB" stroke-width="2.5"/>
-      </g>
+            <g id="back-leg" transform="rotate(0, 102, 178)">
+              <path d="M94 176 L92 242 L108 242 L110 176 Z" fill="#111827"/>
+              <path d="M89 242 C89 235, 114 235, 116 242 L118 251 L88 251 Z" fill="#E2E8F0"/>
+              <rect x="88" y="249" width="30" height="4.2" rx="2" fill="#334155"/>
+            </g>
 
-      <g id="carlos-torso">
-        <g id="arm-l">
-          <rect x="65" y="128" width="18" height="40" rx="9" fill="#141824"/>
-          <g id="forearm-l">
-            <rect x="67" y="160" width="14" height="34" rx="7" fill="#F4C29F"/>
-            <circle cx="74" cy="196" r="8" fill="#F4C29F"/>
+            <g id="front-leg" transform="rotate(0, 116, 178)">
+              <path d="M108 176 L108 242 L124 242 L124 176 Z" fill="#1E293B"/>
+              <path d="M105 242 C105 235, 130 235, 132 242 L134 251 L104 251 Z" fill="#FFFFFF"/>
+              <rect x="104" y="249" width="30" height="4.2" rx="2" fill="#334155"/>
+            </g>
+
+            <g id="torso-group">
+              <rect x="86" y="102" width="48" height="78" rx="15" fill="#0F141F" stroke="#263147" stroke-width="1.3"/>
+              <path d="M106 102 L126 102 L124 180 L106 180 Z" fill="#F8FAFC"/>
+              <image href="{logo_uri}" x="112" y="121" width="12" height="12" preserveAspectRatio="xMidYMid meet" clip-path="url(#clipChestLogo)"/>
+            </g>
+
+            <g id="head-group" transform="rotate(0, 110, 94)">
+              <rect x="103" y="88" width="14" height="15" rx="5" fill="#EDB78E"/>
+              <circle cx="88" cy="65" r="7" fill="#EDB78E"/>
+              <rect x="87" y="33" width="54" height="58" rx="26" fill="#F7C59F"/>
+              <path d="M85 56 C83 34, 97 22, 116 24 C124 18, 136 20, 138 28 C144 31, 145 41, 141 51 C136 42, 126 39, 112 40 C98 41, 90 45, 85 56 Z" fill="#181512"/>
+              <g id="orig-eyes">
+                <circle cx="114" cy="65" r="4" fill="#141824"/>
+                <circle cx="132" cy="65" r="4" fill="#141824"/>
+              </g>
+              <g id="orig-mouth">
+                <path d="M116 77 Q123 83 130 77" fill="none" stroke="#141824" stroke-width="2.5" stroke-linecap="round"/>
+              </g>
+            </g>
+
+            <g id="front-arm" transform="rotate(0, 112, 110)">
+              <path d="M108 106 L146 112 L144 124 L106 120 Z" fill="#0F141F" stroke="#263147" stroke-width="1.2"/>
+              <g id="hand-normal">
+                <circle cx="150" cy="118" r="8" fill="#F7C59F"/>
+              </g>
+              <g id="hand-point" style="display:none;">
+                <circle cx="149" cy="118" r="7.5" fill="#F7C59F"/>
+                <rect x="152" y="113" width="16" height="5.5" rx="2.7" fill="#F7C59F"/>
+                <circle id="finger-ring" cx="172" cy="115.5" r="6" fill="none" stroke="#38BDF8" stroke-width="2"/>
+                <circle cx="172" cy="115.5" r="2.8" fill="#FFFFFF"/>
+              </g>
+            </g>
+
+            <g id="carried-item" style="display:none;"></g>
           </g>
         </g>
+      </svg>
+    </div>
 
-        <path d="M76 126 C76 118, 144 118, 144 126 L140 204 C140 209, 80 209, 80 204 Z" fill="#141824"/>
-        <path d="M98 120 Q110 131 122 120" stroke="#334155" stroke-width="2.5" fill="none"/>
+    <div class="subtitle-bar" id="sub-bar"></div>
 
-        <rect x="95" y="141" width="30" height="30" rx="7" fill="#FFFFFF" fill-opacity="0.96"/>
-        <image href="{logo_uri}" x="97" y="143" width="26" height="26" preserveAspectRatio="xMidYMid meet" clip-path="url(#clip-carlos-chest)"/>
-
-        <g id="arm-r">
-          <rect x="137" y="128" width="18" height="40" rx="9" fill="#141824"/>
-          <g id="forearm-r">
-            <rect x="139" y="160" width="14" height="34" rx="7" fill="#F4C29F"/>
-            <circle cx="146" cy="195" r="7.5" fill="#F4C29F"/>
-            <rect x="143" y="197" width="6" height="14" rx="3" fill="#F4C29F"/>
-          </g>
-        </g>
-
-        <g id="carlos-head">
-          <rect x="102" y="104" width="16" height="18" rx="7" fill="#E5AE86"/>
-          <circle cx="81" cy="82" r="7" fill="#E5AE86"/>
-          <circle cx="139" cy="82" r="7" fill="#E5AE86"/>
-          <rect x="83" y="46" width="54" height="62" rx="26" fill="#F4C29F"/>
-          <ellipse cx="92" cy="86" rx="5" ry="3" fill="#FB7185" fill-opacity="0.35"/>
-          <ellipse cx="128" cy="86" rx="5" ry="3" fill="#FB7185" fill-opacity="0.35"/>
-          <path d="M81 70 C79 42, 102 32, 124 38 C139 42, 143 56, 139 70 C137 56, 128 50, 114 51 C99 52, 87 57, 81 70 Z" fill="#1E1B18"/>
-          <path d="M96 39 C106 29, 126 31, 133 43 C121 40, 107 41, 96 39 Z" fill="#292524"/>
-          <path id="brow-l" d="M91 69 Q98 66 104 69" stroke="#1E1B18" stroke-width="3" fill="none" stroke-linecap="round"/>
-          <path id="brow-r" d="M116 69 Q122 66 129 69" stroke="#1E1B18" stroke-width="3" fill="none" stroke-linecap="round"/>
-          <g id="carlos-eyes">
-            <rect x="94" y="73" width="7" height="10" rx="3.5" fill="#141824"/>
-            <circle cx="96" cy="75.5" r="1.6" fill="#FFFFFF"/>
-            <rect x="119" y="73" width="7" height="10" rx="3.5" fill="#141824"/>
-            <circle cx="121" cy="75.5" r="1.6" fill="#FFFFFF"/>
-          </g>
-          <ellipse id="carlos-mouth" cx="110" cy="94" rx="7" ry="3" fill="#7F1D1D"/>
-          <path id="sweat-drop" d="M146 56 C146 56, 152 65, 146 69 C140 65, 146 56, 146 56 Z" fill="#38BDF8" opacity="0"/>
-        </g>
-      </g>
-    </svg>
+    <div class="progress-rail">
+      <div class="progress-fill" id="prog-fill"></div>
+    </div>
   </div>
 
-  <div class="caption-bar" id="caption-bar"></div>
-</div>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script>
-if (typeof gsap === "undefined") {{
-  document.write('<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"><\\/script>');
-}}
-</script>
-<script>
-const ESCENA = {escena_json};
-const LOGO_URI = "{logo_uri}";
-const FPS = {fps};
-const TOTAL_FRAMES = {total_frames};
-const DURACION = {duracion_seg:.3f};
+  const ARQUETIPO = "{arq}";
+  const IS_OUTRO = {str(is_outro).lower()};
+  const FPS = {fps};
+  const TOTAL_FRAMES = {total_frames};
+  const DURACION = {duracion_seg:.3f};
+  const NARRACION = {subtitulo_narr_json};
+  const CLI_FULL = {cli_html_json};
+  const KEYS = {choreo_json};
 
-function escapeHtml(str) {{
-  return String(str ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}}
-
-const propsLayer = document.getElementById("props-layer");
-const ambientLayer = document.getElementById("ambient-layer");
-const captionBar = document.getElementById("caption-bar");
-const palabras = String(ESCENA.narracion || "").split(/\\s+/).filter(Boolean);
-
-function construirSvgGenerativo(concepto) {{
-  const c = String(concepto || "").toLowerCase();
-  if (c.includes("servidor") || c.includes("rack")) {{
-    return `<svg viewBox="0 0 360 320" width="350" height="310">
-      <rect x="65" y="20" width="230" height="275" rx="22" fill="#141824" stroke="#334155" stroke-width="5"/>
-      <rect x="88" y="45" width="184" height="58" rx="10" fill="#1E293B"/>
-      <circle cx="112" cy="74" r="8" fill="#10B981"/><circle cx="136" cy="74" r="8" fill="#38BDF8"/>
-      <rect x="88" y="120" width="184" height="58" rx="10" fill="#1E293B"/>
-      <circle cx="112" cy="149" r="8" fill="#10B981"/><circle cx="136" cy="149" r="8" fill="#FBBF24"/>
-      <rect x="88" y="195" width="184" height="58" rx="10" fill="#1E293B"/>
-      <circle cx="112" cy="224" r="8" fill="#38BDF8"/><circle cx="136" cy="224" r="8" fill="#10B981"/>
-    </svg>`;
-  }}
-  if (c.includes("robot") || c.includes("ia") || c.includes("inteligencia")) {{
-    return `<svg viewBox="0 0 360 320" width="350" height="310">
-      <line x1="180" y1="18" x2="180" y2="58" stroke="#2563EB" stroke-width="8" stroke-linecap="round"/>
-      <circle cx="180" cy="18" r="14" fill="#F59E0B"/>
-      <rect x="85" y="58" width="190" height="145" rx="34" fill="#FFFFFF" stroke="#141824" stroke-width="6"/>
-      <rect x="110" y="92" width="140" height="68" rx="18" fill="#141824"/>
-      <circle cx="148" cy="126" r="15" fill="#38BDF8"/><circle cx="212" cy="126" r="15" fill="#38BDF8"/>
-      <rect x="115" y="214" width="130" height="80" rx="22" fill="#2563EB"/>
-    </svg>`;
-  }}
-  if (c.includes("datos") || c.includes("bd") || c.includes("sql") || c.includes("nube")) {{
-    return `<svg viewBox="0 0 360 320" width="350" height="310">
-      <ellipse cx="180" cy="68" rx="115" ry="34" fill="#38BDF8" stroke="#141824" stroke-width="5"/>
-      <path d="M65 68 v65 c0 19 51 34 115 34 s115 -15 115 -34 V68" fill="#0284C7" stroke="#141824" stroke-width="5"/>
-      <path d="M65 133 v65 c0 19 51 34 115 34 s115 -15 115 -34 v-65" fill="#0369A1" stroke="#141824" stroke-width="5"/>
-      <path d="M65 198 v55 c0 19 51 34 115 34 s115 -15 115 -34 v-55" fill="#1E3A8A" stroke="#141824" stroke-width="5"/>
-    </svg>`;
-  }}
-  if (c.includes("escudo") || c.includes("ciber") || c.includes("seguridad") || c.includes("cifr")) {{
-    return `<svg viewBox="0 0 360 320" width="350" height="310">
-      <path d="M180 26 L285 72 V162 C285 232 240 278 180 300 C120 278 75 232 75 162 V72 Z" fill="#10B981" stroke="#141824" stroke-width="6"/>
-      <path d="M138 158 L168 188 L226 126" stroke="#FFFFFF" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>`;
-  }}
-  if (c.includes("red") || c.includes("nodo")) {{
-    return `<svg viewBox="0 0 360 320" width="350" height="310">
-      <line x1="180" y1="75" x2="85" y2="235" stroke="#2563EB" stroke-width="6"/>
-      <line x1="180" y1="75" x2="275" y2="235" stroke="#2563EB" stroke-width="6"/>
-      <line x1="85" y1="235" x2="275" y2="235" stroke="#059669" stroke-width="6"/>
-      <circle cx="180" cy="75" r="34" fill="#2563EB" stroke="#141824" stroke-width="5"/>
-      <circle cx="85" cy="235" r="30" fill="#F59E0B" stroke="#141824" stroke-width="5"/>
-      <circle cx="275" cy="235" r="30" fill="#10B981" stroke="#141824" stroke-width="5"/>
-    </svg>`;
-  }}
-  return `<svg viewBox="0 0 360 320" width="350" height="310">
-    <rect x="40" y="32" width="210" height="150" rx="18" fill="#141824" stroke="#334155" stroke-width="5"/>
-    <rect x="56" y="48" width="178" height="114" rx="10" fill="#2563EB"/>
-    <rect x="128" y="182" width="34" height="34" fill="#64748B"/>
-    <rect x="105" y="216" width="80" height="12" rx="6" fill="#334155"/>
-    <rect x="268" y="54" width="66" height="236" rx="16" fill="#1E293B" stroke="#141824" stroke-width="5"/>
-    <circle cx="301" cy="92" r="10" fill="#38BDF8"/>
-    <rect x="282" y="122" width="38" height="12" rx="4" fill="#10B981"/>
-    <rect x="282" y="146" width="38" height="12" rx="4" fill="#F59E0B"/>
-  </svg>`;
-}}
-
-function construirEscenaGenerativa() {{
-  const elems = (ESCENA.elementos_escena || []).slice(0, 6);
-  const cardsHtml = elems.map((el, idx) => {{
-    const col = /^#[0-9A-Fa-f]{6}$/.test(String(el.color || "")) ? el.color : "#2563EB";
-    return `
-      <div class="dyn-card" id="dyn-item-${{idx}}" style="border-left-color:${{col}};">
-        <div class="dyn-title">${{escapeHtml(el.etiqueta || 'Elemento')}}</div>
-        <div class="dyn-desc">${{escapeHtml(el.detalle || '')}}</div>
-      </div>`;
-  }}).join("");
-
-  const codeLines = (ESCENA.lineas_codigo || []).slice(0, 3);
-  const codeBox = codeLines.length ? `
-    <div style="grid-column: 1 / -1; background:#141824; color:#E2E8F0; border-radius:18px; padding:16px 22px;" class="mono">
-      ${{codeLines.map((l, i) => `<div class="code-line" id="cline-${{i}}">${{escapeHtml(l)}}</div>`).join("")}}
-    </div>` : "";
-
-  propsLayer.innerHTML = `
-    <div class="center-hero" id="hero-drop">
-      <div class="impact-ring" id="impact-ring"></div>
-      ${{construirSvgGenerativo(ESCENA.concepto_objeto)}}
-    </div>
-    <div class="dynamic-grid">
-      ${{cardsHtml}}
-      ${{codeBox}}
-    </div>
-  `;
-
-  const chips = (ESCENA.apartados_tema || []).slice(0, 4);
-  ambientLayer.innerHTML = chips.map((ch, idx) => `
-    <div class="ambient-chip mono" id="amb-${{idx}}" style="left:${{120 + idx * 410}}px;top:${{242 + (idx % 2) * 24}}px;">
-      ✦ ${{escapeHtml(ch)}}
-    </div>`).join("");
-}}
-
-construirEscenaGenerativa();
-
-let tl = null;
-if (typeof gsap !== "undefined") {{
-  tl = gsap.timeline({{ paused: true }});
-  tl.from("#kinetic-header", {{ y: -26, opacity: 0, duration: 0.7, ease: "power3.out" }}, 0);
-
-  tl.fromTo("#hero-drop",
-      {{ y: -620, rotation: -12, scale: 0.85 }},
-      {{ y: 0, rotation: 0, scale: 1, duration: 1.05, ease: "bounce.out" }},
-      0.15
-    )
-    .to("#impact-ring", {{ opacity: 0.9, scale: 1.25, duration: 0.45 }}, 1.05)
-    .to("#impact-ring", {{ opacity: 0, duration: 0.4 }}, 1.5);
-
-  const elems = ESCENA.elementos_escena || [];
-  elems.slice(0, 6).forEach((el, idx) => {{
-    const sel = `#dyn-item-${{idx}}`;
-    const desdeArriba = el.cae_del_cielo !== false;
-    tl.from(sel, {{
-      y: desdeArriba ? -220 : 32,
-      x: desdeArriba ? 0 : -40,
-      opacity: 0,
-      duration: 0.65,
-      ease: desdeArriba ? "bounce.out" : "back.out(1.4)"
-    }}, 0.55 + idx * 0.28);
-  }});
-
-  const coreo = String(ESCENA.coreografia_carlos || "paso_urbano_flow");
-  if (coreo === "entrada_moonwalk") {{
-    gsap.set("#carlos-actor", {{ left: 1640 }});
-    tl.to("#carlos-actor", {{ left: 1310, duration: DURACION * 0.2, ease: "power2.out" }}, 0.2)
-      .to("#arm-l", {{ rotation: 118, svgOrigin: "74 134", duration: 0.5 }}, 0.7)
-      .to("#arm-r", {{ rotation: -95, svgOrigin: "146 134", duration: 0.5 }}, 0.7);
-  }} else if (coreo === "celebracion_estrella") {{
-    tl.to("#arm-l", {{ rotation: 132, svgOrigin: "74 134", duration: 0.45 }}, 0.4)
-      .to("#arm-r", {{ rotation: -132, svgOrigin: "146 134", duration: 0.45 }}, 0.4)
-      .to("#carlos-actor", {{ y: -62, duration: 0.35, yoyo: true, repeat: 4, ease: "power2.out" }}, 0.6);
-  }} else if (coreo === "empuje_epico") {{
-    tl.to("#sweat-drop", {{ opacity: 1, y: 12, duration: 0.5, repeat: 8, yoyo: true }}, 0.6)
-      .to("#carlos-actor", {{ x: -55, duration: 0.6, yoyo: true, repeat: 3, ease: "sine.inOut" }}, 0.7);
-  }} else {{
-    tl.to("#arm-l", {{ rotation: 64, svgOrigin: "74 134", duration: 0.45 }}, 0.5)
-      .to("#carlos-actor", {{ x: -35, duration: 0.5, yoyo: true, repeat: 4, ease: "sine.inOut" }}, DURACION * 0.25);
-  }}
-}}
-
-window.seekToFrame = function(frameIdx) {{
-  const t = Math.min(DURACION, Math.max(0, frameIdx / FPS));
-  if (tl) {{
-    tl.seek(t, false);
+  function escHtml(s) {{
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }}
 
-  const boca = document.getElementById("carlos-mouth");
-  if (boca) {{
-    const apertura = 2.5 + Math.abs(Math.sin(t * 14.5)) * 5.2;
-    boca.setAttribute("ry", apertura.toFixed(2));
+  function buildPropSvg(propType, titulo, subtitulo) {{
+    const t = escHtml(titulo || "PIEZA 2D");
+    const sub = escHtml(subtitulo || "TecnoCore");
+    if (propType === "bloque_extraido") {{
+      return `
+        <g transform="translate(132, 88)">
+          <rect x="0" y="0" width="88" height="44" rx="10" fill="url(#propBlue)" stroke="#FFFFFF" stroke-width="2"/>
+          <text x="44" y="18" text-anchor="middle" fill="#FFFFFF" font-family="monospace" font-size="9" font-weight="800">${{t}}</text>
+          <text x="44" y="33" text-anchor="middle" fill="#E0F2FE" font-family="monospace" font-size="8" font-weight="700">${{sub}}</text>
+        </g>`;
+    }}
+    if (propType === "capsula_dato") {{
+      return `
+        <g transform="translate(134, 90)">
+          <rect x="0" y="0" width="86" height="38" rx="19" fill="#081226" stroke="#38BDF8" stroke-width="2.2"/>
+          <circle cx="19" cy="19" r="9" fill="#38BDF8"/>
+          <text x="19" y="22" text-anchor="middle" fill="#040710" font-family="monospace" font-size="8.5" font-weight="800">2D</text>
+          <text x="55" y="17" text-anchor="middle" fill="#FFFFFF" font-family="monospace" font-size="8" font-weight="800">${{t}}</text>
+          <text x="55" y="28" text-anchor="middle" fill="#34D399" font-family="monospace" font-size="7.5">${{sub}}</text>
+        </g>`;
+    }}
+    if (propType === "parche_verde") {{
+      return `
+        <g transform="translate(136, 86)">
+          <rect x="0" y="0" width="84" height="40" rx="10" fill="url(#propGreen)" stroke="#FFFFFF" stroke-width="1.8"/>
+          <text x="42" y="17" text-anchor="middle" fill="#FFFFFF" font-family="monospace" font-size="8.5" font-weight="800">${{t}}</text>
+          <text x="42" y="30" text-anchor="middle" fill="#ECFDF5" font-family="monospace" font-size="8">${{sub}}</text>
+        </g>`;
+    }}
+    if (propType === "trofeo_xp") {{
+      return `
+        <g transform="translate(138, 76)">
+          <polygon points="36,0 66,17 66,50 36,67 6,50 6,17" fill="#081024" stroke="#34D399" stroke-width="2.5"/>
+          <polygon points="28,19 50,33 28,47" fill="url(#propGreen)"/>
+          <text x="36" y="60" text-anchor="middle" fill="#6EE7B7" font-family="monospace" font-size="8" font-weight="800">${{t}}</text>
+        </g>`;
+    }}
+    return "";
   }}
 
-  const ojos = document.getElementById("carlos-eyes");
-  if (ojos) {{
-    const cicloParpadeo = t % 3.6;
-    const scaleY = cicloParpadeo > 3.46 ? 0.15 : 1;
-    ojos.setAttribute("transform", `translate(-2, 0) scale(1, ${{scaleY}})`);
+  const MOUTHS = [
+    `<path d="M116 77 Q123 83 130 77" fill="none" stroke="#141824" stroke-width="2.5" stroke-linecap="round"/>`,
+    `<ellipse cx="123" cy="78" rx="5.5" ry="3.8" fill="#991B1B" stroke="#141824" stroke-width="1.6"/>`,
+    `<path d="M115 76 Q123 85 131 76 Z" fill="#991B1B" stroke="#141824" stroke-width="1.6"/>`,
+    `<ellipse cx="123" cy="78" rx="4" ry="4.6" fill="#991B1B" stroke="#141824" stroke-width="1.6"/>`
+  ];
+  const SMILE_OUTRO = `<path d="M114 75 Q123 86 132 75 Z" fill="#FFFFFF" stroke="#141824" stroke-width="2" stroke-linejoin="round"/>`;
+
+  function sliceHtml(htmlStr, ratio) {{
+    const tokens = htmlStr.match(/(<[^>]+>|[^<])/g) || [];
+    const totalChars = tokens.filter(t => !t.startsWith("<")).length;
+    const limit = Math.max(1, Math.floor(totalChars * ratio));
+    let count = 0;
+    let out = "";
+    for (const tk of tokens) {{
+      if (tk.startsWith("<")) {{
+        out += tk;
+      }} else if (count < limit) {{
+        out += tk;
+        count++;
+      }}
+    }}
+    return out;
   }}
 
-  const torso = document.getElementById("carlos-torso");
-  const legL = document.getElementById("leg-l");
-  const legR = document.getElementById("leg-r");
-  const coreo = String(ESCENA.coreografia_carlos || "paso_urbano_flow");
-  const ritmo = coreo === "robot_tech" ? 8.0 : 4.6;
-  const dy = Math.abs(Math.sin(t * ritmo)) * (coreo === "celebracion_estrella" ? 10 : 5);
-  if (torso) {{
-    torso.setAttribute("transform", `translate(0, ${{(-dy).toFixed(2)}})`);
-  }}
-  if (legL && legR) {{
-    const paso = Math.sin(t * ritmo) * 14;
-    legL.setAttribute("transform", `rotate(${{paso.toFixed(1)}} 96 198)`);
-    legR.setAttribute("transform", `rotate(${{(-paso).toFixed(1)}} 123 198)`);
+  function evalActorState(p) {{
+    let k0 = KEYS[0];
+    let k1 = KEYS[KEYS.length - 1];
+    for (let i = 0; i < KEYS.length - 1; i++) {{
+      if (p >= KEYS[i].t && p <= KEYS[i + 1].t) {{
+        k0 = KEYS[i];
+        k1 = KEYS[i + 1];
+        break;
+      }}
+    }}
+    const span = Math.max(0.0001, k1.t - k0.t);
+    const localT = Math.max(0, Math.min(1, (p - k0.t) / span));
+    const ease = localT * localT * (3 - 2 * localT);
+    const jumpArc = Math.sin(Math.PI * localT) * (k1.jump || 0);
+    const useNext = localT >= 0.25;
+    const activeK = useNext ? k1 : k0;
+
+    return {{
+      x: k0.x + (k1.x - k0.x) * ease,
+      y: k0.y + (k1.y - k0.y) * ease + jumpArc,
+      facing: localT < 0.15 ? k0.facing : k1.facing,
+      mode: activeK.mode,
+      armAngle: k0.armAngle + (k1.armAngle - k0.armAngle) * ease,
+      prop: activeK.prop,
+      prop_titulo: activeK.prop_titulo,
+      prop_subtitulo: activeK.prop_subtitulo,
+      tag: activeK.tag,
+      evento: activeK.evento_escena,
+      vx: Math.abs(k1.x - k0.x) / span
+    }};
   }}
 
-  if (palabras.length > 0) {{
-    const prog = Math.min(0.999, t / Math.max(0.1, DURACION));
-    const idxPalabra = Math.floor(prog * palabras.length);
-    const ventana = 11;
-    const bloqueInicio = Math.floor(idxPalabra / ventana) * ventana;
-    const trozo = palabras.slice(bloqueInicio, bloqueInicio + ventana);
-    captionBar.innerHTML = trozo.map((w, i) => {{
-      const globalIdx = bloqueInicio + i;
-      return globalIdx === idxPalabra
-        ? `<span class="caption-highlight">${{escapeHtml(w)}}</span>`
-        : escapeHtml(w);
-    }}).join(" ");
-  }}
+  const WORDS = NARRACION.split(/\s+/).filter(Boolean);
 
-  const codeLines = document.querySelectorAll(".code-line");
-  if (codeLines.length > 0) {{
-    const activeLine = Math.min(codeLines.length - 1, Math.floor((t / Math.max(0.1, DURACION)) * codeLines.length));
-    codeLines.forEach((el, i) => el.classList.toggle("active", i === activeLine));
-  }}
-}};
+  window.seekToFrame = function(frameIdx) {{
+    const clampedFrame = Math.max(0, Math.min(TOTAL_FRAMES - 1, frameIdx));
+    const t = clampedFrame / Math.max(1, FPS);
+    const p = Math.min(0.9999, t / Math.max(0.1, DURACION));
 
-window.seekToFrame(0);
+    if (WORDS.length > 0) {{
+      const curWord = Math.min(WORDS.length - 1, Math.floor(p * WORDS.length));
+      const ventana = 15;
+      const startW = Math.floor(curWord / ventana) * ventana;
+      const sliceW = WORDS.slice(startW, startW + ventana);
+      document.getElementById("sub-bar").innerHTML = sliceW.map((w, idx) => {{
+        const gIdx = startW + idx;
+        const cls = gIdx === curWord ? "w-tok now" : (gIdx < curWord ? "w-tok on" : "w-tok");
+        return `<span class="${{cls}}">${{escHtml(w)}}</span>`;
+      }}).join(" ");
+    }}
+
+    document.getElementById("prog-fill").style.width = `${{(p * 100).toFixed(2)}}%`;
+
+    const mouthEl = document.getElementById("orig-mouth");
+    if (mouthEl) {{
+      if (IS_OUTRO && p > 0.78) {{
+        mouthEl.innerHTML = SMILE_OUTRO;
+      }} else {{
+        const mIdx = Math.floor(t * 8.5) % MOUTHS.length;
+        mouthEl.innerHTML = MOUTHS[mIdx];
+      }}
+    }}
+    const eyesEl = document.getElementById("orig-eyes");
+    if (eyesEl) {{
+      const blinkCycle = t % 3.8;
+      const syEye = blinkCycle > 3.65 ? 0.12 : 1.0;
+      eyesEl.setAttribute("transform", `translate(0, 65) scale(1, ${{syEye}}) translate(0, -65)`);
+    }}
+
+    const st = evalActorState(p);
+    const actorEl = document.getElementById("cartoon-actor");
+    const shadowEl = document.getElementById("actor-shadow");
+    const bottomPx = 112 + st.y * 1.45;
+
+    actorEl.style.left = `${{st.x.toFixed(2)}}%`;
+    actorEl.style.bottom = `${{bottomPx.toFixed(1)}}px`;
+
+    const shadowScale = Math.max(0.35, 1 - (st.y * 1.45) / 340);
+    shadowEl.style.left = `${{st.x.toFixed(2)}}%`;
+    shadowEl.style.transform = `translateX(-50%) scale(${{shadowScale.toFixed(3)}})`;
+    shadowEl.style.opacity = `${{shadowScale.toFixed(3)}}`;
+
+    document.getElementById("actor-tag").textContent = st.tag;
+    document.getElementById("actor-flip-group").setAttribute(
+      "transform",
+      `translate(110, 0) scale(${{st.facing}}, 1) translate(-110, 0)`
+    );
+
+    const isAirborne = st.y > 12;
+    const isMoving = st.vx > 14 && !isAirborne && st.mode === "walk";
+    let sx = 1, sy = 1;
+    if (isAirborne) {{
+      sx = 0.94; sy = 1.07;
+    }} else if (isMoving) {{
+      const bounce = Math.abs(Math.sin(t * 14));
+      sx = 1 + bounce * 0.04; sy = 1 - bounce * 0.04;
+    }} else {{
+      const idleBreathe = Math.sin(t * 4.5) * 0.02;
+      sx = 1 - idleBreathe; sy = 1 + idleBreathe;
+    }}
+    document.getElementById("actor-squash-group").setAttribute(
+      "transform",
+      `translate(110, 255) scale(${{sx.toFixed(3)}}, ${{sy.toFixed(3)}}) translate(-110, -255)`
+    );
+
+    const frontLeg = document.getElementById("front-leg");
+    const backLeg = document.getElementById("back-leg");
+    if (isAirborne) {{
+      frontLeg.setAttribute("transform", "rotate(-26, 116, 178)");
+      backLeg.setAttribute("transform", "rotate(24, 102, 178)");
+    }} else if (isMoving) {{
+      const stride = Math.sin(t * 15) * 32;
+      frontLeg.setAttribute("transform", `rotate(${{stride.toFixed(1)}}, 116, 178)`);
+      backLeg.setAttribute("transform", `rotate(${{(-stride).toFixed(1)}}, 102, 178)`);
+    }} else {{
+      frontLeg.setAttribute("transform", "rotate(0, 116, 178)");
+      backLeg.setAttribute("transform", "rotate(0, 102, 178)");
+    }}
+
+    const frontArm = document.getElementById("front-arm");
+    const backArm = document.getElementById("back-arm");
+    const handNormal = document.getElementById("hand-normal");
+    const handPoint = document.getElementById("hand-point");
+    const carriedBox = document.getElementById("carried-item");
+    const gestureWave = Math.sin(t * 6.5) * 6;
+
+    if (st.mode === "point") {{
+      handNormal.style.display = "none";
+      handPoint.style.display = "block";
+      const ringR = 5 + Math.abs(Math.sin(t * 8)) * 5;
+      document.getElementById("finger-ring").setAttribute("r", ringR.toFixed(1));
+      frontArm.setAttribute("transform", `rotate(${{(st.armAngle + gestureWave * 0.6).toFixed(1)}}, 112, 110)`);
+      backArm.setAttribute("transform", `rotate(${{(12 - gestureWave).toFixed(1)}}, 96, 108)`);
+    }} else if (st.mode === "carry" || st.mode === "celebrate") {{
+      handNormal.style.display = "block";
+      handPoint.style.display = "none";
+      const celebWave = st.mode === "celebrate" ? Math.sin(t * 10) * 14 : gestureWave * 0.5;
+      frontArm.setAttribute("transform", `rotate(${{(st.armAngle + celebWave).toFixed(1)}}, 112, 110)`);
+      backArm.setAttribute("transform", `rotate(${{(-22 - celebWave).toFixed(1)}}, 96, 108)`);
+    }} else {{
+      handNormal.style.display = "block";
+      handPoint.style.display = "none";
+      const walkSwing = isMoving ? -Math.sin(t * 15) * 28 : gestureWave;
+      frontArm.setAttribute("transform", `rotate(${{walkSwing.toFixed(1)}}, 112, 110)`);
+      backArm.setAttribute("transform", `rotate(${{(-walkSwing).toFixed(1)}}, 96, 108)`);
+    }}
+
+    if (st.prop && st.prop !== "none") {{
+      const propKey = `${{st.prop}}|${{st.prop_titulo}}|${{st.prop_subtitulo}}`;
+      if (carriedBox.dataset.key !== propKey) {{
+        carriedBox.innerHTML = buildPropSvg(st.prop, st.prop_titulo, st.prop_subtitulo);
+        carriedBox.dataset.key = propKey;
+      }}
+      carriedBox.style.display = "block";
+      const bobY = Math.sin(t * 7) * 3;
+      carriedBox.setAttribute("transform", `translate(0, ${{bobY.toFixed(1)}})`);
+    }} else {{
+      carriedBox.style.display = "none";
+    }}
+
+    const vlsmSeg = document.getElementById("vlsm-target-seg");
+    if (vlsmSeg) {{
+      const stolen = (st.evento === "robar_bloque_0") || (st.prop === "bloque_extraido");
+      vlsmSeg.classList.toggle("stolen", stolen);
+      vlsmSeg.textContent = stolen ? "[ En mano de Carlos ]" : (vlsmSeg.dataset.orig || "Bloque 1");
+    }}
+
+    if (ARQUETIPO === "diagrama_flujo") {{
+      const u0 = (t * 0.52) % 1.0;
+      const u1 = ((t + 0.7) * 0.44) % 1.0;
+      const u2 = ((t + 1.1) * 0.48) % 1.0;
+      const interp3 = (u, pts) => u < 0.45
+        ? [pts[0][0] + (pts[1][0]-pts[0][0])*(u/0.45), pts[0][1] + (pts[1][1]-pts[0][1])*(u/0.45)]
+        : [pts[1][0] + (pts[2][0]-pts[1][0])*((u-0.45)/0.55), pts[1][1] + (pts[2][1]-pts[1][1])*((u-0.45)/0.55)];
+      const [x0, y0] = interp3(u0, [[250,68],[560,142],[915,142]]);
+      const [x1, y1] = interp3(u1, [[250,216],[560,142],[915,142]]);
+      const [x2, y2] = interp3(u2, [[915,142],[560,142],[250,68]]);
+      document.getElementById("pkt-flow-0").setAttribute("cx", x0.toFixed(1));
+      document.getElementById("pkt-flow-0").setAttribute("cy", y0.toFixed(1));
+      document.getElementById("pkt-flow-1").setAttribute("cx", x1.toFixed(1));
+      document.getElementById("pkt-flow-1").setAttribute("cy", y1.toFixed(1));
+      document.getElementById("pkt-flow-2").setAttribute("cx", x2.toFixed(1));
+      document.getElementById("pkt-flow-2").setAttribute("cy", y2.toFixed(1));
+    }}
+
+    if (ARQUETIPO === "consola_rib") {{
+      const caret = (Math.floor(t * 2.5) % 2 === 0) ? '<span class="caret"></span>' : '';
+      document.getElementById("cli-screen").innerHTML = sliceHtml(CLI_FULL, Math.min(1, p * 1.15)) + " " + caret;
+      [0, 1, 2].forEach(r => {{
+        const elRt = document.getElementById(`rt-${{r}}`);
+        if (elRt) elRt.classList.toggle("learned", p >= (r + 0.65) / 3.5);
+      }});
+    }}
+
+    if (ARQUETIPO === "radar_incidencia") {{
+      const dotGood = document.getElementById("radar-good-dot");
+      if (dotGood) {{
+        const ug = (t * 0.72) % 1.0;
+        dotGood.setAttribute("cx", (24 + (396 - 24) * ug).toFixed(1));
+      }}
+    }}
+
+    if (ARQUETIPO === "auditoria_checklist") {{
+      let okCount = 0;
+      [0, 1, 2].forEach(g => {{
+        const active = p >= g * 0.30 + 0.08;
+        if (active) okCount++;
+        const elG = document.getElementById(`gate-${{g}}`);
+        if (elG) elG.classList.toggle("verified", active);
+      }});
+      const pct = Math.min(100, Math.round((okCount / 3) * 100));
+      const scEl = document.getElementById("score-pct");
+      if (scEl) scEl.textContent = `${{pct}}%`;
+    }}
+
+    if (IS_OUTRO) {{
+      [0, 1, 2].forEach(c => {{
+        const cardEl = document.getElementById(`outro-card-${{c}}`);
+        if (cardEl) cardEl.classList.toggle("lit", p >= (c + 0.25) / 3.2);
+      }});
+      const orb1 = document.getElementById("logo-orbit-1");
+      const orb2 = document.getElementById("logo-orbit-2");
+      if (orb1) orb1.setAttribute("transform", `rotate(${{(t * 26).toFixed(1)}} 64 64)`);
+      if (orb2) orb2.setAttribute("transform", `rotate(${{(-t * 38).toFixed(1)}} 64 64)`);
+      [0, 1, 2, 3, 4].forEach(s => {{
+        const sp = document.getElementById(`spark-${{s}}`);
+        if (sp) {{
+          const ph = ((t * 0.32) + s * 0.21) % 1.0;
+          sp.style.opacity = (Math.sin(Math.PI * ph) * 0.9).toFixed(2);
+          sp.style.transform = `translateY(${{(-ph * 130).toFixed(1)}}px) scale(${{(0.6 + ph * 0.7).toFixed(2)}})`;
+        }}
+      }});
+    }}
+  }};
+
+  window.seekToFrame(0);
 </script>
 </body>
 </html>"""
-
 
 # ==============================================================================
 # 9. MOTOR DE AUDIO (EDGE-TTS + FALLBACK GTTS) Y RENDERIZADO PLAYWRIGHT + FFMPEG
@@ -2852,7 +4035,7 @@ def procesar_curso(
     override_num_temas: Optional[int] = None,
 ) -> None:
     log.info("====================================================================")
-    log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v12.0 (PROFE CARLOS)")
+    log.info("  TECNOCORE ACADEMIA · GENERADOR DE CURSOS v13.0 · SERIE ANIMADA 2D INTERACTIVA")
     log.info(f"  Curso ID: {curso_id} | Duración mínima vídeo: {min_duracion:.0f}s")
     log.info("====================================================================")
 
@@ -3063,7 +4246,7 @@ def procesar_curso(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="TecnoCore Academia · Generador de Cursos v12.0 (Profe Carlos + Esquema Supabase)"
+        description="TecnoCore Academia · Generador de Cursos v13.0 (Serie Animada 2D Interactiva + Supabase)"
     )
     parser.add_argument("--curso-id", type=int, help="ID del curso en Supabase (o modo local)")
     parser.add_argument("--tema", type=int, default=None, help="Generar solo un número de tema concreto")
@@ -3077,14 +4260,28 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.dry_run:
-        cargar_logo_base64()
+        logo_test = cargar_logo_base64()
         rot = GeminiRotatorBlindado(GEMINI_API_KEY)
         yt_test = YouTubeUploaderBlindado(
             YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_REFRESH_TOKEN, YOUTUBE_TOKEN_JSON, YOUTUBE_PRIVACY
         )
+        tema_demo = {
+            "numero": 1,
+            "titulo": "Verificación del Estudio 2D Interactivo",
+            "apartados_clave": ["Arquitectura", "Flujo", "Consola", "Auditoría"],
+        }
+        escena_demo = normalizar_escena_serie_animada(
+            {"numero": 1, "arquetipo_2d": "hero_despiece", "titulo_escena": "Test Studio 2D"},
+            idx_escena=1,
+            total_escenas=6,
+            tema=tema_demo,
+        )
+        html_test = html_escena_video_2d(tema_demo, escena_demo, 6, 8.0, 24, logo_test)
+        assert "window.seekToFrame" in html_test and "cartoon-actor" in html_test
         log.info(
-            f"✅ Dry-run OK | Modelos descubiertos: {len(rot.candidatos)} | "
-            f"Supabase: {bool(SUPABASE_URL and SUPABASE_KEY)} | YouTube: {yt_test.enabled}"
+            f"✅ Dry-run OK (v13 Serie Animada 2D) | Modelos: {len(rot.candidatos)} | "
+            f"Supabase: {bool(SUPABASE_URL and SUPABASE_KEY)} | YouTube: {yt_test.enabled} | "
+            f"HTML 2D: {len(html_test)} bytes"
         )
         sys.exit(0)
 

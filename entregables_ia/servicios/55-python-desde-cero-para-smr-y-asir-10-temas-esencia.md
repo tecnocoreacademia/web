@@ -1,83 +1,51 @@
 # Python desde Cero para SMR y ASIR: 10 Temas Esenciales
 
-¡Bienvenido a TecnoCore Academia! Este es el material final y completo aprobado por el Profe Carlos para el lanzamiento inmediato del curso de Python diseñado específicamente para estudiantes de Formación Profesional de Sistemas Microinformáticos y Redes (SMR) y Administración de Sistemas Informáticos en Red (ASIR).
+## Bienvenida al Curso
+¡Hola futuro profesional de sistemas! Si estudias SMR (Sistemas Microinformáticos y Redes) o ASIR (Administración de Sistemas Informáticos en Red), sabes que la automatización ya no es un extra, es una necesidad. Este curso está diseñado específicamente para ti, sin rodeos teóricos innecesarios y centrado en resolver problemas reales de administración de sistemas mediante Python.
 
-## Estructura del Curso (10 Temas Prácticos)
+## Estructura del Curso (10 Temas Esenciales)
 
-### Tema 1: Introducción y Entorno de Trabajo
-- Instalación de Python y VS Code.
-- Uso básico de la terminal.
-- Tu primer script: Hola Mundo.
+### Tema 1: Introducción y Configuración del Entorno
+- Instalación de Python en Windows y Linux.
+- Uso de VS Code y la terminal.
+- Tu primer script: Hola Mundo para administradores.
 
 ### Tema 2: Variables, Tipos de Datos y Operadores
-- Cadenas, enteros, flotantes y booleanos.
-- Operadores aritméticos y lógicos.
+- Cadenas, números y booleanos.
 - Conversión de tipos.
+- Operadores aritméticos y lógicos aplicados a recursos del sistema.
 
-### Tema 3: Control de Flujo (Condicionales)
-- Sentencias `if`, `elif`, `else`.
-- Validación de entradas de usuario.
-- Casos prácticos de control de errores.
+### Tema 3: Control de Flujo (If, Elif, Else)
+- Toma de decisiones en los scripts.
+- Validación de entradas del usuario y comprobación de estados.
 
-### Tema 4: Bucles e Iteraciones
-- Bucle `for` y bucle `while`.
-- Control de bucles: `break`, `continue`.
-- Automatización de tareas repetitivas simples.
+### Tema 4: Estructuras de Repetición (Bucles For y While)
+- Automatización de tareas repetitivas.
+- Recorrer listas de IPs, usuarios o directorios.
 
-### Tema 5: Estructuras de Datos (Listas y Tuplas)
-- Almacenamiento múltiple de datos.
-- Métodos de listas.
-- Recorrer estructuras con bucles.
+### Tema 5: Funciones y Modularidad
+- Creación de bloques de código reutilizables.
+- Parámetros, argumentos y retorno de valores.
+- Buenas prácticas en la escritura de funciones.
 
-### Tema 6: Diccionarios y Conjuntos
-- Clave-valor en Python.
-- Gestión de configuraciones básicas.
-- Operaciones con conjuntos.
+### Tema 6: Estructuras de Datos (Listas, Tuplas y Diccionarios)
+- Almacenamiento de múltiples valores.
+- Gestión de configuraciones clave-valor.
 
-### Tema 7: Funciones y Modularidad
-- Creación de funciones reutilizables (`def`).
-- Parámetros y valores de retorno.
-- Alcance de las variables.
+### Tema 7: Manejo de Ficheros (Lectura y Escritura)
+- Abrir, leer y escribir archivos de texto y logs.
+- Modificación de archivos de configuración (.conf, .ini, .txt).
 
-### Tema 8: Manejo de Archivos (TXT y CSV)
-- Lectura y escritura de ficheros de texto.
-- Procesamiento de logs del sistema.
-- Automatización de reportes.
+### Tema 8: Automatización del Sistema Operativo (Módulo OS y Subprocess)
+- Ejecución de comandos del sistema desde Python.
+- Navegación por directorios y gestión de rutas.
 
-### Tema 9: Introducción a la Automatización de Sistemas
-- Uso del módulo `os` y `subprocess`.
-- Ejecución de comandos del sistema operativo desde Python.
-- Creación de scripts de mantenimiento básico.
+### Tema 9: Manejo de Excepciones (Try, Except)
+- Control de errores para evitar caídas inesperadas en producción.
+- Registro básico de errores (Logging).
 
-### Tema 10: Proyecto Final Integrador
-- Script completo de automatización para SMR/ASIR.
-- Resumen de buenas pratiques y siguiente nivel.
+### Tema 10: Proyecto Final: Script Automatizador de Tareas de Red
+- Integración de todo lo aprendido.
+- Creación de un script que comprueba la conectividad de una lista de servidores y genera un reporte en texto.
 
 ---
-
-## Página de Venta
-
-### Python desde Cero para SMR y ASIR
-*¿Estás en SMR o ASIR y se te atraganta la programación? Aprende Python de forma práctica, sin rodeos y enfocado a lo que realmente vas a usar en tu día a día como técnico de sistemas.* 
-
-**Precio:** 49.0 €
-
-[ ¡QUIERO INSCRIBIRME AHORA! ]
-
----
-
-## Copy para WhatsApp e Instagram
-
-**WhatsApp:**
-¡Hola! 👋 Si estás estudiando SMR o ASIR y necesitas aprobar o dominar la programación sin morir en el intento, el Profe Carlos ha lanzado el curso definitivo. 🚀 'Python desde Cero para SMR y ASIR' con 10 temas 100% prácticos y enfocados a sistemas por solo 49.0€. ¡Escríbeme para asegurar tu acceso hoy!
-
-**Instagram:**
-¿Cursando SMR o ASIR? 💻 La automatización ya no es opcional. Aprende Python desde cero con los 10 temas esenciales diseñados por el Profe Carlos en TecnoCore Academia. ⚡️ Sin rodeos, directo a la práctica y listo para tu futuro profesional. ¡Enlace en bio por solo 49.0€! 🔗🔥 #SMR #ASIR #PythonParaSMR #TecnoCoreAcademia #ProfeCarlos
-
----
-
-## Checklist de Entrega
-- [x] Estructura de 10 temas validada.
-- [x] Precios y pasarela configurados (49.0 €).
-- [x] Copys para redes y WhatsApp listos.
-- [x] Acceso inmediato al material para el alumno.

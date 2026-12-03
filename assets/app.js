@@ -64,6 +64,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <a href="index.html#libro" class="drawer-link" onclick="closeDrawer()">📕 Manual Digital 2026 <small style="color:#fca5a5">(Cerrado)</small></a>
         <a href="index.html#cursos" class="drawer-link" onclick="closeDrawer()">🐧 Cursos y Clases Enero 2027</a>
         <a href="index.html#reserva" class="drawer-link" onclick="closeDrawer()">🚀 Reservar Plaza</a>
+        <a href="verificar-diploma.html" class="drawer-link" onclick="closeDrawer()">🛡️ Verificar Diploma</a>
 
         <div class="drawer-sec">Plataforma Interna</div>
         <a href="campus.html" class="drawer-link ${isCampus ? 'active' : ''}">🎓 Entrar al Campus Virtual</a>

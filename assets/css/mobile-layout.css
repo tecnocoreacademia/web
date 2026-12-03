@@ -136,6 +136,9 @@ body::before {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   max-height: calc(100vh - var(--nav-top-h));
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Barra de navegación inferior tipo App (Móvil) */
@@ -204,6 +207,28 @@ body::before {
 .tc-footer-links a {
   color: var(--text-soft);
   text-decoration: none;
+}
+
+/* Media queries avanzadas para viewports menores de 480px */
+@media (max-width: 479.98px) {
+  .container {
+    padding: 0 20px;
+  }
+  
+  .tc-header-inner {
+    padding: 0 20px;
+  }
+
+  body {
+    font-size: 15px;
+  }
+
+  .tc-menu-drawer a,
+  .tc-menu-drawer button {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+  }
 }
 
 /* Adaptación a pantallas medianas y grandes */

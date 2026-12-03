@@ -128,11 +128,18 @@ h2 {
   border: 1.5px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: 22px;
-  transition: border-color 0.2s, transform 0.2s;
+  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .card:hover {
   border-color: var(--border-bright);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
+  border-color: var(--sky);
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.2);
 }
 
 .card-ico {

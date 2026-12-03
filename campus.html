@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
@@ -11,11 +11,17 @@
 <body data-page="campus">
 
   <main class="wrap" style="padding-top:20px;padding-bottom:60px">
-    <!-- CABECERA LIMPIA ESTILO MOODLE (SIN BOTONES REDUNDANTES) -->
-    <div style="margin-bottom:18px">
-      <div class="pill"><span class="dot"></span> CAMPUS VIRTUAL LMS</div>
-      <h1 id="campus-saludo" style="margin-bottom:4px">Hola, Estudiante</h1>
-      <p class="lead" style="margin-bottom:0">Sigue tu progreso, accede a tus aulas virtuales o descarga tus diplomas oficiales.</p>
+    <!-- CABECERA DINÁMICA Y PANEL DE ACCESO RÁPIDO (INTEGRACIÓN SUPABASE) -->
+    <div id="campus-welcome-banner" class="card" style="margin-bottom:18px;background:var(--bg-card);border:1px solid var(--accent-border, var(--border));padding:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
+      <div>
+        <div class="pill" style="margin-bottom:6px"><span class="dot"></span> <span id="campus-user-role-pill">CAMPUS VIRTUAL ALUMNO</span></div>
+        <h1 id="campus-saludo" style="margin-bottom:4px;font-size:24px">Hola, Estudiante</h1>
+        <p class="lead" style="margin-bottom:0;font-size:13.5px">Sigue tu progreso, accede a tus aulas virtuales o descarga tus diplomas oficiales.</p>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <a href="perfil.html" class="btn btn-ghost" style="font-size:12.5px">⚙️ Mi Perfil</a>
+        <button class="btn btn-primary" style="font-size:12.5px" onclick="switchCampusTab('activos')">📚 Ir a mis Cursos</button>
+      </div>
     </div>
 
     <!-- RESUMEN RÁPIDO DEL ALUMNO (KPIs) -->
@@ -94,6 +100,13 @@
       }
 
       document.getElementById("campus-saludo").textContent = `Hola, ${user.nombre_completo.split(' ')[0]} 👋`;
+      
+      // Detección dinámica de rol / especialidad en Supabase (SMR/ASIR si aplica o rol alumno)
+      const rolDisplay = user.especialidad ? `ALUMNO ${user.especialidad.toUpperCase()}` : 'ALUMNO TECNOCORE';
+      const rolePillEl = document.getElementById("campus-user-role-pill");
+      if (rolePillEl) {
+        rolePillEl.textContent = `CAMPUS VIRTUAL · ${rolDisplay}`;
+      }
 
       try {
         // 1. Cargar matrículas del usuario

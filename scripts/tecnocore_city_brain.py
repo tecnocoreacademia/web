@@ -29,6 +29,8 @@ import tempfile
 import unicodedata
 import urllib.error
 import urllib.request
+from google import genai
+from google.genai import types
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Set
@@ -46,6 +48,7 @@ if ENV_FILE.exists():
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
 SUPABASE_KEY = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or "").strip()
 GITHUB_TOKEN = (os.getenv("GITHUB_TOKEN") or os.getenv("GH_PAT") or "").strip()
@@ -88,6 +91,9 @@ def detectar_repo_github() -> str:
     return ""
 
 def llamar_gemini_json(prompt: str, temperature: float = 0.7, preferir_pro: bool = False) -> dict:
+    if client is None:
+        raise RuntimeError("Falta GEMINI_API_KEY para inicializar el cliente de Gemini.")
+
     modelos = (
         ("gemini-3.8-flash", "gemini-3.5-flash-lite")
         if preferir_pro
@@ -109,7 +115,6 @@ def llamar_gemini_json(prompt: str, temperature: float = 0.7, preferir_pro: bool
                 if not texto:
                     raise ValueError("Respuesta vacía de Gemini")
 
-                # Limpia posibles bloques ```json ... ```
                 if texto.startswith("```"):
                     texto = texto.split("\n", 1)[-1]
                     if texto.endswith("```"):
@@ -121,17 +126,16 @@ def llamar_gemini_json(prompt: str, temperature: float = 0.7, preferir_pro: bool
             except Exception as e:
                 err_str = str(e)
                 es_503 = "503" in err_str or "UNAVAILABLE" in err_str
-                log(f"⚠️ Fallo con {modelo} (intento {intento}/3): {e}")
+                log.warning(f"⚠️ Fallo con {modelo} (intento {intento}/3): {e}")
 
                 if intento < 3:
                     espera = (2 * intento) + (2 if es_503 else 0)
-                    log(f"⏳ Reintentando en {espera}s...")
+                    log.info(f"⏳ Reintentando en {espera}s...")
                     time.sleep(espera)
                 else:
                     break
 
     raise RuntimeError("No se pudo obtener respuesta válida de Gemini.")
-
 
 def html_a_pdf(html_str: str, destino_pdf: Path) -> None:
     from playwright.sync_api import sync_playwright

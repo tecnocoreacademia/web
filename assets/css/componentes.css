@@ -52,14 +52,14 @@ h2 {
   margin-bottom: 22px;
 }
 
-/* Botones táctiles (mínimo 48px de alto) */
+/* Botones táctiles refinados para maximizar conversión (mínimo 48px de alto y padding optimizado) */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 50px;
-  padding: 12px 22px;
+  padding: 14px 24px;
   border-radius: var(--radius-md);
   font-family: var(--font-sans);
   font-size: 15px;
@@ -266,7 +266,7 @@ h2 {
   background: #060f1f;
   color: var(--text-main);
   font-family: var(--font-sans);
-  font-size: 16px; /* Evita zoom automático en iOS/Android */
+  font-size: 16px;
 }
 
 .tc-input:focus {

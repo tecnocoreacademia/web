@@ -4,7 +4,9 @@
 ================================================================================
   TECNOCORE CITY · CEREBRO AUTÓNOMO DE 20 AGENTES (scripts/tecnocore_city_brain.py)
   - Genera facturas PDF oficiales para matrículas activas
-  - Organiza reuniones entre los 5 distritos y genera propuestas de negocio
+  - Revisa propuestas con cambios solicitados por Carlos
+  - Organiza reuniones estratégicas con propuestas 100% inéditas (nunca repite
+    ideas descartadas o ya existentes)
   - Ejecuta automáticamente los proyectos aprobados por Carlos (Admin)
 ================================================================================
 """
@@ -21,7 +23,7 @@ import tempfile
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Set
 
 BASE_DIR = Path(__file__).resolve().parent
 LOGO_PATH = BASE_DIR / "logo.png"
@@ -42,6 +44,12 @@ logging.basicConfig(level=logging.INFO, format="[%(asctime)s] [CITY-BRAIN] %(mes
 log = logging.getLogger("TecnoCoreCity")
 
 
+def normalizar_clave(texto: str) -> str:
+    norm = unicodedata.normalize("NFKD", str(texto or ""))
+    sin_acentos = "".join(c for c in norm if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", " ", sin_acentos.lower()).strip()
+
+
 def slugify(texto: str) -> str:
     norm = unicodedata.normalize("NFKD", str(texto or ""))
     limpio = "".join(c for c in norm if not unicodedata.combining(c))
@@ -54,7 +62,7 @@ def logo_base64() -> str:
     return ""
 
 
-def llamar_gemini_json(prompt: str) -> Dict[str, Any]:
+def llamar_gemini_json(prompt: str, temperature: float = 0.8) -> Dict[str, Any]:
     from google import genai
     from google.genai import types
 
@@ -65,7 +73,7 @@ def llamar_gemini_json(prompt: str) -> Dict[str, Any]:
                 model=modelo,
                 contents=prompt,
                 config=types.GenerateContentConfig(
-                    temperature=0.65,
+                    temperature=temperature,
                     response_mime_type="application/json",
                 ),
             )
@@ -180,11 +188,60 @@ def procesar_facturas_pendientes(sb: Any, logo_uri: str) -> None:
 
 
 # ==============================================================================
-# 2. REUNIÓN DE ESTRATEGIA ENTRE LOS 5 DISTRITOS -> NUEVAS PROPUESTAS PARA CARLOS
+# 2. REVISIÓN DE PROPUESTAS CON "CAMBIOS SOLICITADOS" POR CARLOS
+# ==============================================================================
+
+def revisar_propuestas_con_cambios(sb: Any) -> None:
+    con_cambios = (
+        sb.table("ia_propuestas")
+        .select("*")
+        .eq("estado", "cambios_solicitados")
+        .execute()
+        .data
+        or []
+    )
+    for prop in con_cambios:
+        nota = (prop.get("feedback_admin") or "").strip()
+        if not nota:
+            continue
+        log.info(f"✏️ Reelaborando propuesta #{prop['id']} según feedback de Carlos: {nota}")
+        prompt = f"""
+Eres el equipo creativo y estratégico de TecnoCore Academia.
+El administrador Carlos pidió cambios sobre esta propuesta:
+- Título actual: {prop['titulo']}
+- Tipo: {prop['tipo']}
+- Resumen actual: {prop['resumen_ejecutivo']}
+- Precio actual: {prop.get('precio_sugerido', 0)}
+- Datos JSON actuales: {json.dumps(prop.get('datos_json') or {}, ensure_ascii=False)}
+- Instrucción exacta de Carlos: "{nota}"
+
+Devuelve EXCLUSIVAMENTE un JSON válido con la propuesta corregida y mejorada:
+{{
+  "titulo": "Nuevo título ajustado",
+  "resumen_ejecutivo": "Nuevo resumen aplicando exactamente los cambios pedidos",
+  "precio_sugerido": 29.00,
+  "datos_json": {{}}
+}}
+"""
+        try:
+            mejorada = llamar_gemini_json(prompt, temperature=0.6)
+            sb.table("ia_propuestas").update({
+                "titulo": str(mejorada.get("titulo") or prop["titulo"])[:195],
+                "resumen_ejecutivo": str(mejorada.get("resumen_ejecutivo") or prop["resumen_ejecutivo"]),
+                "precio_sugerido": float(mejorada.get("precio_sugerido", prop.get("precio_sugerido") or 0)),
+                "datos_json": mejorada.get("datos_json") or prop.get("datos_json") or {},
+                "estado": "pendiente",
+            }).eq("id", prop["id"]).execute()
+            log.info(f"✅ Propuesta #{prop['id']} actualizada y devuelta a pendiente.")
+        except Exception as e:
+            log.warning(f"⚠️ No se pudo reelaborar propuesta #{prop['id']}: {e}")
+
+
+# ==============================================================================
+# 3. REUNIÓN DE ESTRATEGIA -> PROPUESTAS 100% NUEVAS (SIN REPETIR DESCARTADAS)
 # ==============================================================================
 
 def celebrar_reunion_estrategica(sb: Any) -> None:
-    # Evitar saturar la bandeja si ya hay 5 o más pendientes sin revisar
     pendientes = sb.table("ia_propuestas").select("id").eq("estado", "pendiente").execute()
     if len(pendientes.data or []) >= 5:
         log.info("📋 Ya hay 5 propuestas pendientes de revisión por Carlos. Esperando decisiones.")
@@ -192,14 +249,27 @@ def celebrar_reunion_estrategica(sb: Any) -> None:
 
     cursos_act = sb.table("cursos").select("titulo, categoria, precio, estado").execute().data or []
     leads_rec = sb.table("leads_web").select("tipo_solicitud, nivel_estudios, asignatura_o_tema").limit(15).execute().data or []
+    historial_prop = (
+        sb.table("ia_propuestas")
+        .select("titulo, tipo, estado")
+        .order("fecha_creacion", desc=True)
+        .limit(80)
+        .execute()
+        .data
+        or []
+    )
 
-    # Mover 5 agentes clave a la Sala de Reuniones en tiempo real
+    titulos_prohibidos: List[str] = [p["titulo"] for p in historial_prop if p.get("titulo")]
+    titulos_prohibidos.append("Curso Práctico: Redes Locales y Subnetting sin Miedo")
+    claves_prohibidas: Set[str] = {normalizar_clave(t) for t in titulos_prohibidos}
+    claves_prohibidas.update({normalizar_clave(c["titulo"]) for c in cursos_act if c.get("titulo")})
+
     participantes = [1, 2, 5, 9, 20]
     for ag_id in participantes:
         sb.table("ia_agentes").update({
             "estado": "en_reunion",
             "tarea_actual": "En reunión estratégica para escalar TecnoCore Academia",
-            "bocadillo": "Analizando nuevas oportunidades...",
+            "bocadillo": "Buscando ideas inéditas para Carlos...",
             "fecha_actualizacion": datetime.now(timezone.utc).isoformat(),
         }).eq("id", ag_id).execute()
 
@@ -210,28 +280,35 @@ def celebrar_reunion_estrategica(sb: Any) -> None:
     }).execute().data[0]
 
     prompt = f"""
-Eres el comité directivo de TecnoCore City (20 agentes IA de TecnoCore Academia, fundada por Profe Carlos).
-Cursos actuales en catálogo: {json.dumps(cursos_act, ensure_ascii=False)}
-Últimas solicitudes de alumnos (leads_web): {json.dumps(leads_rec, ensure_ascii=False)}
+Eres el comité directivo de TecnoCore City (20 agentes IA de TecnoCore Academia, fundada por Profe Carlos, especialista en Linux, Bash, MySQL, PHP, Python, JavaScript y Sistemas Operativos para alumnos de FP SMR/ASIR y principiantes).
 
-Debatid en reunión y proponed 2 iniciativas rentables y realistas para que Carlos las apruebe:
-1) Un "nuevo_curso" (con título claro, categoría, precio sugerido en euros, total_temas entre 4 y 8, y descripción).
-2) Un "nuevo_servicio" o "campana_redes" (por ejemplo: Pack Rescate Exámenes FP, Taller Ciberseguridad Pymes, o Campaña Reels de captación).
+Cursos actuales en catálogo:
+{json.dumps(cursos_act, ensure_ascii=False)}
+
+Últimas solicitudes de alumnos (leads_web):
+{json.dumps(leads_rec, ensure_ascii=False)}
+
+LISTA NEGRA DE PROPUESTAS YA EXISTENTES O DESCARTADAS POR EL ADMINISTRADOR (PROHIBIDO REPETIRLAS O PROPONER TEMAS IDÉNTICOS):
+{json.dumps(titulos_prohibidos, ensure_ascii=False)}
+
+Debatid en reunión y proponed 2 iniciativas COMPLETAMENTE NUEVAS, VARIADAS y REALISTAS para que Carlos las apruebe:
+1) Un "nuevo_curso" inédito (varía temática entre Bash scripting, SQL/MySQL práctico, Python para automatización, PHP y APIs REST, JavaScript moderno, Administración Ubuntu Server, Git/GitHub, Virtualización, etc. Nunca repitas Redes Locales y Subnetting sin Miedo). Varía también el número de temas (entre 4 y 8) y el precio (por ejemplo 19.90, 27.50, 29.00 o 32.00).
+2) Un "nuevo_servicio" o "campana_redes" original (por ejemplo: Pack Rescate Exámenes FP, Mentoría Proyecto Final TFC, Reto Gratuito 5 Días por Email, o Serie de Reels/Shorts prácticos).
 
 Devuelve EXCLUSIVAMENTE un JSON válido:
 {{
-  "acta_reunion": "Resumen de 3 líneas de lo acordado entre los agentes",
+  "acta_reunion": "Resumen concreto de 3 líneas con lo acordado en esta sesión",
   "propuestas": [
     {{
       "tipo": "nuevo_curso",
-      "titulo": "Título comercial atractivo",
-      "resumen_ejecutivo": "Por qué este proyecto hará ganar dinero y atraerá alumnos a TecnoCore",
-      "precio_sugerido": 24.90,
-      "agente_autor_id": 1,
+      "titulo": "Título comercial atractivo y 100% nuevo",
+      "resumen_ejecutivo": "Por qué este proyecto atraerá alumnos a TecnoCore y qué incluye exactamente",
+      "precio_sugerido": 29.00,
+      "agente_autor_id": 5,
       "datos_json": {{
         "categoria": "Sistemas y Linux",
         "nivel": "desde_cero",
-        "total_temas": 6,
+        "total_temas": 7,
         "subtitulo": "Subtítulo gancho del curso",
         "descripcion_larga": "Descripción completa del curso para publicarlo en public.cursos"
       }}
@@ -240,37 +317,45 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
 }}
 """
     try:
-        resultado = llamar_gemini_json(prompt)
+        resultado = llamar_gemini_json(prompt, temperature=0.85)
+        insertadas = 0
         for prop in resultado.get("propuestas", []):
+            titulo_limpio = str(prop.get("titulo") or "").strip()[:195]
+            clave = normalizar_clave(titulo_limpio)
+            if not titulo_limpio or clave in claves_prohibidas or "redes locales y subnetting sin miedo" in clave:
+                log.info(f"⏭️ Descartada automáticamente propuesta duplicada: {titulo_limpio}")
+                continue
+
+            claves_prohibidas.add(clave)
             sb.table("ia_propuestas").insert({
                 "tipo": prop.get("tipo", "nuevo_servicio"),
-                "titulo": prop["titulo"][:195],
-                "resumen_ejecutivo": prop["resumen_ejecutivo"],
+                "titulo": titulo_limpio,
+                "resumen_ejecutivo": prop.get("resumen_ejecutivo", ""),
                 "precio_sugerido": float(prop.get("precio_sugerido") or 0),
                 "agente_autor_id": int(prop.get("agente_autor_id") or 20),
                 "reunion_id": reunion_row["id"],
                 "datos_json": prop.get("datos_json") or {},
                 "estado": "pendiente",
             }).execute()
+            insertadas += 1
 
         sb.table("ia_reuniones").update({
-            "acta_resumen": resultado.get("acta_reunion", "Reunión completada con éxito."),
+            "acta_resumen": resultado.get("acta_reunion", f"Reunión completada con {insertadas} propuestas nuevas."),
             "estado": "finalizada",
             "fecha_fin": datetime.now(timezone.utc).isoformat(),
         }).eq("id", reunion_row["id"]).execute()
     finally:
-        # Devolver los agentes a sus edificios
         for ag_id in participantes:
             sb.table("ia_agentes").update({
                 "estado": "trabajando",
                 "tarea_actual": "Propuesta enviada a bandeja de Carlos",
-                "bocadillo": "¡Listo para tu aprobación!",
+                "bocadillo": "¡Ideas frescas listas!",
                 "fecha_actualizacion": datetime.now(timezone.utc).isoformat(),
             }).eq("id", ag_id).execute()
 
 
 # ==============================================================================
-# 3. EJECUTOR AUTOMÁTICO DE PROYECTOS APROBADOS POR CARLOS
+# 4. EJECUTOR AUTOMÁTICO DE PROYECTOS APROBADOS POR CARLOS
 # ==============================================================================
 
 def ejecutar_propuestas_aprobadas(sb: Any) -> None:
@@ -290,8 +375,8 @@ def ejecutar_propuestas_aprobadas(sb: Any) -> None:
                 "descripcion_larga": datos.get("descripcion_larga", prop["resumen_ejecutivo"]),
                 "categoria": datos.get("categoria", "Sistemas y Linux"),
                 "nivel": datos.get("nivel", "desde_cero"),
-                "total_temas": int(datos.get("total_temas") or 4),
-                "total_bloques": max(1, (int(datos.get("total_temas") or 4) + 3) // 4),
+                "total_temas": int(datos.get("total_temas") or 5),
+                "total_bloques": max(1, (int(datos.get("total_temas") or 5) + 3) // 4),
                 "tipo_acceso": "pago_unico" if float(prop["precio_sugerido"]) > 0 else "gratis",
                 "precio": float(prop["precio_sugerido"]),
                 "estado": "borrador",
@@ -318,6 +403,7 @@ def main() -> None:
     uri_logo = logo_base64()
 
     procesar_facturas_pendientes(sb, uri_logo)
+    revisar_propuestas_con_cambios(sb)
     ejecutar_propuestas_aprobadas(sb)
     celebrar_reunion_estrategica(sb)
     log.info("🏙️ Ciclo completo de TecnoCore City finalizado con éxito.")

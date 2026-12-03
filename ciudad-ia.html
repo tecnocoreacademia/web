@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TecnoCore City · Centro de Mando IA (20 Agentes)</title>
+  <title>TecnoCore City · Estudio Vivo de 20 Agentes IA</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
@@ -20,6 +20,7 @@
       --amber: #D97706;
       --purple: #7C3AED;
       --rose: #E11D48;
+      --cyan: #0891B2;
     }
 
     * { box-sizing: border-box; }
@@ -34,17 +35,18 @@
 
     /* Barra superior */
     .topbar {
-      background: var(--bg-card);
+      background: rgba(255,255,255,0.96);
+      backdrop-filter: blur(10px);
       border-bottom: 2px solid var(--border);
-      padding: 14px 24px;
+      padding: 12px 22px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
       flex-wrap: wrap;
       position: sticky;
       top: 0;
-      z-index: 50;
+      z-index: 60;
     }
     .brand {
       display: flex;
@@ -52,8 +54,8 @@
       gap: 12px;
     }
     .brand img {
-      width: 44px;
-      height: 44px;
+      width: 42px;
+      height: 42px;
       object-fit: contain;
       border-radius: 12px;
       border: 1.5px solid var(--border);
@@ -62,41 +64,46 @@
     }
     .brand h1 {
       margin: 0;
-      font-size: 19px;
+      font-size: 18px;
       font-weight: 800;
+      letter-spacing: -0.02em;
     }
     .brand span {
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--blue);
       font-weight: 700;
     }
     .top-actions {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 8px;
       flex-wrap: wrap;
     }
     .status-pill {
-      padding: 7px 12px;
-      border-radius: 12px;
-      font-size: 11.5px;
+      padding: 6px 11px;
+      border-radius: 11px;
+      font-size: 11px;
       font-weight: 800;
       border: 1.5px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
     .status-ok { background: #ECFDF5; color: var(--emerald); border-color: #A7F3D0; }
     .status-warn { background: #FFFBEB; color: var(--amber); border-color: #FDE68A; }
+    .status-live { background: #EFF6FF; color: var(--blue); border-color: #BFDBFE; }
 
     .btn {
       border: none;
-      border-radius: 12px;
-      padding: 9px 14px;
+      border-radius: 11px;
+      padding: 8px 13px;
       font-family: inherit;
       font-weight: 700;
-      font-size: 12.5px;
+      font-size: 12px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
       text-decoration: none;
     }
@@ -109,7 +116,7 @@
     .btn-amber { background: var(--amber); color: #fff; }
     .btn-rose { background: #FFF1F2; color: var(--rose); border: 1.5px solid #FECDD3; }
 
-    /* Barra rápida de configuración URL si aún no se ha pegado */
+    /* Barra rápida de configuración URL */
     .config-banner {
       background: #141824;
       color: #fff;
@@ -136,13 +143,13 @@
     /* Layout principal */
     .workspace {
       display: grid;
-      grid-template-columns: 1fr 455px;
-      gap: 20px;
-      padding: 18px 24px 32px;
-      max-width: 1800px;
+      grid-template-columns: 1fr 440px;
+      gap: 18px;
+      padding: 16px 22px 32px;
+      max-width: 1920px;
       margin: 0 auto;
     }
-    @media (max-width: 1240px) {
+    @media (max-width: 1280px) {
       .workspace { grid-template-columns: 1fr; }
     }
 
@@ -151,7 +158,7 @@
       display: grid;
       grid-template-columns: repeat(5, 1fr);
       gap: 10px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     @media (max-width: 900px) {
       .kpis { grid-template-columns: repeat(2, 1fr); }
@@ -159,143 +166,459 @@
     .kpi-card {
       background: var(--bg-card);
       border: 1.8px solid var(--border);
-      border-radius: 16px;
-      padding: 11px 14px;
+      border-radius: 15px;
+      padding: 10px 13px;
     }
-    .kpi-label { font-size: 10.5px; font-weight: 700; color: var(--ink-soft); }
-    .kpi-val { font-size: 22px; font-weight: 800; margin-top: 2px; }
-    .kpi-sub { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
+    .kpi-label { font-size: 10px; font-weight: 800; color: var(--ink-soft); }
+    .kpi-val { font-size: 20px; font-weight: 800; margin-top: 2px; }
+    .kpi-sub { font-size: 11px; color: var(--ink-soft); margin-top: 1px; }
 
-    /* Mapa de la Ciudad Virtual */
-    .city-wrapper {
-      background: radial-gradient(circle at 50% 50%, #FFFDF9 0%, #F4EFE4 100%);
-      border: 2.5px solid var(--border);
-      border-radius: 26px;
+    /* =========================================================================
+       VISOR GIGANTE DE LA CIUDAD (PAN + ZOOM + MUNDO 2400x1520)
+       ========================================================================= */
+    .city-viewport {
       position: relative;
-      height: 690px;
+      height: 740px;
+      border-radius: 24px;
+      border: 2.5px solid var(--border);
+      background: #E9E4D8;
       overflow: hidden;
-      box-shadow: 0 16px 36px rgba(20,24,36,0.06);
+      box-shadow: 0 18px 40px rgba(20,24,36,0.08);
+      cursor: grab;
+      user-select: none;
     }
-    .city-grid-lines {
+    .city-viewport:active { cursor: grabbing; }
+
+    .city-world {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 2400px;
+      height: 1520px;
+      transform-origin: 0 0;
+      background:
+        radial-gradient(circle at 1200px 760px, #FFFDF8 0%, #F5F0E4 55%, #EAE3D2 100%);
+    }
+
+    .world-grid {
       position: absolute;
       inset: 0;
       background-image:
-        linear-gradient(to right, rgba(20,24,36,0.04) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(20,24,36,0.04) 1px, transparent 1px);
-      background-size: 40px 40px;
-    }
-    .road-h {
-      position: absolute;
-      left: 8%;
-      right: 8%;
-      top: 48%;
-      height: 34px;
-      background: #E6DFD3;
-      border-top: 2px dashed #CBD5E1;
-      border-bottom: 2px dashed #CBD5E1;
-      border-radius: 18px;
-    }
-    .road-v {
-      position: absolute;
-      top: 12%;
-      bottom: 12%;
-      left: 48.5%;
-      width: 34px;
-      background: #E6DFD3;
-      border-left: 2px dashed #CBD5E1;
-      border-right: 2px dashed #CBD5E1;
-      border-radius: 18px;
+        linear-gradient(to right, rgba(20,24,36,0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(20,24,36,0.045) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
     }
 
-    /* Edificios */
-    .building {
+    /* Avenidas y plazas conectadas */
+    .avenue-h {
       position: absolute;
-      width: 245px;
-      background: rgba(255,255,255,0.96);
+      left: 120px;
+      right: 120px;
+      height: 58px;
+      background: #DFD8C8;
+      border-top: 3px dashed #CBD5E1;
+      border-bottom: 3px dashed #CBD5E1;
+      border-radius: 28px;
+      pointer-events: none;
+    }
+    .avenue-v {
+      position: absolute;
+      top: 110px;
+      bottom: 110px;
+      width: 58px;
+      background: #DFD8C8;
+      border-left: 3px dashed #CBD5E1;
+      border-right: 3px dashed #CBD5E1;
+      border-radius: 28px;
+      pointer-events: none;
+    }
+
+    /* Zonas / Edificios de la ciudad */
+    .zone-building {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.96);
       border: 2.5px solid var(--border);
-      border-radius: 20px;
-      padding: 11px 14px;
-      box-shadow: 0 10px 24px rgba(20,24,36,0.07);
-      z-index: 5;
+      border-radius: 24px;
+      padding: 16px 20px;
+      box-shadow: 0 14px 30px rgba(20,24,36,0.07);
+      pointer-events: none;
     }
-    .building-tag {
-      font-size: 9.5px;
+    .zone-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .zone-badge {
+      font-size: 10px;
       font-weight: 800;
-      padding: 3px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
-      display: inline-block;
-      margin-bottom: 4px;
     }
-    .building h3 { margin: 0; font-size: 13.5px; font-weight: 800; }
-    .building p { margin: 2px 0 0; font-size: 11px; color: var(--ink-soft); }
+    .zone-building h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+    }
+    .zone-building p {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
 
-    #b-distrito-1 { top: 22px; left: 24px; border-top: 5px solid var(--blue); }
-    #b-distrito-2 { top: 22px; right: 24px; border-top: 5px solid var(--emerald); }
-    #b-distrito-3 { bottom: 22px; left: 24px; border-top: 5px solid var(--amber); }
-    #b-distrito-4 { bottom: 22px; right: 24px; border-top: 5px solid var(--purple); }
-    #b-distrito-5 { top: 22px; left: 50%; transform: translateX(-50%); border-top: 5px solid var(--rose); }
-
-    #b-sala-reuniones {
-      top: 50%;
+    /* Muebles interiores: escritorios, monitores, mesa de juntas, sillas */
+    .desk-unit {
+      position: absolute;
+      width: 112px;
+      height: 54px;
+      background: linear-gradient(180deg, #F8FAFC 0%, #E2E8F0 100%);
+      border: 2px solid #94A3B8;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(15,23,42,0.08);
+      pointer-events: none;
+      z-index: 4;
+    }
+    .desk-monitor {
+      position: absolute;
+      top: 8px;
       left: 50%;
-      transform: translate(-50%, -50%);
-      width: 276px;
-      background: #141824;
-      color: #FFFFFF;
-      border: 3px solid #38BDF8;
-      text-align: center;
-      z-index: 6;
+      transform: translateX(-50%);
+      width: 38px;
+      height: 16px;
+      background: #0F172A;
+      border: 2px solid #38BDF8;
+      border-radius: 4px;
+      box-shadow: 0 0 10px rgba(56,189,248,0.45);
     }
-    #b-sala-reuniones p { color: #CBD5E1; }
+    .desk-keyboard {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 32px;
+      height: 8px;
+      background: #CBD5E1;
+      border-radius: 3px;
+    }
 
-    /* Personitas */
-    .agent-pawn {
+    .chair-spot {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      transform: translate(-50%, -50%);
+      background: #CBD5E1;
+      border: 2px solid #64748B;
+      border-radius: 9px;
+      z-index: 3;
+      pointer-events: none;
+      transition: background 0.25s ease, border-color 0.25s ease;
+    }
+    .chair-spot.occupied {
+      background: #DBEAFE;
+      border-color: var(--blue);
+    }
+
+    /* Gran Mesa Central de Reuniones */
+    .conference-table {
+      position: absolute;
+      left: 985px;
+      top: 695px;
+      width: 430px;
+      height: 155px;
+      background: linear-gradient(135deg, #1E293B 0%, #0F172A 100%);
+      border: 3px solid #38BDF8;
+      border-radius: 75px;
+      box-shadow: 0 16px 36px rgba(14,165,233,0.22);
+      z-index: 6;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 28px;
+      text-align: center;
+      color: #fff;
+      pointer-events: none;
+    }
+    .conference-table .topic-pill {
+      background: rgba(56,189,248,0.18);
+      color: #7DD3FC;
+      border: 1px solid rgba(56,189,248,0.4);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+    }
+    .conference-table .live-topic {
+      font-size: 13px;
+      font-weight: 800;
+      color: #F8FAFC;
+      line-height: 1.25;
+    }
+    .conference-table .live-sub {
+      font-size: 11px;
+      color: #94A3B8;
+      margin-top: 3px;
+    }
+
+    /* Decoración parques, árboles, cafetera */
+    .park-tree {
       position: absolute;
       width: 46px;
-      height: 60px;
+      height: 46px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #34D399, #059669);
+      border: 3px solid #047857;
+      box-shadow: 0 8px 16px rgba(5,150,105,0.22);
+      z-index: 5;
+      pointer-events: none;
+    }
+    .cafe-counter {
+      position: absolute;
+      left: 995px;
+      top: 1205px;
+      width: 240px;
+      height: 54px;
+      background: linear-gradient(180deg, #78350F, #451A03);
+      border: 2.5px solid #D97706;
+      border-radius: 14px;
+      color: #FEF3C7;
+      font-size: 11.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    /* =========================================================================
+       AGENTES (MUÑEQUITOS ANIMADOS EN 60 FPS)
+       ========================================================================= */
+    .agent-actor {
+      position: absolute;
+      width: 52px;
+      height: 68px;
       transform: translate(-50%, -50%);
-      transition: left 1.7s cubic-bezier(0.22, 1, 0.36, 1), top 1.7s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 20;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
+      will-change: left, top;
     }
-    .agent-pawn:hover { z-index: 40; transform: translate(-50%, -55%) scale(1.13); }
+    .agent-actor:hover {
+      z-index: 45;
+    }
+    .agent-actor.selected .agent-name-tag {
+      background: var(--blue);
+      box-shadow: 0 0 0 2px #fff, 0 4px 12px rgba(37,99,235,0.45);
+    }
 
     .speech-bubble {
       position: absolute;
-      bottom: 61px;
+      bottom: 68px;
       background: #FFFFFF;
       color: var(--ink);
-      border: 1.5px solid var(--ink);
-      border-radius: 10px;
-      padding: 3px 8px;
-      font-size: 10px;
+      border: 1.8px solid var(--ink);
+      border-radius: 12px;
+      padding: 5px 10px;
+      font-size: 10.5px;
       font-weight: 700;
-      white-space: nowrap;
-      max-width: 175px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+      line-height: 1.25;
+      width: max-content;
+      max-width: 215px;
+      white-space: normal;
+      text-align: center;
+      box-shadow: 0 8px 18px rgba(15,23,42,0.16);
       pointer-events: none;
+      z-index: 35;
+      animation: popBubble 0.22s ease-out;
     }
+    .speech-bubble::after {
+      content: "";
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      transform: translateX(-50%) rotate(45deg);
+      width: 9px;
+      height: 9px;
+      background: #FFFFFF;
+      border-right: 1.8px solid var(--ink);
+      border-bottom: 1.8px solid var(--ink);
+    }
+    .speech-bubble.meeting-bubble {
+      background: #0F172A;
+      color: #F8FAFC;
+      border-color: #38BDF8;
+    }
+    .speech-bubble.meeting-bubble::after {
+      background: #0F172A;
+      border-right-color: #38BDF8;
+      border-bottom-color: #38BDF8;
+    }
+
+    @keyframes popBubble {
+      0% { transform: scale(0.82) translateY(4px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
     .agent-name-tag {
       background: rgba(20,24,36,0.92);
       color: #fff;
       font-size: 9.5px;
       font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 6px;
-      margin-top: -2px;
+      padding: 2px 7px;
+      border-radius: 7px;
+      margin-top: -3px;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .agent-role-mini {
+      font-size: 8.5px;
+      color: #475569;
+      background: rgba(255,255,255,0.9);
+      padding: 0 5px;
+      border-radius: 5px;
+      margin-top: 1px;
+      font-weight: 700;
       white-space: nowrap;
     }
 
-    @keyframes walkBounce {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-4px); }
+    /* Posturas SVG */
+    .pawn-svg {
+      transition: transform 0.2s ease;
     }
-    .walking-anim { animation: walkBounce 0.65s infinite ease-in-out; }
+    .is-walking .pawn-svg {
+      animation: walkStep 0.36s infinite alternate ease-in-out;
+    }
+    .is-seated .pawn-svg {
+      transform: translateY(4px) scaleY(0.93);
+    }
+    .is-seated .leg-left,
+    .is-seated .leg-right {
+      opacity: 0.35;
+    }
+    @keyframes walkStep {
+      0% { transform: translateY(0px) rotate(-3deg); }
+      100% { transform: translateY(-4px) rotate(3deg); }
+    }
+
+    /* Partículas flotantes (+1 creado, código, café) */
+    .float-particle {
+      position: absolute;
+      pointer-events: none;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #ECFDF5;
+      color: #047857;
+      border: 1.5px solid #6EE7B7;
+      box-shadow: 0 6px 14px rgba(5,150,105,0.2);
+      z-index: 50;
+      white-space: nowrap;
+      animation: floatUpFade 2.6s forwards ease-out;
+    }
+    .float-particle.code-spark {
+      background: rgba(15,23,42,0.88);
+      color: #38BDF8;
+      border-color: #0284C7;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      padding: 2px 6px;
+      animation-duration: 1.5s;
+    }
+    @keyframes floatUpFade {
+      0% { transform: translate(-50%, 0px) scale(0.9); opacity: 0; }
+      15% { opacity: 1; transform: translate(-50%, -8px) scale(1); }
+      100% { transform: translate(-50%, -46px) scale(0.96); opacity: 0; }
+    }
+
+    /* Controles flotantes de cámara + Minimapa */
+    .camera-hud {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      z-index: 48;
+      display: flex;
+      gap: 6px;
+      background: rgba(255,255,255,0.94);
+      backdrop-filter: blur(8px);
+      border: 1.8px solid var(--border);
+      padding: 6px;
+      border-radius: 14px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+    }
+    .hud-btn {
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .hud-btn:hover { background: var(--bg-sand); }
+
+    .minimap-box {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      width: 192px;
+      height: 122px;
+      background: rgba(20,24,36,0.92);
+      border: 2px solid #38BDF8;
+      border-radius: 14px;
+      z-index: 48;
+      overflow: hidden;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+    }
+    .minimap-viewport-rect {
+      position: absolute;
+      border: 1.5px solid #FACC15;
+      background: rgba(250,204,21,0.12);
+      pointer-events: none;
+    }
+    .minimap-dot {
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    /* Ticker inferior de creaciones en vivo */
+    .creations-bar {
+      margin-top: 12px;
+      background: var(--bg-card);
+      border: 1.8px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow-x: auto;
+    }
+    .creation-chip {
+      flex-shrink: 0;
+      background: #F8FAFC;
+      border: 1.5px solid #CBD5E1;
+      border-radius: 11px;
+      padding: 6px 11px;
+      font-size: 11.5px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
 
     /* Panel lateral derecho */
     .sidebar { display: flex; flex-direction: column; gap: 16px; }
@@ -304,12 +627,12 @@
       border: 2px solid var(--border);
       border-radius: 22px;
       padding: 16px;
-      max-height: 820px;
+      max-height: 920px;
       overflow-y: auto;
     }
     .tabs {
       display: flex;
-      gap: 6px;
+      gap: 5px;
       margin-bottom: 12px;
       background: var(--bg-sand);
       padding: 5px;
@@ -319,10 +642,10 @@
       flex: 1;
       border: none;
       background: transparent;
-      padding: 8px 8px;
+      padding: 8px 6px;
       border-radius: 10px;
       font-weight: 700;
-      font-size: 11.5px;
+      font-size: 11px;
       cursor: pointer;
       color: var(--ink-soft);
     }
@@ -336,6 +659,7 @@
       display: flex;
       gap: 6px;
       margin-bottom: 12px;
+      flex-wrap: wrap;
     }
     .pill-filter {
       border: 1.5px solid var(--border);
@@ -356,8 +680,8 @@
     .proposal-card {
       border: 1.8px solid var(--border);
       border-radius: 16px;
-      padding: 14px;
-      margin-bottom: 12px;
+      padding: 13px;
+      margin-bottom: 11px;
       background: var(--bg-cream);
     }
     .proposal-header {
@@ -377,36 +701,36 @@
       color: var(--blue);
     }
     .price-pill {
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 800;
       color: var(--emerald);
       background: #ECFDF5;
       padding: 3px 9px;
       border-radius: 999px;
     }
-    .proposal-card h4 { margin: 4px 0 6px; font-size: 14.5px; line-height: 1.3; }
-    .proposal-card p { margin: 0 0 10px; font-size: 12.5px; color: var(--ink-soft); line-height: 1.45; }
+    .proposal-card h4 { margin: 4px 0 6px; font-size: 14px; line-height: 1.3; }
+    .proposal-card p { margin: 0 0 10px; font-size: 12px; color: var(--ink-soft); line-height: 1.45; }
     .proposal-actions { display: flex; gap: 7px; flex-wrap: wrap; }
 
     /* Directorio de los 20 agentes */
     .roster-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
-      gap: 10px;
-      margin-top: 14px;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 9px;
+      margin-top: 12px;
     }
     .roster-item {
       background: var(--bg-card);
       border: 1.5px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 12px;
+      border-radius: 13px;
+      padding: 9px 11px;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       cursor: pointer;
-      transition: border-color 0.15s ease;
+      transition: border-color 0.15s ease, transform 0.15s ease;
     }
-    .roster-item:hover { border-color: var(--blue); }
+    .roster-item:hover { border-color: var(--blue); transform: translateY(-1px); }
     .dot-status { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
 
     /* Modal de inspección de agente */
@@ -418,7 +742,7 @@
       align-items: center;
       justify-content: center;
       padding: 20px;
-      z-index: 100;
+      z-index: 120;
     }
     .modal-card {
       background: #fff;
@@ -427,7 +751,7 @@
       max-width: 480px;
       width: 100%;
       padding: 22px;
-      box-shadow: 0 24px 48px rgba(0,0,0,0.2);
+      box-shadow: 0 24px 48px rgba(0,0,0,0.22);
     }
     .modal-card input, .modal-card select {
       width: 100%;
@@ -447,22 +771,22 @@
     <div class="brand">
       <img src="scripts/logo.png" onerror="this.style.display='none'" alt="Logo TecnoCore">
       <div>
-        <span class="mono">CENTRO DE MANDO EJECUTIVO · SOLO ADMIN</span>
+        <span class="mono">CENTRO DE MANDO EN VIVO · 6 DISTRITOS</span>
         <h1>🏙️ TecnoCore City — 20 Agentes Autónomos</h1>
       </div>
     </div>
     <div class="top-actions">
-      <span id="conn-badge" class="status-pill status-warn mono">⏳ Comprobando Supabase...</span>
-      <button class="btn btn-primary" id="btn-reunion" onclick="convocarReunionIA()">⚡ Convocar Reunión IA</button>
+      <span id="conn-badge" class="status-pill status-warn mono">⏳ Conectando...</span>
+      <span id="meeting-timer-pill" class="status-pill status-live mono">⏱️ Próxima junta: 45s</span>
+      <button class="btn btn-primary" id="btn-reunion" onclick="convocarReunionIA(true)">⚡ Convocar Reunión Ya</button>
       <button class="btn btn-light" onclick="cargarTodoDesdeSupabase()">🔄 Sincronizar BD</button>
-      <a href="admin.html" class="btn btn-dark">← Volver al Panel Admin</a>
+      <a href="admin.html" class="btn btn-dark">← Panel Admin</a>
     </div>
   </header>
 
-  <!-- Barra de ayuda por si falta pegar la URL de Supabase -->
   <div class="config-banner" id="config-banner">
     <div style="font-size:13px;">
-      <strong>🔑 Último paso para guardar en BD:</strong> Pega tu <code>SUPABASE_URL</code> (de Project Settings → API) y pulsa Conectar:
+      <strong>🔑 Conecta tu Base de Datos:</strong> Pega tu <code>SUPABASE_URL</code> y pulsa Conectar:
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
       <input type="text" id="input-supabase-url" placeholder="https://xxxxxxxxxxxx.supabase.co" />
@@ -471,98 +795,197 @@
   </div>
 
   <main class="workspace">
-    <!-- COLUMNA IZQUIERDA: KPIs + CIUDAD + PLANTILLA -->
+    <!-- COLUMNA IZQUIERDA: KPIs + MUNDO GIGANTE + CREACIONES + ROSTER -->
     <div>
       <div class="kpis">
         <div class="kpi-card">
-          <div class="kpi-label mono">AGENTES ACTIVOS</div>
+          <div class="kpi-label mono">AGENTES VIVOS</div>
           <div class="kpi-val" id="kpi-agentes">20 / 20</div>
-          <div class="kpi-sub">5 distritos operativos</div>
+          <div class="kpi-sub" id="kpi-sentados">0 sentados trabajando</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label mono">EN REUNIÓN AHORA</div>
+          <div class="kpi-label mono">EN REUNIÓN</div>
           <div class="kpi-val" id="kpi-reunion" style="color:var(--blue);">0</div>
-          <div class="kpi-sub">Sala central</div>
+          <div class="kpi-sub">Juntas cada 60 seg</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label mono">PENDIENTES DE TU OK</div>
+          <div class="kpi-label mono">PENDIENTES DE OK</div>
           <div class="kpi-val" id="kpi-pendientes" style="color:var(--amber);">0</div>
-          <div class="kpi-sub">Bandeja ejecutiva</div>
+          <div class="kpi-sub">Propuestas únicas</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label mono">FACTURAS PDF</div>
-          <div class="kpi-val" id="kpi-facturas" style="color:var(--emerald);">0</div>
-          <div class="kpi-sub" id="kpi-ingresos">0.00 € facturados</div>
+          <div class="kpi-label mono">COSAS CREADAS HOY</div>
+          <div class="kpi-val" id="kpi-creaciones" style="color:var(--emerald);">0</div>
+          <div class="kpi-sub">Entregables en vivo</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label mono">PULSO ACADEMIA</div>
           <div class="kpi-val" id="kpi-cursos" style="color:var(--purple);">—</div>
-          <div class="kpi-sub" id="kpi-leads">Cargando datos web...</div>
+          <div class="kpi-sub" id="kpi-leads">Cargando web...</div>
         </div>
       </div>
 
-      <div class="city-wrapper" id="city-stage">
-        <div class="city-grid-lines"></div>
-        <div class="road-h"></div>
-        <div class="road-v"></div>
+      <!-- VISOR DEL MAPA GIGANTE (2400x1520) -->
+      <div class="city-viewport" id="city-viewport">
+        <div class="city-world" id="city-world">
+          <div class="world-grid"></div>
 
-        <!-- 5 EDIFICIOS DE DISTRITO -->
-        <div class="building" id="b-distrito-1">
-          <span class="building-tag mono" style="background:#EFF6FF;color:var(--blue);">DISTRITO 01 · AG 01-04</span>
-          <h3>📈 Torre Estrategia</h3>
-          <p>Tendencias, precios, servicios y B2B</p>
+          <!-- Avenidas conectadas -->
+          <div class="avenue-h" style="top: 525px;"></div>
+          <div class="avenue-h" style="top: 995px;"></div>
+          <div class="avenue-v" style="left: 825px;"></div>
+          <div class="avenue-v" style="left: 1525px;"></div>
+
+          <!-- DISTRITO 1: TORRE ESTRATEGIA -->
+          <div class="zone-building" style="left:80px; top:70px; width:690px; height:420px; border-top:6px solid var(--blue);">
+            <div class="zone-header">
+              <div>
+                <span class="zone-badge mono" style="background:#EFF6FF;color:var(--blue);">DISTRITO 01 · AG 01-04</span>
+                <h3>📈 Torre Estrategia & Negocio</h3>
+              </div>
+              <span class="mono" style="font-size:11px;color:var(--ink-soft);">Investigación y precios</span>
+            </div>
+            <p>Radar de tendencias FP, diseño de packs intensivos, conversión y alianzas B2B.</p>
+          </div>
+
+          <!-- DISTRITO 5: AYUNTAMIENTO Y FINANZAS -->
+          <div class="zone-building" style="left:900px; top:70px; width:600px; height:420px; border-top:6px solid var(--rose);">
+            <div class="zone-header">
+              <div>
+                <span class="zone-badge mono" style="background:#FFF1F2;color:var(--rose);">DISTRITO 05 · AG 17-20</span>
+                <h3>🏛️ Ayuntamiento y Finanzas</h3>
+              </div>
+              <span class="mono" style="font-size:11px;color:var(--ink-soft);">Control y calidad</span>
+            </div>
+            <p>Facturas PDF oficiales, auditoría QA web, emisión de diplomas y Alcalde.</p>
+          </div>
+
+          <!-- DISTRITO 2: ESTUDIO PROFE CARLOS -->
+          <div class="zone-building" style="left:1630px; top:70px; width:690px; height:420px; border-top:6px solid var(--emerald);">
+            <div class="zone-header">
+              <div>
+                <span class="zone-badge mono" style="background:#ECFDF5;color:var(--emerald);">DISTRITO 02 · AG 05-08</span>
+                <h3>🎬 Estudio Profe Carlos</h3>
+              </div>
+              <span class="mono" style="font-size:11px;color:var(--ink-soft);">Fábrica de cursos</span>
+            </div>
+            <p>Temarios paso a paso, guiones didácticos, animación 2D y boletines de retos PDF.</p>
+          </div>
+
+          <!-- GRAN PLAZA CENTRAL DE REUNIONES -->
+          <div class="zone-building" style="left:900px; top:595px; width:600px; height:365px; border:3px solid #38BDF8; background:rgba(248,250,252,0.97);">
+            <div class="zone-header">
+              <div>
+                <span class="zone-badge mono" style="background:#0EA5E9;color:#fff;">SALA DE JUNTAS CENTRAL · 10 ASIENTOS</span>
+                <h3>🤝 Gran Sala de Reuniones IA</h3>
+              </div>
+              <span class="mono" style="font-size:11px;color:var(--blue);font-weight:800;" id="badge-reunion-estado">● ACTIVA</span>
+            </div>
+            <p>Los agentes vienen aquí cada minuto, se sientan en círculo y debaten propuestas reales.</p>
+          </div>
+
+          <!-- Mesa Ovalada Central -->
+          <div class="conference-table">
+            <span class="topic-pill mono" id="table-meeting-badge">SESIÓN EN CURSO</span>
+            <div class="live-topic" id="reunion-activa-texto">Iniciando comité de trabajo...</div>
+            <div class="live-sub" id="reunion-sub-texto">Observa cómo se sientan y dialogan por turnos</div>
+          </div>
+
+          <!-- PARQUES LATERALES DE PASEO -->
+          <div class="zone-building" style="left:80px; top:595px; width:690px; height:365px; border-top:6px solid #10B981; background:rgba(236,253,245,0.72);">
+            <span class="zone-badge mono" style="background:#D1FAE5;color:#065F46;">ZONA VERDE OESTE</span>
+            <h3>🌳 Parque de Ideas & Paseo</h3>
+            <p>Charlas informales entre sprints y paseos para desbloquear ideas nuevas.</p>
+          </div>
+
+          <div class="zone-building" style="left:1630px; top:595px; width:690px; height:365px; border-top:6px solid #0891B2; background:rgba(240,249,255,0.78);">
+            <span class="zone-badge mono" style="background:#E0F2FE;color:#075985;">LABORATORIO TÉCNICO</span>
+            <h3>🖥️ Sala de Servidores & Demos</h3>
+            <p>Pruebas en vivo de Bash, Linux, MySQL, redes y despliegues de la academia.</p>
+          </div>
+
+          <!-- DISTRITO 3: PLAZA MARKETING -->
+          <div class="zone-building" style="left:80px; top:1070px; width:690px; height:380px; border-top:6px solid var(--amber);">
+            <div class="zone-header">
+              <div>
+                <span class="zone-badge mono" style="background:#FFFBEB;color:var(--amber);">DISTRITO 03 · AG 09-12</span>
+                <h3>📣 Plaza Marketing & Redes</h3>
+              </div>
+              <span class="mono" style="font-size:11px;color:var(--ink-soft);">TikTok, Reels & SEO</span>
+            </div>
+            <p>Guiones virales de 45s, carruseles técnicos, SEO en Google y embudos de email.</p>
+          </div>
+
+          <!-- CAFETERÍA & CHILL CENTRAL -->
+          <div class="zone-building" style="left:900px; top:1070px; width:600px; height:380px; border-top:6px solid #B45309; background:rgba(255,251,235,0.85);">
+            <span class="zone-badge mono" style="background:#FEF3C7;color:#92400E;">PUNTO DE ENCUENTRO</span>
+            <h3>☕ Cafetería TecnoCore</h3>
+            <p>Mini-reuniones espontáneas con café mientras recargan creatividad.</p>
+          </div>
+          <div class="cafe-counter">☕ BARRA DE CAFÉ & SNACKS · REUNIONES RÁPIDAS</div>
+
+          <!-- DISTRITO 4: CAMPUS ALUMNOS -->
+          <div class="zone-building" style="left:1630px; top:1070px; width:690px; height:380px; border-top:6px solid var(--purple);">
+            <div class="zone-header">
+              <div>
+                <span class="zone-badge mono" style="background:#F5F3FF;color:var(--purple);">DISTRITO 04 · AG 13-16</span>
+                <h3>🎓 Campus Alumnos & Tutoría</h3>
+              </div>
+              <span class="mono" style="font-size:11px;color:var(--ink-soft);">Soporte 24/7</span>
+            </div>
+            <p>Tutoría IA instantánea, gestión de clases particulares, seguimiento y mentoría TFC.</p>
+          </div>
+
+          <!-- Árboles decorativos -->
+          <div class="park-tree" style="left:140px; top:730px;"></div>
+          <div class="park-tree" style="left:650px; top:840px;"></div>
+          <div class="park-tree" style="left:1700px; top:840px;"></div>
+          <div class="park-tree" style="left:2210px; top:730px;"></div>
+
+          <!-- Capa generada por JS: escritorios, sillas, agentes y partículas -->
+          <div id="furniture-layer"></div>
+          <div id="agents-layer"></div>
+          <div id="particles-layer"></div>
         </div>
 
-        <div class="building" id="b-distrito-5">
-          <span class="building-tag mono" style="background:#FFF1F2;color:var(--rose);">DISTRITO 05 · AG 17-20</span>
-          <h3>🏛️ Ayuntamiento y Finanzas</h3>
-          <p>Facturas PDF, QA web, diplomas y Alcalde</p>
+        <!-- Controles de cámara -->
+        <div class="camera-hud">
+          <button class="hud-btn" onclick="centrarEnJuntas()">🤝 Ver Reunión</button>
+          <button class="hud-btn" onclick="ajustarZoom(0.15)">➕ Zoom</button>
+          <button class="hud-btn" onclick="ajustarZoom(-0.15)">➖ Zoom</button>
+          <button class="hud-btn" onclick="resetCamara()">🗺️ Vista General</button>
         </div>
 
-        <div class="building" id="b-distrito-2">
-          <span class="building-tag mono" style="background:#ECFDF5;color:var(--emerald);">DISTRITO 02 · AG 05-08</span>
-          <h3>🎬 Estudio Profe Carlos</h3>
-          <p>Temarios, guiones, vídeos 2D y apuntes PDF</p>
+        <!-- Minimapa interactivo -->
+        <div class="minimap-box" id="minimap-box" title="Clic para mover la cámara">
+          <div id="minimap-dots"></div>
+          <div class="minimap-viewport-rect" id="minimap-rect"></div>
         </div>
-
-        <div class="building" id="b-distrito-3">
-          <span class="building-tag mono" style="background:#FFFBEB;color:var(--amber);">DISTRITO 03 · AG 09-12</span>
-          <h3>📣 Plaza Marketing</h3>
-          <p>Reels, TikTok, Instagram, SEO y campañas</p>
-        </div>
-
-        <div class="building" id="b-distrito-4">
-          <span class="building-tag mono" style="background:#F5F3FF;color:var(--purple);">DISTRITO 04 · AG 13-16</span>
-          <h3>🎓 Campus Alumnos</h3>
-          <p>Tutor IA 24/7, particulares y mentoría TFC</p>
-        </div>
-
-        <!-- SALA CENTRAL DE REUNIONES -->
-        <div class="building" id="b-sala-reuniones">
-          <span class="building-tag mono" style="background:#0EA5E9;color:#141824;">PLAZA CENTRAL</span>
-          <h3>🤝 Sala de Reuniones IA</h3>
-          <p id="reunion-activa-texto">Sin reunión activa. Pulsa en cualquier agente para darle órdenes.</p>
-        </div>
-
-        <!-- CAPA DINÁMICA DE LOS 20 MUÑEQUITOS -->
-        <div id="agents-layer"></div>
       </div>
 
-      <!-- DIRECTORIO EN TIEMPO REAL DE LOS 20 AGENTES -->
+      <!-- Barra de últimas cosas creadas en tiempo real -->
+      <div class="creations-bar" id="creations-bar">
+        <span class="mono" style="font-size:11px;font-weight:800;color:var(--emerald);white-space:nowrap;">📦 CREADO EN VIVO:</span>
+        <div id="creations-chips" style="display:flex;gap:8px;"></div>
+      </div>
+
+      <!-- Directorio clicable de los 20 agentes -->
       <div class="roster-grid" id="roster-grid"></div>
     </div>
 
-    <!-- COLUMNA DERECHA: BANDEJA DE APROBACIÓN, REUNIONES Y FACTURAS -->
+    <!-- COLUMNA DERECHA: BANDEJA EJECUTIVA + ACTAS + FACTURAS -->
     <aside class="sidebar">
       <div class="panel-box">
         <div class="tabs">
-          <button class="tab-btn active" id="tab-propuestas" onclick="cambiarTab('propuestas')">📋 Propuestas IA</button>
+          <button class="tab-btn active" id="tab-propuestas" onclick="cambiarTab('propuestas')">📋 Propuestas</button>
           <button class="tab-btn" id="tab-reuniones" onclick="cambiarTab('reuniones')">🤝 Actas</button>
+          <button class="tab-btn" id="tab-creaciones" onclick="cambiarTab('creaciones')">🛠️ Producción</button>
           <button class="tab-btn" id="tab-facturas" onclick="cambiarTab('facturas')">🧾 Facturas</button>
         </div>
 
         <div id="vista-propuestas"></div>
         <div id="vista-reuniones" style="display:none;"></div>
+        <div id="vista-creaciones" style="display:none;"></div>
         <div id="vista-facturas" style="display:none;"></div>
       </div>
     </aside>
@@ -580,14 +1003,14 @@
 
       <label style="font-size:12px;font-weight:700;">Estado actual</label>
       <select id="modal-ag-estado">
-        <option value="trabajando">🟢 Trabajando en su edificio</option>
+        <option value="trabajando">🟢 Trabajando en su escritorio</option>
         <option value="investigando">🟠 Investigando oportunidades</option>
         <option value="en_reunion">🔵 En la Sala Central de Reuniones</option>
         <option value="ejecutando">🟣 Ejecutando proyecto aprobado</option>
       </select>
 
       <label style="font-size:12px;font-weight:700;">Orden / Tarea asignada</label>
-      <input type="text" id="modal-ag-tarea" placeholder="Ej: Preparar propuesta de curso de Docker..." />
+      <input type="text" id="modal-ag-tarea" placeholder="Ej: Preparar nuevo curso de Bash..." />
 
       <label style="font-size:12px;font-weight:700;">Bocadillo en el mapa</label>
       <input type="text" id="modal-ag-bocadillo" maxlength="120" placeholder="Ej: ¡Preparando temario nuevo!" />
@@ -601,7 +1024,7 @@
 
 <script>
   // ==========================================================================
-  // CONFIGURACIÓN DE SUPABASE (Tu Publishable Key ya está configurada)
+  // 1. CONEXIÓN SUPABASE (INTACTA Y COMPATIBLE CON TU ESQUEMA)
   // ==========================================================================
   const SUPABASE_URL_DEFAULT = "https://TU-PROYECTO.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Bu0THNHhyqM834euvk8W4w_iMTz4FGP";
@@ -609,7 +1032,6 @@
   let sb = null;
   let canalRealtime = null;
 
-  // Extrae SIEMPRE la raíz limpia https://xxxxx.supabase.co sin rutas extra
   function limpiarUrlSupabase(raw) {
     const match = String(raw || "").match(/https:\/\/[a-z0-9-]+\.supabase\.co/i);
     return match ? match[0].toLowerCase() : "";
@@ -617,13 +1039,9 @@
 
   function obtenerSupabaseUrl() {
     const desdeCodigo = limpiarUrlSupabase(SUPABASE_URL_DEFAULT);
-    if (desdeCodigo && !desdeCodigo.includes("tu-proyecto")) {
-      return desdeCodigo;
-    }
+    if (desdeCodigo && !desdeCodigo.includes("tu-proyecto")) return desdeCodigo;
     const desdeStorage = limpiarUrlSupabase(localStorage.getItem("tecnocore_supabase_url"));
-    if (desdeStorage) {
-      localStorage.setItem("tecnocore_supabase_url", desdeStorage);
-    }
+    if (desdeStorage) localStorage.setItem("tecnocore_supabase_url", desdeStorage);
     return desdeStorage;
   }
 
@@ -652,14 +1070,14 @@
     if (url && window.supabase) {
       sb = window.supabase.createClient(url, SUPABASE_PUBLISHABLE_KEY);
       badge.className = "status-pill status-ok mono";
-      badge.textContent = "🟢 SUPABASE CONECTADO";
+      badge.textContent = "🟢 SUPABASE VIVO";
       banner.style.display = "none";
       suscribirRealtime();
       return true;
     } else {
       sb = null;
       badge.className = "status-pill status-warn mono";
-      badge.textContent = "🟠 FALTA SUPABASE_URL";
+      badge.textContent = "🟠 MODO LOCAL";
       banner.style.display = "flex";
       return false;
     }
@@ -668,7 +1086,7 @@
   function guardarUrlSupabaseManual() {
     const limpia = limpiarUrlSupabase(document.getElementById("input-supabase-url").value);
     if (!limpia) {
-      alert("No detecto una URL válida. Debe tener el formato: https://abcdefghijk.supabase.co");
+      alert("Formato esperado: https://abcdefghijk.supabase.co");
       return;
     }
     localStorage.setItem("tecnocore_supabase_url", limpia);
@@ -676,47 +1094,924 @@
     cargarTodoDesdeSupabase();
   }
 
-  const ZONAS = {
-    1: [ {x: 10, y: 24}, {x: 16, y: 24}, {x: 10, y: 31}, {x: 16, y: 31} ],
-    2: [ {x: 84, y: 24}, {x: 90, y: 24}, {x: 84, y: 31}, {x: 90, y: 31} ],
-    3: [ {x: 10, y: 74}, {x: 16, y: 74}, {x: 10, y: 81}, {x: 16, y: 81} ],
-    4: [ {x: 84, y: 74}, {x: 90, y: 74}, {x: 84, y: 81}, {x: 90, y: 81} ],
-    5: [ {x: 44, y: 24}, {x: 48, y: 24}, {x: 52, y: 24}, {x: 56, y: 24} ],
-    reunion: [
-      {x: 41, y: 44}, {x: 59, y: 44}, {x: 41, y: 58}, {x: 59, y: 58}, {x: 50, y: 61}, {x: 50, y: 41}
-    ]
+  // ==========================================================================
+  // 2. MUNDO GIGANTE (2400x1520), ESCRITORIOS Y SILLAS FÍSICAS
+  // ==========================================================================
+  const WORLD_W = 2400;
+  const WORLD_H = 1520;
+
+  // Escritorios por distrito (4 puestos por edificio = 20 escritorios propios)
+  const ESCRITORIOS_DISTRITO = {
+    1: [ {x: 210, y: 245}, {x: 430, y: 245}, {x: 210, y: 390}, {x: 430, y: 390} ],
+    5: [ {x: 1030, y: 245}, {x: 1260, y: 245}, {x: 1030, y: 390}, {x: 1260, y: 390} ],
+    2: [ {x: 1770, y: 245}, {x: 2010, y: 245}, {x: 1770, y: 390}, {x: 2010, y: 390} ],
+    3: [ {x: 210, y: 1235}, {x: 430, y: 1235}, {x: 210, y: 1375}, {x: 430, y: 1375} ],
+    4: [ {x: 1770, y: 1235}, {x: 2010, y: 1235}, {x: 1770, y: 1375}, {x: 2010, y: 1375} ]
   };
 
+  // 10 Sillas físicas alrededor de la Gran Mesa de Reuniones Central
+  const SILLAS_REUNION = [
+    { id: "jr-1", x: 1025, y: 672, ocupadaPor: null },
+    { id: "jr-2", x: 1112, y: 665, ocupadaPor: null },
+    { id: "jr-3", x: 1200, y: 662, ocupadaPor: null },
+    { id: "jr-4", x: 1288, y: 665, ocupadaPor: null },
+    { id: "jr-5", x: 1375, y: 672, ocupadaPor: null },
+    { id: "jr-6", x: 1025, y: 874, ocupadaPor: null },
+    { id: "jr-7", x: 1112, y: 880, ocupadaPor: null },
+    { id: "jr-8", x: 1200, y: 882, ocupadaPor: null },
+    { id: "jr-9", x: 1288, y: 880, ocupadaPor: null },
+    { id: "jr-10", x: 1375, y: 874, ocupadaPor: null }
+  ];
+
+  // Sillas de Cafetería & Zonas Colaborativas (para mini-reuniones espontáneas)
+  const SILLAS_CAFE = [
+    { id: "cf-1", x: 965, y: 1320, ocupadaPor: null },
+    { id: "cf-2", x: 1045, y: 1320, ocupadaPor: null },
+    { id: "cf-3", x: 1155, y: 1320, ocupadaPor: null },
+    { id: "cf-4", x: 1235, y: 1320, ocupadaPor: null },
+    { id: "cf-5", x: 1345, y: 1320, ocupadaPor: null },
+    { id: "cf-6", x: 1425, y: 1320, ocupadaPor: null }
+  ];
+
+  const PUNTOS_PASEO = [
+    { x: 340, y: 760 }, { x: 520, y: 810 }, { x: 240, y: 860 },
+    { x: 1840, y: 760 }, { x: 2080, y: 810 }, { x: 1960, y: 870 },
+    { x: 855, y: 555 }, { x: 1555, y: 555 }, { x: 855, y: 1025 }, { x: 1555, y: 1025 }
+  ];
+
+  function dibujarMobiliario() {
+    const fl = document.getElementById("furniture-layer");
+    let html = "";
+
+    // Escritorios + sillas individuales de los 20 agentes
+    Object.values(ESCRITORIOS_DISTRITO).forEach(lista => {
+      lista.forEach((desk, idx) => {
+        html += `
+          <div class="desk-unit" style="left:${desk.x - 56}px; top:${desk.y - 27}px;">
+            <div class="desk-monitor"></div>
+            <div class="desk-keyboard"></div>
+          </div>
+          <div class="chair-spot" id="desk-chair-${desk.x}-${desk.y}" style="left:${desk.x}px; top:${desk.y + 38}px;"></div>
+        `;
+      });
+    });
+
+    // Sillas de la Sala de Reuniones Central
+    SILLAS_REUNION.forEach(s => {
+      html += `<div class="chair-spot" id="chair-${s.id}" style="left:${s.x}px; top:${s.y}px;"></div>`;
+    });
+
+    // Mesitas y sillas de la cafetería
+    [1005, 1195, 1385].forEach(mx => {
+      html += `<div style="position:absolute;left:${mx - 24}px;top:1296px;width:48px;height:48px;border-radius:50%;background:#FEF3C7;border:2px solid #D97706;z-index:4;pointer-events:none;"></div>`;
+    });
+    SILLAS_CAFE.forEach(s => {
+      html += `<div class="chair-spot" id="chair-${s.id}" style="left:${s.x}px; top:${s.y}px;"></div>`;
+    });
+
+    fl.innerHTML = html;
+  }
+
+  // ==========================================================================
+  // 3. CÁMARA INTERACTIVA (DRAG + ZOOM + MINIMAPA)
+  // ==========================================================================
+  const cam = { x: -240, y: -120, scale: 0.72, dragging: false, startX: 0, startY: 0 };
+
+  function aplicarTransformCamara() {
+    const vp = document.getElementById("city-viewport");
+    const world = document.getElementById("city-world");
+    if (!vp || !world) return;
+
+    const minX = Math.min(0, vp.clientWidth - WORLD_W * cam.scale);
+    const minY = Math.min(0, vp.clientHeight - WORLD_H * cam.scale);
+    cam.x = Math.max(minX, Math.min(0, cam.x));
+    cam.y = Math.max(minY, Math.min(0, cam.y));
+
+    world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`;
+    actualizarMinimapa();
+  }
+
+  function centrarCamaraEn(wx, wy, zoomDeseado = null) {
+    const vp = document.getElementById("city-viewport");
+    if (!vp) return;
+    if (zoomDeseado) cam.scale = zoomDeseado;
+    cam.x = vp.clientWidth / 2 - wx * cam.scale;
+    cam.y = vp.clientHeight / 2 - wy * cam.scale;
+    aplicarTransformCamara();
+  }
+
+  function centrarEnJuntas() {
+    centrarCamaraEn(1200, 775, 0.92);
+  }
+
+  function resetCamara() {
+    const vp = document.getElementById("city-viewport");
+    const fitScale = vp ? Math.max(0.55, Math.min(0.8, vp.clientWidth / WORLD_W)) : 0.65;
+    centrarCamaraEn(1200, 760, fitScale);
+  }
+
+  function ajustarZoom(delta) {
+    const vp = document.getElementById("city-viewport");
+    const centerWX = (vp.clientWidth / 2 - cam.x) / cam.scale;
+    const centerWY = (vp.clientHeight / 2 - cam.y) / cam.scale;
+    cam.scale = Math.max(0.5, Math.min(1.45, cam.scale + delta));
+    centrarCamaraEn(centerWX, centerWY);
+  }
+
+  function inicializarControlesCamara() {
+    const vp = document.getElementById("city-viewport");
+    vp.addEventListener("mousedown", (e) => {
+      if (e.target.closest(".agent-actor") || e.target.closest(".camera-hud") || e.target.closest(".minimap-box")) return;
+      cam.dragging = true;
+      cam.startX = e.clientX - cam.x;
+      cam.startY = e.clientY - cam.y;
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!cam.dragging) return;
+      cam.x = e.clientX - cam.startX;
+      cam.y = e.clientY - cam.startY;
+      aplicarTransformCamara();
+    });
+    window.addEventListener("mouseup", () => { cam.dragging = false; });
+
+    vp.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      ajustarZoom(e.deltaY < 0 ? 0.08 : -0.08);
+    }, { passive: false });
+
+    document.getElementById("minimap-box").addEventListener("click", (e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const relX = (e.clientX - rect.left) / rect.width;
+      const relY = (e.clientY - rect.top) / rect.height;
+      centrarCamaraEn(relX * WORLD_W, relY * WORLD_H);
+    });
+  }
+
+  function actualizarMinimapa() {
+    const vp = document.getElementById("city-viewport");
+    const mm = document.getElementById("minimap-box");
+    const rectEl = document.getElementById("minimap-rect");
+    if (!vp || !mm || !rectEl) return;
+
+    const scaleX = mm.clientWidth / WORLD_W;
+    const scaleY = mm.clientHeight / WORLD_H;
+    rectEl.style.left = `${(-cam.x / cam.scale) * scaleX}px`;
+    rectEl.style.top = `${(-cam.y / cam.scale) * scaleY}px`;
+    rectEl.style.width = `${(vp.clientWidth / cam.scale) * scaleX}px`;
+    rectEl.style.height = `${(vp.clientHeight / cam.scale) * scaleY}px`;
+  }
+
+  // ==========================================================================
+  // 4. PLANTILLA DE 20 AGENTES + FÍSICA DE MOVIMIENTO, SILLAS Y DIÁLOGOS
+  // ==========================================================================
+  const AGENTES_DEFAULT = [
+    { id: 1,  codigo: 'AG-01', nombre: 'Elena',   rol_titulo: 'Radar de Tendencias',          distrito: 1, edificio: 'Torre Estrategia',     estado: 'investigando', tarea_actual: 'Analizando demanda FP Informática', bocadillo: '¡Bash y Linux suben muchísimo!', avatar_color: '#2563EB' },
+    { id: 2,  codigo: 'AG-02', nombre: 'Marcos',  rol_titulo: 'Arquitecto de Servicios',      distrito: 1, edificio: 'Torre Estrategia',     estado: 'trabajando',   tarea_actual: 'Diseñando Pack Rescate FP',      bocadillo: 'Preparando pack intensivo...',   avatar_color: '#2563EB' },
+    { id: 3,  codigo: 'AG-03', nombre: 'Sofía',   rol_titulo: 'Analista de Conversión',       distrito: 1, edificio: 'Torre Estrategia',     estado: 'trabajando',   tarea_actual: 'Optimizando página matrícula',   bocadillo: 'Probando copy más claro',        avatar_color: '#2563EB' },
+    { id: 4,  codigo: 'AG-04', nombre: 'Hugo',    rol_titulo: 'Cazador B2B y Pymes',          distrito: 1, edificio: 'Torre Estrategia',     estado: 'investigando', tarea_actual: 'Dossier formación empresas',     bocadillo: 'Contactando pymes locales',      avatar_color: '#2563EB' },
+    { id: 5,  codigo: 'AG-05', nombre: 'Valeria', rol_titulo: 'Diseñadora Curricular',        distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Estructurando temario SQL',      bocadillo: 'Bloques progresivos listos',     avatar_color: '#059669' },
+    { id: 6,  codigo: 'AG-06', nombre: 'Lucas',   rol_titulo: 'Guionista Didáctico',          distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Analogías visuales de sistemas', bocadillo: 'Ejemplo súper visual listo',     avatar_color: '#059669' },
+    { id: 7,  codigo: 'AG-07', nombre: 'Mateo',   rol_titulo: 'Productor Audiovisual 2D',     distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Renderizando escenas 2D',        bocadillo: 'Animando pizarra digital',       avatar_color: '#059669' },
+    { id: 8,  codigo: 'AG-08', nombre: 'Clara',   rol_titulo: 'Maquetadora Editorial',        distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Boletín de retos con soluciones',bocadillo: 'Maquetando PDF con colores',     avatar_color: '#059669' },
+    { id: 9,  codigo: 'AG-09', nombre: 'Nerea',   rol_titulo: 'Guionista Viral Reels/TikTok', distrito: 3, edificio: 'Plaza Marketing',      estado: 'investigando', tarea_actual: 'Clips cortos 45s para TikTok/IG',bocadillo: 'Gancho en 3 segundos listo',     avatar_color: '#D97706' },
+    { id: 10, codigo: 'AG-10', nombre: 'Diego',   rol_titulo: 'Copywriter Social',            distrito: 3, edificio: 'Plaza Marketing',      estado: 'trabajando',   tarea_actual: 'Carrusel comandos Linux',        bocadillo: 'Publicación programada',         avatar_color: '#D97706' },
+    { id: 11, codigo: 'AG-11', nombre: 'Paula',   rol_titulo: 'Especialista SEO',             distrito: 3, edificio: 'Plaza Marketing',      estado: 'trabajando',   tarea_actual: 'Guía errores permisos chmod',   bocadillo: 'Subiendo tráfico orgánico',      avatar_color: '#D97706' },
+    { id: 12, codigo: 'AG-12', nombre: 'Álvaro',  rol_titulo: 'Director de Campañas',         distrito: 3, edificio: 'Plaza Marketing',      estado: 'trabajando',   tarea_actual: 'Secuencia email leads_web',      bocadillo: 'Embudo de bienvenida activo',    avatar_color: '#D97706' },
+    { id: 13, codigo: 'AG-13', nombre: 'Iris',    rol_titulo: 'Tutora IA 24/7',               distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Resolviendo dudas en aula',      bocadillo: 'Ayudando con scripts Bash',      avatar_color: '#7C3AED' },
+    { id: 14, codigo: 'AG-14', nombre: 'Dani',    rol_titulo: 'Coord. Particulares',          distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Clasificando leads_web',         bocadillo: 'Revisando horarios tutoría',     avatar_color: '#7C3AED' },
+    { id: 15, codigo: 'AG-15', nombre: 'Sara',    rol_titulo: 'Coach Anti-Abandono',          distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Revisando progreso alumnos',     bocadillo: 'Racha diaria al 94%',            avatar_color: '#7C3AED' },
+    { id: 16, codigo: 'AG-16', nombre: 'Leo',     rol_titulo: 'Mentor Proyectos Finales',     distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Mentoría TFC y despliegues',    bocadillo: 'Revisando arquitectura TFC',     avatar_color: '#7C3AED' },
+    { id: 17, codigo: 'AG-17', nombre: 'Carmen',  rol_titulo: 'Contable y Facturación PDF',   distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Facturas PDF matrículas',        bocadillo: 'Contabilidad al día',            avatar_color: '#E11D48' },
+    { id: 18, codigo: 'AG-18', nombre: 'Jorge',   rol_titulo: 'Auditor QA Web',               distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Chequeo enlaces /embed/',        bocadillo: '0 errores 404 detectados',       avatar_color: '#E11D48' },
+    { id: 19, codigo: 'AG-19', nombre: 'Martina', rol_titulo: 'Gestora de Diplomas',          distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Verificando notas finales',      bocadillo: 'Diplomas listos para firma',     avatar_color: '#E11D48' },
+    { id: 20, codigo: 'AG-20', nombre: 'Alcalde', rol_titulo: 'Director Operaciones IA',      distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Coordinando TecnoCore City',     bocadillo: '¡Equipo a pleno rendimiento!',   avatar_color: '#141824' }
+  ];
+
+  // Runtime de movimiento físico por cada agente
+  const runtimeAgentes = new Map();
   let agentesState = [];
   let propuestasState = [];
   let reunionesState = [];
   let facturasState = [];
+  let creacionesEnVivo = [];
   let filtroPropuestas = "pendiente";
   let agenteEditandoId = null;
+  let segundosProximaJunta = 45;
+  let reunionEnCurso = false;
 
-  const AGENTES_DEFAULT = [
-    { id: 1,  codigo: 'AG-01', nombre: 'Elena',   rol_titulo: 'Radar de Tendencias',          distrito: 1, edificio: 'Torre Estrategia',     estado: 'investigando', tarea_actual: 'Analizando demanda FP Informática', bocadillo: '¡Linux y Bash suben un 40%!', avatar_color: '#2563EB' },
-    { id: 2,  codigo: 'AG-02', nombre: 'Marcos',  rol_titulo: 'Arquitecto de Servicios',      distrito: 1, edificio: 'Torre Estrategia',     estado: 'trabajando',   tarea_actual: 'Pack Rescate Exámenes ASIR',     bocadillo: 'Pack intensivo 29€',         avatar_color: '#2563EB' },
-    { id: 3,  codigo: 'AG-03', nombre: 'Sofía',   rol_titulo: 'Analista de Conversión',       distrito: 1, edificio: 'Torre Estrategia',     estado: 'trabajando',   tarea_actual: 'Optimizando página matrícula',   bocadillo: 'Bundle curso + tutoría',     avatar_color: '#2563EB' },
-    { id: 4,  codigo: 'AG-04', nombre: 'Hugo',    rol_titulo: 'Cazador B2B y Pymes',          distrito: 1, edificio: 'Torre Estrategia',     estado: 'investigando', tarea_actual: 'Dossier ciberseguridad pymes',   bocadillo: 'Taller empresas listo',       avatar_color: '#2563EB' },
-    { id: 5,  codigo: 'AG-05', nombre: 'Valeria', rol_titulo: 'Diseñadora Curricular',        distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Temario SQL desde cero',         bocadillo: '3 bloques progresivos',      avatar_color: '#059669' },
-    { id: 6,  codigo: 'AG-06', nombre: 'Lucas',   rol_titulo: 'Guionista Didáctico',          distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Analogías visuales TCP/IP',      bocadillo: 'Analogía súper clara',       avatar_color: '#059669' },
-    { id: 7,  codigo: 'AG-07', nombre: 'Mateo',   rol_titulo: 'Productor Audiovisual 2D',     distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Coreografías Profe Carlos',      bocadillo: 'Render 2D listo',            avatar_color: '#059669' },
-    { id: 8,  codigo: 'AG-08', nombre: 'Clara',   rol_titulo: 'Maquetadora Editorial',        distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Boletín 10 retos + soluciones',  bocadillo: 'PDFs maquetados',            avatar_color: '#059669' },
-    { id: 9,  codigo: 'AG-09', nombre: 'Nerea',   rol_titulo: 'Guionista Viral Reels/TikTok', distrito: 3, edificio: 'Plaza Marketing',      estado: 'investigando', tarea_actual: 'Clips cortos 45s para TikTok/IG',bocadillo: 'Gancho en 3 segundos',       avatar_color: '#D97706' },
-    { id: 10, codigo: 'AG-10', nombre: 'Diego',   rol_titulo: 'Copywriter Social',            distrito: 3, edificio: 'Plaza Marketing',      estado: 'trabajando',   tarea_actual: 'Carrusel comandos Linux',        bocadillo: 'Post listo para publicar',   avatar_color: '#D97706' },
-    { id: 11, codigo: 'AG-11', nombre: 'Paula',   rol_titulo: 'Especialista SEO',             distrito: 3, edificio: 'Plaza Marketing',      estado: 'trabajando',   tarea_actual: 'Artículo errores permisos chmod',bocadillo: 'SEO orgánico subiendo',      avatar_color: '#D97706' },
-    { id: 12, codigo: 'AG-12', nombre: 'Álvaro',  rol_titulo: 'Director de Campañas',         distrito: 3, edificio: 'Plaza Marketing',      estado: 'trabajando',   tarea_actual: 'Secuencia email leads_web',      bocadillo: 'Campaña lanzamiento',        avatar_color: '#D97706' },
-    { id: 13, codigo: 'AG-13', nombre: 'Iris',    rol_titulo: 'Tutora IA 24/7',               distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Resolviendo dudas en aula',      bocadillo: 'Ayudando en Bash',           avatar_color: '#7C3AED' },
-    { id: 14, codigo: 'AG-14', nombre: 'Dani',    rol_titulo: 'Coord. Particulares',          distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Clasificando leads_web',         bocadillo: '2 solicitudes nuevas',       avatar_color: '#7C3AED' },
-    { id: 15, codigo: 'AG-15', nombre: 'Sara',    rol_titulo: 'Coach Anti-Abandono',          distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Revisando progreso alumnos',     bocadillo: 'Grupo activo al 92%',        avatar_color: '#7C3AED' },
-    { id: 16, codigo: 'AG-16', nombre: 'Leo',     rol_titulo: 'Mentor Proyectos Finales',     distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Mentoría TFC Docker/Proxmox',   bocadillo: 'Revisando memoria TFC',      avatar_color: '#7C3AED' },
-    { id: 17, codigo: 'AG-17', nombre: 'Carmen',  rol_titulo: 'Contable y Facturación PDF',   distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Facturas PDF matrículas',        bocadillo: 'Facturas al día',            avatar_color: '#E11D48' },
-    { id: 18, codigo: 'AG-18', nombre: 'Jorge',   rol_titulo: 'Auditor QA Web',               distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Chequeo enlaces /embed/',        bocadillo: 'Web sin errores 404',        avatar_color: '#E11D48' },
-    { id: 19, codigo: 'AG-19', nombre: 'Martina', rol_titulo: 'Gestora de Diplomas',          distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Verificando notas finales',      bocadillo: 'Diplomas listos',            avatar_color: '#E11D48' },
-    { id: 20, codigo: 'AG-20', nombre: 'Alcalde', rol_titulo: 'Director Operaciones IA',      distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Coordinando TecnoCore City',     bocadillo: 'Todo listo para Carlos',     avatar_color: '#141824' }
+  const ENTREGA_POR_AGENTE = {
+    1: "📊 Informe de demanda FP",
+    2: "📦 Estructura de Pack Intensivo",
+    3: "🎯 Mejora de conversión web",
+    4: "🏢 Dossier formación Pymes",
+    5: "📘 Esquema de tema modular",
+    6: "💡 Analogía visual paso a paso",
+    7: "🎬 Escena animada 2D",
+    8: "📄 Boletín PDF de 10 retos",
+    9: "📱 Guión corto 45s TikTok",
+    10: "✍️ Carrusel técnico IG",
+    11: "🔍 Artículo SEO posicionado",
+    12: "✉️ Secuencia email alumnos",
+    13: "💬 Duda resuelta en campus",
+    14: "📅 Horario tutoría asignado",
+    15: "🔥 Mensaje ánimo racha diaria",
+    16: "🛠️ Revisión proyecto TFC",
+    17: "🧾 Asiento contable verificado",
+    18: "✅ Test QA enlaces superado",
+    19: "🎓 Certificado comprobado",
+    20: "🏛️ Acta ejecutiva firmada"
+  };
+
+  function asegurarRuntimeAgentes() {
+    agentesState.forEach(ag => {
+      if (!runtimeAgentes.has(ag.id)) {
+        const slot = (ag.id - 1) % 4;
+        const desk = ESCRITORIOS_DISTRITO[ag.distrito][slot];
+        runtimeAgentes.set(ag.id, {
+          x: desk.x,
+          y: desk.y + 38,
+          targetX: desk.x,
+          targetY: desk.y + 38,
+          deskX: desk.x,
+          deskY: desk.y + 38,
+          modo: "escritorio", // 'escritorio' | 'paseando' | 'yendo_reunion' | 'sentado_reunion' | 'cafe'
+          sentado: true,
+          sillaObj: null,
+          esReunionBubble: false,
+          bubbleTimer: 220,
+          workProgress: Math.random() * 100
+        });
+      }
+    });
+  }
+
+  function liberarSillaAgente(rt) {
+    if (rt && rt.sillaObj) {
+      rt.sillaObj.ocupadaPor = null;
+      const el = document.getElementById(`chair-${rt.sillaObj.id}`);
+      if (el) el.classList.remove("occupied");
+      rt.sillaObj = null;
+    }
+  }
+
+  function enviarAEscritorio(ag) {
+    const rt = runtimeAgentes.get(ag.id);
+    if (!rt) return;
+    liberarSillaAgente(rt);
+    rt.modo = "escritorio";
+    rt.targetX = rt.deskX;
+    rt.targetY = rt.deskY;
+    rt.esReunionBubble = false;
+  }
+
+  // ==========================================================================
+  // 5. GENERADOR DE IDEAS ÚNICAS (NUNCA REPITE DESCARTADAS NI EXISTENTES)
+  // ==========================================================================
+  const BANCO_PROPUESTAS_UNICAS = [
+    {
+      tipo: "nuevo_curso",
+      titulo: "Bash Scripting desde Cero: Automatiza Linux como un SysAdmin",
+      resumen_ejecutivo: "Valeria (AG-05) y Elena (AG-01) proponen 8 temas prácticos con scripts reales, manejo de permisos, bucles, cron y 40 retos corregidos paso a paso.",
+      precio_sugerido: 29.00,
+      agente_autor_id: 5,
+      datos_json: { categoria: "Sistemas y Linux", nivel: "desde_cero", total_temas: 8 }
+    },
+    {
+      tipo: "nuevo_curso",
+      titulo: "SQL y MySQL 8 Práctico: Consultas, Joins y Diseño Real de Bases de Datos",
+      resumen_ejecutivo: "Consensuado entre Torre Estrategia y Estudio Profe Carlos: 6 temas visuales desde SELECT básico hasta subconsultas, índices y modelado E-R para aprobar FP con nota.",
+      precio_sugerido: 24.90,
+      agente_autor_id: 5,
+      datos_json: { categoria: "Bases de Datos", nivel: "desde_cero", total_temas: 6 }
+    },
+    {
+      tipo: "nuevo_curso",
+      titulo: "Python Práctico para Automatización y Administración de Sistemas",
+      resumen_ejecutivo: "Lucas (AG-06) y Mateo (AG-07) diseñaron 7 módulos visuales para dominar archivos, APIs, automatización de copias de seguridad y scripts útiles en clase.",
+      precio_sugerido: 29.90,
+      agente_autor_id: 6,
+      datos_json: { categoria: "Programación", nivel: "desde_cero", total_temas: 7 }
+    },
+    {
+      tipo: "nuevo_curso",
+      titulo: "APIs REST con PHP y MySQL: Construye tu Backend Paso a Paso",
+      resumen_ejecutivo: "Propuesta de Estudio Profe Carlos: 6 temas prácticos creando autenticación, endpoints JSON seguros y conexión con frontend real.",
+      precio_sugerido: 32.00,
+      agente_autor_id: 6,
+      datos_json: { categoria: "Desarrollo Web", nivel: "intermedio", total_temas: 6 }
+    },
+    {
+      tipo: "nuevo_curso",
+      titulo: "JavaScript Moderno (ES6+) para Crear Aplicaciones Web Interactivas",
+      resumen_ejecutivo: "Sofía (AG-03) y Valeria (AG-05) proponen 7 temas con DOM, Fetch API, promesas y mini-proyectos interactivos sin frameworks pesados.",
+      precio_sugerido: 27.50,
+      agente_autor_id: 5,
+      datos_json: { categoria: "Desarrollo Web", nivel: "desde_cero", total_temas: 7 }
+    },
+    {
+      tipo: "nuevo_curso",
+      titulo: "Administración de Servidores Ubuntu y Seguridad SSH sin Complicaciones",
+      resumen_ejecutivo: "Elena (AG-01) detectó alta búsqueda de administración Linux: 6 temas con usuarios, systemd, firewall UFW, SSH con claves y copias automáticas.",
+      precio_sugerido: 29.00,
+      agente_autor_id: 1,
+      datos_json: { categoria: "Sistemas y Linux", nivel: "intermedio", total_temas: 6 }
+    },
+    {
+      tipo: "nuevo_curso",
+      titulo: "Git y GitHub Profesional: Trabajo en Equipo, Ramas y Despliegues",
+      resumen_ejecutivo: "Curso ágil de 4 temas visuales con simulaciones de merge, pull requests, resolución de conflictos y flujo real para proyectos de clase.",
+      precio_sugerido: 19.90,
+      agente_autor_id: 8,
+      datos_json: { categoria: "Herramientas Dev", nivel: "desde_cero", total_temas: 4 }
+    },
+    {
+      tipo: "nuevo_curso",
+      titulo: "Virtualización Práctica con VirtualBox y Redes Internas de Laboratorio",
+      resumen_ejecutivo: "Ideal para 1º y 2º de SMR/ASIR: 5 temas para montar laboratorios cliente-servidor, snapshots, adaptadores puente y redes aisladas.",
+      precio_sugerido: 22.90,
+      agente_autor_id: 6,
+      datos_json: { categoria: "Sistemas y Linux", nivel: "desde_cero", total_temas: 5 }
+    },
+    {
+      tipo: "nuevo_servicio",
+      titulo: "Pack Rescate Exámenes FP (ASIR / SMR): 4 Tutorías + Simulacros",
+      resumen_ejecutivo: "Marcos (AG-02) y Dani (AG-14) proponen un bono intensivo de preparación de parciales con corrección personalizada de prácticas y simulacro de examen.",
+      precio_sugerido: 39.00,
+      agente_autor_id: 2,
+      datos_json: { formato: "Bono 4 sesiones", publico: "Alumnos SMR y ASIR" }
+    },
+    {
+      tipo: "nuevo_servicio",
+      titulo: "Mentoría Express Proyecto Final (TFC): Arquitectura, Memoria y Defensa",
+      resumen_ejecutivo: "Leo (AG-16) y Alcalde (AG-20) proponen acompañamiento estructurado en 3 sesiones para validar la idea del TFC, pulir el código y ensayar la exposición.",
+      precio_sugerido: 45.00,
+      agente_autor_id: 16,
+      datos_json: { formato: "3 mentorías 1 a 1", publico: "2º Grado Superior" }
+    },
+    {
+      tipo: "campana_redes",
+      titulo: "Serie Viral 5 Reels/TikToks: Trucos de Terminal Linux en 45 Segundos",
+      resumen_ejecutivo: "Nerea (AG-09) y Mateo (AG-07) tienen listos 5 guiones cortos de alto impacto visual con comandos útiles para atraer estudiantes a TecnoCore.",
+      precio_sugerido: 0.00,
+      agente_autor_id: 9,
+      datos_json: { canales: ["TikTok", "Instagram Reels", "YouTube Shorts"], piezas: 5 }
+    },
+    {
+      tipo: "campana_redes",
+      titulo: "Reto Gratuito 5 Días de SQL: Captación de Leads para el Campus",
+      resumen_ejecutivo: "Álvaro (AG-12) y Paula (AG-11) proponen un mini-reto gratuito con 1 ejercicio diario por email que convierte curiosos en alumnos de pago.",
+      precio_sugerido: 0.00,
+      agente_autor_id: 12,
+      datos_json: { canal: "Email + Instagram", objetivo: "Captación leads_web" }
+    },
+    {
+      tipo: "nuevo_servicio",
+      titulo: "Taller Práctico para Pymes: Ciberseguridad Básica y Copias 3-2-1",
+      resumen_ejecutivo: "Hugo (AG-04) preparó un taller de 2 horas para pequeños negocios locales sobre contraseñas, phishing y copias de seguridad automáticas.",
+      precio_sugerido: 59.00,
+      agente_autor_id: 4,
+      datos_json: { formato: "Taller B2B online", duracion: "2 horas" }
+    }
   ];
 
+  function normalizarTextoClave(str) {
+    return String(str || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  }
+
+  function seleccionarPropuestaNoRepetida() {
+    // Recopilar TODOS los títulos ya usados en propuestas (pendientes, aprobadas, descartadas, ejecutadas)
+    const usados = new Set(propuestasState.map(p => normalizarTextoClave(p.titulo)));
+
+    // 1. Buscar en el banco curado alguna que NO esté ni aprobada ni descartada ni pendiente
+    const candidatas = BANCO_PROPUESTAS_UNICAS.filter(item => {
+      const clave = normalizarTextoClave(item.titulo);
+      if (usados.has(clave)) return false;
+      // Bloqueo extra explícito por seguridad
+      if (clave.includes("redes locales y subnetting sin miedo")) return false;
+      return true;
+    });
+
+    if (candidatas.length > 0) {
+      return candidatas[Math.floor(Math.random() * candidatas.length)];
+    }
+
+    // 2. Si ya se propusieron todas las del banco base, combinar dinámicamente tema + enfoque nuevo
+    const temasDinamicos = [
+      { tema: "Automatización de Tareas con Cron y Scripts en Linux", cat: "Sistemas y Linux", precio: 24.90, temas: 5 },
+      { tema: "Consultas Avanzadas y Optimización de Índices en MySQL", cat: "Bases de Datos", precio: 27.90, temas: 6 },
+      { tema: "Seguridad Web Básica: Validación, Sesiones y Protección en PHP", cat: "Desarrollo Web", precio: 29.90, temas: 6 },
+      { tema: "Consumo de APIs JSON y Asincronía Real en JavaScript", cat: "Desarrollo Web", precio: 25.90, temas: 5 },
+      { tema: "Scripting en Python para Procesar CSV, Logs y Reportes", cat: "Programación", precio: 28.90, temas: 6 },
+      { tema: "Diagnóstico de Servicios y Logs en Servidores Linux (journalctl)", cat: "Sistemas y Linux", precio: 23.90, temas: 5 }
+    ];
+
+    for (const d of temasDinamicos) {
+      const titulo = `Taller Intensivo: ${d.tema}`;
+      if (!usados.has(normalizarTextoClave(titulo))) {
+        return {
+          tipo: "nuevo_curso",
+          titulo,
+          resumen_ejecutivo: `Propuesta inédita del comité de TecnoCore City: ${d.temas} módulos prácticos con laboratorios guiados y ejercicios resueltos paso a paso.`,
+          precio_sugerido: d.precio,
+          agente_autor_id: 5,
+          datos_json: { categoria: d.cat, nivel: "intermedio", total_temas: d.temas }
+        };
+      }
+    }
+
+    const stamp = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    return {
+      tipo: "campana_redes",
+      titulo: `Campaña Especial Captación Alumnos FP · Edición ${stamp}`,
+      resumen_ejecutivo: "Nerea (AG-09) y Álvaro (AG-12) proponen publicar 3 casos prácticos resueltos de examen para captar nuevos registros en la academia.",
+      precio_sugerido: 0.00,
+      agente_autor_id: 9,
+      datos_json: { piezas: 3, formato: "Casos resueltos" }
+    };
+  }
+
+  // ==========================================================================
+  // 6. MOTOR DE REUNIONES CADA MINUTO + CHARLAS POR TURNOS + MINI-JUNTAS
+  // ==========================================================================
+  const GUIONES_JUNTAS_VIVAS = [
+    {
+      tema: "Sprint de nuevos cursos prácticos en TecnoCore",
+      turnos: [
+        "Equipo, los alumnos piden ejemplos paso a paso sin paja.",
+        "Totalmente, cada tema tiene que acabar con un reto práctico real.",
+        "Yo preparo los esquemas visuales con colores para que entre solo.",
+        "Y nosotros sacamos un clip corto de 45s para enseñarlo en redes.",
+        "¡Consensuado! Elevamos la propuesta limpia a Carlos."
+      ]
+    },
+    {
+      tema: "Mejora de experiencia y progreso diario del alumno",
+      turnos: [
+        "La constancia diaria es clave: mejor 1 bloque claro al día que agobios.",
+        "Añado pistas progresivas en los ejercicios antes de dar la solución.",
+        "He revisado todos los enlaces del campus y van como un tiro.",
+        "¡Brutal! Seguimos construyendo contenido útil."
+      ]
+    },
+    {
+      tema: "Estrategia de captación para nuevos grupos de FP",
+      turnos: [
+        "Hay pico de búsquedas en Linux, Bash y Bases de Datos esta semana.",
+        "Podemos lanzar una píldora gratuita con 5 ejercicios corregidos.",
+        "Yo maqueto el PDF con el sello oficial de TecnoCore Academia.",
+        "¡Me encanta! Cerramos acta y seguimos produciendo."
+      ]
+    },
+    {
+      tema: "Revisión de calidad didáctica y vídeos 2D",
+      turnos: [
+        "Los esquemas con analogías visuales están gustando muchísimo.",
+        "En el próximo vídeo metemos animación paso a paso del flujo de datos.",
+        "Dejo listo el boletín de ejercicios para acompañar la clase.",
+        "¡De diez! A darle caña en los escritorios."
+      ]
+    }
+  ];
+
+  const DIALOGOS_CAFE = [
+    ["¿Un café rápido? Tengo una idea buenísima para un ejercicio.", "¡Dale! Cuéntame mientras se hace."],
+    ["¿Has visto lo limpio que quedó el último boletín PDF?", "¡Sí! Súper ordenado y fácil de estudiar."],
+    ["Los alumnos de Bash llevan una racha brutal esta semana.", "¡Qué orgullo! Se nota el método paso a paso."]
+  ];
+
+  function registrarCreacion(autorNombre, texto, x = null, y = null) {
+    const hora = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    creacionesEnVivo.unshift({ autor: autorNombre, texto, hora });
+    if (creacionesEnVivo.length > 35) creacionesEnVivo.pop();
+
+    document.getElementById("kpi-creaciones").textContent = creacionesEnVivo.length;
+
+    const chips = document.getElementById("creations-chips");
+    if (chips) {
+      chips.innerHTML = creacionesEnVivo.slice(0, 6).map(c => `
+        <div class="creation-chip">
+          <strong style="color:var(--emerald);">${escapeHtml(c.texto)}</strong>
+          <span style="color:var(--ink-soft);">· ${escapeHtml(c.autor)} (${c.hora})</span>
+        </div>
+      `).join("");
+    }
+
+    if (x !== null && y !== null) {
+      lanzarParticula(x, y - 34, texto, false);
+    }
+    renderizarTabCreaciones();
+  }
+
+  function lanzarParticula(x, y, texto, esCodigo = false) {
+    const layer = document.getElementById("particles-layer");
+    if (!layer) return;
+    const el = document.createElement("div");
+    el.className = "float-particle" + (esCodigo ? " code-spark" : "");
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.textContent = texto;
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), 2550);
+  }
+
+  // Mini-reuniones espontáneas en la cafetería cada 22 segundos
+  function lanzarMiniReunionCafe() {
+    if (reunionEnCurso) return;
+    const sillasLibres = SILLAS_CAFE.filter(s => !s.ocupadaPor);
+    if (sillasLibres.length < 2) return;
+
+    const candidatos = agentesState.filter(a => {
+      const rt = runtimeAgentes.get(a.id);
+      return rt && rt.modo === "escritorio";
+    });
+    if (candidatos.length < 2) return;
+
+    const pareja = candidatos.sort(() => Math.random() - 0.5).slice(0, 2);
+    const charla = DIALOGOS_CAFE[Math.floor(Math.random() * DIALOGOS_CAFE.length)];
+
+    pareja.forEach((ag, i) => {
+      const rt = runtimeAgentes.get(ag.id);
+      const silla = sillasLibres[i];
+      silla.ocupadaPor = ag.id;
+      const chairEl = document.getElementById(`chair-${silla.id}`);
+      if (chairEl) chairEl.classList.add("occupied");
+
+      rt.sillaObj = silla;
+      rt.modo = "cafe";
+      rt.targetX = silla.x;
+      rt.targetY = silla.y;
+      ag.bocadillo = i === 0 ? "☕ ¿Charlamos 1 min?" : "¡Voy para la cafetería!";
+      rt.bubbleTimer = 180;
+    });
+
+    setTimeout(() => {
+      pareja[0].bocadillo = charla[0];
+      runtimeAgentes.get(pareja[0].id).bubbleTimer = 240;
+    }, 3800);
+
+    setTimeout(() => {
+      pareja[1].bocadillo = charla[1];
+      runtimeAgentes.get(pareja[1].id).bubbleTimer = 240;
+    }, 6800);
+
+    setTimeout(() => {
+      pareja.forEach(ag => {
+        ag.bocadillo = "¡Con las pilas cargadas!";
+        runtimeAgentes.get(ag.id).bubbleTimer = 150;
+        enviarAEscritorio(ag);
+      });
+    }, 10500);
+  }
+
+  // ==========================================================================
+  // 7. GRAN REUNIÓN CADA MINUTO (AUTOMÁTICA + BOTÓN MANUAL)
+  // ==========================================================================
+  async function convocarReunionIA(esManual = false) {
+    if (reunionEnCurso) return;
+    reunionEnCurso = true;
+    segundosProximaJunta = 60;
+
+    const btn = document.getElementById("btn-reunion");
+    if (btn) btn.disabled = true;
+
+    const guion = GUIONES_JUNTAS_VIVAS[Math.floor(Math.random() * GUIONES_JUNTAS_VIVAS.length)];
+    const propuestaNueva = seleccionarPropuestaNoRepetida();
+
+    // Elegir entre 6 y 8 agentes de distintos distritos para sentarse en la Sala Central
+    const pool = [...agentesState].sort(() => Math.random() - 0.5);
+    const elegidos = pool.slice(0, 7);
+    const elegidosIds = elegidos.map(a => a.id);
+
+    document.getElementById("table-meeting-badge").textContent = "🔴 REUNIÓN EN VIVO";
+    document.getElementById("reunion-activa-texto").textContent = guion.tema;
+    document.getElementById("reunion-sub-texto").textContent = `Participan: ${elegidos.map(e => e.nombre).join(", ")}`;
+
+    // Liberar sillas centrales por si acaso y sentar a cada elegido en su silla física
+    SILLAS_REUNION.forEach(s => {
+      s.ocupadaPor = null;
+      const el = document.getElementById(`chair-${s.id}`);
+      if (el) el.classList.remove("occupied");
+    });
+
+    elegidos.forEach((ag, idx) => {
+      const rt = runtimeAgentes.get(ag.id);
+      liberarSillaAgente(rt);
+      const silla = SILLAS_REUNION[idx];
+      silla.ocupadaPor = ag.id;
+      const chairEl = document.getElementById(`chair-${silla.id}`);
+      if (chairEl) chairEl.classList.add("occupied");
+
+      rt.sillaObj = silla;
+      rt.modo = "yendo_reunion";
+      rt.targetX = silla.x;
+      rt.targetY = silla.y;
+      rt.esReunionBubble = true;
+      rt.bubbleTimer = 260;
+
+      ag.estado = "en_reunion";
+      ag.tarea_actual = `Debatiendo: ${guion.tema}`;
+      ag.bocadillo = idx === 0 ? "📢 ¡Todos a la Sala Central!" : "🏃 ¡Voy para allá!";
+    });
+
+    renderizarRoster();
+
+    // Guardar inicio en Supabase si está conectado y no hay demasiadas pendientes (o si fue manual)
+    const pendientesActuales = propuestasState.filter(p => p.estado === "pendiente").length;
+    const debeGuardarEnBD = Boolean(sb) && (esManual || pendientesActuales < 6);
+    let reunionDbId = null;
+
+    if (debeGuardarEnBD) {
+      try {
+        await sb.from("ia_agentes").update({
+          estado: "en_reunion",
+          tarea_actual: `En reunión: ${guion.tema}`,
+          bocadillo: "Debatiendo en Sala Central...",
+          fecha_actualizacion: new Date().toISOString()
+        }).in("id", elegidosIds);
+
+        const { data: reuData } = await sb.from("ia_reuniones").insert({
+          titulo: `Comité: ${propuestaNueva.titulo}`,
+          agentes_ids: elegidosIds,
+          estado: "activa"
+        }).select().single();
+        if (reuData) reunionDbId = reuData.id;
+      } catch (err) {
+        console.warn("Aviso guardando inicio reunión:", err);
+      }
+    }
+
+    // Reproducir diálogo por turnos mientras están sentados en la mesa
+    for (let i = 0; i < guion.turnos.length; i++) {
+      await new Promise(r => setTimeout(r, 2600));
+      const hablante = elegidos[i % elegidos.length];
+      const rt = runtimeAgentes.get(hablante.id);
+      hablante.bocadillo = guion.turnos[i];
+      if (rt) {
+        rt.esReunionBubble = true;
+        rt.bubbleTimer = 240;
+      }
+      document.getElementById("reunion-sub-texto").textContent = `${hablante.nombre}: "${guion.turnos[i]}"`;
+    }
+
+    await new Promise(r => setTimeout(r, 2200));
+
+    // Registrar creación tangible en la ciudad
+    registrarCreacion(
+      `${elegidos[0].nombre} & equipo`,
+      `✨ ${propuestaNueva.titulo.slice(0, 44)}...`,
+      1200,
+      740
+    );
+
+    // Guardar propuesta única + acta en Supabase
+    if (debeGuardarEnBD) {
+      try {
+        await sb.from("ia_propuestas").insert({
+          ...propuestaNueva,
+          reunion_id: reunionDbId,
+          estado: "pendiente"
+        });
+
+        if (reunionDbId) {
+          await sb.from("ia_reuniones").update({
+            acta_resumen: `Acuerdo entre ${elegidos.map(e => e.nombre).join(", ")}: se diseñó "${propuestaNueva.titulo}" y se envió a bandeja de Carlos.`,
+            estado: "finalizada",
+            fecha_fin: new Date().toISOString()
+          }).eq("id", reunionDbId);
+        }
+
+        await sb.from("ia_agentes").update({
+          estado: "trabajando",
+          tarea_actual: "Propuesta enviada a bandeja de Carlos",
+          bocadillo: "¡Propuesta lista para tu OK!",
+          fecha_actualizacion: new Date().toISOString()
+        }).in("id", elegidosIds);
+      } catch (err) {
+        console.error("Error guardando propuesta en Supabase:", err);
+      }
+    } else if (!sb) {
+      // En modo local también la mostramos en la bandeja
+      propuestasState.unshift({
+        id: Date.now(),
+        ...propuestaNueva,
+        estado: "pendiente",
+        fecha_creacion: new Date().toISOString()
+      });
+      renderizarPropuestas();
+    }
+
+    // Devolver los agentes a sus escritorios con sonrisa y creación
+    elegidos.forEach((ag, idx) => {
+      ag.estado = "trabajando";
+      ag.tarea_actual = "Implementando acuerdos de la reunión";
+      ag.bocadillo = idx === 0 ? "✅ ¡Propuesta enviada!" : "💻 ¡A producir!";
+      const rt = runtimeAgentes.get(ag.id);
+      if (rt) {
+        rt.esReunionBubble = false;
+        rt.bubbleTimer = 180;
+      }
+      enviarAEscritorio(ag);
+    });
+
+    document.getElementById("table-meeting-badge").textContent = "SALA LISTA";
+    document.getElementById("reunion-activa-texto").textContent = `Último acuerdo: ${propuestaNueva.titulo}`;
+    document.getElementById("reunion-sub-texto").textContent = "Próxima reunión automática en menos de 1 minuto";
+
+    reunionEnCurso = false;
+    segundosProximaJunta = 60;
+    if (btn) btn.disabled = false;
+    renderizarRoster();
+    if (sb) await cargarTodoDesdeSupabase();
+  }
+
+  // ==========================================================================
+  // 8. BUCLE DE ANIMACIÓN 60 FPS (CAMINAR, SENTARSE, PRODUCIR COSAS)
+  // ==========================================================================
+  function svgPersonita(color) {
+    return `
+      <svg viewBox="0 0 44 54" width="42" height="48" class="pawn-svg">
+        <ellipse cx="22" cy="50" rx="13" ry="3.5" fill="rgba(20,24,36,0.2)"/>
+        <rect class="leg-left" x="15" y="34" width="5" height="13" rx="2.5" fill="#1E293B"/>
+        <rect class="leg-right" x="24" y="34" width="5" height="13" rx="2.5" fill="#1E293B"/>
+        <rect x="12" y="19" width="20" height="17" rx="6" fill="${color}"/>
+        <circle cx="22" cy="11" r="8" fill="#F4C29F"/>
+        <path d="M14 10 C14 3, 30 3, 30 10 C27 7, 17 7, 14 10 Z" fill="#1E1B18"/>
+        <circle cx="19" cy="11" r="1.4" fill="#141824"/>
+        <circle cx="25" cy="11" r="1.4" fill="#141824"/>
+      </svg>`;
+  }
+
+  function crearElementosDOMAgentes() {
+    const layer = document.getElementById("agents-layer");
+    const mmDots = document.getElementById("minimap-dots");
+    layer.innerHTML = agentesState.map(ag => `
+      <div class="agent-actor is-seated"
+           id="actor-${ag.id}"
+           onclick="seleccionarYEditarAgente(${ag.id})"
+           title="Clic para inspeccionar o dar orden a ${escapeHtml(ag.nombre)}">
+        <div class="speech-bubble" id="bubble-${ag.id}" style="display:none;"></div>
+        ${svgPersonita(ag.avatar_color)}
+        <span class="agent-name-tag mono">${escapeHtml(ag.nombre)}</span>
+        <span class="agent-role-mini" id="pose-${ag.id}">💻</span>
+      </div>
+    `).join("");
+
+    mmDots.innerHTML = agentesState.map(ag => `
+      <div class="minimap-dot" id="mmdot-${ag.id}" style="background:${ag.avatar_color};"></div>
+    `).join("");
+  }
+
+  let frameCounter = 0;
+
+  function tickSimulacion() {
+    frameCounter++;
+    let enReunionAhora = 0;
+    let sentadosAhora = 0;
+
+    agentesState.forEach(ag => {
+      const rt = runtimeAgentes.get(ag.id);
+      const el = document.getElementById(`actor-${ag.id}`);
+      const bubbleEl = document.getElementById(`bubble-${ag.id}`);
+      const poseEl = document.getElementById(`pose-${ag.id}`);
+      const mmDot = document.getElementById(`mmdot-${ag.id}`);
+      if (!rt || !el) return;
+
+      // Si en BD se puso en_reunion manualmente y no está yendo, mandarlo a una silla libre
+      if (ag.estado === "en_reunion" && rt.modo !== "yendo_reunion" && rt.modo !== "sentado_reunion") {
+        const libre = SILLAS_REUNION.find(s => !s.ocupadaPor);
+        if (libre) {
+          liberarSillaAgente(rt);
+          libre.ocupadaPor = ag.id;
+          rt.sillaObj = libre;
+          rt.modo = "yendo_reunion";
+          rt.targetX = libre.x;
+          rt.targetY = libre.y;
+        }
+      }
+
+      const dx = rt.targetX - rt.x;
+      const dy = rt.targetY - rt.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 2.2) {
+        const speed = rt.modo === "yendo_reunion" ? 3.2 : 2.1;
+        rt.x += (dx / dist) * speed;
+        rt.y += (dy / dist) * speed;
+        rt.sentado = false;
+        el.classList.add("is-walking");
+        el.classList.remove("is-seated");
+        if (poseEl) poseEl.textContent = "🚶";
+      } else {
+        rt.x = rt.targetX;
+        rt.y = rt.targetY;
+        el.classList.remove("is-walking");
+
+        if (rt.modo === "yendo_reunion") {
+          rt.modo = "sentado_reunion";
+        }
+
+        if (rt.modo === "escritorio" || rt.modo === "sentado_reunion" || rt.modo === "cafe") {
+          rt.sentado = true;
+          el.classList.add("is-seated");
+          sentadosAhora++;
+          if (poseEl) {
+            poseEl.textContent = rt.modo === "sentado_reunion" ? "🗣️" : (rt.modo === "cafe" ? "☕" : "💻");
+          }
+        } else {
+          rt.sentado = false;
+          el.classList.remove("is-seated");
+          if (poseEl) poseEl.textContent = "💡";
+        }
+      }
+
+      if (rt.modo === "yendo_reunion" || rt.modo === "sentado_reunion" || ag.estado === "en_reunion") {
+        enReunionAhora++;
+      }
+
+      // Producción continua en escritorios: chispas de código y entregas reales
+      if (rt.sentado && rt.modo === "escritorio") {
+        rt.workProgress += 0.14 + Math.random() * 0.12;
+        if (frameCounter % 95 === (ag.id * 4) % 95) {
+          const sparks = ["{ }", "$_", "01", "SQL", "✨", "PDF"];
+          lanzarParticula(rt.x + (Math.random() * 24 - 12), rt.y - 38, sparks[ag.id % sparks.length], true);
+        }
+        if (rt.workProgress >= 100) {
+          rt.workProgress = 0;
+          const entregable = ENTREGA_POR_AGENTE[ag.id] || "✅ Tarea completada";
+          ag.bocadillo = `¡Listo! ${entregable}`;
+          rt.bubbleTimer = 190;
+          registrarCreacion(ag.nombre, entregable, rt.x, rt.y);
+        }
+      }
+
+      // Paseos esporádicos cortos para que siempre haya movimiento orgánico
+      if (!reunionEnCurso && rt.modo === "escritorio" && rt.sentado && Math.random() < 0.00055) {
+        const punto = PUNTOS_PASEO[Math.floor(Math.random() * PUNTOS_PASEO.length)];
+        rt.modo = "paseando";
+        rt.targetX = punto.x;
+        rt.targetY = punto.y;
+        ag.bocadillo = "🚶 Despejando ideas...";
+        rt.bubbleTimer = 160;
+        setTimeout(() => {
+          if (rt.modo === "paseando") enviarAEscritorio(ag);
+        }, 7000);
+      }
+
+      // Gestión del bocadillo
+      if (rt.bubbleTimer > 0) rt.bubbleTimer--;
+      if (ag.bocadillo && rt.bubbleTimer > 0) {
+        bubbleEl.style.display = "block";
+        bubbleEl.textContent = ag.bocadillo;
+        bubbleEl.classList.toggle("meeting-bubble", Boolean(rt.esReunionBubble));
+      } else {
+        bubbleEl.style.display = "none";
+      }
+
+      el.style.left = `${rt.x}px`;
+      el.style.top = `${rt.y}px`;
+
+      if (mmDot) {
+        mmDot.style.left = `${(rt.x / WORLD_W) * 192}px`;
+        mmDot.style.top = `${(rt.y / WORLD_H) * 122}px`;
+      }
+    });
+
+    if (frameCounter % 20 === 0) {
+      document.getElementById("kpi-reunion").textContent = enReunionAhora;
+      document.getElementById("kpi-sentados").textContent = `${sentadosAhora} sentados activos`;
+    }
+
+    requestAnimationFrame(tickSimulacion);
+  }
+
+  // Temporizador de 1 reunión cada minuto (primera automática a los 6s de entrar)
+  function iniciarRelojReuniones() {
+    segundosProximaJunta = 6;
+    setInterval(() => {
+      const pill = document.getElementById("meeting-timer-pill");
+      if (reunionEnCurso) {
+        if (pill) pill.textContent = "🔴 REUNIÓN EN CURSO";
+        return;
+      }
+      segundosProximaJunta--;
+      if (pill) pill.textContent = `⏱️ Próxima junta: ${Math.max(0, segundosProximaJunta)}s`;
+      if (segundosProximaJunta <= 0) {
+        convocarReunionIA(false);
+      }
+    }, 1000);
+
+    // Mini-charlas en cafetería cada 22 segundos
+    setInterval(lanzarMiniReunionCafe, 22000);
+  }
+
+  // ==========================================================================
+  // 9. RENDERIZADO DE PANELES LATERALES Y MODAL DE AGENTE
+  // ==========================================================================
   function escapeHtml(str) {
     return String(str ?? "")
       .replace(/&/g, "&amp;")
@@ -725,66 +2020,25 @@
       .replace(/"/g, "&quot;");
   }
 
-  function svgPersonita(color) {
-    return `
-      <svg viewBox="0 0 44 52" width="38" height="44" class="walking-anim">
-        <ellipse cx="22" cy="49" rx="12" ry="3" fill="rgba(20,24,36,0.18)"/>
-        <rect x="15" y="33" width="5" height="13" rx="2.5" fill="#1E293B"/>
-        <rect x="24" y="33" width="5" height="13" rx="2.5" fill="#1E293B"/>
-        <rect x="12" y="19" width="20" height="17" rx="6" fill="${color}"/>
-        <circle cx="22" cy="11" r="8" fill="#F4C29F"/>
-        <path d="M14 10 C14 3, 30 3, 30 10 C27 7, 17 7, 14 10 Z" fill="#1E1B18"/>
-        <circle cx="19" cy="11" r="1.3" fill="#141824"/>
-        <circle cx="25" cy="11" r="1.3" fill="#141824"/>
-      </svg>`;
-  }
-
-  function renderizarCiudad() {
-    const layer = document.getElementById("agents-layer");
+  function renderizarRoster() {
     const roster = document.getElementById("roster-grid");
-    let reunionCount = 0;
-
-    layer.innerHTML = agentesState.map((ag) => {
-      const slotLocal = (ag.id - 1) % 4;
-      let coords = ZONAS[ag.distrito][slotLocal];
-
-      if (ag.estado === "en_reunion") {
-        coords = ZONAS.reunion[reunionCount % ZONAS.reunion.length];
-        reunionCount++;
-      }
-
-      return `
-        <div class="agent-pawn"
-             style="left:${coords.x}%; top:${coords.y}%;"
-             onclick="abrirModalAgente(${ag.id})"
-             title="Clic para dar orden a ${escapeHtml(ag.nombre)}">
-          ${ag.bocadillo ? `<div class="speech-bubble">${escapeHtml(ag.bocadillo)}</div>` : ""}
-          ${svgPersonita(ag.avatar_color)}
-          <span class="agent-name-tag mono">${escapeHtml(ag.nombre)}</span>
-        </div>`;
-    }).join("");
-
+    if (!roster) return;
     roster.innerHTML = agentesState.map((ag) => {
       const colorDot = ag.estado === "en_reunion" ? "#0EA5E9"
         : (ag.estado === "investigando" ? "#D97706"
         : (ag.estado === "ejecutando" ? "#7C3AED" : "#10B981"));
       return `
-        <div class="roster-item" onclick="abrirModalAgente(${ag.id})">
+        <div class="roster-item" onclick="seleccionarYEditarAgente(${ag.id})">
           <span class="dot-status" style="background:${colorDot};"></span>
           <div style="min-width:0;">
-            <div style="font-size:12.5px;font-weight:800;">${escapeHtml(ag.codigo)} · ${escapeHtml(ag.nombre)}</div>
-            <div style="font-size:11px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(ag.tarea_actual)}</div>
+            <div style="font-size:12px;font-weight:800;">${escapeHtml(ag.codigo)} · ${escapeHtml(ag.nombre)}</div>
+            <div style="font-size:10.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(ag.tarea_actual)}</div>
           </div>
         </div>`;
     }).join("");
 
-    document.getElementById("kpi-reunion").textContent = reunionCount;
     const pendientes = propuestasState.filter(p => p.estado === "pendiente").length;
     document.getElementById("kpi-pendientes").textContent = pendientes;
-    document.getElementById("kpi-facturas").textContent = facturasState.length;
-
-    const totalFacturado = facturasState.reduce((acc, f) => acc + Number(f.total || 0), 0);
-    document.getElementById("kpi-ingresos").textContent = `${totalFacturado.toFixed(2)} € facturados`;
   }
 
   function setFiltroPropuestas(nuevoFiltro) {
@@ -797,6 +2051,7 @@
     const filtradas = propuestasState.filter(p => {
       if (filtroPropuestas === "pendiente") return p.estado === "pendiente";
       if (filtroPropuestas === "aprobada") return p.estado === "aprobada" || p.estado === "ejecutada";
+      if (filtroPropuestas === "descartada") return p.estado === "descartada";
       return true;
     });
 
@@ -808,34 +2063,33 @@
         <button class="pill-filter ${filtroPropuestas === 'aprobada' ? 'active' : ''}" onclick="setFiltroPropuestas('aprobada')">
           Aprobadas (${propuestasState.filter(p => p.estado === 'aprobada' || p.estado === 'ejecutada').length})
         </button>
-        <button class="pill-filter ${filtroPropuestas === 'todas' ? 'active' : ''}" onclick="setFiltroPropuestas('todas')">
-          Todas (${propuestasState.length})
+        <button class="pill-filter ${filtroPropuestas === 'descartada' ? 'active' : ''}" onclick="setFiltroPropuestas('descartada')">
+          Descartadas (${propuestasState.filter(p => p.estado === 'descartada').length})
         </button>
       </div>`;
 
     if (!filtradas.length) {
-      cont.innerHTML = barraFiltros + `<p style="font-size:13px;color:var(--ink-soft);">No hay propuestas en esta vista. Pulsa <strong>⚡ Convocar Reunión IA</strong> para generar una nueva propuesta real en Supabase.</p>`;
+      cont.innerHTML = barraFiltros + `<p style="font-size:12.5px;color:var(--ink-soft);">No hay propuestas en esta pestaña. En breve los agentes sacarán una idea nueva y distinta.</p>`;
       return;
     }
 
     cont.innerHTML = barraFiltros + filtradas.map((p) => {
       const esPendiente = p.estado === "pendiente";
       let badgeEstado = "";
-      if (p.estado === "aprobada") badgeEstado = `<span class="price-pill">✅ APROBADA · Guardada en BD (En cola)</span>`;
+      if (p.estado === "aprobada") badgeEstado = `<span class="price-pill">✅ APROBADA · En cola de creación</span>`;
       else if (p.estado === "ejecutada") badgeEstado = `<span class="price-pill">🚀 EJECUTADA EN ACADEMIA</span>`;
       else if (p.estado === "cambios_solicitados") badgeEstado = `<span class="badge-type" style="background:#FFFBEB;color:#D97706;">✏️ CAMBIOS SOLICITADOS</span>`;
-      else if (p.estado === "descartada") badgeEstado = `<span class="badge-type" style="background:#FFF1F2;color:#E11D48;">🗑️ DESCARTADA</span>`;
+      else if (p.estado === "descartada") badgeEstado = `<span class="badge-type" style="background:#FFF1F2;color:#E11D48;">🗑️ DESCARTADA (No se repetirá)</span>`;
 
       return `
         <div class="proposal-card">
           <div class="proposal-header">
             <span class="badge-type mono">${escapeHtml(p.tipo.toUpperCase())}</span>
-            ${Number(p.precio_sugerido) > 0 ? `<span class="price-pill mono">${Number(p.precio_sugerido).toFixed(2)} €</span>` : ""}
+            ${Number(p.precio_sugerido) > 0 ? `<span class="price-pill mono">${Number(p.precio_sugerido).toFixed(2)} €</span>` : `<span class="badge-type" style="background:#ECFDF5;color:#059669;">GRATIS / CAPTACIÓN</span>`}
           </div>
           <h4>${escapeHtml(p.titulo)}</h4>
           <p>${escapeHtml(p.resumen_ejecutivo)}</p>
           ${p.feedback_admin ? `<p style="font-size:11.5px;color:var(--amber);"><strong>Tu nota:</strong> ${escapeHtml(p.feedback_admin)}</p>` : ""}
-          ${p.pdf_dossier_url ? `<div style="margin-bottom:10px;"><a href="${escapeHtml(p.pdf_dossier_url)}" target="_blank" class="btn btn-light" style="padding:6px 10px;font-size:11.5px;">📄 Ver Dossier PDF</a></div>` : ""}
           ${esPendiente ? `
             <div class="proposal-actions">
               <button class="btn btn-emerald" onclick="resolverPropuesta(${p.id}, 'aprobada')">✅ Aprobar</button>
@@ -850,7 +2104,7 @@
   function renderizarReuniones() {
     const cont = document.getElementById("vista-reuniones");
     if (!reunionesState.length) {
-      cont.innerHTML = `<p style="font-size:13px;color:var(--ink-soft);">Aún no hay actas registradas. Pulsa <strong>⚡ Convocar Reunión IA</strong> para celebrar la primera sesión.</p>`;
+      cont.innerHTML = `<p style="font-size:12.5px;color:var(--ink-soft);">Las actas de las reuniones aparecerán aquí automáticamente.</p>`;
       return;
     }
     cont.innerHTML = reunionesState.map((r) => `
@@ -860,7 +2114,25 @@
           <span style="font-size:11px;color:var(--ink-soft);">${new Date(r.fecha_inicio).toLocaleString('es-ES')}</span>
         </div>
         <h4>${escapeHtml(r.titulo)}</h4>
-        <p>${escapeHtml(r.acta_resumen || 'Debate activo entre los distritos de TecnoCore City.')}</p>
+        <p>${escapeHtml(r.acta_resumen || 'Comité activo en TecnoCore City.')}</p>
+      </div>
+    `).join("");
+  }
+
+  function renderizarTabCreaciones() {
+    const cont = document.getElementById("vista-creaciones");
+    if (!cont) return;
+    if (!creacionesEnVivo.length) {
+      cont.innerHTML = `<p style="font-size:12.5px;color:var(--ink-soft);">Aquí verás cada script, guión, boletín PDF y mejora que producen los 20 agentes en tiempo real.</p>`;
+      return;
+    }
+    cont.innerHTML = creacionesEnVivo.map(c => `
+      <div class="proposal-card" style="padding:10px 12px;margin-bottom:8px;">
+        <div class="proposal-header" style="margin-bottom:2px;">
+          <span class="badge-type" style="background:#ECFDF5;color:#059669;">${escapeHtml(c.autor)}</span>
+          <span class="mono" style="font-size:10.5px;color:var(--ink-soft);">${c.hora}</span>
+        </div>
+        <div style="font-size:12.5px;font-weight:700;">${escapeHtml(c.texto)}</div>
       </div>
     `).join("");
   }
@@ -868,7 +2140,7 @@
   function renderizarFacturas() {
     const cont = document.getElementById("vista-facturas");
     if (!facturasState.length) {
-      cont.innerHTML = `<p style="font-size:13px;color:var(--ink-soft);">Sin facturas todavía. Cuando una matrícula pase a <strong>activa</strong>, Agente 17 (Carmen) emitirá su PDF aquí.</p>`;
+      cont.innerHTML = `<p style="font-size:12.5px;color:var(--ink-soft);">Sin facturas todavía. Cuando haya una matrícula activa, Carmen (AG-17) generará su PDF aquí.</p>`;
       return;
     }
     cont.innerHTML = facturasState.map((f) => `
@@ -885,15 +2157,21 @@
   }
 
   function cambiarTab(tab) {
-    ["propuestas", "reuniones", "facturas"].forEach(t => {
+    ["propuestas", "reuniones", "creaciones", "facturas"].forEach(t => {
       document.getElementById(`tab-${t}`).classList.toggle("active", tab === t);
       document.getElementById(`vista-${t}`).style.display = tab === t ? "block" : "none";
     });
   }
 
-  function abrirModalAgente(id) {
+  function seleccionarYEditarAgente(id) {
     const ag = agentesState.find(a => a.id === id);
+    const rt = runtimeAgentes.get(id);
     if (!ag) return;
+
+    if (rt) {
+      centrarCamaraEn(rt.x, rt.y, Math.max(cam.scale, 0.95));
+    }
+
     agenteEditandoId = id;
     document.getElementById("modal-ag-codigo").textContent = ag.codigo;
     document.getElementById("modal-ag-nombre").textContent = `${ag.nombre} · ${ag.rol_titulo}`;
@@ -918,6 +2196,14 @@
       fecha_actualizacion: new Date().toISOString()
     };
 
+    const ag = agentesState.find(a => a.id === agenteEditandoId);
+    const rt = runtimeAgentes.get(agenteEditandoId);
+    if (ag && rt) {
+      Object.assign(ag, cambios);
+      rt.bubbleTimer = 260;
+      if (cambios.estado !== "en_reunion") enviarAEscritorio(ag);
+    }
+
     if (sb) {
       const { error } = await sb.from("ia_agentes").update(cambios).eq("id", agenteEditandoId);
       if (error) {
@@ -926,15 +2212,16 @@
       }
       await cargarTodoDesdeSupabase();
     } else {
-      agentesState = agentesState.map(a => a.id === agenteEditandoId ? { ...a, ...cambios } : a);
-      renderizarCiudad();
+      renderizarRoster();
     }
     cerrarModalAgente();
   }
 
   async function resolverPropuesta(id, nuevoEstado, feedback = null) {
     if (!sb) {
-      alert("Conecta primero tu SUPABASE_URL arriba para guardar los cambios en la base de datos.");
+      propuestasState = propuestasState.map(p => p.id === id ? { ...p, estado: nuevoEstado, feedback_admin: feedback } : p);
+      renderizarPropuestas();
+      renderizarRoster();
       return;
     }
 
@@ -958,111 +2245,25 @@
     }
   }
 
-  async function convocarReunionIA() {
-    if (!sb) {
-      mostrarBannerUrl();
-      alert("Pega primero tu SUPABASE_URL en la barra superior para guardar reuniones y propuestas en Supabase.");
-      return;
-    }
-
-    const btn = document.getElementById("btn-reunion");
-    btn.disabled = true;
-    const elegidos = [1, 2, 7, 9, 20];
-
-    try {
-      const { error: errAg1 } = await sb.from("ia_agentes").update({
-        estado: "en_reunion",
-        tarea_actual: "En reunión estratégica en Sala Central",
-        bocadillo: "Analizando oportunidades...",
-        fecha_actualizacion: new Date().toISOString()
-      }).in("id", elegidos);
-      if (errAg1) throw errAg1;
-
-      document.getElementById("reunion-activa-texto").textContent = "Reunión en curso: Comité de Crecimiento y Lanzamientos...";
-      await cargarTodoDesdeSupabase();
-
-      const { data: reunionData, error: errReu } = await sb.from("ia_reuniones").insert({
-        titulo: "Comité de Crecimiento: Nuevos Cursos y Campaña TikTok/Reels",
-        agentes_ids: elegidos,
-        estado: "activa"
-      }).select().single();
-
-      if (errReu) throw errReu;
-
-      const propuestasCatalogo = [
-        {
-          tipo: "nuevo_servicio",
-          titulo: "Pack Intensivo: Domina Linux y Bash para Exámenes FP (ASIR/SMR)",
-          resumen_ejecutivo: "Elena (AG-01) detectó alta demanda de prácticas de Linux. Marcos (AG-02) y Nerea (AG-09) proponen 4 clases grabadas + boletín de 30 ejercicios corregidos + 3 vídeos cortos en TikTok y Shorts.",
-          precio_sugerido: 29.00,
-          agente_autor_id: 2,
-          datos_json: { canal_promo: "TikTok + YouTube Shorts", formato: "Pack intensivo" }
-        },
-        {
-          tipo: "nuevo_curso",
-          titulo: "Curso Práctico: Redes Locales y Subnetting sin Miedo",
-          resumen_ejecutivo: "Consensuado entre Torre Estrategia y Estudio Profe Carlos: 6 temas visuales con simulaciones paso a paso y boletín de 60 retos prácticos.",
-          precio_sugerido: 24.90,
-          agente_autor_id: 5,
-          datos_json: { categoria: "Redes y Seguridad", nivel: "desde_cero", total_temas: 6 }
-        },
-        {
-          tipo: "campana_redes",
-          titulo: "Serie Viral 5 Vídeos Cortos: Trucos Reales de Terminal Linux",
-          resumen_ejecutivo: "Nerea (AG-09) y Diego (AG-10) proponen publicar 5 píldoras de 45 segundos en TikTok y YouTube Shorts llevando tráfico directo a los cursos de TecnoCore.",
-          precio_sugerido: 0.00,
-          agente_autor_id: 9,
-          datos_json: { plataformas: ["TikTok", "YouTube Shorts", "Instagram Reels"], piezas: 5 }
-        }
-      ];
-      const elegida = propuestasCatalogo[Math.floor(Math.random() * propuestasCatalogo.length)];
-
-      await new Promise(r => setTimeout(r, 2400));
-
-      const { error: errProp } = await sb.from("ia_propuestas").insert({
-        ...elegida,
-        reunion_id: reunionData.id,
-        estado: "pendiente"
-      });
-      if (errProp) throw errProp;
-
-      await sb.from("ia_reuniones").update({
-        acta_resumen: `Reunión completada por Elena, Marcos, Mateo, Nerea y el Alcalde. Se elevó a bandeja ejecutiva: "${elegida.titulo}".`,
-        estado: "finalizada",
-        fecha_fin: new Date().toISOString()
-      }).eq("id", reunionData.id);
-
-      await sb.from("ia_agentes").update({
-        estado: "trabajando",
-        tarea_actual: "Propuesta enviada a bandeja de Carlos",
-        bocadillo: "¡Propuesta lista para tu OK!",
-        fecha_actualizacion: new Date().toISOString()
-      }).in("id", elegidos);
-
-      document.getElementById("reunion-activa-texto").textContent = "Reunión finalizada. Nueva propuesta lista para aprobar.";
-      filtroPropuestas = "pendiente";
-      await cargarTodoDesdeSupabase();
-    } catch (e) {
-      alert("Error durante la reunión IA: " + (e.message || e));
-    } finally {
-      btn.disabled = false;
-    }
-  }
-
   async function cargarTodoDesdeSupabase() {
     if (!sb) {
-      agentesState = [...AGENTES_DEFAULT];
-      renderizarCiudad();
+      if (!agentesState.length) {
+        agentesState = [...AGENTES_DEFAULT];
+        asegurarRuntimeAgentes();
+        crearElementosDOMAgentes();
+      }
+      renderizarRoster();
       renderizarPropuestas();
       renderizarReuniones();
+      renderizarTabCreaciones();
       renderizarFacturas();
       return;
     }
 
     const [resAg, resProp, resReu, resFact, resCursos, resLeads] = await Promise.all([
       sb.from("ia_agentes").select("*").order("id", { ascending: true }),
-      sb.from("ia_propuestas").select("*").order("fecha_creacion", { ascending: false }).limit(40),
-      sb.from("ia_reuniones").select("*").order("fecha_inicio", { ascending: false }).limit(20),
+      sb.from("ia_propuestas").select("*").order("fecha_creacion", { ascending: false }).limit(60),
+      sb.from("ia_reuniones").select("*").order("fecha_inicio", { ascending: false }).limit(25),
       sb.from("ia_facturas").select("*").order("fecha_emision", { ascending: false }).limit(30),
       sb.from("cursos").select("id, estado"),
       sb.from("leads_web").select("id, estado_seguimiento")
@@ -1076,7 +2277,22 @@
       return;
     }
 
-    agentesState = (resAg.data && resAg.data.length) ? resAg.data : [...AGENTES_DEFAULT];
+    const primeraCarga = agentesState.length === 0;
+    const nuevosAgentes = (resAg.data && resAg.data.length) ? resAg.data : [...AGENTES_DEFAULT];
+
+    if (primeraCarga) {
+      agentesState = nuevosAgentes;
+      asegurarRuntimeAgentes();
+      crearElementosDOMAgentes();
+    } else {
+      nuevosAgentes.forEach(nuevo => {
+        const actual = agentesState.find(a => a.id === nuevo.id);
+        if (actual && !reunionEnCurso) {
+          Object.assign(actual, nuevo);
+        }
+      });
+    }
+
     propuestasState = resProp.data || [];
     reunionesState = resReu.data || [];
     facturasState = resFact.data || [];
@@ -1084,11 +2300,12 @@
     const totalCursos = (resCursos.data || []).length;
     const leadsNuevos = (resLeads.data || []).filter(l => l.estado_seguimiento === "nuevo").length;
     document.getElementById("kpi-cursos").textContent = `${totalCursos} cursos`;
-    document.getElementById("kpi-leads").textContent = `${leadsNuevos} leads nuevos en web`;
+    document.getElementById("kpi-leads").textContent = `${leadsNuevos} leads nuevos`;
 
-    renderizarCiudad();
+    renderizarRoster();
     renderizarPropuestas();
     renderizarReuniones();
+    renderizarTabCreaciones();
     renderizarFacturas();
   }
 
@@ -1102,8 +2319,15 @@
       .subscribe();
   }
 
+  // Arranque completo de TecnoCore City
+  dibujarMobiliario();
+  inicializarControlesCamara();
   inicializarClienteSupabase();
-  cargarTodoDesdeSupabase();
+  cargarTodoDesdeSupabase().then(() => {
+    resetCamara();
+    requestAnimationFrame(tickSimulacion);
+    iniciarRelojReuniones();
+  });
 </script>
 </body>
 </html>

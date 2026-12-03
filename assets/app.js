@@ -117,7 +117,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.body.insertAdjacentHTML("afterbegin", shellHTML);
 
-  // Lógica Drawer Bocadillo
+  // Lógica Drawer Bocadillo con optimización táctil y cierre automático al cambiar de sección
   const drawer = document.getElementById("left-drawer");
   const backdrop = document.getElementById("drawer-backdrop");
   window.openDrawer = () => { drawer.classList.add("open"); backdrop.classList.add("open"); };
@@ -125,6 +125,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("open-drawer").onclick = openDrawer;
   document.getElementById("close-drawer").onclick = closeDrawer;
   backdrop.onclick = closeDrawer;
+
+  // Script auxiliar: cerrar menús al pulsar fuera o cambiar de sección en pantallas táctiles
+  document.querySelectorAll(".drawer-link").forEach(link => {
+    link.addEventListener("click", () => {
+      window.closeDrawer();
+    });
+  });
+
+  window.addEventListener("hashchange", () => {
+    window.closeDrawer();
+  });
 
   // Lógica Modal Auth
   let isRegister = false;

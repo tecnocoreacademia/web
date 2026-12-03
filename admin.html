@@ -42,6 +42,22 @@
             <button id="btn-maint-toggle" class="btn" style="padding:6px 14px;min-height:auto;font-size:12px;font-weight:800;border-radius:99px;cursor:pointer" onclick="toggleMantenimiento()"></button>
           </div>
           <button type="button" id="btn-abrir-crear-curso" class="btn btn-primary" style="padding:8px 14px;min-height:auto;font-size:12.5px" onclick="abrirFabricaCursos()">🎓 Crear Curso IA</button>
+          <!-- Botón de acceso exclusivo para Administrador en admin.html -->
+<a id="btn-tecnocore-city"
+   href="ciudad-ia.html"
+   style="display:none; align-items:center; gap:10px; background:linear-gradient(135deg,#141824,#2563EB); color:#fff; padding:11px 18px; border-radius:14px; font-weight:700; text-decoration:none; box-shadow:0 8px 20px rgba(37,99,235,0.28);">
+  <span>🏙️ Entrar a TecnoCore City (20 Agentes IA)</span>
+</a>
+
+<script>
+  // En tu función que carga los datos del usuario logueado en admin.html:
+  function verificarAccesoCiudadIA(usuarioActual) {
+    if (usuarioActual && usuarioActual.rol === 'admin') {
+      const btn = document.getElementById('btn-tecnocore-city');
+      if (btn) btn.style.display = 'inline-flex';
+    }
+  }
+</script>
           <button type="button" id="btn-abrir-ia-contenido" class="btn btn-gold" style="padding:8px 14px;min-height:auto;font-size:12.5px" onclick="abrirModalContenidoIA()">🎬 Crear Contenido IA</button>
           <button class="btn btn-ghost" style="padding:8px 14px;min-height:auto;font-size:12.5px" onclick="cargarTodo()">🔄 Actualizar</button>
         </div>

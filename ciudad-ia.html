@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TecnoCore City · Centro de Mando IA (20 Agentes)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg-cream: #FBF9F5;
+      --bg-card: #FFFFFF;
+      --bg-sand: #F3EFE6;
+      --ink: #141824;
+      --ink-soft: #475569;
+      --border: #E6DFD3;
+      --blue: #2563EB;
+      --emerald: #059669;
+      --amber: #D97706;
+      --purple: #7C3AED;
+      --rose: #E11D48;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--bg-cream);
+      color: var(--ink);
+      overflow-x: hidden;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Barra superior */
+    .topbar {
+      background: var(--bg-card);
+      border-bottom: 2px solid var(--border);
+      padding: 14px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .brand img {
+      width: 44px;
+      height: 44px;
+      object-fit: contain;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      padding: 3px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+    }
+    .brand span {
+      font-size: 12px;
+      color: var(--blue);
+      font-weight: 700;
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      text-decoration: none;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--blue); color: #fff; box-shadow: 0 6px 16px rgba(37,99,235,0.25); }
+    .btn-dark { background: var(--ink); color: #fff; }
+    .btn-light { background: var(--bg-sand); color: var(--ink); border: 1.5px solid var(--border); }
+    .btn-emerald { background: var(--emerald); color: #fff; }
+    .btn-amber { background: var(--amber); color: #fff; }
+    .btn-rose { background: #FFF1F2; color: var(--rose); border: 1.5px solid #FECDD3; }
+
+    /* Layout principal */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 440px;
+      gap: 20px;
+      padding: 20px 24px;
+      max-width: 1760px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1200px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    /* KPIs superiores */
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1.8px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 16px;
+    }
+    .kpi-label { font-size: 11px; font-weight: 700; color: var(--ink-soft); }
+    .kpi-val { font-size: 24px; font-weight: 800; margin-top: 2px; }
+
+    /* Mapa de la Ciudad Virtual */
+    .city-wrapper {
+      background: radial-gradient(circle at 50% 50%, #FFFDF9 0%, #F5F0E6 100%);
+      border: 2.5px solid var(--border);
+      border-radius: 26px;
+      position: relative;
+      height: 700px;
+      overflow: hidden;
+      box-shadow: 0 16px 36px rgba(20,24,36,0.06);
+    }
+    .city-grid-lines {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(20,24,36,0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(20,24,36,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    /* Caminos de la ciudad */
+    .road-h {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      top: 48%;
+      height: 34px;
+      background: #E6DFD3;
+      border-top: 2px dashed #CBD5E1;
+      border-bottom: 2px dashed #CBD5E1;
+      border-radius: 18px;
+    }
+    .road-v {
+      position: absolute;
+      top: 12%;
+      bottom: 12%;
+      left: 48.5%;
+      width: 34px;
+      background: #E6DFD3;
+      border-left: 2px dashed #CBD5E1;
+      border-right: 2px dashed #CBD5E1;
+      border-radius: 18px;
+    }
+
+    /* Edificios */
+    .building {
+      position: absolute;
+      width: 245px;
+      background: rgba(255,255,255,0.95);
+      border: 2.5px solid var(--border);
+      border-radius: 20px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 24px rgba(20,24,36,0.07);
+      z-index: 5;
+    }
+    .building-tag {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      display: inline-block;
+      margin-bottom: 4px;
+    }
+    .building h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .building p {
+      margin: 2px 0 0;
+      font-size: 11px;
+      color: var(--ink-soft);
+    }
+
+    /* Posiciones de los 5 Distritos + Sala Central */
+    #b-distrito-1 { top: 24px; left: 26px; border-top: 5px solid var(--blue); }
+    #b-distrito-2 { top: 24px; right: 26px; border-top: 5px solid var(--emerald); }
+    #b-distrito-3 { bottom: 24px; left: 26px; border-top: 5px solid var(--amber); }
+    #b-distrito-4 { bottom: 24px; right: 26px; border-top: 5px solid var(--purple); }
+    #b-distrito-5 { top: 24px; left: 50%; transform: translateX(-50%); border-top: 5px solid var(--rose); }
+
+    #b-sala-reuniones {
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 270px;
+      background: #141824;
+      color: #FFFFFF;
+      border: 3px solid #38BDF8;
+      text-align: center;
+      z-index: 6;
+    }
+    #b-sala-reuniones p { color: #CBD5E1; }
+
+    /* Personitas (Agentes) */
+    .agent-pawn {
+      position: absolute;
+      width: 44px;
+      height: 58px;
+      transform: translate(-50%, -50%);
+      transition: left 1.8s cubic-bezier(0.22, 1, 0.36, 1), top 1.8s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 20;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .agent-pawn:hover { z-index: 40; transform: translate(-50%, -54%) scale(1.12); }
+
+    .speech-bubble {
+      position: absolute;
+      bottom: 60px;
+      background: #FFFFFF;
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+      border-radius: 10px;
+      padding: 4px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+      max-width: 175px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+      pointer-events: none;
+    }
+    .agent-name-tag {
+      background: rgba(20,24,36,0.9);
+      color: #fff;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 6px;
+      margin-top: -2px;
+      white-space: nowrap;
+    }
+
+    @keyframes walkBounce {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .walking-anim { animation: walkBounce 0.65s infinite ease-in-out; }
+
+    /* Panel lateral derecho: Bandeja de Aprobación + Facturas */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .panel-box {
+      background: var(--bg-card);
+      border: 2px solid var(--border);
+      border-radius: 22px;
+      padding: 18px;
+      max-height: 760px;
+      overflow-y: auto;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      background: var(--bg-sand);
+      padding: 5px;
+      border-radius: 14px;
+    }
+    .tab-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      color: var(--ink-soft);
+    }
+    .tab-btn.active {
+      background: #FFFFFF;
+      color: var(--ink);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+
+    .proposal-card {
+      border: 1.8px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+      background: var(--bg-cream);
+    }
+    .proposal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .badge-type {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #EFF6FF;
+      color: var(--blue);
+    }
+    .price-pill {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--emerald);
+      background: #ECFDF5;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .proposal-card h4 { margin: 4px 0 6px; font-size: 15px; }
+    .proposal-card p { margin: 0 0 10px; font-size: 12.5px; color: var(--ink-soft); line-height: 1.45; }
+    .proposal-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Lista inferior de los 20 agentes */
+    .roster-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .roster-item {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .dot-status {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="scripts/logo.png" onerror="this.style.display='none'" alt="Logo TecnoCore">
+      <div>
+        <span class="mono">CENTRO DE MANDO EJECUTIVO · SOLO ADMIN</span>
+        <h1>🏙️ TecnoCore City — 20 Agentes Autónomos</h1>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-primary" onclick="simularRondaReunion()">⚡ Simular Reunión en Vivo</button>
+      <button class="btn btn-light" onclick="cargarTodoDesdeSupabase()">🔄 Sincronizar BD</button>
+      <a href="admin.html" class="btn btn-dark">← Volver al Panel Admin</a>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- COLUMNA IZQUIERDA: MAPA DE LA CIUDAD + PLANTILLA -->
+    <div>
+      <div class="kpis">
+        <div class="kpi-card">
+          <div class="kpi-label mono">AGENTES ACTIVOS</div>
+          <div class="kpi-val" id="kpi-agentes">20 / 20</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label mono">EN REUNIÓN AHORA</div>
+          <div class="kpi-val" id="kpi-reunion" style="color:var(--blue);">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label mono">PENDIENTES DE TU OK</div>
+          <div class="kpi-val" id="kpi-pendientes" style="color:var(--amber);">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label mono">FACTURAS PDF EMITIDAS</div>
+          <div class="kpi-val" id="kpi-facturas" style="color:var(--emerald);">0</div>
+        </div>
+      </div>
+
+      <div class="city-wrapper" id="city-stage">
+        <div class="city-grid-lines"></div>
+        <div class="road-h"></div>
+        <div class="road-v"></div>
+
+        <!-- 5 EDIFICIOS DE DISTRITO -->
+        <div class="building" id="b-distrito-1">
+          <span class="building-tag mono" style="background:#EFF6FF;color:var(--blue);">DISTRITO 01 · AG 01-04</span>
+          <h3>📈 Torre Estrategia</h3>
+          <p>Tendencias, precios, servicios y B2B</p>
+        </div>
+
+        <div class="building" id="b-distrito-5">
+          <span class="building-tag mono" style="background:#FFF1F2;color:var(--rose);">DISTRITO 05 · AG 17-20</span>
+          <h3>🏛️ Ayuntamiento y Finanzas</h3>
+          <p>Facturas PDF, QA web, diplomas y Alcalde</p>
+        </div>
+
+        <div class="building" id="b-distrito-2">
+          <span class="building-tag mono" style="background:#ECFDF5;color:var(--emerald);">DISTRITO 02 · AG 05-08</span>
+          <h3>🎬 Estudio Profe Carlos</h3>
+          <p>Temarios, guiones, vídeos 2D y apuntes PDF</p>
+        </div>
+
+        <div class="building" id="b-distrito-3">
+          <span class="building-tag mono" style="background:#FFFBEB;color:var(--amber);">DISTRITO 03 · AG 09-12</span>
+          <h3>📣 Plaza Marketing</h3>
+          <p>Reels, Instagram, SEO y campañas email</p>
+        </div>
+
+        <div class="building" id="b-distrito-4">
+          <span class="building-tag mono" style="background:#F5F3FF;color:var(--purple);">DISTRITO 04 · AG 13-16</span>
+          <h3>🎓 Campus Alumnos</h3>
+          <p>Tutor IA 24/7, particulares y mentoría TFC</p>
+        </div>
+
+        <!-- SALA CENTRAL DE REUNIONES -->
+        <div class="building" id="b-sala-reuniones">
+          <span class="building-tag mono" style="background:#0EA5E9;color:#141824;">PLAZA CENTRAL</span>
+          <h3>🤝 Sala de Reuniones IA</h3>
+          <p id="reunion-activa-texto">Sin reunión activa. Agentes en sus puestos.</p>
+        </div>
+
+        <!-- CAPA DINÁMICA DE LOS 20 MUÑEQUITOS -->
+        <div id="agents-layer"></div>
+      </div>
+
+      <!-- DIRECTORIO EN TIEMPO REAL DE LOS 20 AGENTES -->
+      <div class="roster-grid" id="roster-grid"></div>
+    </div>
+
+    <!-- COLUMNA DERECHA: BANDEJA DE APROBACIÓN HUMANA Y FACTURAS -->
+    <aside class="sidebar">
+      <div class="panel-box">
+        <div class="tabs">
+          <button class="tab-btn active" id="tab-propuestas" onclick="cambiarTab('propuestas')">📋 Propuestas IA</button>
+          <button class="tab-btn" id="tab-facturas" onclick="cambiarTab('facturas')">🧾 Facturas PDF</button>
+        </div>
+
+        <div id="vista-propuestas"></div>
+        <div id="vista-facturas" style="display:none;"></div>
+      </div>
+    </aside>
+  </main>
+
+<script>
+  // ==========================================================================
+  // CONFIGURACIÓN DE TU SUPABASE (Pega aquí tu URL y tu ANON_KEY pública)
+  // ==========================================================================
+  const SUPABASE_URL = "https://TU-PROYECTO.supabase.co";
+  const SUPABASE_ANON_KEY = "TU-ANON-KEY";
+
+  const supabaseReady = !SUPABASE_URL.includes("TU-PROYECTO") && window.supabase;
+  const sb = supabaseReady ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+  // Coordenadas base de cada edificio en porcentaje dentro del mapa
+  const ZONAS = {
+    1: [ {x: 10, y: 24}, {x: 16, y: 24}, {x: 10, y: 31}, {x: 16, y: 31} ], // Torre Estrategia
+    2: [ {x: 84, y: 24}, {x: 90, y: 24}, {x: 84, y: 31}, {x: 90, y: 31} ], // Estudio Profe Carlos
+    3: [ {x: 10, y: 74}, {x: 16, y: 74}, {x: 10, y: 81}, {x: 16, y: 81} ], // Plaza Marketing
+    4: [ {x: 84, y: 74}, {x: 90, y: 74}, {x: 84, y: 81}, {x: 90, y: 81} ], // Campus Alumnos
+    5: [ {x: 44, y: 24}, {x: 48, y: 24}, {x: 52, y: 24}, {x: 56, y: 24} ], // Ayuntamiento
+    reunion: [
+      {x: 42, y: 44}, {x: 58, y: 44}, {x: 42, y: 58}, {x: 58, y: 58}, {x: 50, y: 61}
+    ]
+  };
+
+  let agentesState = [];
+  let propuestasState = [];
+  let facturasState = [];
+
+  // Datos iniciales de respaldo si aún no conectaste las claves
+  const AGENTES_DEFAULT = [
+    { id: 1,  codigo: 'AG-01', nombre: 'Elena',   rol_titulo: 'Radar de Tendencias',          distrito: 1, estado: 'investigando', tarea_actual: 'Analizando demanda FP Informática', bocadillo: '¡Linux y Bash suben un 40%!', avatar_color: '#2563EB' },
+    { id: 2,  codigo: 'AG-02', nombre: 'Marcos',  rol_titulo: 'Arquitecto de Servicios',      distrito: 1, estado: 'trabajando',   tarea_actual: 'Pack Rescate Exámenes ASIR',     bocadillo: 'Pack intensivo 29€',         avatar_color: '#2563EB' },
+    { id: 3,  codigo: 'AG-03', nombre: 'Sofía',   rol_titulo: 'Analista de Conversión',       distrito: 1, estado: 'trabajando',   tarea_actual: 'Optimizando página matrícula',   bocadillo: 'Bundle curso + tutoría',     avatar_color: '#2563EB' },
+    { id: 4,  codigo: 'AG-04', nombre: 'Hugo',    rol_titulo: 'Cazador B2B y Pymes',          distrito: 1, estado: 'investigando', tarea_actual: 'Dossier ciberseguridad pymes',   bocadillo: 'Taller empresas listo',       avatar_color: '#2563EB' },
+    { id: 5,  codigo: 'AG-05', nombre: 'Valeria', rol_titulo: 'Diseñadora Curricular',        distrito: 2, estado: 'trabajando',   tarea_actual: 'Temario SQL desde cero',         bocadillo: '3 bloques progresivos',      avatar_color: '#059669' },
+    { id: 6,  codigo: 'AG-06', nombre: 'Lucas',   rol_titulo: 'Guionista Didáctico',          distrito: 2, estado: 'trabajando',   tarea_actual: 'Analogías visuales TCP/IP',      bocadillo: 'Analogía súper clara',       avatar_color: '#059669' },
+    { id: 7,  codigo: 'AG-07', nombre: 'Mateo',   rol_titulo: 'Productor Audiovisual 2D',     distrito: 2, estado: 'trabajando',   tarea_actual: 'Coreografías Profe Carlos',      bocadillo: 'Render 2D listo',            avatar_color: '#059669' },
+    { id: 8,  codigo: 'AG-08', nombre: 'Clara',   rol_titulo: 'Maquetadora Editorial',        distrito: 2, estado: 'trabajando',   tarea_actual: 'Boletín 10 retos + soluciones',  bocadillo: 'PDFs maquetados',            avatar_color: '#059669' },
+    { id: 9,  codigo: 'AG-09', nombre: 'Nerea',   rol_titulo: 'Guionista Viral Reels',        distrito: 3, estado: 'investigando', tarea_actual: 'Clips cortos 45s para IG',       bocadillo: 'Gancho en 3 segundos',       avatar_color: '#D97706' },
+    { id: 10, codigo: 'AG-10', nombre: 'Diego',   rol_titulo: 'Copywriter Social',            distrito: 3, estado: 'trabajando',   tarea_actual: 'Carrusel comandos Linux',        bocadillo: 'Post listo para publicar',   avatar_color: '#D97706' },
+    { id: 11, codigo: 'AG-11', nombre: 'Paula',   rol_titulo: 'Especialista SEO',             distrito: 3, estado: 'trabajando',   tarea_actual: 'Artículo errores permisos chmod',bocadillo: 'SEO orgánico subiendo',      avatar_color: '#D97706' },
+    { id: 12, codigo: 'AG-12', nombre: 'Álvaro',  rol_titulo: 'Director de Campañas',         distrito: 3, estado: 'trabajando',   tarea_actual: 'Secuencia email leads_web',      bocadillo: 'Campaña lanzamiento',        avatar_color: '#D97706' },
+    { id: 13, codigo: 'AG-13', nombre: 'Iris',    rol_titulo: 'Tutora IA 24/7',               distrito: 4, estado: 'trabajando',   tarea_actual: 'Resolviendo dudas en aula',      bocadillo: 'Ayudando en Bash',           avatar_color: '#7C3AED' },
+    { id: 14, codigo: 'AG-14', nombre: 'Dani',    rol_titulo: 'Coord. Particulares',          distrito: 4, estado: 'trabajando',   tarea_actual: 'Clasificando leads_web',         bocadillo: '2 solicitudes nuevas',       avatar_color: '#7C3AED' },
+    { id: 15, codigo: 'AG-15', nombre: 'Sara',    rol_titulo: 'Coach Anti-Abandono',          distrito: 4, estado: 'trabajando',   tarea_actual: 'Revisando progreso alumnos',     bocadillo: 'Grupo activo al 92%',        avatar_color: '#7C3AED' },
+    { id: 16, codigo: 'AG-16', nombre: 'Leo',     rol_titulo: 'Mentor Proyectos Finales',     distrito: 4, estado: 'trabajando',   tarea_actual: 'Mentoría TFC Docker/Proxmox',   bocadillo: 'Revisando memoria TFC',      avatar_color: '#7C3AED' },
+    { id: 17, codigo: 'AG-17', nombre: 'Carmen',  rol_titulo: 'Contable y Facturación PDF',   distrito: 5, estado: 'trabajando',   tarea_actual: 'Facturas PDF matrículas',        bocadillo: 'Facturas al día',            avatar_color: '#E11D48' },
+    { id: 18, codigo: 'AG-18', nombre: 'Jorge',   rol_titulo: 'Auditor QA Web',               distrito: 5, estado: 'trabajando',   tarea_actual: 'Chequeo enlaces /embed/',        bocadillo: 'Web sin errores 404',        avatar_color: '#E11D48' },
+    { id: 19, codigo: 'AG-19', nombre: 'Martina', rol_titulo: 'Gestora de Diplomas',          distrito: 5, estado: 'trabajando',   tarea_actual: 'Verificando notas finales',      bocadillo: 'Diplomas listos',            avatar_color: '#E11D48' },
+    { id: 20, codigo: 'AG-20', nombre: 'Alcalde', rol_titulo: 'Director Operaciones IA',      distrito: 5, estado: 'trabajando',   tarea_actual: 'Coordinando TecnoCore City',     bocadillo: 'Todo listo para Carlos',     avatar_color: '#141824' }
+  ];
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function svgPersonita(color) {
+    return `
+      <svg viewBox="0 0 44 52" width="38" height="44" class="walking-anim">
+        <ellipse cx="22" cy="49" rx="12" ry="3" fill="rgba(20,24,36,0.18)"/>
+        <rect x="15" y="33" width="5" height="13" rx="2.5" fill="#1E293B"/>
+        <rect x="24" y="33" width="5" height="13" rx="2.5" fill="#1E293B"/>
+        <rect x="12" y="19" width="20" height="17" rx="6" fill="${color}"/>
+        <circle cx="22" cy="11" r="8" fill="#F4C29F"/>
+        <path d="M14 10 C14 3, 30 3, 30 10 C27 7, 17 7, 14 10 Z" fill="#1E1B18"/>
+        <circle cx="19" cy="11" r="1.3" fill="#141824"/>
+        <circle cx="25" cy="11" r="1.3" fill="#141824"/>
+      </svg>`;
+  }
+
+  function renderizarCiudad() {
+    const layer = document.getElementById("agents-layer");
+    const roster = document.getElementById("roster-grid");
+    let reunionCount = 0;
+
+    layer.innerHTML = agentesState.map((ag) => {
+      const slotLocal = (ag.id - 1) % 4;
+      let coords = ZONAS[ag.distrito][slotLocal];
+
+      if (ag.estado === "en_reunion") {
+        coords = ZONAS.reunion[reunionCount % ZONAS.reunion.length];
+        reunionCount++;
+      }
+
+      return `
+        <div class="agent-pawn" style="left:${coords.x}%; top:${coords.y}%;" title="${escapeHtml(ag.nombre)} — ${escapeHtml(ag.tarea_actual)}">
+          ${ag.bocadillo ? `<div class="speech-bubble">${escapeHtml(ag.bocadillo)}</div>` : ""}
+          ${svgPersonita(ag.avatar_color)}
+          <span class="agent-name-tag mono">${escapeHtml(ag.nombre)}</span>
+        </div>`;
+    }).join("");
+
+    roster.innerHTML = agentesState.map((ag) => {
+      const colorDot = ag.estado === "en_reunion" ? "#0EA5E9" : (ag.estado === "investigando" ? "#D97706" : "#10B981");
+      return `
+        <div class="roster-item">
+          <span class="dot-status" style="background:${colorDot};"></span>
+          <div style="min-width:0;">
+            <div style="font-size:12.5px;font-weight:800;">${escapeHtml(ag.codigo)} · ${escapeHtml(ag.nombre)}</div>
+            <div style="font-size:11px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(ag.tarea_actual)}</div>
+          </div>
+        </div>`;
+    }).join("");
+
+    document.getElementById("kpi-reunion").textContent = reunionCount;
+    const pendientes = propuestasState.filter(p => p.estado === "pendiente").length;
+    document.getElementById("kpi-pendientes").textContent = pendientes;
+    document.getElementById("kpi-facturas").textContent = facturasState.length;
+  }
+
+  function renderizarPropuestas() {
+    const cont = document.getElementById("vista-propuestas");
+    if (!propuestasState.length) {
+      cont.innerHTML = `<p style="font-size:13px;color:var(--ink-soft);">No hay propuestas pendientes ahora mismo. Pulsa <strong>Simular Reunión en Vivo</strong> o espera al siguiente ciclo del cerebro IA.</p>`;
+      return;
+    }
+
+    cont.innerHTML = propuestasState.map((p) => {
+      const esPendiente = p.estado === "pendiente";
+      const badgeEstado = p.estado === "aprobada"
+        ? `<span class="price-pill">✅ APROBADA (En cola de ejecución)</span>`
+        : (p.estado === "ejecutada" ? `<span class="price-pill">🚀 EJECUTADA EN WEB</span>` : "");
+
+      return `
+        <div class="proposal-card">
+          <div class="proposal-header">
+            <span class="badge-type mono">${escapeHtml(p.tipo.toUpperCase())}</span>
+            ${p.precio_sugerido > 0 ? `<span class="price-pill mono">${Number(p.precio_sugerido).toFixed(2)} €</span>` : ""}
+          </div>
+          <h4>${escapeHtml(p.titulo)}</h4>
+          <p>${escapeHtml(p.resumen_ejecutivo)}</p>
+          ${p.pdf_dossier_url ? `<div style="margin-bottom:10px;"><a href="${escapeHtml(p.pdf_dossier_url)}" target="_blank" class="btn btn-light" style="padding:6px 10px;font-size:11.5px;">📄 Ver Dossier PDF</a></div>` : ""}
+          ${esPendiente ? `
+            <div class="proposal-actions">
+              <button class="btn btn-emerald" onclick="resolverPropuesta(${p.id}, 'aprobada')">✅ Aprobar</button>
+              <button class="btn btn-amber" onclick="pedirCambiosPropuesta(${p.id})">✏️ Pedir cambios</button>
+              <button class="btn btn-rose" onclick="resolverPropuesta(${p.id}, 'descartada')">🗑️ Descartar</button>
+            </div>
+          ` : badgeEstado}
+        </div>`;
+    }).join("");
+  }
+
+  function renderizarFacturas() {
+    const cont = document.getElementById("vista-facturas");
+    if (!facturasState.length) {
+      cont.innerHTML = `<p style="font-size:13px;color:var(--ink-soft);">Aún no hay facturas emitidas. En cuanto una matrícula pase a <strong>activa</strong>, Agente 17 (Carmen) generará su PDF oficial aquí.</p>`;
+      return;
+    }
+    cont.innerHTML = facturasState.map((f) => `
+      <div class="proposal-card">
+        <div class="proposal-header">
+          <span class="badge-type mono">${escapeHtml(f.numero_factura)}</span>
+          <span class="price-pill mono">${Number(f.total).toFixed(2)} €</span>
+        </div>
+        <h4>${escapeHtml(f.cliente_nombre)}</h4>
+        <p>${escapeHtml(f.concepto)}</p>
+        ${f.pdf_url ? `<a href="${escapeHtml(f.pdf_url)}" target="_blank" class="btn btn-dark" style="padding:6px 12px;font-size:12px;">🧾 Descargar Factura PDF</a>` : ""}
+      </div>
+    `).join("");
+  }
+
+  function cambiarTab(tab) {
+    document.getElementById("tab-propuestas").classList.toggle("active", tab === "propuestas");
+    document.getElementById("tab-facturas").classList.toggle("active", tab === "facturas");
+    document.getElementById("vista-propuestas").style.display = tab === "propuestas" ? "block" : "none";
+    document.getElementById("vista-facturas").style.display = tab === "facturas" ? "block" : "none";
+  }
+
+  async function resolverPropuesta(id, nuevoEstado, feedback = null) {
+    if (sb) {
+      await sb.from("ia_propuestas").update({
+        estado: nuevoEstado,
+        feedback_admin: feedback,
+        fecha_resolucion: new Date().toISOString()
+      }).eq("id", id);
+      await cargarTodoDesdeSupabase();
+    } else {
+      const item = propuestasState.find(x => x.id === id);
+      if (item) item.estado = nuevoEstado;
+      renderizarCiudad();
+      renderizarPropuestas();
+    }
+  }
+
+  function pedirCambiosPropuesta(id) {
+    const nota = prompt("¿Qué cambios quieres que hagan los agentes en esta propuesta?");
+    if (nota !== null && nota.trim() !== "") {
+      resolverPropuesta(id, "cambios_solicitados", nota.trim());
+    }
+  }
+
+  // Simulación interactiva para ver a los muñequitos caminar a la sala de reuniones
+  async function simularRondaReunion() {
+    const elegidos = [1, 2, 7, 9, 20];
+    agentesState = agentesState.map(ag => {
+      if (elegidos.includes(ag.id)) {
+        return { ...ag, estado: "en_reunion", bocadillo: "Debatiendo nuevo lanzamiento..." };
+      }
+      return ag;
+    });
+    document.getElementById("reunion-activa-texto").textContent = "Reunión en curso: Diseño de Pack Intensivo FP + Campaña Reels";
+    renderizarCiudad();
+
+    setTimeout(() => {
+      const nueva = {
+        id: Date.now(),
+        tipo: "nuevo_servicio",
+        titulo: "Pack Intensivo: Domina Linux y Bash para Exámenes FP (ASIR/SMR)",
+        resumen_ejecutivo: "Elena (AG-01) detectó un pico de búsquedas de exámenes prácticos de Linux. Marcos (AG-02) y Nerea (AG-09) proponen lanzar un pack de 4 clases grabadas + boletín de 30 ejercicios corregidos + 3 Reels gancho.",
+        precio_sugerido: 29.00,
+        estado: "pendiente"
+      };
+      propuestasState.unshift(nueva);
+
+      agentesState = agentesState.map(ag => {
+        if (elegidos.includes(ag.id)) {
+          return { ...ag, estado: "trabajando", bocadillo: "¡Propuesta enviada al Jefe!" };
+        }
+        return ag;
+      });
+      document.getElementById("reunion-activa-texto").textContent = "Reunión finalizada. Propuesta enviada a tu bandeja.";
+      renderizarCiudad();
+      renderizarPropuestas();
+    }, 3200);
+  }
+
+  async function cargarTodoDesdeSupabase() {
+    if (!sb) {
+      agentesState = [...AGENTES_DEFAULT];
+      propuestasState = [
+        {
+          id: 101,
+          tipo: "nuevo_curso",
+          titulo: "Curso Práctico: Redes Locales y Subnetting sin Miedo",
+          resumen_ejecutivo: "Propuesta consensuada entre Torre Estrategia y Estudio Profe Carlos: 6 temas visuales con simulaciones de paquetes y boletín de 60 retos.",
+          precio_sugerido: 24.90,
+          estado: "pendiente"
+        }
+      ];
+      renderizarCiudad();
+      renderizarPropuestas();
+      renderizarFacturas();
+      return;
+    }
+
+    const [resAg, resProp, resFact] = await Promise.all([
+      sb.from("ia_agentes").select("*").order("id", { ascending: true }),
+      sb.from("ia_propuestas").select("*").order("fecha_creacion", { ascending: false }).limit(20),
+      sb.from("ia_facturas").select("*").order("fecha_emision", { ascending: false }).limit(20)
+    ]);
+
+    agentesState = (resAg.data && resAg.data.length) ? resAg.data : [...AGENTES_DEFAULT];
+    propuestasState = resProp.data || [];
+    facturasState = resFact.data || [];
+
+    renderizarCiudad();
+    renderizarPropuestas();
+    renderizarFacturas();
+  }
+
+  // Arrancar ciudad y suscribirse a cambios en tiempo real
+  cargarTodoDesdeSupabase();
+  if (sb) {
+    sb.channel("tecnocore-city-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "ia_agentes" }, cargarTodoDesdeSupabase)
+      .on("postgres_changes", { event: "*", schema: "public", table: "ia_propuestas" }, cargarTodoDesdeSupabase)
+      .on("postgres_changes", { event: "*", schema: "public", table: "ia_facturas" }, cargarTodoDesdeSupabase)
+      .subscribe();
+  }
+</script>
+</body>
+</html>

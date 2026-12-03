@@ -93,9 +93,9 @@ def llamar_gemini_json(prompt: str, temperature: float = 0.75, preferir_pro: boo
 
     client = genai.Client(api_key=GEMINI_API_KEY)
     modelos = (
-        ("gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash")
+        ("gemini-3.8-flash", "gemini-3.5-flash-lite")
         if preferir_pro
-        else ("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash")
+        else ("gemini-3.5-flash-lite", "gemini-3.8-flash")
     )
     for modelo in modelos:
         try:

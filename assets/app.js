@@ -88,21 +88,24 @@ document.addEventListener("DOMContentLoaded", async () => {
           Entra con tu cuenta de <strong>Alumno</strong> (SMR/ASIR), <strong>Profesor</strong> o <strong>Administrador</strong>.
         </p>
 
-        <form id="auth-form">
+        <form id="auth-form" novalidate>
           <div class="field" id="field-reg-nombre" style="display:none">
             <label for="auth-nombre">Nombre y apellidos</label>
             <input type="text" id="auth-nombre" class="tc-input" placeholder="Ej. Carlos Prieto">
+            <small class="tc-help-text" id="help-nombre" style="display:none;color:var(--muted);font-size:11.5px;margin-top:4px;"></small>
           </div>
           <div class="field">
             <label for="auth-email">Correo electrónico</label>
             <input type="email" id="auth-email" class="tc-input" placeholder="tu@correo.com" required>
+            <small class="tc-help-text" id="help-email" style="display:none;font-size:11.5px;margin-top:4px;"></small>
           </div>
           <div class="field">
             <label for="auth-pass">Contraseña</label>
             <input type="password" id="auth-pass" class="tc-input" placeholder="Mínimo 6 caracteres" required>
+            <small class="tc-help-text" id="help-pass" style="display:none;font-size:11.5px;margin-top:4px;"></small>
           </div>
 
-          <button type="submit" class="btn btn-primary" id="auth-submit" style="width:100%">Entrar en mi perfil →</button>
+          <button type="submit" class="btn btn-primary" id="auth-submit" style="width:100%" disabled>Entrar en mi perfil →</button>
           <div id="auth-msg" class="status-msg"></div>
         </form>
 
@@ -142,6 +145,79 @@ document.addEventListener("DOMContentLoaded", async () => {
   let isRegister = false;
   const authModal = document.getElementById("auth-modal");
   const authMsg = document.getElementById("auth-msg");
+  const emailInput = document.getElementById("auth-email");
+  const passInput = document.getElementById("auth-pass");
+  const nombreInput = document.getElementById("auth-nombre");
+  const submitBtn = document.getElementById("auth-submit");
+  const helpEmail = document.getElementById("help-email");
+  const helpPass = document.getElementById("help-pass");
+
+  // Funciones de validación en tiempo real
+  const isValidEmail = (email) => {
+    const re = /^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$/;
+    return re.test(String(email).toLowerCase());
+  };
+
+  const updateFieldState = (input, isValid, message, helpEl) => {
+    if (input.value.trim() === "") {
+      input.classList.remove("is-valid", "is-error");
+      helpEl.style.display = "none";
+      return;
+    }
+    if (isValid) {
+      input.classList.remove("is-error");
+      input.classList.add("is-valid");
+      helpEl.style.display = "none";
+    } else {
+      input.classList.remove("is-valid");
+      input.classList.add("is-error");
+      helpEl.textContent = message;
+      helpEl.style.color = "#fca5a5";
+      helpEl.style.display = "block";
+    }
+  };
+
+  const checkFormValidity = () => {
+    const emailVal = emailInput.value.trim();
+    const passVal = passInput.value;
+    const emailOk = isValidEmail(emailVal);
+    const passOk = passVal.length >= 6;
+
+    if (emailOk && passOk) {
+      submitBtn.removeAttribute("disabled");
+      submitBtn.style.opacity = "1";
+      submitBtn.style.cursor = "pointer";
+    } else {
+      submitBtn.setAttribute("disabled", "true");
+      submitBtn.style.opacity = "0.6";
+      submitBtn.style.cursor = "not-allowed";
+    }
+  };
+
+  // Escuchas de eventos 'input' y 'blur'
+  emailInput.addEventListener("input", () => {
+    const val = emailInput.value.trim();
+    updateFieldState(emailInput, isValidEmail(val), "Introduce un correo electrónico válido (ej. tu@correo.com)", helpEmail);
+    checkFormValidity();
+  });
+  emailInput.addEventListener("blur", () => {
+    const val = emailInput.value.trim();
+    if (val !== "") {
+      updateFieldState(emailInput, isValidEmail(val), "Introduce un correo electrónico válido (ej. tu@correo.com)", helpEmail);
+    }
+  });
+
+  passInput.addEventListener("input", () => {
+    const val = passInput.value;
+    updateFieldState(passInput, val.length >= 6, "La contraseña debe tener al menos 6 caracteres", helpPass);
+    checkFormValidity();
+  });
+  passInput.addEventListener("blur", () => {
+    const val = passInput.value;
+    if (val !== "") {
+      updateFieldState(passInput, val.length >= 6, "La contraseña debe tener al menos 6 caracteres", helpPass);
+    }
+  });
 
   window.openAuthModal = () => {
     if (window.TC.user) {
@@ -151,6 +227,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     authMsg.className = "status-msg";
     authMsg.textContent = "";
     authModal.classList.add("open");
+    checkFormValidity();
   };
   window.closeAuthModal = () => authModal.classList.remove("open");
 
@@ -163,14 +240,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     e.target.textContent = isRegister ? "¿Ya tienes cuenta? Inicia sesión" : "¿Aún no tienes cuenta de alumno? Regístrate aquí";
     authMsg.className = "status-msg";
     authMsg.textContent = "";
+    checkFormValidity();
   };
 
   document.getElementById("auth-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const email = document.getElementById("auth-email").value.trim();
-    const password = document.getElementById("auth-pass").value;
-    const nombre = document.getElementById("auth-nombre").value.trim();
-    const btn = document.getElementById("auth-submit");
+    const email = emailInput.value.trim();
+    const password = passInput.value;
+    const nombre = nombreInput.value.trim();
+    const btn = submitBtn;
 
     const originalBtnText = btn.textContent;
     btn.disabled = true;

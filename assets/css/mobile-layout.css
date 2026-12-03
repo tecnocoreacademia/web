@@ -131,6 +131,12 @@ body::before {
   text-decoration: none;
 }
 
+/* Optimización de Transiciones y Hardware Acceleration para el Drawer */
+.drawer {
+  will-change: transform;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 /* Barra de navegación inferior tipo App (Móvil) */
 .tc-tabbar {
   position: fixed;

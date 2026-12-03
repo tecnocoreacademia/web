@@ -120,10 +120,24 @@ document.addEventListener("DOMContentLoaded", async () => {
   const drawer = document.getElementById("left-drawer");
   const backdrop = document.getElementById("drawer-backdrop");
   window.openDrawer = () => { drawer.classList.add("open"); backdrop.classList.add("open"); };
-  window.closeDrawer = () => { drawer.classList.remove("open"); backdrop.classList.remove("open"); };
+  window.closeDrawer = () => { drawer.classList.remove("open"); backdrop.classList.remove(
+    "open"); };
   document.getElementById("open-drawer").onclick = openDrawer;
   document.getElementById("close-drawer").onclick = closeDrawer;
   backdrop.onclick = closeDrawer;
+
+  // Cierre automático al redimensionar la ventana o pulsar enlaces ancla
+  window.addEventListener("resize", () => {
+    if (window.innerWidth >= 768 && drawer.classList.contains("open")) {
+      window.closeDrawer();
+    }
+  });
+
+  drawer.querySelectorAll('a[href*="#"]').forEach(anchor => {
+    anchor.addEventListener("click", () => {
+      window.closeDrawer();
+    });
+  });
 
   // Lógica Modal Auth
   let isRegister = false;

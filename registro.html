@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Registro de Nuevos Alumnos · TecnoCore Campus</title>
-  <meta name="description" content="Solicita tu cuenta de alumno en el Campus Virtual LMS de TecnoCore Academia.">
+  <meta name="description" content="Crea tu cuenta de alumno en el Campus Virtual LMS de TecnoCore Academia.">
   <meta name="theme-color" content="#050b18">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="logo.png">
@@ -28,11 +28,11 @@
       <div class="card" style="border-color:var(--border-hi);padding:28px 24px">
         <div id="registro-exito-box" style="display:none;text-align:center">
           <div style="font-size:48px;margin-bottom:12px">🎉</div>
-          <h2 style="font-size:22px;color:var(--green)">¡Solicitud de Registro Enviada!</h2>
+          <h2 style="font-size:22px;color:var(--green)">¡Cuenta Creada y Activa!</h2>
           <p style="font-size:14px;color:var(--muted);margin:12px 0 20px;line-height:1.6">
-            Tu cuenta se ha creado con estado <strong>Pendiente de Aprobación</strong>. El administrador validará tu perfil en breve. En cuanto se apruebe, podrás iniciar sesión con tu usuario y contraseña.
+            Tu perfil de alumno ya está <strong>activo</strong>. Ya puedes iniciar sesión con tu usuario y contraseña para empezar el curso ahora mismo.
           </p>
-          <a href="login.html" class="btn btn-primary" style="width:100%">Ir a Iniciar Sesión →</a>
+          <a href="login.html" class="btn btn-primary" style="width:100%">Iniciar Sesión y Entrar al Curso →</a>
         </div>
 
         <form id="form-registro">
@@ -72,7 +72,7 @@
           </div>
 
           <button type="submit" id="btn-registro" class="btn btn-gold" style="width:100%;margin-top:8px">
-            Solicitar Registro de Alumno 🚀
+            Crear Cuenta y Empezar 🚀
           </button>
 
           <div id="reg-msg" class="status-msg"></div>
@@ -134,7 +134,7 @@
       }
 
       btn.disabled = true;
-      btn.textContent = "Procesando registro...";
+      btn.textContent = "Creando tu cuenta...";
       msg.className = "status-msg";
 
       try {
@@ -143,7 +143,7 @@
         document.getElementById("registro-exito-box").style.display = "block";
       } catch (err) {
         btn.disabled = false;
-        btn.textContent = "Solicitar Registro de Alumno 🚀";
+        btn.textContent = "Crear Cuenta y Empezar 🚀";
         msg.className = "status-msg err";
         msg.textContent = "❌ " + (err.message || "Error al procesar el registro.");
       }

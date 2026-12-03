@@ -9,7 +9,7 @@
     (máximo 3 propuestas pendientes en bandeja para no agobiar)
   - Ejecuta DE VERDAD los proyectos aprobados por Carlos:
       * mejora_web     -> Modifica archivos reales del repo y abre Pull Request
-      * nuevo_curso    -> Crea curso en Supabase + genera temario en el repo
+      * nuevo_curso    -> Crea curso en Supabase + genera temario/vídeos con generar_curso_ia.py
       * campana_redes  -> Genera guiones completos en entregables_ia/marketing/
       * nuevo_servicio -> Genera dossier y landing copy en entregables_ia/servicios/
       * pack_b2b       -> Genera propuesta comercial B2B en entregables_ia/b2b/
@@ -18,7 +18,6 @@
 
 import base64
 import html
-import time
 import json
 import logging
 import os
@@ -26,14 +25,13 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 import urllib.error
 import urllib.request
-from google import genai
-from google.genai import types
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 BASE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = BASE_DIR.parent
@@ -47,14 +45,25 @@ if ENV_FILE.exists():
             k, v = line.split("=", 1)
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
-SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
-SUPABASE_KEY = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or "").strip()
-GITHUB_TOKEN = (os.getenv("GITHUB_TOKEN") or os.getenv("GH_PAT") or "").strip()
-GITHUB_REPOSITORY = os.getenv("GITHUB_REPOSITORY", "").strip()
 
-logging.basicConfig(level=logging.INFO, format="[%(asctime)s] [CITY-BRAIN] %(message)s", datefmt="%H:%M:%S")
+def _clean_env(name: str, default: str = "") -> str:
+    val = os.getenv(name, default).strip()
+    if len(val) >= 2 and ((val[0] == '"' and val[-1] == '"') or (val[0] == "'" and val[-1] == "'")):
+        val = val[1:-1].strip()
+    return val
+
+
+GEMINI_API_KEY = _clean_env("GEMINI_API_KEY")
+SUPABASE_URL = _clean_env("SUPABASE_URL")
+SUPABASE_KEY = _clean_env("SUPABASE_SERVICE_ROLE_KEY") or _clean_env("SUPABASE_KEY")
+GITHUB_TOKEN = _clean_env("GITHUB_TOKEN") or _clean_env("GH_PAT")
+GITHUB_REPOSITORY = _clean_env("GITHUB_REPOSITORY")
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="[%(asctime)s] [CITY-BRAIN] %(message)s",
+    datefmt="%H:%M:%S",
+)
 log = logging.getLogger("TecnoCoreCity")
 
 
@@ -64,14 +73,14 @@ def normalizar_clave(texto: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", sin_acentos.lower()).strip()
 
 
-def slugify(texto: str) -> str:
+def slugify(texto: str, max_len: int = 50) -> str:
     norm = unicodedata.normalize("NFKD", str(texto or ""))
     limpio = "".join(c for c in norm if not unicodedata.combining(c))
-    return re.sub(r"[^a-zA-Z0-9]+", "-", limpio.lower()).strip("-")[:50] or "tecnocore-item"
+    return re.sub(r"[^a-zA-Z0-9]+", "-", limpio.lower()).strip("-")[:max_len].strip("-") or "tecnocore-item"
 
 
 def logo_base64() -> str:
-    if LOGO_PATH.exists():
+    if LOGO_PATH.exists() and LOGO_PATH.stat().st_size > 0:
         return "data:image/png;base64," + base64.b64encode(LOGO_PATH.read_bytes()).decode("ascii")
     return ""
 
@@ -90,52 +99,205 @@ def detectar_repo_github() -> str:
         pass
     return ""
 
-def llamar_gemini_json(prompt: str, temperature: float = 0.7, preferir_pro: bool = False) -> dict:
-    if client is None:
-        raise RuntimeError("Falta GEMINI_API_KEY para inicializar el cliente de Gemini.")
 
-    modelos = (
-        ("gemini-3.8-flash", "gemini-3.5-flash-lite")
-        if preferir_pro
-        else ("gemini-3.5-flash-lite", "gemini-3.8-flash")
+# ==============================================================================
+# ROTADOR BLINDADO DE MODELOS GEMINI (ECONÓMICO, AUTODISCOVERY + REPARADOR JSON)
+# ==============================================================================
+
+class GeminiRotatorCity:
+    EXCLUIR_PATRONES = (
+        "embedding", "imagen", "veo", "tts", "whisper", "lyria",
+        "audio", "robotics", "computer-use", "deep-research", "aqa", "bisociative",
     )
 
-    for modelo in modelos:
-        for intento in range(1, 4):  # hasta 3 intentos por modelo
+    PRIORIDAD_FLASH = [
+        "gemini-3.5-flash-lite",
+        "gemini-2.5-flash",
+        "gemini-3.5-flash",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash",
+        "gemini-3.7-flash",
+        "gemini-flash-latest",
+        "gemini-2.0-flash",
+    ]
+
+    PRIORIDAD_PRO = [
+        "gemini-3.8-flash",
+        "gemini-3.5-flash",
+        "gemini-2.5-pro",
+        "gemini-pro-latest",
+        "gemini-2.5-flash",
+        "gemini-3.5-flash-lite",
+    ]
+
+    def __init__(self, api_key: str):
+        self.api_key = api_key
+        self.clients: Dict[str, Any] = {}
+        self.cooldowns: Dict[str, float] = {}
+        self.deshabilitados: Set[str] = set()
+        self.sin_json_mime: Set[str] = set()
+        self.candidatos: List[Tuple[str, str]] = []
+
+        if not api_key:
+            return
+
+        from google import genai
+        from google.genai import types
+
+        self.clients["v1beta"] = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(api_version="v1beta"),
+        )
+        self.clients["v1"] = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(api_version="v1"),
+        )
+        self.candidatos = self._descubrir_candidatos()
+
+    def _descubrir_candidatos(self) -> List[Tuple[str, str]]:
+        encontrados: List[Tuple[str, str]] = []
+        for ver in ("v1beta", "v1"):
+            cli = self.clients.get(ver)
+            if not cli:
+                continue
             try:
-                resp = client.models.generate_content(
+                for m in cli.models.list():
+                    raw_name = getattr(m, "name", "") or ""
+                    clean_name = raw_name.replace("models/", "").strip()
+                    low = clean_name.lower()
+                    if not clean_name or "gemini" not in low:
+                        continue
+                    if any(p in low for p in self.EXCLUIR_PATRONES):
+                        continue
+                    acciones = getattr(m, "supported_actions", None) or getattr(
+                        m, "supported_generation_methods", None
+                    )
+                    if acciones and not any("generateContent" in str(a) for a in acciones):
+                        continue
+                    par = (ver, clean_name)
+                    if par not in encontrados:
+                        encontrados.append(par)
+            except Exception as e:
+                log.warning(f"⚠️ No se pudo listar modelos en {ver}: {e}")
+
+        if not encontrados:
+            for ver in ("v1beta", "v1"):
+                for m_name in self.PRIORIDAD_FLASH:
+                    encontrados.append((ver, m_name))
+        return encontrados
+
+    def _ordenar_pool(self, preferir_pro: bool) -> List[Tuple[str, str]]:
+        lista_pref = self.PRIORIDAD_PRO if preferir_pro else self.PRIORIDAD_FLASH
+
+        def score(par: Tuple[str, str]) -> Tuple[int, int]:
+            ver, nombre = par
+            ver_bonus = 0 if ver == "v1beta" else 1
+            for idx, pref in enumerate(lista_pref):
+                if nombre == pref or nombre.startswith(pref):
+                    return (idx, ver_bonus)
+            if "flash" in nombre:
+                return (40, ver_bonus)
+            if "pro" in nombre:
+                return (50, ver_bonus)
+            return (90, ver_bonus)
+
+        return sorted(self.candidatos, key=score)
+
+    @staticmethod
+    def _extraer_json_limpio(texto: str) -> Dict[str, Any]:
+        limpio = re.sub(r"^```(?:json)?\s*|\s*```$", "", texto.strip(), flags=re.IGNORECASE)
+        inicio = limpio.find("{")
+        fin = limpio.rfind("}")
+        if inicio != -1 and fin != -1 and fin > inicio:
+            limpio = limpio[inicio : fin + 1]
+        try:
+            return json.loads(limpio)
+        except json.JSONDecodeError:
+            reparado = re.sub(r",\s*([}\]])", r"\1", limpio)
+            reparado = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", reparado)
+            return json.loads(reparado)
+
+    def generar_json(self, prompt: str, temperature: float = 0.65, preferir_pro: bool = False) -> Dict[str, Any]:
+        if not self.api_key:
+            raise RuntimeError("Falta GEMINI_API_KEY en el entorno.")
+
+        from google.genai import types
+
+        pool = self._ordenar_pool(preferir_pro)
+        ultimo_error: Optional[Exception] = None
+
+        for intento in range(1, 25):
+            ahora = time.time()
+            elegido: Optional[Tuple[str, str]] = None
+            for par in pool:
+                k = f"{par[0]}:{par[1]}"
+                if k not in self.deshabilitados and self.cooldowns.get(k, 0) <= ahora:
+                    elegido = par
+                    break
+
+            if elegido is None:
+                disponibles = [p for p in pool if f"{p[0]}:{p[1]}" not in self.deshabilitados]
+                if not disponibles:
+                    raise RuntimeError("Ningún modelo Gemini disponible en esta cuenta.")
+                elegido = min(disponibles, key=lambda p: self.cooldowns.get(f"{p[0]}:{p[1]}", 0))
+                espera = max(1.0, min(45.0, self.cooldowns.get(f"{elegido[0]}:{elegido[1]}", ahora) - ahora))
+                log.warning(f"⏳ Modelos en cooldown. Esperando {espera:.1f}s...")
+                time.sleep(espera)
+
+            ver, modelo = elegido
+            k = f"{ver}:{modelo}"
+            try:
+                cfg: Dict[str, Any] = {"temperature": temperature}
+                if k not in self.sin_json_mime:
+                    cfg["response_mime_type"] = "application/json"
+
+                resp = self.clients[ver].models.generate_content(
                     model=modelo,
                     contents=prompt,
-                    config=types.GenerateContentConfig(
-                        temperature=temperature,
-                        response_mime_type="application/json",
-                    ),
+                    config=types.GenerateContentConfig(**cfg),
                 )
                 texto = (resp.text or "").strip()
                 if not texto:
                     raise ValueError("Respuesta vacía de Gemini")
+                return self._extraer_json_limpio(texto)
 
-                if texto.startswith("```"):
-                    texto = texto.split("\n", 1)[-1]
-                    if texto.endswith("```"):
-                        texto = texto.rsplit("```", 1)[0]
-                    texto = texto.strip()
-
-                return json.loads(texto)
-
+            except json.JSONDecodeError as je:
+                ultimo_error = je
+                log.warning(f"⚠️ JSON malformado en {modelo} ({ver}): {str(je)[:100]}")
+                self.cooldowns[k] = time.time() + 12
             except Exception as e:
-                err_str = str(e)
-                es_503 = "503" in err_str or "UNAVAILABLE" in err_str
-                log.warning(f"⚠️ Fallo con {modelo} (intento {intento}/3): {e}")
-
-                if intento < 3:
-                    espera = (2 * intento) + (2 if es_503 else 0)
-                    log.info(f"⏳ Reintentando en {espera}s...")
-                    time.sleep(espera)
+                ultimo_error = e
+                msg = str(e)
+                if "API_KEY_INVALID" in msg or "API key not valid" in msg:
+                    raise RuntimeError("GEMINI_API_KEY inválida.") from e
+                if ("400" in msg or "INVALID_ARGUMENT" in msg) and k not in self.sin_json_mime:
+                    self.sin_json_mime.add(k)
+                    continue
+                if "429" in msg or "RESOURCE_EXHAUSTED" in msg or "quota" in msg.lower():
+                    log.warning(f"⚠️ HTTP 429 en {modelo} ({ver}) -> rotando modelo (cooldown 90s).")
+                    self.cooldowns[k] = time.time() + 90
+                elif "503" in msg or "UNAVAILABLE" in msg or "overloaded" in msg.lower():
+                    log.warning(f"⚠️ HTTP 503 en {modelo} ({ver}) -> rotando modelo (cooldown 45s).")
+                    self.cooldowns[k] = time.time() + 45
+                elif "404" in msg or "NOT_FOUND" in msg:
+                    self.deshabilitados.add(k)
                 else:
-                    break
+                    log.warning(f"⚠️ Error en {modelo} ({ver}) [intento {intento}]: {msg[:140]}")
+                    self.cooldowns[k] = time.time() + 12
+                    time.sleep(1.5)
 
-    raise RuntimeError("No se pudo obtener respuesta válida de Gemini.")
+        raise RuntimeError(f"No se pudo obtener respuesta válida de Gemini: {ultimo_error}")
+
+
+_ROTATOR: Optional[GeminiRotatorCity] = None
+
+
+def llamar_gemini_json(prompt: str, temperature: float = 0.7, preferir_pro: bool = False) -> dict:
+    global _ROTATOR
+    if _ROTATOR is None:
+        _ROTATOR = GeminiRotatorCity(GEMINI_API_KEY)
+    return _ROTATOR.generar_json(prompt, temperature=temperature, preferir_pro=preferir_pro)
+
 
 def html_a_pdf(html_str: str, destino_pdf: Path) -> None:
     from playwright.sync_api import sync_playwright
@@ -280,7 +442,7 @@ def crear_rama_y_pr_codigo(
     archivos_modificados: Dict[str, str],
 ) -> Dict[str, Any]:
     repo = configurar_git_local()
-    rama = f"ia/prop-{prop_id}-{slugify(titulo)[:28]}"
+    rama = f"ia/prop-{prop_id}-{slugify(titulo, 28)}"
     try:
         subprocess.run(["git", "checkout", "main"], cwd=str(REPO_ROOT), check=True)
         subprocess.run(["git", "pull", "--rebase", "origin", "main"], cwd=str(REPO_ROOT), check=False)
@@ -376,11 +538,17 @@ def procesar_facturas_pendientes(sb: Any, logo_uri: str) -> None:
     if not matriculas:
         return
 
-    res_fact = sb.table("ia_facturas").select("matricula_id").execute()
-    ya_facturadas = {r["matricula_id"] for r in (res_fact.data or []) if r.get("matricula_id")}
+    res_fact = sb.table("ia_facturas").select("matricula_id, numero_factura").execute()
+    filas_fact = res_fact.data or []
+    ya_facturadas = {r["matricula_id"] for r in filas_fact if r.get("matricula_id")}
 
     anio = datetime.now().year
-    correlativo = len(ya_facturadas) + 1
+    max_corr = 0
+    for r in filas_fact:
+        m_num = re.search(rf"TC-{anio}-(\d+)", str(r.get("numero_factura") or ""))
+        if m_num:
+            max_corr = max(max_corr, int(m_num.group(1)))
+    correlativo = max_corr + 1
 
     for m in matriculas:
         if m["id"] in ya_facturadas:
@@ -489,7 +657,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con la propuesta corregida y mejorada:
             sb.table("ia_propuestas").update({
                 "titulo": str(mejorada.get("titulo") or prop["titulo"])[:195],
                 "resumen_ejecutivo": str(mejorada.get("resumen_ejecutivo") or prop["resumen_ejecutivo"]),
-                "precio_sugerido": float(mejorada.get("precio_sugerido", prop.get("precio_sugerido") or 0)),
+                "precio_sugerido": max(0.0, float(mejorada.get("precio_sugerido", prop.get("precio_sugerido") or 0))),
                 "datos_json": mejorada.get("datos_json") or prop.get("datos_json") or {},
                 "estado": "pendiente",
             }).eq("id", prop["id"]).execute()
@@ -501,6 +669,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido con la propuesta corregida y mejorada:
 # ==============================================================================
 # 3. REUNIÓN DE ESTRATEGIA -> MÁXIMO 3 PENDIENTES Y 1 IDEA TOP POR REUNIÓN
 # ==============================================================================
+
 EDIFICIOS_REUNION: List[Dict[str, Any]] = [
     {
         "clave": "codigo_web",
@@ -520,7 +689,8 @@ EDIFICIOS_REUNION: List[Dict[str, Any]] = [
         "tipos_permitidos": ["nuevo_curso"],
         "foco": (
             "Enfoca la propuesta EXCLUSIVAMENTE en un 'nuevo_curso' práctico e inédito "
-            "(Linux, Bash, MySQL, PHP, Python, JavaScript o Sistemas Operativos), sin repetir títulos ya creados."
+            "(Linux, Bash, MySQL, PHP, Python, JavaScript o Sistemas Operativos), sin repetir títulos ya creados. "
+            "Incluye en datos_json: categoria, nivel ('desde_cero', 'basico', 'intermedio' o 'avanzado') y total_temas (entre 4 y 6)."
         ),
         "bocadillo_reunion": "Diseñando temario, guion y retos del curso...",
     },
@@ -603,13 +773,14 @@ Archivos reales de código disponibles en el repositorio:
 {json.dumps(archivos_disponibles, ensure_ascii=False)}
 
 Fragmento del código actual de la web:
-{codigo_web[:9000]}
+{codigo_web[:8000]}
 
 LISTA NEGRA DE PROPUESTAS YA EXISTENTES O DESCARTADAS (PROHIBIDO REPETIRLAS):
 {json.dumps(titulos_prohibidos, ensure_ascii=False)}
 
 Proponed **1 ÚNICA iniciativa** 100% INÉDITA, REALISTA y ACCIONABLE usando EXCLUSIVAMENTE uno de estos tipos para esta reunión: {json.dumps(tipos_validos)}.
 - Si eliges "mejora_web", incluye en "datos_json" -> "archivos_objetivo": ["index.html"] y "especificacion_tecnica": "detalle exacto de qué añadir o mejorar en el código".
+- Si eliges "nuevo_curso", incluye en "datos_json" -> "categoria": "Sistemas y Linux", "nivel": "desde_cero" (solo valores: desde_cero, basico, intermedio, avanzado), "total_temas": 5.
 
 Devuelve EXCLUSIVAMENTE un JSON válido:
 {{
@@ -628,9 +799,9 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
 """
     insertadas = 0
     try:
-        resultado = llamar_gemini_json(prompt, temperature=0.8)
+        resultado = llamar_gemini_json(prompt, temperature=0.78)
         for prop in resultado.get("propuestas", [])[:1]:
-            titulo_limpio = str(prop.get("titulo") or "").strip()[:195]
+            titulo_limpio = str(prop.get("titulo") or "").strip()[:145]
             clave = normalizar_clave(titulo_limpio)
             if not titulo_limpio or clave in claves_prohibidas or "redes locales y subnetting sin miedo" in clave:
                 log.info(f"⏭️ Descartada propuesta duplicada en {edificio['clave']}: {titulo_limpio}")
@@ -646,7 +817,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
                 "tipo": tipo_val,
                 "titulo": titulo_limpio,
                 "resumen_ejecutivo": prop.get("resumen_ejecutivo", ""),
-                "precio_sugerido": float(prop.get("precio_sugerido") or 0),
+                "precio_sugerido": max(0.0, float(prop.get("precio_sugerido") or 0)),
                 "agente_autor_id": int(prop.get("agente_autor_id") or participantes[0]),
                 "reunion_id": reunion_row["id"],
                 "datos_json": prop.get("datos_json") or {},
@@ -719,24 +890,22 @@ def celebrar_reuniones_por_edificios(sb: Any) -> None:
             creadas_en_ciclo += 1
 
 
-def main() -> None:
-    if not SUPABASE_URL or not SUPABASE_KEY or not GEMINI_API_KEY:
-        log.error("❌ Faltan variables SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY o GEMINI_API_KEY.")
-        sys.exit(1)
-
-    from supabase import create_client
-    sb = create_client(SUPABASE_URL, SUPABASE_KEY)
-    uri_logo = logo_base64()
-
-    procesar_facturas_pendientes(sb, uri_logo)
-    revisar_propuestas_con_cambios(sb)
-    ejecutar_propuestas_aprobadas(sb)
-    celebrar_reuniones_por_edificios(sb)
-    log.info("🏙️ Ciclo completo de TecnoCore City finalizado con éxito.")
-
 # ==============================================================================
 # 4. EJECUTOR REAL DE PROYECTOS APROBADOS POR CARLOS (CÓDIGO + CURSOS + CAMPAÑAS)
 # ==============================================================================
+
+def _mapear_nivel_curso_valido(raw_nivel: Any) -> str:
+    nivel_raw = str(raw_nivel or "desde_cero").strip().lower()
+    if any(k in nivel_raw for k in ("cero", "inicial", "principiante", "intro")):
+        return "desde_cero"
+    if any(k in nivel_raw for k in ("basico", "básico", "elemental")):
+        return "basico"
+    if any(k in nivel_raw for k in ("avanzado", "experto", "pro")):
+        return "avanzado"
+    if "intermedio" in nivel_raw:
+        return "intermedio"
+    return "desde_cero"
+
 
 def ejecutar_mejora_web_real(prop: Dict[str, Any]) -> Dict[str, Any]:
     datos = prop.get("datos_json") or {}
@@ -791,8 +960,10 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
     for rel_path, contenido_nuevo in propuestos.items():
         if rel_path not in archivos_actuales:
             continue
+        original_txt = archivos_actuales[rel_path]
         txt = str(contenido_nuevo or "").strip()
-        if len(txt) < 200:
+        if len(txt) < 200 or len(txt) < int(len(original_txt) * 0.65):
+            log.warning(f"⚠️ Código devuelto para {rel_path} parece truncado ({len(txt)} vs {len(original_txt)} chars), omitiendo.")
             continue
         if rel_path.endswith(".html") and "</html>" not in txt.lower():
             log.warning(f"⚠️ HTML devuelto para {rel_path} parece incompleto, omitiendo.")
@@ -802,13 +973,12 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
     if not validos:
         return {}
 
-    info_pr = crear_rama_y_pr_codigo(
+    return crear_rama_y_pr_codigo(
         prop_id=prop["id"],
         titulo=prop["titulo"],
         resumen=generado.get("resumen_cambios") or prop["resumen_ejecutivo"],
         archivos_modificados=validos,
     )
-    return info_pr
 
 
 def ejecutar_campana_o_servicio_real(prop: Dict[str, Any]) -> Dict[str, Any]:
@@ -862,11 +1032,27 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
 
 
 def ejecutar_propuestas_aprobadas(sb: Any) -> None:
-    aprobadas = sb.table("ia_propuestas").select("*").eq("estado", "aprobada").execute().data or []
+    aprobadas = (
+        sb.table("ia_propuestas")
+        .select("*")
+        .eq("estado", "aprobada")
+        .order("id", desc=False)
+        .execute()
+        .data
+        or []
+    )
     if not aprobadas:
         return
 
+    cursos_renderizados_en_ciclo = 0
+
     for prop in aprobadas:
+        if prop["tipo"] == "nuevo_curso" and cursos_renderizados_en_ciclo >= 1:
+            log.info(
+                f"⏭️ Posponiendo curso #{prop['id']} al próximo ciclo para proteger tiempo y cuota del runner."
+            )
+            continue
+
         log.info(f"🚀 Ejecutando propuesta aprobada #{prop['id']} ({prop['tipo']}): {prop['titulo']}")
         datos = dict(prop.get("datos_json") or {})
 
@@ -879,47 +1065,40 @@ def ejecutar_propuestas_aprobadas(sb: Any) -> None:
 
         try:
             if prop["tipo"] == "nuevo_curso":
-                codigo = f"TC-{datetime.now().strftime('%y%m%d%H%M')}"
-                slug = slugify(prop["titulo"]) + f"-{prop['id']}"
+                codigo = f"TC-{datetime.now().strftime('%y%m%d%H%M')}"[:20]
+                titulo_bd = str(prop["titulo"]).strip()[:150]
+                slug = f"{slugify(titulo_bd, 135)}-{prop['id']}"[:150]
 
                 existente = (
                     sb.table("cursos")
                     .select("id")
-                    .eq("titulo", prop["titulo"])
+                    .eq("titulo", titulo_bd)
                     .limit(1)
                     .execute()
                 )
 
                 if existente.data:
                     curso_id = existente.data[0]["id"]
-                    log.info(f"ℹ️ Reutilizando curso existente en BD (ID={curso_id}): {prop['titulo']}")
+                    log.info(f"ℹ️ Reutilizando curso existente en BD (ID={curso_id}): {titulo_bd}")
                 else:
-                    nivel_raw = str(datos.get("nivel") or "desde_cero").strip().lower()
-                    if any(k in nivel_raw for k in ("cero", "inicial", "principiante", "intro")):
-                        nivel_limpio = "desde_cero"
-                    elif any(k in nivel_raw for k in ("basico", "básico", "elemental")):
-                        nivel_limpio = "basico"
-                    elif any(k in nivel_raw for k in ("avanzado", "experto", "pro")):
-                        nivel_limpio = "avanzado"
-                    elif "intermedio" in nivel_raw:
-                        nivel_limpio = "intermedio"
-                    else:
-                        nivel_limpio = "desde_cero"
-
+                    nivel_limpio = _mapear_nivel_curso_valido(datos.get("nivel"))
                     categoria_limpia = str(datos.get("categoria") or "Sistemas y Linux").strip()[:50] or "Sistemas y Linux"
+                    total_temas_safe = max(2, min(6, int(datos.get("total_temas") or 5)))
+                    precio_safe = max(0.0, float(prop.get("precio_sugerido") or 0))
+
                     nuevo_curso = {
                         "codigo_curso": codigo,
-                        "titulo": prop["titulo"],
-                        "subtitulo": datos.get("subtitulo", "Formación práctica paso a paso en TecnoCore"),
+                        "titulo": titulo_bd,
+                        "subtitulo": str(datos.get("subtitulo") or "Formación práctica paso a paso en TecnoCore").strip()[:250],
                         "slug": slug,
-                        "descripcion_corta": prop["resumen_ejecutivo"][:230],
-                        "descripcion_larga": datos.get("descripcion_larga", prop["resumen_ejecutivo"]),
+                        "descripcion_corta": str(prop["resumen_ejecutivo"]).strip()[:280],
+                        "descripcion_larga": str(datos.get("descripcion_larga") or prop["resumen_ejecutivo"]),
                         "categoria": categoria_limpia,
                         "nivel": nivel_limpio,
-                        "total_temas": int(datos.get("total_temas") or 6),
-                        "total_bloques": max(1, (int(datos.get("total_temas") or 6) + 3) // 4),
-                        "tipo_acceso": "pago_unico" if float(prop["precio_sugerido"] or 0) > 0 else "gratis",
-                        "precio": float(prop["precio_sugerido"] or 0),
+                        "total_temas": total_temas_safe,
+                        "total_bloques": max(1, (total_temas_safe + 3) // 4),
+                        "tipo_acceso": "pago_unico" if precio_safe > 0 else "gratis",
+                        "precio": precio_safe,
                         "estado": "borrador",
                     }
                     res_c = sb.table("cursos").insert(nuevo_curso).execute()
@@ -933,9 +1112,20 @@ def ejecutar_propuestas_aprobadas(sb: Any) -> None:
 
                 script_generador = BASE_DIR / "generar_curso_ia.py"
                 if script_generador.exists():
-                    subprocess.run([sys.executable, str(script_generador), "--curso-id", str(curso_id)], check=False)
+                    proc = subprocess.run(
+                        [sys.executable, str(script_generador), "--curso-id", str(curso_id)],
+                        check=False,
+                    )
+                    if proc.returncode != 0:
+                        datos["error_generador_video"] = f"generar_curso_ia.py salió con código {proc.returncode}"
+                        sb.table("ia_propuestas").update({"datos_json": datos}).eq("id", prop["id"]).execute()
+                        raise RuntimeError(datos["error_generador_video"])
+                    cursos_renderizados_en_ciclo += 1
+
             elif prop["tipo"] == "mejora_web":
                 info_pr = ejecutar_mejora_web_real(prop)
+                if not info_pr:
+                    raise RuntimeError("No se pudo generar ningún cambio HTML/JS válido para abrir Pull Request.")
                 datos.update(info_pr)
 
             else:
@@ -960,6 +1150,21 @@ def ejecutar_propuestas_aprobadas(sb: Any) -> None:
             }).in_("id", [3, 5, 7, 9, 18, 20]).execute()
 
 
+def main() -> None:
+    if not SUPABASE_URL or not SUPABASE_KEY or not GEMINI_API_KEY:
+        log.error("❌ Faltan variables SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY o GEMINI_API_KEY.")
+        sys.exit(1)
+
+    from supabase import create_client
+
+    sb = create_client(SUPABASE_URL, SUPABASE_KEY)
+    uri_logo = logo_base64()
+
+    procesar_facturas_pendientes(sb, uri_logo)
+    revisar_propuestas_con_cambios(sb)
+    ejecutar_propuestas_aprobadas(sb)
+    celebrar_reuniones_por_edificios(sb)
+    log.info("🏙️ Ciclo completo de TecnoCore City finalizado con éxito.")
 
 
 if __name__ == "__main__":

@@ -2422,3 +2422,317 @@ h1, h2, h3, h4 { font-family: var(--sans); letter-spacing: -0.025em; }
   background-size: 200% 100%;
   animation: tcShimmer 1.4s infinite linear;
 }
+
+
+/* ===================================================================
+   TECNOCORE 2.0 — 100 MEJORAS VISUALES & MICROINTERACCIONES PRO
+   =================================================================== */
+
+/* 1. Transiciones globales suaves al cambiar de tema y selección */
+::selection {
+  background: rgba(56, 189, 248, 0.35);
+  color: #ffffff;
+}
+body, .card, .topbar, .modal-card, .drawer, .tc-trust-item, .tc-social-card, .ahora-post-card {
+  transition: background-color 0.28s ease, border-color 0.25s ease, color 0.22s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+
+/* 2. Scrollbar personalizada */
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.28);
+  border-radius: 99px;
+  border: 2px solid var(--bg);
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.5); }
+
+/* 3. Barra de progreso de lectura superior */
+#tc-reading-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0%;
+  z-index: 9998;
+  background: linear-gradient(90deg, #38bdf8, #818cf8, #eab308);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+  pointer-events: none;
+  transition: width 0.08s linear;
+}
+
+/* 4. Topbar reactiva al scroll */
+.topbar.scrolled {
+  background: rgba(3, 7, 17, 0.94);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+  border-bottom-color: rgba(56, 189, 248, 0.35);
+}
+body.tc-mode-light .topbar.scrolled {
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 8px 28px rgba(2, 132, 199, 0.1);
+}
+
+/* 5. Degradado animado en .grad */
+@keyframes tcGradFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.grad {
+  background-size: 200% 200% !important;
+  animation: tcGradFlow 7s ease infinite;
+}
+
+/* 6. Botones con efecto Shine diagonal + presión táctil */
+.btn {
+  position: relative;
+  overflow: hidden;
+}
+.btn-primary::after, .btn-gold::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -75%;
+  width: 50%;
+  height: 200%;
+  background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: skewX(-22deg);
+  transition: left 0.55s ease;
+  pointer-events: none;
+}
+.btn-primary:hover::after, .btn-gold:hover::after { left: 130%; }
+.btn:active { transform: scale(0.97) !important; }
+
+/* 7. Spotlight radial interactivo siguiendo al cursor */
+.card, .tc-social-card, .tc-trust-item, .ahora-post-card, .yt-card {
+  position: relative;
+  --mx: 50%;
+  --my: 50%;
+}
+.card::after, .tc-social-card::after, .ahora-post-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(360px circle at var(--mx) var(--my), rgba(56, 189, 248, 0.08), transparent 65%);
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+.card:hover::after, .tc-social-card:hover::after, .ahora-post-card:hover::after { opacity: 1; }
+.card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+.card:hover { transform: translateY(-2px); }
+
+/* 8. Aurora Mesh detrás del Hero */
+.tc-hero-carousel {
+  position: relative;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.tc-hero-carousel::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  background: radial-gradient(600px circle at 18% 20%, rgba(56, 189, 248, 0.16), transparent 60%),
+              radial-gradient(500px circle at 85% 80%, rgba(234, 179, 8, 0.12), transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* 9. Divisores sutiles entre secciones */
+.tc-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.35), transparent);
+  margin: 12px 0;
+}
+
+/* 10. Tarjetas de Curso 2.0 con cabecera visual por categoría y medidor de nivel */
+.tc-course-card {
+  padding: 0 !important;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.tc-course-banner {
+  padding: 18px 18px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+}
+.tc-course-banner.cat-linux { background: linear-gradient(135deg, rgba(14, 165, 233, 0.22), rgba(15, 23, 42, 0.55)); }
+.tc-course-banner.cat-redes { background: linear-gradient(135deg, rgba(168, 85, 247, 0.22), rgba(15, 23, 42, 0.55)); }
+.tc-course-banner.cat-sql   { background: linear-gradient(135deg, rgba(234, 179, 8, 0.2), rgba(15, 23, 42, 0.55)); }
+.tc-course-banner.cat-dev   { background: linear-gradient(135deg, rgba(34, 197, 94, 0.2), rgba(15, 23, 42, 0.55)); }
+.tc-course-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  background: rgba(5, 11, 24, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.tc-course-body {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1;
+}
+.tc-level-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 12px;
+  margin-left: 6px;
+}
+.tc-level-bars span {
+  width: 3px;
+  border-radius: 2px;
+  background: rgba(148, 178, 212, 0.28);
+}
+.tc-level-bars span:nth-child(1) { height: 4px; }
+.tc-level-bars span:nth-child(2) { height: 7px; }
+.tc-level-bars span:nth-child(3) { height: 10px; }
+.tc-level-bars span:nth-child(4) { height: 12px; }
+.tc-level-bars span.on { background: var(--sky); }
+
+/* 11. Pills de tecnologías (Tech Stack Strip) */
+.tc-tech-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 16px;
+}
+.tc-tech-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 15px;
+  border-radius: 99px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font: 600 13px var(--sans);
+  color: var(--text);
+  transition: 0.2s;
+  text-decoration: none;
+}
+.tc-tech-chip:hover {
+  border-color: var(--sky);
+  background: rgba(56, 189, 248, 0.12);
+  transform: translateY(-2px);
+}
+
+/* 12. Punto pulsante en vivo */
+@keyframes tcPulseLive {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(1.35); }
+}
+.tc-pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  display: inline-block;
+  box-shadow: 0 0 8px #22c55e;
+  animation: tcPulseLive 1.6s infinite ease-in-out;
+}
+
+/* 13. Callouts estilo Notion en el Aula */
+.tc-callout {
+  padding: 12px 16px;
+  border-radius: 12px;
+  border-left: 4px solid var(--sky);
+  background: rgba(56, 189, 248, 0.08);
+  margin: 12px 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+.tc-callout.tip { border-left-color: #22c55e; background: rgba(34, 197, 94, 0.09); }
+.tc-callout.warn { border-left-color: #eab308; background: rgba(234, 179, 8, 0.1); }
+.tc-callout.important { border-left-color: #a855f7; background: rgba(168, 85, 247, 0.1); }
+.tc-callout-title { font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px; color: var(--text); }
+
+/* 14. Modo Enfoque en Aula */
+body.tc-focus-mode .moodle-layout { grid-template-columns: 1fr !important; }
+body.tc-focus-mode .moodle-sidebar { display: none !important; }
+body.tc-focus-mode #aula-contenido-central { max-width: 880px; margin: 0 auto; width: 100%; }
+
+/* 15. Anillo de progreso circular SVG en Campus */
+.tc-ring-wrap {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.tc-ring-wrap svg { transform: rotate(-90deg); width: 56px; height: 56px; }
+.tc-ring-val {
+  position: absolute;
+  font: 800 11.5px var(--mono);
+  color: var(--text);
+}
+
+/* 16. Command Palette Modal (Ctrl+K) */
+#tc-cmd-palette .modal-card {
+  max-width: 540px;
+  padding: 18px;
+}
+.tc-cmd-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.15s;
+}
+.tc-cmd-item:hover { background: rgba(56, 189, 248, 0.12); color: var(--sky); }
+.tc-kbd {
+  font: 700 11px var(--mono);
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+/* 17. Modo Claro Refinado */
+body.tc-mode-light {
+  --bg: #f4f7fb;
+  --bg-2: #eaf0f8;
+  --surface: #ffffff;
+  --surface-solid: #ffffff;
+  --border: #dce5f1;
+}
+body.tc-mode-light .card,
+body.tc-mode-light .tc-social-card,
+body.tc-mode-light .tc-trust-item,
+body.tc-mode-light .ahora-post-card,
+body.tc-mode-light .yt-card {
+  box-shadow: 0 6px 24px rgba(2, 132, 199, 0.07);
+}
+body.tc-mode-light .tc-course-banner { background: linear-gradient(135deg, rgba(2, 132, 199, 0.1), #f8fafc) !important; }
+body.tc-mode-light .tc-course-icon { background: #ffffff; border-color: #cbd5e1; }
+body.tc-mode-light .tc-tech-chip { background: #ffffff; }
+
+/* 18. Accesibilidad prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

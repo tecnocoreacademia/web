@@ -142,35 +142,9 @@
 
         grid.innerHTML = cursos.map(c => {
           const yaMatriculado = misMatriculasIds.has(c.id);
-          const precioHTML = c.precio_oferta
-            ? `<span style="text-decoration:line-through;color:var(--muted);font-size:13px;margin-right:6px">€${c.precio}</span> <strong style="font-size:20px;color:var(--gold-light)">€${c.precio_oferta}</strong>`
-            : (parseFloat(c.precio) === 0 ? `<strong style="font-size:20px;color:var(--green)">Gratis</strong>` : `<strong style="font-size:20px;color:#fff">€${c.precio}</strong>`);
-
-          return `
-            <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
-              <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:6px;flex-wrap:wrap">
-                  <span class="badge badge-publicado">${c.nivel.toUpperCase().replace('_', ' ')}</span>
-                  ${yaMatriculado ? `<span class="badge badge-aprobado">✓ YA MATRICULADO</span>` : `<span style="font-size:12px;color:var(--muted);font-family:var(--mono)">⏱️ ${c.duracion_estimada_horas}h</span>`}
-                </div>
-                <h3>${c.titulo}</h3>
-                <p style="font-size:13.5px;color:var(--muted);margin-bottom:12px">${c.descripcion_corta || c.subtitulo || ''}</p>
-                <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:14px">
-                  ${(c.etiquetas || []).map(t => `<span style="font-size:10px;padding:2px 6px;border-radius:4px;background:#0b1d3a;color:var(--sky)">#${t}</span>`).join('')}
-                </div>
-              </div>
-
-              <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:12px;margin-top:10px">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-                  <div>${precioHTML}</div>
-                  <span style="font-size:12px;color:var(--muted)">${c.categoria}</span>
-                </div>
-                ${yaMatriculado
-                  ? `<a href="aula.html?curso=${c.slug}" class="btn btn-gold" style="font-size:13.5px;width:100%">Entrar al Aula Virtual →</a>`
-                  : `<a href="curso-detalle.html?slug=${c.slug}" class="btn btn-primary" style="font-size:13.5px;width:100%">Ver Temario Completo →</a>`}
-              </div>
-            </div>
-          `;
+          return window.tcRenderCourseCard
+            ? window.tcRenderCourseCard(c, yaMatriculado)
+            : `<div class="card"><h3>${c.titulo}</h3><a href="curso-detalle.html?slug=${c.slug}" class="btn btn-primary">Ver Temario →</a></div>`;
         }).join('');
       } catch (err) {
         console.error("Error al cargar cursos:", err);

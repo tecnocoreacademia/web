@@ -23,7 +23,8 @@
           </div>
         </div>
       </div>
-      <div style="display:flex;align-items:center;gap:8px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button type="button" id="btn-focus-mode" class="btn btn-ghost" style="padding:6px 12px;font-size:12.5px" onclick="document.body.classList.toggle('tc-focus-mode');this.textContent=document.body.classList.contains('tc-focus-mode')?'📖 Mostrar Índice':'🎯 Modo Enfoque'">🎯 Modo Enfoque</button>
         <button type="button" id="btn-toggle-moodle-index" class="btn btn-ghost" style="padding:6px 12px;font-size:12.5px;display:none" onclick="document.getElementById('sidebar-temario').classList.toggle('mobile-open')">📚 Índice</button>
         <div id="aula-curso-badge" class="badge badge-activa">MATRÍCULA ACTIVA</div>
       </div>
@@ -302,6 +303,11 @@
       });
 
       text = esc(text)
+        .replace(/^&gt; \[!(TIP|WARNING|IMPORTANT|NOTE)\]\s*(.*)$/gm, (_, kind, body) => {
+          const cls = kind === "TIP" ? "tip" : kind === "WARNING" ? "warn" : kind === "IMPORTANT" ? "important" : "";
+          const label = kind === "TIP" ? "💡 CONSEJO" : kind === "WARNING" ? "⚠️ ATENCIÓN" : kind === "IMPORTANT" ? "📌 IMPORTANTE" : "ℹ️ NOTA";
+          return `<div class="tc-callout ${cls}"><div class="tc-callout-title">${label}</div><div>${body}</div></div>`;
+        })
         .replace(/^### (.*)$/gm, '<h4 style="font-size:16px;margin:14px 0 6px;color:var(--accent-text)">$1</h4>')
         .replace(/^## (.*)$/gm, '<h3 style="font-size:18px;margin:16px 0 8px;color:var(--text)">$1</h3>')
         .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')

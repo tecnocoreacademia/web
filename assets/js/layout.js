@@ -204,6 +204,153 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
 
   // =========================================================================
+  // HELPER GLOBAL DE TARJETA DE CURSO PRO 2.0 (USADO EN INDEX Y CURSOS)
+  // =========================================================================
+  window.tcRenderCourseCard = (c, yaMatriculado = false) => {
+    const cat = (c.categoria || "").toLowerCase();
+    let catClass = "cat-linux", catIcon = "🐧";
+    if (cat.includes("red") || cat.includes("segur")) { catClass = "cat-redes"; catIcon = "🌐"; }
+    else if (cat.includes("base") || cat.includes("sql")) { catClass = "cat-sql"; catIcon = "🗄️"; }
+    else if (cat.includes("desarroll") || cat.includes("web") || cat.includes("python")) { catClass = "cat-dev"; catIcon = "💻"; }
+
+    const nivelMap = { desde_cero: 1, basico: 2, intermedio: 3, avanzado: 4 };
+    const barsOn = nivelMap[c.nivel] || 2;
+    const barsHtml = [1, 2, 3, 4].map((n) => `<span class="${n <= barsOn ? "on" : ""}"></span>`).join("");
+
+    const esGratis = parseFloat(c.precio) === 0 || c.tipo_acceso === "gratis";
+    const ribbon = yaMatriculado
+      ? `<span class="badge" style="background:rgba(234,179,8,0.2);color:#fde047;border:1px solid rgba(234,179,8,0.45)">✓ EN TU CAMPUS</span>`
+      : c.precio_oferta
+        ? `<span class="badge" style="background:rgba(239,68,68,0.2);color:#fca5a5;border:1px solid rgba(239,68,68,0.4)">🔥 OFERTA</span>`
+        : esGratis
+          ? `<span class="badge" style="background:rgba(34,197,94,0.2);color:#86efac;border:1px solid rgba(34,197,94,0.45)">✨ GRATIS</span>`
+          : `<span class="badge badge-publicado">${(c.nivel || "curso").toUpperCase().replace("_", " ")}</span>`;
+
+    const precioHTML = c.precio_oferta
+      ? `<span style="text-decoration:line-through;color:var(--muted);font-size:13px;margin-right:6px">€${c.precio}</span><strong style="font-size:21px;color:var(--gold-light)">€${c.precio_oferta}</strong>`
+      : esGratis
+        ? `<strong style="font-size:20px;color:var(--green)">Gratis</strong>`
+        : `<strong style="font-size:21px;color:var(--text)">€${c.precio}</strong>`;
+
+    return `
+      <article class="card tc-course-card">
+        <div>
+          <div class="tc-course-banner ${catClass}">
+            <div class="tc-course-icon">${catIcon}</div>
+            <div style="text-align:right">
+              ${ribbon}
+              <div style="font:700 11px var(--mono);color:var(--muted);margin-top:6px">⏱️ ${c.duracion_estimada_horas || 0}h</div>
+            </div>
+          </div>
+          <div class="tc-course-body" style="padding-bottom:8px">
+            <div style="display:flex;align-items:center;font-size:11px;color:var(--sky);font-family:var(--mono);margin-bottom:6px">
+              <span>${(c.nivel || "general").toUpperCase().replace("_", " ")}</span>
+              <span class="tc-level-bars" title="Nivel de dificultad">${barsHtml}</span>
+            </div>
+            <h3 style="margin-bottom:6px">${c.titulo}</h3>
+            <p style="font-size:13.5px;color:var(--muted);margin-bottom:12px;line-height:1.55">${c.descripcion_corta || c.subtitulo || ""}</p>
+            <div style="display:flex;flex-wrap:wrap;gap:5px">
+              ${(c.etiquetas || []).slice(0, 3).map((t) => `<span style="font-size:10.5px;padding:2px 8px;border-radius:6px;background:rgba(56,189,248,0.1);color:var(--sky);font-family:var(--mono)">#${t}</span>`).join("")}
+            </div>
+          </div>
+        </div>
+        <div style="padding:12px 18px 18px;border-top:1px solid var(--border);margin-top:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <div>${precioHTML}</div>
+            <span style="font-size:11.5px;color:var(--muted)">${c.categoria || "IT"}</span>
+          </div>
+          ${yaMatriculado
+            ? `<a href="aula.html?curso=${c.slug}" class="btn btn-gold" style="font-size:13.5px;width:100%">Entrar al Aula Virtual →</a>`
+            : `<a href="curso-detalle.html?slug=${c.slug}" class="btn btn-primary" style="font-size:13.5px;width:100%">Ver Temario y Acceso →</a>`}
+        </div>
+      </article>
+    `;
+  };
+
+  // =========================================================================
+  // PULIDO VISUAL GLOBAL (SPOTLIGHT, PROGRESO LECTURA, CTRL+K)
+  // =========================================================================
+  const initGlobalPolish = () => {
+    // Barra de progreso de lectura
+    if (!document.getElementById("tc-reading-progress")) {
+      const rp = document.createElement("div");
+      rp.id = "tc-reading-progress";
+      document.body.appendChild(rp);
+      window.addEventListener("scroll", () => {
+        const docH = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docH > 0 ? Math.min(100, Math.max(0, (window.scrollY / docH) * 100)) : 0;
+        rp.style.width = `${pct}%`;
+        const tb = document.querySelector(".topbar");
+        if (tb) tb.classList.toggle("scrolled", window.scrollY > 24);
+      }, { passive: true });
+    }
+
+    // Mouse spotlight en tarjetas
+    document.addEventListener("pointermove", (e) => {
+      const card = e.target.closest(".card, .tc-social-card, .ahora-post-card");
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+      card.style.setProperty("--my", `${e.clientY - r.top}px`);
+    }, { passive: true });
+
+    // Paleta de comandos rápida (Ctrl+K)
+    if (!document.getElementById("tc-cmd-palette")) {
+      const cmdModal = document.createElement("div");
+      cmdModal.className = "modal-bg";
+      cmdModal.id = "tc-cmd-palette";
+      cmdModal.innerHTML = `
+        <div class="modal-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <span style="font:800 12px var(--mono);color:var(--sky)">⚡ ACCESO RÁPIDO TECNOCORE</span>
+            <button type="button" class="drawer-close" aria-label="Cerrar" onclick="document.getElementById('tc-cmd-palette').classList.remove('open')">✕</button>
+          </div>
+          <input type="text" id="tc-cmd-input" class="tc-input" placeholder="Escribe para ir a cursos, redes, campus..." style="margin-bottom:12px">
+          <div id="tc-cmd-list" style="display:grid;gap:4px"></div>
+        </div>
+      `;
+      document.body.appendChild(cmdModal);
+
+      const cmdItems = [
+        { label: "🏠 Inicio", href: "index.html", hint: "Portada" },
+        { label: "💻 Catálogo de Cursos y Libro", href: "cursos.html", hint: "Cursos" },
+        { label: "🔥 Ahora en TecnoCore (YouTube / TikTok)", href: "ahora-en-tecnocore.html", hint: "Redes" },
+        { label: "🧑‍🏫 Clases Particulares SMR & ASIR", href: "clases-particulares.html", hint: "Tutorías" },
+        { label: "👤 Sobre Mí (Carlos Prieto)", href: "sobre-mi.html", hint: "Historia" },
+        { label: "🛡️ Verificar Diploma Oficial", href: "verificar-diploma.html", hint: "Diplomas" },
+        { label: "🎓 Mi Campus Virtual", href: "campus.html", hint: "LMS" },
+        { label: "☀️ / 🌙 Cambiar Modo Claro / Oscuro", action: () => window.toggleTcTheme(), hint: "Tema" }
+      ];
+
+      const renderCmd = (q = "") => {
+        const list = document.getElementById("tc-cmd-list");
+        const clean = q.trim().toLowerCase();
+        const filtered = cmdItems.filter((it) => !clean || it.label.toLowerCase().includes(clean) || it.hint.toLowerCase().includes(clean));
+        list.innerHTML = filtered.map((it, idx) =>
+          it.href
+            ? `<a href="${it.href}" class="tc-cmd-item"><span>${it.label}</span><span class="tc-kbd">${it.hint}</span></a>`
+            : `<button type="button" class="tc-cmd-item" style="width:100%;border:none;background:transparent;text-align:left" onclick="window._tcCmdActions[${idx}]()"><span>${it.label}</span><span class="tc-kbd">${it.hint}</span></button>`
+        ).join("") || `<div style="padding:12px;color:var(--muted);font-size:13px">Sin resultados</div>`;
+        window._tcCmdActions = filtered.map((it) => it.action || (() => {}));
+      };
+
+      window.openTcPalette = () => {
+        renderCmd("");
+        cmdModal.classList.add("open");
+        setTimeout(() => document.getElementById("tc-cmd-input")?.focus(), 40);
+      };
+      document.getElementById("tc-cmd-input").addEventListener("input", (e) => renderCmd(e.target.value));
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          window.openTcPalette();
+        }
+      });
+    }
+  };
+  initGlobalPolish();
+
+  // =========================================================================
   // MODO PLATAFORMA PRIVADA (ADMIN / PROFESOR / ALUMNO LOGEADO)
   // =========================================================================
   if (isLoggedIn && isOnPlatform) {
@@ -483,6 +630,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const authButtonHTML = `
     <div style="display:flex;align-items:center;gap:8px">
+      <button type="button" class="tc-theme-btn" onclick="window.openTcPalette && window.openTcPalette()" title="Acceso rápido (Ctrl+K)" aria-label="Búsqueda rápida" style="padding:6px 10px">🔍</button>
       <button type="button" class="tc-theme-btn" data-tc-theme-toggle data-compact="true" onclick="toggleTcTheme()">☀️</button>
       <a href="${campusBtnHref}" class="btn-login-top" style="padding:8px 18px">🎓 Entrar al Campus</a>
     </div>

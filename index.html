@@ -210,6 +210,17 @@
           </div>
         </div>
       </div>
+
+      <!-- TECH STACK STRIP -->
+      <div class="tc-tech-strip">
+        <a href="cursos.html?q=Linux" class="tc-tech-chip">🐧 Linux</a>
+        <a href="cursos.html?q=Bash" class="tc-tech-chip">💻 Bash Scripting</a>
+        <a href="cursos.html?q=Redes" class="tc-tech-chip">🌐 Redes &amp; Subnetting</a>
+        <a href="cursos.html?q=SQL" class="tc-tech-chip">🗄️ MySQL / SQL</a>
+        <a href="cursos.html?q=Python" class="tc-tech-chip">🐍 Python</a>
+        <a href="cursos.html?q=Seguridad" class="tc-tech-chip">🛡️ Ciberseguridad</a>
+        <a href="cursos.html?q=Windows" class="tc-tech-chip">🪟 Windows Server</a>
+      </div>
     </section>
 
     <!-- =================================================================== -->
@@ -238,7 +249,7 @@
     <section class="section" id="redes-sociales">
       <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:6px">
         <div>
-          <div class="pill gold"><span class="dot"></span> COMUNIDAD &amp; VÍDEOS DIARIOS</div>
+          <div class="pill gold"><span class="tc-pulse-dot"></span> EN DIRECTO · COMUNIDAD &amp; VÍDEOS DIARIOS</div>
           <h2>Ahora en <span class="grad">TecnoCore</span></h2>
           <p style="color:var(--muted);font-size:14.5px;max-width:650px">
             Trucos de terminal Linux, Bash, errores de SQL y ciberseguridad en 60 segundos cada día.
@@ -450,34 +461,11 @@
           return;
         }
 
-        container.innerHTML = cursos.map(c => {
-          const precioHTML = c.precio_oferta
-            ? `<span style="text-decoration:line-through;color:var(--muted);font-size:13px;margin-right:6px">€${c.precio}</span> <strong style="font-size:20px;color:var(--gold-light)">€${c.precio_oferta}</strong>`
-            : (parseFloat(c.precio) === 0 ? `<strong style="font-size:20px;color:var(--green)">Gratis</strong>` : `<strong style="font-size:20px;color:#fff">€${c.precio}</strong>`);
-
-          return `
-            <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
-              <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                  <span class="badge badge-publicado">${c.nivel.toUpperCase().replace('_', ' ')}</span>
-                  <span style="font-size:12px;color:var(--muted);font-family:var(--mono)">⏱️ ${c.duracion_estimada_horas}h</span>
-                </div>
-                <h3>${c.titulo}</h3>
-                <p style="margin-bottom:12px">${c.descripcion_corta || c.subtitulo || ''}</p>
-                <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:14px">
-                  ${(c.etiquetas || []).slice(0, 3).map(t => `<span style="font-size:10.5px;padding:2px 7px;border-radius:4px;background:#0c1f3f;color:var(--sky)">#${t}</span>`).join('')}
-                </div>
-              </div>
-              <div>
-                <div style="margin:10px 0;display:flex;align-items:center;justify-content:space-between">
-                  <div>${precioHTML}</div>
-                  <span style="font-size:12px;color:var(--muted)">${c.categoria}</span>
-                </div>
-                <a href="curso-detalle.html?slug=${c.slug}" class="btn btn-primary" style="font-size:13.5px">Ver Temario y Acceso →</a>
-              </div>
-            </div>
-          `;
-        }).join('');
+        container.innerHTML = cursos.map(c =>
+          window.tcRenderCourseCard
+            ? window.tcRenderCourseCard(c, false)
+            : `<div class="card"><h3>${c.titulo}</h3><a href="curso-detalle.html?slug=${c.slug}" class="btn btn-primary">Ver Temario →</a></div>`
+        ).join('');
       } catch (e) {
         console.error("Error cargando destacados:", e);
         container.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted)">No se pudieron cargar los cursos en este momento.</div>`;

@@ -3,26 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Ahora en TecnoCore · Últimas Publicaciones en YouTube, TikTok e Instagram</title>
-  <meta name="description" content="Descubre lo último de TecnoCore Academia en YouTube, TikTok e Instagram: tutoriales de Linux, Bash, SQL, Python, ciberseguridad y consejos para SMR y ASIR.">
-  <meta name="keywords" content="Ahora en TecnoCore, YouTube TecnoCore Academia, TikTok TecnoCore, Instagram TecnoCore, reels Linux Bash, shorts SQL ASIR">
+  <title>Ahora en TecnoCore · YouTube, TikTok e Instagram en Directo</title>
+  <meta name="description" content="Mira directamente los últimos vídeos de YouTube, TikTok e Instagram de TecnoCore Academia (@tecnocore_academia): Linux, Bash, SQL, Python y FP SMR/ASIR.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://tecnocoreacademia.github.io/web/ahora-en-tecnocore.html">
-  <meta property="og:title" content="Ahora en TecnoCore · Redes Sociales y Publicaciones Diarias">
-  <meta property="og:description" content="Últimos vídeos, Reels y tutoriales cortos de Linux, Bash, SQL y FP Informática.">
+  <meta property="og:title" content="Ahora en TecnoCore · Publicaciones Reales en Redes Sociales">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://tecnocoreacademia.github.io/web/ahora-en-tecnocore.html">
   <meta property="og:image" content="https://tecnocoreacademia.github.io/web/logo.png">
-  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="assets/tecnocore.css">
   <style>
-    .ahora-tabs {
+    .ahora-section { margin-top: 34px; }
+    .ahora-section-head {
       display: flex;
-      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
       flex-wrap: wrap;
-      margin: 22px 0 18px;
+      gap: 12px;
+      margin-bottom: 16px;
     }
+    .ahora-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 8px; }
     .ahora-tab {
       padding: 9px 18px;
       border-radius: 99px;
@@ -32,63 +33,104 @@
       font: 700 13px var(--sans);
       cursor: pointer;
       transition: 0.2s;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
     }
     .ahora-tab:hover { border-color: var(--border-hi); color: var(--text); }
-    .ahora-tab.active {
-      background: var(--sky-dark);
-      border-color: var(--sky);
-      color: #ffffff;
-    }
-    .ahora-posts-grid {
+    .ahora-tab.active { background: var(--sky-dark); border-color: var(--sky); color: #fff; }
+
+    /* Grid de YouTube */
+    .yt-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
       gap: 18px;
     }
-    .ahora-post-card {
+    .yt-card {
       background: var(--surface);
       border: 1.5px solid var(--border);
       border-radius: 18px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+      transition: transform 0.22s, border-color 0.22s, box-shadow 0.22s;
     }
-    .ahora-post-card:hover {
+    .yt-card:hover {
       transform: translateY(-4px);
-      border-color: var(--border-hi);
-      box-shadow: 0 16px 36px rgba(2, 132, 199, 0.16);
+      border-color: #ef4444;
+      box-shadow: 0 14px 32px rgba(239, 68, 68, 0.16);
     }
-    .ahora-post-banner {
-      padding: 20px 18px 16px;
+    .yt-player-wrap {
       position: relative;
-      border-bottom: 1px solid var(--border);
+      padding-bottom: 56.25%;
+      height: 0;
+      background: #020611;
+      overflow: hidden;
+      cursor: pointer;
     }
-    .ahora-post-banner.yt { background: linear-gradient(135deg, rgba(220,38,38,0.18), rgba(15,23,42,0.5)); }
-    .ahora-post-banner.tt { background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(15,23,42,0.5)); }
-    .ahora-post-banner.ig { background: linear-gradient(135deg, rgba(236,72,153,0.18), rgba(139,92,246,0.18)); }
-    .ahora-net-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 99px;
-      font: 800 11px var(--mono);
-      text-transform: uppercase;
-      margin-bottom: 10px;
+    .yt-player-wrap img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.3s;
     }
-    .ahora-net-badge.yt { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45); }
-    .ahora-net-badge.tt { background: rgba(34,211,238,0.16); color: #67e8f9; border: 1px solid rgba(34,211,238,0.4); }
-    .ahora-net-badge.ig { background: rgba(236,72,153,0.18); color: #f9a8d4; border: 1px solid rgba(236,72,153,0.4); }
-    body.tc-mode-light .ahora-net-badge.yt { color: #b91c1c; background: #fee2e2; }
-    body.tc-mode-light .ahora-net-badge.tt { color: #0e7490; background: #cffafe; }
-    body.tc-mode-light .ahora-net-badge.ig { color: #be185d; background: #fce7f3; }
-    .ahora-post-body { padding: 16px 18px 18px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
-    .ahora-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-    .ahora-tag { font: 600 11px var(--mono); padding: 2px 8px; border-radius: 6px; background: rgba(56,189,248,0.1); color: var(--sky); }
+    .yt-card:hover .yt-player-wrap img { transform: scale(1.03); }
+    .yt-play-btn {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 62px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(220, 38, 38, 0.92);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 20px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      transition: transform 0.2s;
+    }
+    .yt-player-wrap:hover .yt-play-btn { transform: translate(-50%, -50%) scale(1.08); }
+    .yt-player-wrap iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+    .yt-card-body {
+      padding: 15px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex: 1;
+      gap: 10px;
+    }
+
+    /* Embeds reales TikTok e Instagram */
+    .social-embeds-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+    .social-embed-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      overflow: hidden;
+    }
+    .social-embed-card.tt { border-color: rgba(34, 211, 238, 0.35); }
+    .social-embed-card.ig { border-color: rgba(236, 72, 153, 0.35); }
+    .social-embed-frame {
+      margin-top: 12px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #ffffff;
+      min-height: 420px;
+    }
   </style>
 </head>
 <body data-page="ahora">
@@ -98,75 +140,83 @@
       <a href="index.html">Inicio</a><span class="sep"></span><span>Ahora en TecnoCore</span>
     </nav>
 
-    <section style="margin-bottom:24px">
-      <div class="pill gold"><span class="dot"></span> CONTENIDO DIARIO EN REDES</div>
+    <section>
+      <div class="pill gold"><span class="dot"></span> EN DIRECTO DESDE NUESTRAS REDES</div>
       <h1>Ahora en <span class="grad">TecnoCore</span></h1>
       <p class="lead">
-        Sigue nuestras últimas publicaciones, píldoras de 60 segundos, trucos de terminal Linux, errores típicos de SQL y tutoriales paso a paso en YouTube, TikTok e Instagram.
+        Reproduce nuestros últimos vídeos de YouTube y explora las publicaciones reales de TikTok e Instagram directamente aquí.
       </p>
 
-      <!-- CANALES OFICIALES -->
-      <div class="tc-social-grid">
-        <a href="https://www.youtube.com/@tecnocore_academia" target="_blank" rel="noopener noreferrer" class="tc-social-card yt">
-          <div class="tc-social-icon-box yt">
-            <svg viewBox="0 0 24 24"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
-          </div>
-          <div>
-            <div style="font-size:16px;font-weight:800;color:var(--text)">YouTube · Suscribirse</div>
-            <div style="font-size:12px;color:#f87171;font-family:var(--mono);font-weight:700">@tecnocore_academia</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:2px">Tutoriales completos y Shorts →</div>
-          </div>
-        </a>
-
-        <a href="https://www.tiktok.com/@tecnocore_academia" target="_blank" rel="noopener noreferrer" class="tc-social-card tt">
-          <div class="tc-social-icon-box tt">
-            <svg viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.3 0 .59.04.86.12V9.01a6.3 6.3 0 0 0-.86-.06 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.8a8.18 8.18 0 0 0 4.78 1.52V6.87a4.85 4.85 0 0 1-1-.18z"/></svg>
-          </div>
-          <div>
-            <div style="font-size:16px;font-weight:800;color:var(--text)">TikTok · Seguir</div>
-            <div style="font-size:12px;color:#22d3ee;font-family:var(--mono);font-weight:700">@tecnocore_academia</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:2px">Tips diarios de 60 segundos →</div>
-          </div>
-        </a>
-
-        <a href="https://www.instagram.com/tecnocore_academia" target="_blank" rel="noopener noreferrer" class="tc-social-card ig">
-          <div class="tc-social-icon-box ig">
-            <svg viewBox="0 0 24 24"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/></svg>
-          </div>
-          <div>
-            <div style="font-size:16px;font-weight:800;color:var(--text)">Instagram · Seguir</div>
-            <div style="font-size:12px;color:#f472b6;font-family:var(--mono);font-weight:700">@tecnocore_academia</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:2px">Reels, esquemas e infografías →</div>
-          </div>
-        </a>
+      <div class="ahora-tabs">
+        <button type="button" class="ahora-tab active" data-show="all" onclick="mostrarRed('all')">✨ Todas las redes</button>
+        <button type="button" class="ahora-tab" data-show="yt" onclick="mostrarRed('yt')">▶️ YouTube</button>
+        <button type="button" class="ahora-tab" data-show="tt" onclick="mostrarRed('tt')">🎵 TikTok</button>
+        <button type="button" class="ahora-tab" data-show="ig" onclick="mostrarRed('ig')">📸 Instagram</button>
       </div>
     </section>
 
-    <!-- FILTRO POR RED SOCIAL -->
-    <section>
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-        <h2 style="margin:0">Últimas publicaciones destacadas</h2>
-        <div class="ahora-tabs" id="ahora-tabs">
-          <button type="button" class="ahora-tab active" data-net="all" onclick="filtrarPublicaciones('all')">✨ Todas</button>
-          <button type="button" class="ahora-tab" data-net="yt" onclick="filtrarPublicaciones('yt')">▶️ YouTube</button>
-          <button type="button" class="ahora-tab" data-net="tt" onclick="filtrarPublicaciones('tt')">🎵 TikTok</button>
-          <button type="button" class="ahora-tab" data-net="ig" onclick="filtrarPublicaciones('ig')">📸 Instagram</button>
+    <!-- SECCIÓN YOUTUBE (FEED EN DIRECTO + REPRODUCTOR REAL) -->
+    <section class="ahora-section" id="sec-yt">
+      <div class="ahora-section-head">
+        <div>
+          <h2 style="margin:0">▶️ Últimos vídeos en YouTube</h2>
+          <p style="font-size:13px;color:var(--muted);margin:3px 0 0">Sincronizado automáticamente con @tecnocore_academia · Haz clic en cualquier vídeo para reproducirlo aquí.</p>
         </div>
+        <a href="https://www.youtube.com/@tecnocore_academia?sub_confirmation=1" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="background:#dc2626;font-size:13px">
+          Suscribirse en YouTube →
+        </a>
       </div>
 
-      <div class="ahora-posts-grid" id="ahora-posts-grid"></div>
+      <div class="yt-grid" id="yt-feed-grid">
+        <div class="tc-skeleton"></div>
+        <div class="tc-skeleton"></div>
+        <div class="tc-skeleton"></div>
+      </div>
     </section>
 
-    <!-- CTA FINAL -->
-    <section class="section" style="margin-top:42px">
-      <div class="card" style="text-align:center;padding:30px 22px;border-color:var(--border-hi)">
-        <h3 style="font-size:22px;margin-bottom:8px">¿Quieres aprender con todo el temario ordenado paso a paso?</h3>
-        <p class="lead" style="margin-bottom:18px;font-size:14.5px">
-          En el Campus Virtual tienes los cursos completos por bloques, boletines corregidos y diplomas oficiales.
-        </p>
-        <div class="btn-row" style="justify-content:center">
-          <a href="cursos.html" class="btn btn-primary">Explorar Cursos 🚀</a>
-          <a href="clases-particulares.html" class="btn btn-gold">Solicitar Clase Particular 🧑‍🏫</a>
+    <!-- SECCIÓN TIKTOK E INSTAGRAM (EMBEDS OFICIALES) -->
+    <section class="ahora-section" id="sec-social-embeds">
+      <div class="social-embeds-grid">
+        <!-- TIKTOK REAL EMBED -->
+        <div class="social-embed-card tt" id="sec-tt">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+            <div>
+              <h2 style="font-size:20px;margin:0">🎵 TikTok Oficial</h2>
+              <div style="font:700 12px var(--mono);color:#22d3ee">@tecnocore_academia</div>
+            </div>
+            <a href="https://www.tiktok.com/@tecnocore_academia" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" style="font-size:12px;padding:7px 12px;min-height:auto">
+              Abrir perfil ↗
+            </a>
+          </div>
+          <div class="social-embed-frame">
+            <blockquote class="tiktok-embed" cite="https://www.tiktok.com/@tecnocore_academia" data-unique-id="tecnocore_academia" data-embed-type="creator" style="max-width:780px;min-width:288px;margin:0 auto;">
+              <section>
+                <a target="_blank" href="https://www.tiktok.com/@tecnocore_academia?refer=creator_embed">@tecnocore_academia</a>
+              </section>
+            </blockquote>
+          </div>
+        </div>
+
+        <!-- INSTAGRAM REAL EMBED -->
+        <div class="social-embed-card ig" id="sec-ig">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+            <div>
+              <h2 style="font-size:20px;margin:0">📸 Instagram Oficial</h2>
+              <div style="font:700 12px var(--mono);color:#f472b6">@tecnocore_academia</div>
+            </div>
+            <a href="https://www.instagram.com/tecnocore_academia/" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" style="font-size:12px;padding:7px 12px;min-height:auto">
+              Abrir perfil ↗
+            </a>
+          </div>
+          <div class="social-embed-frame">
+            <blockquote class="instagram-media" data-instgrm-permalink="https://www.instagram.com/tecnocore_academia/?utm_source=ig_embed" data-instgrm-version="14" style="background:#FFF;border:0;margin:0 auto;max-width:540px;width:100%;">
+              <div style="padding:16px;text-align:center;">
+                <a href="https://www.instagram.com/tecnocore_academia/" target="_blank" rel="noopener noreferrer" style="color:#0f172a;font-weight:700;text-decoration:none;">
+                  Ver publicaciones de @tecnocore_academia en Instagram →
+                </a>
+              </div>
+            </blockquote>
+          </div>
         </div>
       </div>
     </section>
@@ -175,111 +225,84 @@
   <script src="js/config.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/layout.js"></script>
+  <script async src="https://www.tiktok.com/embed.js"></script>
+  <script async src="https://www.instagram.com/embed.js"></script>
   <script>
-    const PUBLICACIONES_TECNOCORE = [
-      {
-        net: "yt",
-        netLabel: "YouTube Shorts",
-        fecha: "Reciente",
-        titulo: "Error crítico de SQL en ASIR que casi todo el mundo comete",
-        resumen: "Por qué hacer UPDATE o DELETE sin WHERE (o sin transacción previa) puede arruinar tu examen práctico de Bases de Datos y cómo evitarlo siempre.",
-        tags: ["#SQL", "#MySQL", "#ASIR"],
-        url: "https://www.youtube.com/@tecnocore_academia",
-        cta: "Ver en YouTube →"
-      },
-      {
-        net: "tt",
-        netLabel: "TikTok · 60s",
-        fecha: "Reciente",
-        titulo: "Domina permisos en Linux (chmod 755 vs 644) sin memorizar",
-        resumen: "Explicación visual en 60 segundos para entender lectura, escritura y ejecución (r=4, w=2, x=1) y no fallar nunca en SMR ni ASIR.",
-        tags: ["#Linux", "#Bash", "#SMR"],
-        url: "https://www.tiktok.com/@tecnocore_academia",
-        cta: "Ver en TikTok →"
-      },
-      {
-        net: "ig",
-        netLabel: "Instagram Reels",
-        fecha: "Reciente",
-        titulo: "Cortafuegos en Linux con UFW e iptables paso a paso",
-        resumen: "Cómo abrir solo los puertos necesarios (SSH, HTTP, HTTPS) y bloquear todo el tráfico entrante no deseado en tu servidor Ubuntu/Debian.",
-        tags: ["#Seguridad", "#Redes", "#ASIR"],
-        url: "https://www.instagram.com/tecnocore_academia",
-        cta: "Ver en Instagram →"
-      },
-      {
-        net: "yt",
-        netLabel: "YouTube · Tutorial",
-        fecha: "Destacado",
-        titulo: "Python desde Cero para SMR y ASIR: automatiza tu sistema",
-        resumen: "10 conceptos esenciales para dejar de pelearte con la sintaxis y empezar a crear scripts útiles para administración de sistemas.",
-        tags: ["#Python", "#Automatización", "#FP"],
-        url: "https://www.youtube.com/@tecnocore_academia",
-        cta: "Ver en YouTube →"
-      },
-      {
-        net: "tt",
-        netLabel: "TikTok · Ciberseguridad",
-        fecha: "Destacado",
-        titulo: "Passkeys y estafas digitales en 2026: protege tus cuentas",
-        resumen: "Cómo detectar phishing por SMS y por qué las Passkeys son el estándar más seguro explicado sin tecnicismos.",
-        tags: ["#Ciberseguridad", "#Passkeys", "#SupervivenciaDigital"],
-        url: "https://www.tiktok.com/@tecnocore_academia",
-        cta: "Ver en TikTok →"
-      },
-      {
-        net: "ig",
-        netLabel: "Instagram · Esquema",
-        fecha: "Destacado",
-        titulo: "Chuleta visual de diagnóstico de redes: ip, ss, dig y traceroute",
-        resumen: "Los 5 comandos imprescindibles para saber en 30 segundos por qué un servidor Linux no tiene salida a internet.",
-        tags: ["#Redes", "#Linux", "#SysAdmin"],
-        url: "https://www.instagram.com/tecnocore_academia",
-        cta: "Ver en Instagram →"
-      }
+    const YT_CHANNEL_ID = "UCv-ErXfk25zpJuA-H9zazBA";
+    const YT_FALLBACK = [
+      { id: "d1oTeP3kRwc", title: "Primary Key vs Foreign Key en 60 segundos 🗝️ #SQL #Shorts", date: "Reciente" },
+      { id: "HbG3YWoSvxQ", title: "Crea tu primer script Bash en 60 segundos 🚀 #Shorts", date: "Reciente" },
+      { id: "QaABaVZME30", title: "Por qué estudiar el último día destruye tu FP 🧠 #Shorts", date: "Reciente" },
+      { id: "kue26bAE3lE", title: "Así funciona un Ataque DDoS en 3D 💥 FP ASIR #Shorts", date: "Reciente" },
+      { id: "sz21el7NMsk", title: "3 Curiosidades de Informática que NO Conocías 🤯 #Shorts", date: "Reciente" },
+      { id: "jcwLs__bw7M", title: "3 Reglas de Oro de Seguridad en Internet para Niños 🛡️ #Shorts", date: "Reciente" }
     ];
 
-    let filtroActual = "all";
+    function mostrarRed(red) {
+      document.querySelectorAll(".ahora-tab").forEach((b) => b.classList.toggle("active", b.dataset.show === red));
+      const secYt = document.getElementById("sec-yt");
+      const secEmbeds = document.getElementById("sec-social-embeds");
+      const secTt = document.getElementById("sec-tt");
+      const secIg = document.getElementById("sec-ig");
 
-    function filtrarPublicaciones(net) {
-      filtroActual = net;
-      document.querySelectorAll("#ahora-tabs .ahora-tab").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.net === net);
-      });
-      renderPublicaciones();
+      secYt.style.display = (red === "all" || red === "yt") ? "block" : "none";
+      secEmbeds.style.display = (red === "all" || red === "tt" || red === "ig") ? "block" : "none";
+      secTt.style.display = (red === "all" || red === "tt") ? "block" : "none";
+      secIg.style.display = (red === "all" || red === "ig") ? "block" : "none";
     }
 
-    function renderPublicaciones() {
-      const grid = document.getElementById("ahora-posts-grid");
-      const lista = filtroActual === "all"
-        ? PUBLICACIONES_TECNOCORE
-        : PUBLICACIONES_TECNOCORE.filter((p) => p.net === filtroActual);
+    function reproducirYt(wrap, videoId) {
+      wrap.innerHTML = `<iframe src="https://www.youtube.com/embed/${videoId}?autoplay=1" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+      wrap.onclick = null;
+      wrap.style.cursor = "default";
+    }
 
-      grid.innerHTML = lista.map((p) => `
-        <article class="ahora-post-card">
-          <div>
-            <div class="ahora-post-banner ${p.net}">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                <span class="ahora-net-badge ${p.net}">${p.netLabel}</span>
-                <span style="font:600 11px var(--mono);color:var(--muted)">${p.fecha}</span>
-              </div>
-              <h3 style="font-size:17px;line-height:1.35;color:var(--text);margin:0">${p.titulo}</h3>
-            </div>
+    function renderYouTubeCards(videos) {
+      const grid = document.getElementById("yt-feed-grid");
+      grid.innerHTML = videos.map((v) => `
+        <article class="yt-card">
+          <div class="yt-player-wrap" onclick="reproducirYt(this, '${v.id}')" title="Reproducir vídeo">
+            <img src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg" alt="${v.title.replace(/"/g, "&quot;")}" loading="lazy">
+            <div class="yt-play-btn">▶</div>
           </div>
-          <div class="ahora-post-body">
+          <div class="yt-card-body">
             <div>
-              <p style="font-size:13.5px;color:var(--muted);line-height:1.6;margin-bottom:12px">${p.resumen}</p>
-              <div class="ahora-tags">
-                ${p.tags.map((t) => `<span class="ahora-tag">${t}</span>`).join("")}
-              </div>
+              <div style="font:700 11px var(--mono);color:#f87171;margin-bottom:4px">YOUTUBE · ${v.date}</div>
+              <h3 style="font-size:15.5px;line-height:1.4;color:var(--text);margin:0">${v.title}</h3>
             </div>
-            <a href="${p.url}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="width:100%;font-size:13px">${p.cta}</a>
+            <div style="display:flex;gap:8px;margin-top:6px">
+              <button type="button" class="btn btn-primary" style="flex:1;font-size:12.5px;padding:7px 10px;min-height:auto" onclick="reproducirYt(this.closest('.yt-card').querySelector('.yt-player-wrap'), '${v.id}')">▶ Reproducir aquí</button>
+              <a href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" style="font-size:12.5px;padding:7px 10px;min-height:auto">YouTube ↗</a>
+            </div>
           </div>
         </article>
       `).join("");
     }
 
-    document.addEventListener("DOMContentLoaded", renderPublicaciones);
+    async function cargarYouTubeEnDirecto() {
+      try {
+        const rssUrl = encodeURIComponent(`https://www.youtube.com/feeds/videos.xml?channel_id=${YT_CHANNEL_ID}`);
+        const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${rssUrl}`);
+        const data = await res.json();
+        if (data && data.status === "ok" && Array.isArray(data.items) && data.items.length > 0) {
+          const videos = data.items.slice(0, 9).map((it) => {
+            const vidMatch = (it.guid || it.link || "").match(/([A-Za-z0-9_-]{11})$/);
+            return {
+              id: vidMatch ? vidMatch[1] : "",
+              title: it.title || "Vídeo TecnoCore Academia",
+              date: it.pubDate ? new Date(it.pubDate).toLocaleDateString("es-ES", { day: "2-digit", month: "short", year: "numeric" }) : "Reciente"
+            };
+          }).filter((v) => v.id);
+          if (videos.length > 0) {
+            renderYouTubeCards(videos);
+            return;
+          }
+        }
+      } catch (_) {}
+      renderYouTubeCards(YT_FALLBACK);
+    }
+
+    document.addEventListener("DOMContentLoaded", cargarYouTubeEnDirecto);
   </script>
 </body>
 </html>

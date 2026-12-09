@@ -24,6 +24,12 @@
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <div class="tc-pomodoro" title="Temporizador de estudio Pomodoro (25 min)">
+          <span>🍅</span>
+          <span id="pomo-display">25:00</span>
+          <button type="button" id="pomo-toggle" onclick="togglePomodoro()" aria-label="Iniciar o pausar Pomodoro">▶</button>
+          <button type="button" onclick="resetPomodoro()" aria-label="Reiniciar Pomodoro">↺</button>
+        </div>
         <button type="button" id="btn-focus-mode" class="btn btn-ghost" style="padding:6px 12px;font-size:12.5px" onclick="document.body.classList.toggle('tc-focus-mode');this.textContent=document.body.classList.contains('tc-focus-mode')?'📖 Mostrar Índice':'🎯 Modo Enfoque'">🎯 Modo Enfoque</button>
         <button type="button" id="btn-toggle-moodle-index" class="btn btn-ghost" style="padding:6px 12px;font-size:12.5px;display:none" onclick="document.getElementById('sidebar-temario').classList.toggle('mobile-open')">📚 Índice</button>
         <div id="aula-curso-badge" class="badge badge-activa">MATRÍCULA ACTIVA</div>
@@ -198,6 +204,12 @@
       </div>
     </div>
   </main>
+
+  <div class="tc-mobile-sticky-bar" id="aula-mobile-bar">
+    <button type="button" class="btn btn-ghost" style="padding:7px 10px;font-size:12px;min-height:auto" onclick="navAulaStep(-1)">← Ant.</button>
+    <button type="button" class="btn btn-primary" style="flex:1;padding:7px 10px;font-size:12px;min-height:auto" onclick="document.getElementById('btn-completar-tema')?.click()">✓ Completar</button>
+    <button type="button" class="btn btn-ghost" style="padding:7px 10px;font-size:12px;min-height:auto" onclick="navAulaStep(1)">Sig. →</button>
+  </div>
 
   <script src="js/config.js"></script>
   <script src="assets/js/api.js"></script>
@@ -595,6 +607,7 @@
           estado_leccion: "completada"
         });
         window.tcToast("¡Tema completado con éxito!", "success");
+        if (window.tcConfetti) window.tcConfetti();
         const lecObj = leccionesList.find(l => l.id === currentLeccionId);
         if (lecObj) {
           lecObj.progreso_usuario = { ...(lecObj.progreso_usuario || {}), estado_leccion: "completada" };
@@ -734,6 +747,63 @@
         });
         tag.style.display = "inline";
       }, 1000);
+    });
+
+    // Temporizador Pomodoro + Navegación rápida y atajos teclado
+    let pomoSecs = 25 * 60;
+    let pomoTimer = null;
+    function renderPomo() {
+      const m = String(Math.floor(pomoSecs / 60)).padStart(2, "0");
+      const s = String(pomoSecs % 60).padStart(2, "0");
+      const el = document.getElementById("pomo-display");
+      if (el) el.textContent = `${m}:${s}`;
+    }
+    window.togglePomodoro = () => {
+      const btn = document.getElementById("pomo-toggle");
+      if (pomoTimer) {
+        clearInterval(pomoTimer);
+        pomoTimer = null;
+        if (btn) btn.textContent = "▶";
+      } else {
+        if (btn) btn.textContent = "⏸";
+        pomoTimer = setInterval(() => {
+          pomoSecs--;
+          if (pomoSecs <= 0) {
+            clearInterval(pomoTimer);
+            pomoTimer = null;
+            pomoSecs = 25 * 60;
+            if (btn) btn.textContent = "▶";
+            if (window.tcToast) window.tcToast("🍅 ¡Pomodoro completado! Tómate 5 minutos de descanso.", "success");
+            if (window.tcConfetti) window.tcConfetti();
+          }
+          renderPomo();
+        }, 1000);
+      }
+    };
+    window.resetPomodoro = () => {
+      clearInterval(pomoTimer);
+      pomoTimer = null;
+      pomoSecs = 25 * 60;
+      const btn = document.getElementById("pomo-toggle");
+      if (btn) btn.textContent = "▶";
+      renderPomo();
+    };
+
+    window.navAulaStep = (dir) => {
+      if (!leccionesList || !leccionActivaGlobal) return;
+      const idx = leccionesList.findIndex(l => l.id === leccionActivaGlobal.id);
+      const next = leccionesList[idx + dir];
+      if (next) location.href = `aula.html?curso=${currentCursoSlug}&leccion=${next.slug}`;
+      else if (window.tcToast) window.tcToast(dir < 0 ? "Ya estás en la primera lección" : "Ya estás en la última lección", "info");
+    };
+
+    document.addEventListener("keydown", (e) => {
+      if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); window.navAulaStep(-1); }
+      if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); window.navAulaStep(1); }
+      if (e.altKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        document.getElementById("btn-focus-mode")?.click();
+      }
     });
 
     document.addEventListener("DOMContentLoaded", cargarAula);

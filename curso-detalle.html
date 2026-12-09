@@ -144,6 +144,14 @@
     </div>
   </main>
 
+  <div class="tc-mobile-sticky-bar" id="curso-mobile-cta" style="display:none">
+    <div>
+      <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700">Curso</div>
+      <div id="m-cta-price" style="font:800 15px var(--mono);color:var(--text)">-</div>
+    </div>
+    <button type="button" class="btn btn-primary" style="padding:9px 16px;font-size:13px;min-height:auto" onclick="document.getElementById('btn-matricular')?.click()" id="m-cta-btn">Matricularme 🚀</button>
+  </div>
+
   <script src="js/config.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/layout.js"></script>
@@ -361,10 +369,21 @@
         const me = await window.TC_API.auth.me();
         const btnMatricular = document.getElementById("btn-matricular");
 
+        const mCtaBar = document.getElementById("curso-mobile-cta");
+        const mCtaPrice = document.getElementById("m-cta-price");
+        const mCtaBtn = document.getElementById("m-cta-btn");
+        if (mCtaBar && mCtaPrice && mCtaBtn) {
+          mCtaPrice.textContent = (parseFloat(curso.precio) === 0 || curso.tipo_acceso === "gratis")
+            ? "Gratis"
+            : `€${curso.precio_oferta || curso.precio}`;
+          mCtaBar.style.display = "";
+        }
+
         if (leccionesRes.matriculado) {
           btnMatricular.disabled = false;
           btnMatricular.textContent = "Entrar al Aula Virtual →";
           btnMatricular.className = "btn btn-gold";
+          if (mCtaBtn) { mCtaBtn.textContent = "Entrar al Aula →"; mCtaBtn.className = "btn btn-gold"; }
           btnMatricular.onclick = () => {
             location.href = `aula.html?curso=${curso.slug}`;
           };

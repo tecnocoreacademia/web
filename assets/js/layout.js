@@ -39,26 +39,32 @@ document.addEventListener("DOMContentLoaded", async () => {
   })();
 
   // =========================================================================
-  // GESTOR GLOBAL DE TEMA (OSCURO PREDETERMINADO / CLARO)
+  // GESTOR GLOBAL DE TEMA (OSCURO / CLARO / TERMINAL HACKER)
   // =========================================================================
   const THEME_KEY = "tc_theme";
   const applyTheme = (theme) => {
-    const t = theme === "light" ? "light" : "dark";
-    document.body.classList.remove("tc-mode-dark", "tc-mode-light");
-    document.body.classList.add(t === "light" ? "tc-mode-light" : "tc-mode-dark");
+    const t = ["light", "hacker"].includes(theme) ? theme : "dark";
+    document.body.classList.remove("tc-mode-dark", "tc-mode-light", "tc-mode-hacker");
+    if (t === "light") document.body.classList.add("tc-mode-light");
+    else if (t === "hacker") document.body.classList.add("tc-mode-dark", "tc-mode-hacker");
+    else document.body.classList.add("tc-mode-dark");
+
     localStorage.setItem(THEME_KEY, t);
     document.querySelectorAll("[data-tc-theme-toggle]").forEach((btn) => {
-      const isDark = t === "dark";
+      const isLight = t === "light";
       const compact = btn.dataset.compact === "true";
-      btn.innerHTML = isDark ? (compact ? "☀️" : "☀️ Modo Claro") : (compact ? "🌙" : "🌙 Modo Oscuro");
-      btn.title = isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro metálico";
+      btn.innerHTML = isLight ? (compact ? "🌙" : "🌙 Modo Oscuro") : (compact ? "☀️" : "☀️ Modo Claro");
+      btn.title = isLight ? "Cambiar a modo oscuro metálico" : "Cambiar a modo claro";
     });
+    const tcMeta = document.querySelector('meta[name="theme-color"]');
+    if (tcMeta) tcMeta.content = t === "light" ? "#ffffff" : t === "hacker" ? "#020804" : "#050b18";
   };
   applyTheme(localStorage.getItem(THEME_KEY) || "dark");
 
+  window.setTcTheme = (theme) => applyTheme(theme);
   window.toggleTcTheme = () => {
-    const current = localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
-    applyTheme(current === "dark" ? "light" : "dark");
+    const cur = localStorage.getItem(THEME_KEY) || "dark";
+    applyTheme(cur === "light" ? "dark" : "light");
   };
 
   // =========================================================================
@@ -319,7 +325,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         { label: "👤 Sobre Mí (Carlos Prieto)", href: "sobre-mi.html", hint: "Historia" },
         { label: "🛡️ Verificar Diploma Oficial", href: "verificar-diploma.html", hint: "Diplomas" },
         { label: "🎓 Mi Campus Virtual", href: "campus.html", hint: "LMS" },
-        { label: "☀️ / 🌙 Cambiar Modo Claro / Oscuro", action: () => window.toggleTcTheme(), hint: "Tema" }
+        { label: "☀️ / 🌙 Alternar Modo Claro / Oscuro", action: () => window.toggleTcTheme(), hint: "Tema" },
+        { label: "🟢 Activar Modo Terminal Hacker", action: () => window.setTcTheme("hacker"), hint: "Easter Egg" }
       ];
 
       const renderCmd = (q = "") => {
@@ -346,6 +353,116 @@ document.addEventListener("DOMContentLoaded", async () => {
           window.openTcPalette();
         }
       });
+    }
+
+    // 3D Tilt en tarjetas .tc-tilt (solo escritorio con puntero fino)
+    if (window.matchMedia("(pointer: fine)").matches) {
+      document.addEventListener("pointermove", (e) => {
+        const el = e.target.closest(".tc-tilt");
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        const rx = (((e.clientY - r.top) / r.height) - 0.5) * -7;
+        const ry = (((e.clientX - r.left) / r.width) - 0.5) * 7;
+        el.style.transform = `perspective(700px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-2px)`;
+      }, { passive: true });
+      document.addEventListener("pointerout", (e) => {
+        const el = e.target.closest(".tc-tilt");
+        if (el && !el.contains(e.relatedTarget)) el.style.transform = "";
+      });
+    }
+
+    // Contadores numéricos animados [data-count]
+    const countEls = document.querySelectorAll("[data-count]");
+    if (countEls.length > 0 && "IntersectionObserver" in window) {
+      const cObs = new IntersectionObserver((entries) => {
+        entries.forEach((en) => {
+          if (!en.isIntersecting) return;
+          cObs.unobserve(en.target);
+          const targetStr = en.target.dataset.count;
+          const target = parseFloat(targetStr.replace(",", "."));
+          if (isNaN(target)) return;
+          const dec = (targetStr.split(/[.,]/)[1] || "").length;
+          const useComma = targetStr.includes(",");
+          const start = performance.now();
+          const dur = 950;
+          const tick = (now) => {
+            const p = Math.min(1, (now - start) / dur);
+            const eased = 1 - Math.pow(1 - p, 3);
+            const val = (target * eased).toFixed(dec);
+            en.target.textContent = useComma ? val.replace(".", ",") : val;
+            if (p < 1) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        });
+      }, { threshold: 0.2 });
+      countEls.forEach((el) => cObs.observe(el));
+    }
+
+    // Saludo dinámico según hora del día
+    window.tcGreeting = () => {
+      const h = new Date().getHours();
+      if (h >= 6 && h < 13) return "¡Buenos días";
+      if (h >= 13 && h < 21) return "¡Buenas tardes";
+      return "¡Buenas noches";
+    };
+
+    // Celebración Confetti ligera en Canvas
+    window.tcConfetti = () => {
+      const cvs = document.createElement("canvas");
+      cvs.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999";
+      document.body.appendChild(cvs);
+      const ctx = cvs.getContext("2d");
+      cvs.width = window.innerWidth;
+      cvs.height = window.innerHeight;
+      const colors = ["#38bdf8", "#eab308", "#22c55e", "#f472b6", "#a855f7"];
+      const parts = Array.from({ length: 85 }, () => ({
+        x: Math.random() * cvs.width,
+        y: -20 - Math.random() * 140,
+        vx: (Math.random() - 0.5) * 6,
+        vy: 3 + Math.random() * 5,
+        sz: 5 + Math.random() * 6,
+        col: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * 360
+      }));
+      let frame = 0;
+      const draw = () => {
+        ctx.clearRect(0, 0, cvs.width, cvs.height);
+        parts.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.12;
+          p.rot += 6;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rot * Math.PI) / 180);
+          ctx.fillStyle = p.col;
+          ctx.fillRect(-p.sz / 2, -p.sz / 2, p.sz, p.sz * 0.6);
+          ctx.restore();
+        });
+        frame++;
+        if (frame < 110) requestAnimationFrame(draw);
+        else cvs.remove();
+      };
+      requestAnimationFrame(draw);
+    };
+
+    // Bottom Tab Bar móvil (App Nativa) en páginas públicas y alumno
+    const tabPages = ["inicio", "cursos", "ahora", "clases", "sobre-mi", "verificar", "campus", "aula", "perfil", "404", "legal"];
+    if (tabPages.includes(currentPage) && !document.getElementById("tc-mobile-tabbar")) {
+      const campusHref = sessionUser
+        ? (sessionUser.rol === "admin" ? "admin.html" : sessionUser.rol === "profesor" ? "profesor.html" : "campus.html")
+        : "login.html";
+      const bar = document.createElement("nav");
+      bar.id = "tc-mobile-tabbar";
+      bar.setAttribute("aria-label", "Navegación móvil");
+      bar.innerHTML = `
+        <a href="index.html" class="tc-mtab ${currentPage === "inicio" ? "active" : ""}"><span>🏠</span><span>Inicio</span></a>
+        <a href="cursos.html" class="tc-mtab ${currentPage === "cursos" ? "active" : ""}"><span>💻</span><span>Cursos</span></a>
+        <a href="ahora-en-tecnocore.html" class="tc-mtab ${currentPage === "ahora" ? "active" : ""}"><span>🔥</span><span>Redes</span></a>
+        <a href="${campusHref}" class="tc-mtab ${["campus", "aula", "perfil"].includes(currentPage) ? "active" : ""}"><span>🎓</span><span>Campus</span></a>
+        <button type="button" class="tc-mtab" onclick="if(window.openDrawer)window.openDrawer();else if(window.openPlatformSidebar)window.openPlatformSidebar();"><span>☰</span><span>Menú</span></button>
+      `;
+      document.body.appendChild(bar);
     }
   };
   initGlobalPolish();
@@ -672,7 +789,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         <nav class="tc-nav-desktop" style="display:none">
           <a href="index.html" class="${currentPage === 'inicio' ? 'active' : ''}">Inicio</a>
-          <a href="cursos.html" class="${currentPage === 'cursos' ? 'active' : ''}">Cursos y Libro</a>
+          <div class="tc-nav-dropdown">
+            <a href="cursos.html" class="${currentPage === 'cursos' ? 'active' : ''}">Cursos y Libro ▾</a>
+            <div class="tc-megamenu">
+              <a href="cursos.html?q=Linux" class="tc-mega-item"><span>🐧</span><div>Linux y Terminal<span class="tc-mega-sub">Desde cero a administración</span></div></a>
+              <a href="cursos.html?q=Bash" class="tc-mega-item"><span>💻</span><div>Bash Scripting<span class="tc-mega-sub">Automatización y scripts reales</span></div></a>
+              <a href="cursos.html?q=Redes" class="tc-mega-item"><span>🌐</span><div>Redes y Seguridad<span class="tc-mega-sub">Subnetting, DNS, UFW e iptables</span></div></a>
+              <a href="cursos.html?q=SQL" class="tc-mega-item"><span>🗄️</span><div>Bases de Datos SQL<span class="tc-mega-sub">MySQL, consultas y modelado</span></div></a>
+              <a href="https://www.amazon.es/dp/B0HNN3W7JZ" target="_blank" rel="noopener" class="tc-mega-item"><span>📘</span><div>Supervivencia Digital 2026<span class="tc-mega-sub">Libro en Amazon Kindle (4,99 €)</span></div></a>
+            </div>
+          </div>
           <a href="ahora-en-tecnocore.html" class="${currentPage === 'ahora' ? 'active' : ''}">Ahora en TecnoCore</a>
           <a href="clases-particulares.html" class="${currentPage === 'clases' ? 'active' : ''}">Clases Particulares</a>
           <a href="sobre-mi.html" class="${currentPage === 'sobre-mi' ? 'active' : ''}">Sobre Mí</a>
@@ -708,6 +834,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <a href="https://www.instagram.com/tecnocore_academia" target="_blank" rel="noopener" class="drawer-link">📸 Instagram (@tecnocore_academia)</a>
         <div class="drawer-sec">Apariencia</div>
         <button type="button" class="drawer-link" data-tc-theme-toggle onclick="toggleTcTheme()" style="width:100%;text-align:left;background:transparent;border:none;cursor:pointer">☀️ Modo Claro</button>
+        <button type="button" class="drawer-link" onclick="setTcTheme('hacker');if(window.closeDrawer)window.closeDrawer();" style="width:100%;text-align:left;background:transparent;border:none;cursor:pointer;color:#4ade80">🟢 Modo Terminal Hacker</button>
       </nav>
 
       <div class="drawer-foot" id="drawer-user-box">

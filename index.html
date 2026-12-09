@@ -113,20 +113,32 @@
                 <a href="campus.html" class="btn btn-ghost">Entrar al Campus 🎓</a>
               </div>
             </div>
-            <div style="background:#050b18;border:1.5px solid var(--border-hi);border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,0.6);overflow:hidden">
-              <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#0c1932;border-bottom:1px solid var(--border);font:700 11.5px var(--mono);color:var(--muted)">
+            <div class="tc-term-shell">
+              <div class="tc-term-head">
                 <div style="display:flex;gap:6px">
                   <span style="width:10px;height:10px;border-radius:50%;background:#ef4444;display:inline-block"></span>
                   <span style="width:10px;height:10px;border-radius:50%;background:#eab308;display:inline-block"></span>
                   <span style="width:10px;height:10px;border-radius:50%;background:#22c55e;display:inline-block"></span>
                 </div>
-                <span>carlos@tecnocore:~</span>
+                <span>carlos@tecnocore:~ (Terminal Interactiva)</span>
               </div>
-              <div style="padding:16px;font:12.5px/1.65 var(--mono);color:#d6eaff">
+              <div class="tc-term-output" id="tc-hero-term-out">
                 <div><span style="color:var(--sky)">$</span> ./tecnocore-lms --status</div>
                 <div style="color:#4ade80">[OK] Campus Virtual Moodle: ACTIVO</div>
                 <div style="color:var(--sky)">[OK] Cursos Linux, Bash &amp; FP: DISPONIBLES</div>
                 <div style="color:var(--gold-light)">[OK] Diplomas Oficiales Verificables</div>
+                <div style="color:var(--muted);margin-top:4px">Escribe <code style="color:#4ade80">help</code> o pulsa un comando abajo:</div>
+              </div>
+              <div class="tc-term-input-row">
+                <span style="color:var(--sky);font-weight:800">$</span>
+                <input type="text" id="tc-hero-term-in" class="tc-term-input" placeholder="Escribe: help, ls, cursos, whoami..." autocomplete="off" aria-label="Terminal interactiva">
+              </div>
+              <div class="tc-term-chips">
+                <button type="button" class="tc-term-chip" onclick="runHeroCmd('help')">help</button>
+                <button type="button" class="tc-term-chip" onclick="runHeroCmd('cursos')">cursos</button>
+                <button type="button" class="tc-term-chip" onclick="runHeroCmd('whoami')">whoami</button>
+                <button type="button" class="tc-term-chip" onclick="runHeroCmd('ls')">ls</button>
+                <button type="button" class="tc-term-chip" onclick="runHeroCmd('clear')">clear</button>
               </div>
             </div>
           </div>
@@ -143,8 +155,8 @@
                 <a href="#historia-metodo" class="btn btn-gold">Conoce mi método ↓</a>
               </div>
             </div>
-            <div style="background:rgba(12,26,52,0.85);border:1.5px solid rgba(234,179,8,0.45);border-radius:18px;padding:24px;text-align:center">
-              <div style="font:900 44px var(--mono);color:var(--gold-light);line-height:1">9,467</div>
+            <div class="tc-tilt" style="background:rgba(12,26,52,0.85);border:1.5px solid rgba(234,179,8,0.45);border-radius:18px;padding:24px;text-align:center">
+              <div style="font:900 44px var(--mono);color:var(--gold-light);line-height:1" data-count="9,467">9,467</div>
               <div style="font-size:13px;font-weight:800;color:#fff;margin-top:6px">MEDIA FINAL EN ASIR · MATRÍCULA DE HONOR</div>
               <p style="font-size:13px;color:var(--muted);margin-top:10px">10 en el proyecto CloudMeet · 1ª Matrícula de Honor en 25 años en el instituto.</p>
             </div>
@@ -163,7 +175,7 @@
                 <a href="#libro-supervivencia" class="btn btn-ghost">Ver contenido del libro</a>
               </div>
             </div>
-            <div class="tc-book-cover" style="max-width:250px;margin:0 auto">
+            <div class="tc-book-cover tc-tilt" style="max-width:250px;margin:0 auto">
               <div style="font:800 10px var(--mono);color:var(--gold-light);letter-spacing:1.2px;margin-bottom:8px">EDICIÓN KINDLE 2026</div>
               <div style="font-size:38px;margin-bottom:8px">📘</div>
               <div style="font:900 17px var(--sans);color:#fff;line-height:1.2;margin-bottom:10px">Manual de Supervivencia Digital 2026</div>
@@ -236,10 +248,43 @@
         <a href="cursos.html" class="btn btn-ghost" style="font-size:13.5px;padding:8px 16px">Ver catálogo completo →</a>
       </div>
 
-      <div id="cursos-destacados-grid" class="grid-3">
+      <div id="cursos-destacados-grid" class="grid-3 tc-mobile-snap">
         <div class="tc-skeleton"></div>
         <div class="tc-skeleton"></div>
         <div class="tc-skeleton"></div>
+      </div>
+    </section>
+
+    <!-- RUTA DE APRENDIZAJE VISUAL -->
+    <section class="section" style="padding-top:14px">
+      <div class="pill"><span class="dot"></span> TU RUTA PASO A PASO</div>
+      <h2>De cero a dominar sistemas en <span class="grad">5 etapas</span></h2>
+      <div class="tc-roadmap tc-mobile-snap">
+        <a href="cursos.html?q=Linux" class="tc-road-step">
+          <div class="tc-road-num">01</div>
+          <strong style="font-size:15px">Terminal Linux</strong>
+          <span style="font-size:12.5px;color:var(--muted)">Comandos, permisos, tuberías y administración real.</span>
+        </a>
+        <a href="cursos.html?q=Bash" class="tc-road-step">
+          <div class="tc-road-num">02</div>
+          <strong style="font-size:15px">Bash Scripting</strong>
+          <span style="font-size:12.5px;color:var(--muted)">Automatiza tareas con bucles, funciones y cron.</span>
+        </a>
+        <a href="cursos.html?q=Redes" class="tc-road-step">
+          <div class="tc-road-num">03</div>
+          <strong style="font-size:15px">Redes y Seguridad</strong>
+          <span style="font-size:12.5px;color:var(--muted)">Subnetting, DNS, UFW, SSH e infraestructura.</span>
+        </a>
+        <a href="cursos.html?q=SQL" class="tc-road-step">
+          <div class="tc-road-num">04</div>
+          <strong style="font-size:15px">SQL y Python</strong>
+          <span style="font-size:12.5px;color:var(--muted)">Consultas MySQL avanzadas y scripts en Python.</span>
+        </a>
+        <a href="verificar-diploma.html" class="tc-road-step" style="border-color:rgba(234,179,8,0.4)">
+          <div class="tc-road-num" style="color:var(--gold-light);border-color:rgba(234,179,8,0.5);background:rgba(234,179,8,0.14)">05</div>
+          <strong style="font-size:15px">Diploma Oficial</strong>
+          <span style="font-size:12.5px;color:var(--muted)">Certificado descargable con código verificable.</span>
+        </a>
       </div>
     </section>
 
@@ -258,7 +303,7 @@
         <a href="ahora-en-tecnocore.html" class="btn btn-primary" style="font-size:13.5px;padding:10px 18px">🔥 Ver últimas publicaciones →</a>
       </div>
 
-      <div class="tc-social-grid">
+      <div class="tc-social-grid tc-mobile-snap">
         <a href="https://www.youtube.com/@tecnocore_academia" target="_blank" rel="noopener noreferrer" class="tc-social-card yt">
           <div class="tc-social-icon-box yt">
             <svg viewBox="0 0 24 24"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
@@ -349,7 +394,7 @@
     <section class="section">
       <div class="pill gold"><span class="dot"></span> RESULTADOS REALES</div>
       <h2>Lo que dicen los <span class="grad">alumnos</span></h2>
-      <div class="tc-testimonials">
+      <div class="tc-testimonials tc-mobile-snap">
         <div class="tc-testimonial">
           <div class="tc-testimonial-text">"Tenía Sistemas Operativos en Red atravesado en 2º SMR y en 4 clases particulares con Carlos entendí lo que no había entendido en todo el trimestre. Aprobé con un 8."</div>
           <div class="tc-testimonial-author">Alejandro M.</div>
@@ -469,6 +514,36 @@
       } catch (e) {
         console.error("Error cargando destacados:", e);
         container.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted)">No se pudieron cargar los cursos en este momento.</div>`;
+      }
+    });
+
+    // Terminal Interactiva del Hero
+    window.runHeroCmd = function (raw) {
+      const cmd = (raw || "").trim().toLowerCase();
+      const out = document.getElementById("tc-hero-term-out");
+      if (!out || !cmd) return;
+      if (cmd === "clear") {
+        out.innerHTML = `<div style="color:var(--muted)">Terminal limpiada. Escribe <code style="color:#4ade80">help</code>.</div>`;
+        return;
+      }
+      const respuestas = {
+        help: `<span style="color:#4ade80">Comandos disponibles:</span> ls, whoami, cursos, bash, redes, date, clear`,
+        ls: `<span style="color:var(--sky)">cursos/</span>  <span style="color:var(--sky)">bash-scripting/</span>  <span style="color:var(--sky)">redes-asir/</span>  <span style="color:var(--gold-light)">diplomas.db</span>`,
+        whoami: `carlos@tecnocore — Técnico Superior ASIR (9,467 · Matrícula de Honor)`,
+        cursos: `Linux Desde Cero · Bash Scripting · Redes SMR/ASIR · SQL & Python → <a href="cursos.html" style="color:#38bdf8;text-decoration:underline">Ir al catálogo</a>`,
+        bash: `#!/usr/bin/env bash — Aprende automatización real paso a paso en nuestro Campus.`,
+        redes: `ip addr, ss -tulnp, subnetting VLSM y cortafuegos UFW sin rodeos.`,
+        date: new Date().toLocaleString("es-ES")
+      };
+      const resp = respuestas[cmd] || `<span style="color:#f87171">bash: ${cmd}: comando no encontrado</span> (prueba <code style="color:#4ade80">help</code>)`;
+      out.innerHTML += `<div><span style="color:var(--sky)">$</span> ${cmd}</div><div style="margin-bottom:4px">${resp}</div>`;
+      out.scrollTop = out.scrollHeight;
+    };
+    document.getElementById("tc-hero-term-in")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        window.runHeroCmd(e.target.value);
+        e.target.value = "";
       }
     });
   </script>

@@ -25,7 +25,10 @@
     </div>
 
     <!-- RESUMEN RÁPIDO DEL ALUMNO (KPIs) -->
-    <div id="campus-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:22px"></div>
+    <div id="campus-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px"></div>
+
+    <!-- LOGROS Y MEDALLAS DEL ALUMNO -->
+    <div id="campus-medals" class="tc-medals-grid tc-mobile-snap"></div>
 
     <!-- 3 PESTAÑAS SUPERIORES CON CONTADORES -->
     <div class="tc-tabs-bar" id="campus-tabs">
@@ -99,7 +102,8 @@
         return;
       }
 
-      document.getElementById("campus-saludo").textContent = `Hola, ${user.nombre_completo.split(' ')[0]} 👋`;
+      const saludoPrefix = window.tcGreeting ? window.tcGreeting() : "¡Hola";
+      document.getElementById("campus-saludo").textContent = `${saludoPrefix}, ${user.nombre_completo.split(' ')[0]}! 👋`;
       
       // Detección dinámica de rol / especialidad en Supabase (SMR/ASIR si aplica o rol alumno)
       const rolDisplay = user.especialidad ? `ALUMNO ${user.especialidad.toUpperCase()}` : 'ALUMNO TECNOCORE';
@@ -152,6 +156,23 @@
             <div style="font:900 24px var(--mono);margin-top:4px">${diplomasCount}</div>
           </div>
         `;
+
+        // Render Medallas / Logros
+        const medals = [
+          { icon: "🚀", title: "Primer Paso", sub: "Matriculado en el Campus", ok: matriculas.length > 0 },
+          { icon: "🔥", title: "En Racha", sub: "Más del 30% de avance", ok: progMedio >= 30 || completadas.length > 0 },
+          { icon: "🏆", title: "Curso Superado", sub: "Completa tu 1er curso", ok: completadas.length > 0 },
+          { icon: "🎓", title: "Titulado TecnoCore", sub: "Obtén un Diploma Oficial", ok: diplomasCount > 0 }
+        ];
+        document.getElementById("campus-medals").innerHTML = medals.map(m => `
+          <div class="tc-medal ${m.ok ? "unlocked" : ""}">
+            <div style="font-size:24px;line-height:1">${m.icon}</div>
+            <div>
+              <div style="font-size:13px;font-weight:800;color:var(--text)">${m.title} ${m.ok ? "✓" : "🔒"}</div>
+              <div style="font-size:11px;color:var(--muted)">${m.sub}</div>
+            </div>
+          </div>
+        `).join("");
 
         // Render Pestaña 1: Cursos Activos
         const misCursosGrid = document.getElementById("mis-cursos-grid");

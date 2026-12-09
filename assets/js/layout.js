@@ -446,7 +446,24 @@ document.addEventListener("DOMContentLoaded", async () => {
       requestAnimationFrame(draw);
     };
 
-    // Bottom Tab Bar móvil (App Nativa) en páginas públicas y alumno
+    // Splash Screen Nativo SOLO EN MÓVILES (<= 768px, una vez por sesión)
+    if (window.innerWidth <= 768 && !sessionStorage.getItem("tc_app_splashed")) {
+      sessionStorage.setItem("tc_app_splashed", "1");
+      const splash = document.createElement("div");
+      splash.id = "tc-mobile-splash";
+      splash.innerHTML = `
+        <img src="logo.png" alt="TecnoCore" class="tc-splash-logo">
+        <div class="tc-splash-name">TecnoCore</div>
+        <div class="tc-splash-bar"><span></span></div>
+      `;
+      document.body.appendChild(splash);
+      setTimeout(() => {
+        splash.classList.add("hide");
+        setTimeout(() => splash.remove(), 420);
+      }, 950);
+    }
+
+    // Bottom Tab Bar móvil estilo YouTube / Instagram (iconos SVG limpios)
     const tabPages = ["inicio", "cursos", "ahora", "clases", "sobre-mi", "verificar", "campus", "aula", "perfil", "404", "legal"];
     if (tabPages.includes(currentPage) && !document.getElementById("tc-mobile-tabbar")) {
       const campusHref = sessionUser
@@ -456,11 +473,28 @@ document.addEventListener("DOMContentLoaded", async () => {
       bar.id = "tc-mobile-tabbar";
       bar.setAttribute("aria-label", "Navegación móvil");
       bar.innerHTML = `
-        <a href="index.html" class="tc-mtab ${currentPage === "inicio" ? "active" : ""}"><span>🏠</span><span>Inicio</span></a>
-        <a href="cursos.html" class="tc-mtab ${currentPage === "cursos" ? "active" : ""}"><span>💻</span><span>Cursos</span></a>
-        <a href="ahora-en-tecnocore.html" class="tc-mtab ${currentPage === "ahora" ? "active" : ""}"><span>🔥</span><span>Redes</span></a>
-        <a href="${campusHref}" class="tc-mtab ${["campus", "aula", "perfil"].includes(currentPage) ? "active" : ""}"><span>🎓</span><span>Campus</span></a>
-        <button type="button" class="tc-mtab" onclick="if(window.openDrawer)window.openDrawer();else if(window.openPlatformSidebar)window.openPlatformSidebar();"><span>☰</span><span>Menú</span></button>
+        <a href="index.html" class="tc-mtab ${currentPage === "inicio" ? "active" : ""}">
+          <svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+          <span>Inicio</span>
+        </a>
+        <a href="cursos.html" class="tc-mtab ${currentPage === "cursos" ? "active" : ""}">
+          <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>
+          <span>Cursos</span>
+        </a>
+        <a href="ahora-en-tecnocore.html" class="tc-mtab ${currentPage === "ahora" ? "active" : ""}" aria-label="Ahora en TecnoCore">
+          <span class="tc-mtab-center-icon">
+            <svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          </span>
+          <span>Ahora</span>
+        </a>
+        <a href="${campusHref}" class="tc-mtab ${["campus", "aula", "perfil"].includes(currentPage) ? "active" : ""}">
+          <svg viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+          <span>Campus</span>
+        </a>
+        <button type="button" class="tc-mtab" onclick="if(window.openDrawer)window.openDrawer();else if(window.openPlatformSidebar)window.openPlatformSidebar();">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+          <span>Menú</span>
+        </button>
       `;
       document.body.appendChild(bar);
     }
@@ -835,6 +869,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="drawer-sec">Apariencia</div>
         <button type="button" class="drawer-link" data-tc-theme-toggle onclick="toggleTcTheme()" style="width:100%;text-align:left;background:transparent;border:none;cursor:pointer">☀️ Modo Claro</button>
         <button type="button" class="drawer-link" onclick="setTcTheme('hacker');if(window.closeDrawer)window.closeDrawer();" style="width:100%;text-align:left;background:transparent;border:none;cursor:pointer;color:#4ade80">🟢 Modo Terminal Hacker</button>
+        <div class="drawer-sec">Legal</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;padding:4px 12px 10px;font-size:11.5px">
+          <a href="aviso-legal.html" style="color:var(--muted)">Aviso Legal</a>·
+          <a href="privacidad.html" style="color:var(--muted)">Privacidad</a>·
+          <a href="cookies.html" style="color:var(--muted)">Cookies</a>·
+          <a href="terminos.html" style="color:var(--muted)">Términos</a>
+        </div>
       </nav>
 
       <div class="drawer-foot" id="drawer-user-box">

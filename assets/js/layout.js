@@ -525,8 +525,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         <nav class="tc-nav-desktop" style="display:none">
           <a href="index.html" class="${currentPage === 'inicio' ? 'active' : ''}">Inicio</a>
           <a href="cursos.html" class="${currentPage === 'cursos' ? 'active' : ''}">Cursos y Libro</a>
+          <a href="ahora-en-tecnocore.html" class="${currentPage === 'ahora' ? 'active' : ''}">Ahora en TecnoCore</a>
           <a href="clases-particulares.html" class="${currentPage === 'clases' ? 'active' : ''}">Clases Particulares</a>
-          <a href="verificar-diploma.html" class="${currentPage === 'verificar' ? 'active' : ''}">Verificar Diploma</a>
+          <a href="sobre-mi.html" class="${currentPage === 'sobre-mi' ? 'active' : ''}">Sobre Mí</a>
         </nav>
 
         <div id="topbar-auth-cluster">
@@ -549,7 +550,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="drawer-sec">Navegación</div>
         <a href="index.html" class="drawer-link ${currentPage === 'inicio' ? 'active' : ''}">🏠 Inicio</a>
         <a href="cursos.html" class="drawer-link ${currentPage === 'cursos' ? 'active' : ''}">💻 Cursos y Libro</a>
+        <a href="ahora-en-tecnocore.html" class="drawer-link ${currentPage === 'ahora' ? 'active' : ''}">🔥 Ahora en TecnoCore</a>
         <a href="clases-particulares.html" class="drawer-link ${currentPage === 'clases' ? 'active' : ''}">🧑‍🏫 Clases Particulares</a>
+        <a href="sobre-mi.html" class="drawer-link ${currentPage === 'sobre-mi' ? 'active' : ''}">👤 Sobre Mí</a>
         <a href="verificar-diploma.html" class="drawer-link ${currentPage === 'verificar' ? 'active' : ''}">🛡️ Verificar Diploma</a>
         <div class="drawer-sec">Redes Sociales</div>
         <a href="https://www.youtube.com/@tecnocore_academia" target="_blank" rel="noopener" class="drawer-link">▶️ YouTube (@tecnocore_academia)</a>
@@ -603,7 +606,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           <h4 style="font-size:15px;color:#fff;margin-bottom:12px;font-weight:800">Formación y Servicios</h4>
           <ul style="list-style:none;font-size:13.5px;line-height:2.1;color:var(--muted)">
             <li><a href="cursos.html" style="color:var(--sky)">→ Catálogo de Cursos Online</a></li>
+            <li><a href="ahora-en-tecnocore.html" style="color:var(--sky)">→ Ahora en TecnoCore (Redes)</a></li>
             <li><a href="clases-particulares.html" style="color:var(--sky)">→ Tutorías y Clases Particulares</a></li>
+            <li><a href="sobre-mi.html" style="color:var(--sky)">→ Sobre Mí (Carlos Prieto)</a></li>
             <li><a href="verificar-diploma.html" style="color:var(--sky)">→ Validador Oficial de Diplomas</a></li>
             <li><a href="mailto:tecnocoreacademia@gmail.com" style="color:var(--sky)">→ Soporte: tecnocoreacademia@gmail.com</a></li>
           </ul>

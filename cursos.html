@@ -3,12 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Catálogo Completo de Cursos · TecnoCore Academia</title>
-  <meta name="description" content="Explora el catálogo completo de cursos de Linux, Bash, Redes, SQL y FP Informática en TecnoCore Academia.">
+  <title>Catálogo de Cursos de Linux, Bash, Python, Redes y SQL · TecnoCore Academia</title>
+  <meta name="description" content="Explora el catálogo completo de cursos de Linux, Bash, Redes, SQL, Python y FP Informática (SMR/ASIR) en TecnoCore Academia.">
+  <meta name="keywords" content="cursos Linux online, curso Bash scripting, cursos SMR ASIR, curso Python desde cero, curso SQL MySQL, TecnoCore Academia">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://tecnocoreacademia.github.io/web/cursos.html">
   <meta property="og:title" content="Catálogo de Cursos · TecnoCore Academia">
   <meta property="og:description" content="Formaciones prácticas por bloques con boletines guiados y certificación oficial.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="logo.png">
+  <meta property="og:url" content="https://tecnocoreacademia.github.io/web/cursos.html">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/logo.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="assets/tecnocore.css">
 </head>
@@ -73,9 +78,17 @@
       </div>
     </div>
 
+    <!-- BARRA DE RESULTADOS -->
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+      <div id="catalogo-contador" style="font-size:13px;color:var(--muted);font-family:var(--mono)">Cargando catálogo...</div>
+      <button type="button" id="btn-limpiar-filtros" class="btn btn-ghost" style="display:none;padding:6px 12px;min-height:auto;font-size:12px" onclick="limpiarFiltrosCatalogo()">✕ Limpiar filtros</button>
+    </div>
+
     <!-- LISTADO DINÁMICO DE CURSOS -->
     <div id="catalogo-grid" class="grid-3">
-      <div style="text-align:center;padding:40px;color:var(--muted);grid-column:1/-1">Cargando catálogo...</div>
+      <div class="tc-skeleton"></div>
+      <div class="tc-skeleton"></div>
+      <div class="tc-skeleton"></div>
     </div>
   </main>
 
@@ -96,15 +109,22 @@
       if (nivel) params.nivel = nivel;
       if (tipo_acceso) params.tipo_acceso = tipo_acceso;
 
+      const hayFiltros = !!(buscar || categoria || nivel || tipo_acceso);
+      const btnLimpiar = document.getElementById("btn-limpiar-filtros");
+      if (btnLimpiar) btnLimpiar.style.display = hayFiltros ? "inline-flex" : "none";
+
       try {
         const res = await window.TC_API.cursos.listar(params);
         const cursos = res.cursos || [];
+        const contador = document.getElementById("catalogo-contador");
+        if (contador) contador.textContent = `Mostrando ${cursos.length} ${cursos.length === 1 ? "curso" : "cursos"}`;
 
         if (cursos.length === 0) {
           grid.innerHTML = `
             <div class="card" style="grid-column:1/-1;text-align:center;padding:40px">
               <h3>No se encontraron cursos con estos filtros</h3>
-              <p style="margin-top:8px">Prueba a restablecer la búsqueda o seleccionar otra categoría.</p>
+              <p style="margin-top:8px;margin-bottom:16px">Prueba a restablecer la búsqueda o seleccionar otra categoría.</p>
+              <button type="button" class="btn btn-primary" onclick="limpiarFiltrosCatalogo()">Ver todos los cursos</button>
             </div>
           `;
           return;
@@ -158,12 +178,24 @@
       }
     }
 
+    function limpiarFiltrosCatalogo() {
+      document.getElementById("filtro-buscar").value = "";
+      document.getElementById("filtro-categoria").value = "";
+      document.getElementById("filtro-nivel").value = "";
+      document.getElementById("filtro-acceso").value = "";
+      cargarCatalogo();
+    }
+
     document.getElementById("filtro-buscar").addEventListener("input", cargarCatalogo);
     document.getElementById("filtro-categoria").addEventListener("change", cargarCatalogo);
     document.getElementById("filtro-nivel").addEventListener("change", cargarCatalogo);
     document.getElementById("filtro-acceso").addEventListener("change", cargarCatalogo);
 
-    document.addEventListener("DOMContentLoaded", cargarCatalogo);
+    document.addEventListener("DOMContentLoaded", () => {
+      const qParam = new URLSearchParams(window.location.search).get("q");
+      if (qParam) document.getElementById("filtro-buscar").value = qParam;
+      cargarCatalogo();
+    });
   </script>
 </body>
 </html>

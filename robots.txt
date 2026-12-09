@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /profesor.html
+Disallow: /ciudad-ia.html
+Disallow: /cargando.html
+Disallow: /mantenimiento.html
+
+Sitemap: https://tecnocoreacademia.github.io/web/sitemap.xml

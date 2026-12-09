@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Poppins:wght@400;500;600;700;800;900&display=swap');
+
 :root {
   --bg: #050b18;
   --bg-2: #081122;
@@ -15,8 +17,8 @@
   --purple: #a855f7;
   --text: #f8fafc;
   --muted: #94b2d4;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --sans: 'Poppins', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --top-h: 66px;
 }
 
@@ -2276,3 +2278,147 @@ body:not(.tc-mode-dark) [style*="border-color:var(--border-hi)"][style*="positio
 /* Footer light mode text */
 body:not(.tc-mode-dark) footer h4 { color: var(--text) !important; }
 body:not(.tc-mode-dark) footer a[style*="color:var(--sky)"] { color: var(--sky) !important; }
+
+
+/* ===================================================================
+   POPPINS PRO REDESIGN + SOCIAL BUTTONS + SEO TRUST BAR + SKELETONS
+   =================================================================== */
+h1, h2, h3, h4 { font-family: var(--sans); letter-spacing: -0.025em; }
+.card {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s, box-shadow 0.24s;
+}
+.card:hover {
+  border-color: var(--border-hi);
+  box-shadow: 0 14px 36px rgba(2, 132, 199, 0.14);
+}
+
+/* Desktop nav visible on wide screens */
+@media (min-width: 900px) {
+  .tc-nav-desktop {
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+  }
+  .tc-nav-desktop a {
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--muted);
+    transition: 0.2s;
+  }
+  .tc-nav-desktop a:hover,
+  .tc-nav-desktop a.active {
+    color: var(--sky);
+    background: rgba(56, 189, 248, 0.1);
+  }
+}
+
+/* Trust Bar bajo Hero */
+.tc-trust-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin: 18px 0 10px;
+}
+.tc-trust-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+}
+.tc-trust-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  flex-shrink: 0;
+}
+.tc-trust-title { font-size: 13.5px; font-weight: 700; color: var(--text); line-height: 1.2; }
+.tc-trust-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+/* Botones de Redes Sociales (YouTube, TikTok, Instagram) */
+.tc-social-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+.tc-social-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  text-decoration: none;
+}
+.tc-social-card:hover {
+  transform: translateY(-4px);
+}
+.tc-social-card.yt:hover { border-color: #ef4444; box-shadow: 0 14px 32px rgba(239, 68, 68, 0.22); }
+.tc-social-card.tt:hover { border-color: #22d3ee; box-shadow: 0 14px 32px rgba(34, 211, 238, 0.2); }
+.tc-social-card.ig:hover { border-color: #ec4899; box-shadow: 0 14px 32px rgba(236, 72, 153, 0.22); }
+
+.tc-social-icon-box {
+  width: 54px;
+  height: 54px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #fff;
+}
+.tc-social-icon-box.yt { background: linear-gradient(135deg, #ff0000, #b91c1c); }
+.tc-social-icon-box.tt { background: linear-gradient(135deg, #0f172a, #06b6d4); border: 1px solid rgba(34,211,238,0.45); }
+.tc-social-icon-box.ig { background: linear-gradient(135deg, #f59e0b, #ec4899, #8b5cf6); }
+.tc-social-icon-box svg { width: 26px; height: 26px; fill: currentColor; }
+
+.tc-social-pills {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.tc-social-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  transition: 0.2s;
+  text-decoration: none;
+}
+.tc-social-pill svg { width: 15px; height: 15px; fill: currentColor; flex-shrink: 0; }
+.tc-social-pill.yt:hover { background: #dc2626; border-color: #ef4444; color: #fff; }
+.tc-social-pill.tt:hover { background: #0891b2; border-color: #22d3ee; color: #fff; }
+.tc-social-pill.ig:hover { background: linear-gradient(135deg, #ec4899, #8b5cf6); border-color: #ec4899; color: #fff; }
+
+/* Skeleton shimmer loader */
+@keyframes tcShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.tc-skeleton {
+  height: 190px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: linear-gradient(90deg, var(--surface) 25%, rgba(56,189,248,0.08) 50%, var(--surface) 75%);
+  background-size: 200% 100%;
+  animation: tcShimmer 1.4s infinite linear;
+}

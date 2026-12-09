@@ -4,9 +4,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TecnoCore City · Estudio Vivo de 20 Agentes IA</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" href="logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script>
+    (async () => {
+      try {
+        const me = await window.TC_API.auth.me();
+        if (!me || !me.authenticated || me.usuario?.rol !== "admin") {
+          location.replace("login.html?redirect=ciudad-ia.html");
+        } else {
+          document.documentElement.dataset.tcAdminOk = "1";
+        }
+      } catch (_) {
+        location.replace("login.html?redirect=ciudad-ia.html");
+      }
+    })();
+  </script>
   <style>
     :root {
       --bg-cream: #FBF9F5;
@@ -26,7 +44,7 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-family: 'Poppins', system-ui, sans-serif;
       background: var(--bg-cream);
       color: var(--ink);
       overflow-x: hidden;
@@ -1220,8 +1238,8 @@
   // ==========================================================================
   // 1. CONEXIÓN SUPABASE + GITHUB API + GEMINI CHAT DIRECTO
   // ==========================================================================
-  const SUPABASE_URL_DEFAULT = "https://TU-PROYECTO.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Bu0THNHhyqM834euvk8W4w_iMTz4FGP";
+  const SUPABASE_URL_DEFAULT = (window.TC_CONFIG && window.TC_CONFIG.SUPABASE_URL) || "https://kzqnrfyuzcnqqjnsqtes.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = (window.TC_CONFIG && window.TC_CONFIG.SUPABASE_PUBLISHABLE_KEY) || "sb_publishable_Bu0THNHhyqM834euvk8W4w_iMTz4FGP";
 
   let sb = null;
   let canalRealtime = null;

@@ -526,6 +526,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <a href="index.html" class="${currentPage === 'inicio' ? 'active' : ''}">Inicio</a>
           <a href="cursos.html" class="${currentPage === 'cursos' ? 'active' : ''}">Cursos y Libro</a>
           <a href="clases-particulares.html" class="${currentPage === 'clases' ? 'active' : ''}">Clases Particulares</a>
+          <a href="verificar-diploma.html" class="${currentPage === 'verificar' ? 'active' : ''}">Verificar Diploma</a>
         </nav>
 
         <div id="topbar-auth-cluster">
@@ -549,9 +550,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         <a href="index.html" class="drawer-link ${currentPage === 'inicio' ? 'active' : ''}">🏠 Inicio</a>
         <a href="cursos.html" class="drawer-link ${currentPage === 'cursos' ? 'active' : ''}">💻 Cursos y Libro</a>
         <a href="clases-particulares.html" class="drawer-link ${currentPage === 'clases' ? 'active' : ''}">🧑‍🏫 Clases Particulares</a>
-        <div class="drawer-sec">Recursos</div>
-        <a href="recursos.html" class="drawer-link ${currentPage === 'recursos' ? 'active' : ''}">📚 Recursos Gratuitos</a>
         <a href="verificar-diploma.html" class="drawer-link ${currentPage === 'verificar' ? 'active' : ''}">🛡️ Verificar Diploma</a>
+        <div class="drawer-sec">Redes Sociales</div>
+        <a href="https://www.youtube.com/@tecnocore_academia" target="_blank" rel="noopener" class="drawer-link">▶️ YouTube (@tecnocore_academia)</a>
+        <a href="https://www.tiktok.com/@tecnocore_academia" target="_blank" rel="noopener" class="drawer-link">🎵 TikTok (@tecnocore_academia)</a>
+        <a href="https://www.instagram.com/tecnocore_academia" target="_blank" rel="noopener" class="drawer-link">📸 Instagram (@tecnocore_academia)</a>
         <div class="drawer-sec">Apariencia</div>
         <button type="button" class="drawer-link" data-tc-theme-toggle onclick="toggleTcTheme()" style="width:100%;text-align:left;background:transparent;border:none;cursor:pointer">☀️ Modo Claro</button>
       </nav>
@@ -566,38 +569,57 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.body.insertAdjacentHTML("afterbegin", navShell);
 
+  const socialPillsHTML = `
+    <div class="tc-social-pills">
+      <a href="https://www.youtube.com/@tecnocore_academia" target="_blank" rel="noopener noreferrer" class="tc-social-pill yt" aria-label="YouTube TecnoCore Academia">
+        <svg viewBox="0 0 24 24"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>
+        <span>YouTube</span>
+      </a>
+      <a href="https://www.tiktok.com/@tecnocore_academia" target="_blank" rel="noopener noreferrer" class="tc-social-pill tt" aria-label="TikTok TecnoCore Academia">
+        <svg viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.3 0 .59.04.86.12V9.01a6.3 6.3 0 0 0-.86-.06 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.8a8.18 8.18 0 0 0 4.78 1.52V6.87a4.85 4.85 0 0 1-1-.18z"/></svg>
+        <span>TikTok</span>
+      </a>
+      <a href="https://www.instagram.com/tecnocore_academia" target="_blank" rel="noopener noreferrer" class="tc-social-pill ig" aria-label="Instagram TecnoCore Academia">
+        <svg viewBox="0 0 24 24"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/></svg>
+        <span>Instagram</span>
+      </a>
+    </div>
+  `;
+
   const footerHTML = `
-    <footer class="section" style="border-top:1px solid var(--border);margin-top:60px;padding:40px 0 30px;background:rgba(4,9,20,0.85)">
+    <footer class="section" style="border-top:1px solid var(--border);margin-top:60px;padding:44px 0 32px;background:rgba(4,9,20,0.85)">
       <div class="wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:30px">
         <div>
           <div class="brand" style="margin-bottom:12px">
             ${svgLogo}
-            <div class="brand-txt"><b>TecnoCore Academia</b><span>Informática clara y sin palabras raras</span></div>
+            <div class="brand-txt"><b>TecnoCore Academia</b><span>Informática clara y sin rodeos</span></div>
           </div>
-          <p style="font-size:13.5px;color:var(--muted);line-height:1.6">
-            Especialistas en refuerzo para Grado Medio SMR, Grado Superior ASIR, administración Linux/Bash y desarrollo de software práctico.
+          <p style="font-size:13.5px;color:var(--muted);line-height:1.65">
+            Formación práctica en Linux, Bash, Python, Redes, SQL y refuerzo personalizado para Grado Medio SMR y Grado Superior ASIR.
           </p>
+          ${socialPillsHTML}
         </div>
         <div>
           <h4 style="font-size:15px;color:#fff;margin-bottom:12px;font-weight:800">Formación y Servicios</h4>
-          <ul style="list-style:none;font-size:13.5px;line-height:2;color:var(--muted)">
+          <ul style="list-style:none;font-size:13.5px;line-height:2.1;color:var(--muted)">
             <li><a href="cursos.html" style="color:var(--sky)">→ Catálogo de Cursos Online</a></li>
             <li><a href="clases-particulares.html" style="color:var(--sky)">→ Tutorías y Clases Particulares</a></li>
-            <li><a href="recursos.html" style="color:var(--sky)">→ Guías y Chuletas Descargables</a></li>
             <li><a href="verificar-diploma.html" style="color:var(--sky)">→ Validador Oficial de Diplomas</a></li>
+            <li><a href="mailto:tecnocoreacademia@gmail.com" style="color:var(--sky)">→ Soporte: tecnocoreacademia@gmail.com</a></li>
           </ul>
         </div>
         <div>
           <h4 style="font-size:15px;color:#fff;margin-bottom:12px;font-weight:800">Campus y Accesos</h4>
-          <ul style="list-style:none;font-size:13.5px;line-height:2;color:var(--muted)">
-            <li><a href="login.html" style="color:var(--sky)">→ Iniciar Sesión</a></li>
-            <li><a href="registro.html" style="color:var(--sky)">→ Registro de Alumnos</a></li>
+          <ul style="list-style:none;font-size:13.5px;line-height:2.1;color:var(--muted)">
+            <li><a href="login.html" style="color:var(--sky)">→ Iniciar Sesión en el Campus</a></li>
+            <li><a href="registro.html" style="color:var(--sky)">→ Solicitar Cuenta de Alumno</a></li>
+            <li><a href="https://www.amazon.es/dp/B0HNN3W7JZ" target="_blank" rel="noopener" style="color:var(--gold-light)">→ Libro: Supervivencia Digital 2026</a></li>
           </ul>
         </div>
       </div>
       <div class="wrap" style="margin-top:30px;padding-top:20px;border-top:1px solid rgba(255,255,255,0.06);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted)">
-        <div>© ${new Date().getFullYear()} TecnoCore Academia · Todos los derechos reservados.</div>
-        <div style="font-family:var(--mono)">Arquitectura PostgreSQL 100% Nativa</div>
+        <div>© ${new Date().getFullYear()} TecnoCore Academia · Carlos José Prieto Delgado · Todos los derechos reservados.</div>
+        <div style="font-family:var(--mono)">SMR · ASIR · Linux · Bash · SQL · Python</div>
       </div>
     </footer>
   `;

@@ -318,8 +318,8 @@ def html_a_pdf(html_str: str, destino_pdf: Path) -> None:
 # ==============================================================================
 
 def listar_archivos_web_repo() -> List[Path]:
-    ignorados = {"ciudad-ia.html", "admin.html"}
-    carpetas_skip = {".git", ".github", "node_modules", "scripts", "entregables_ia", "__pycache__"}
+    ignorados = {"ciudad-ia.html", "admin.html", "app.js", "componentes.css", "mobile-layout.css", "variables.css"}
+    carpetas_skip = {".git", ".github", "node_modules", "scripts", "autopilot", "entregables_ia", "__pycache__"}
     encontrados: List[Path] = []
 
     for ruta in sorted(REPO_ROOT.rglob("*")):

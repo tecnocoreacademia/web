@@ -619,7 +619,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       </div>
       <div class="wrap" style="margin-top:30px;padding-top:20px;border-top:1px solid rgba(255,255,255,0.06);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted)">
         <div>© ${new Date().getFullYear()} TecnoCore Academia · Carlos José Prieto Delgado · Todos los derechos reservados.</div>
-        <div style="font-family:var(--mono)">SMR · ASIR · Linux · Bash · SQL · Python</div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px">
+          <a href="aviso-legal.html" style="color:var(--muted)">Aviso Legal</a>
+          <a href="privacidad.html" style="color:var(--muted)">Privacidad</a>
+          <a href="cookies.html" style="color:var(--muted)">Cookies</a>
+          <a href="terminos.html" style="color:var(--muted)">Términos y Condiciones</a>
+        </div>
       </div>
     </footer>
   `;

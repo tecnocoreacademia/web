@@ -201,7 +201,7 @@
 
       <!-- TECNITO HABLANDO -->
       <div class="tecnito-row">
-        <div id="tecnito-avatar" style="width:66px;flex-shrink:0"></div>
+        <div id="tecnito-avatar" style="width:84px;flex-shrink:0"></div>
         <div class="tecnito-speech" id="tecnito-msg"></div>
       </div>
 
@@ -225,14 +225,62 @@
   <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
   <script>
-    // === DIBUJITOS SVG ===
-    const SVG_TECNITO = `<svg viewBox="0 0 120 120" fill="none" style="width:100%;height:auto">
-      <rect x="20" y="28" width="80" height="68" rx="24" fill="#132342" stroke="#1cb0f6" stroke-width="4"/>
-      <line x1="60" y1="10" x2="60" y2="28" stroke="#1cb0f6" stroke-width="4" stroke-linecap="round"/>
-      <circle cx="60" cy="10" r="6" fill="#58cc02"/>
-      <rect x="34" y="46" width="52" height="26" rx="13" fill="#071021"/>
-      <circle cx="48" cy="59" r="5" fill="#1cb0f6"/><circle cx="72" cy="59" r="5" fill="#1cb0f6"/>
-      <path d="M50 82 Q60 90 70 82" stroke="#58cc02" stroke-width="3.5" stroke-linecap="round"/>
+    // === DIBUJITOS SVG CURRADOS ===
+    const SVG_TECNITO = `<svg viewBox="0 0 140 140" fill="none" style="width:100%;height:auto;filter:drop-shadow(0 10px 22px rgba(28,176,246,0.32))">
+      <defs>
+        <linearGradient id="tcBody" x1="20" y1="25" x2="120" y2="125" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#38bdf8"/>
+          <stop offset="55%" stop-color="#0284c7"/>
+          <stop offset="100%" stop-color="#1e3a8a"/>
+        </linearGradient>
+        <linearGradient id="tcVisor" x1="36" y1="48" x2="104" y2="86" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#071124"/>
+          <stop offset="100%" stop-color="#0f172a"/>
+        </linearGradient>
+        <radialGradient id="tcGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#4ade80" stop-opacity="0.9"/>
+          <stop offset="100%" stop-color="#22c55e" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <style>
+        @keyframes tcBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+        @keyframes tcBlink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(0.1)}}
+        .tc-bot-g{animation:tcBob 2.6s ease-in-out infinite;transform-origin:center}
+        .tc-eye{animation:tcBlink 3.6s infinite;transform-origin:center 66px}
+      </style>
+      <g class="tc-bot-g">
+        <!-- Antena luminosa -->
+        <circle cx="70" cy="14" r="11" fill="url(#tcGlow)"/>
+        <path d="M70 18 V32" stroke="#7dd3fc" stroke-width="4.5" stroke-linecap="round"/>
+        <circle cx="70" cy="14" r="5.5" fill="#4ade80" stroke="#fff" stroke-width="1.5"/>
+        <!-- Auriculares / Orejitas -->
+        <rect x="13" y="54" width="13" height="32" rx="6.5" fill="#0ea5e9" stroke="#bae6fd" stroke-width="2"/>
+        <rect x="114" y="54" width="13" height="32" rx="6.5" fill="#0ea5e9" stroke="#bae6fd" stroke-width="2"/>
+        <!-- Cabeza redondeada -->
+        <rect x="24" y="30" width="92" height="76" rx="34" fill="url(#tcBody)" stroke="#bae6fd" stroke-width="2.5"/>
+        <!-- Brillo superior -->
+        <path d="M44 39 Q70 33 96 39" stroke="#ffffff" stroke-opacity="0.45" stroke-width="3.5" stroke-linecap="round"/>
+        <!-- Visor de cristal -->
+        <rect x="35" y="47" width="70" height="38" rx="19" fill="url(#tcVisor)" stroke="#38bdf8" stroke-width="2"/>
+        <!-- Mofletes simpáticos -->
+        <ellipse cx="43" cy="76" rx="4.5" ry="2.5" fill="#f472b6" fill-opacity="0.55"/>
+        <ellipse cx="97" cy="76" rx="4.5" ry="2.5" fill="#f472b6" fill-opacity="0.55"/>
+        <!-- Ojos expresivos con brillo -->
+        <g class="tc-eye">
+          <circle cx="54" cy="65" r="7.5" fill="#38bdf8"/>
+          <circle cx="56.5" cy="62.5" r="2.5" fill="#ffffff"/>
+          <circle cx="86" cy="65" r="7.5" fill="#38bdf8"/>
+          <circle cx="88.5" cy="62.5" r="2.5" fill="#ffffff"/>
+        </g>
+        <!-- Sonrisa -->
+        <path d="M58 92 Q70 100 82 92" stroke="#4ade80" stroke-width="3.8" stroke-linecap="round"/>
+        <!-- Manita saludando -->
+        <path d="M114 96 Q128 88 125 76" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
+        <circle cx="125" cy="74" r="5" fill="#bae6fd"/>
+        <!-- Cuerpo mini -->
+        <rect x="44" y="106" width="52" height="22" rx="11" fill="#0f172a" stroke="#38bdf8" stroke-width="2.2"/>
+        <circle cx="70" cy="117" r="4.5" fill="#ffc800"/>
+      </g>
     </svg>`;
 
     const SVG_CHEST = `<svg viewBox="0 0 80 70" fill="none" style="width:54px">
@@ -241,10 +289,11 @@
       <rect x="34" y="25" width="12" height="14" rx="3" fill="#fde047"/>
     </svg>`;
 
-    const SVG_BOSS = `<svg viewBox="0 0 120 120" fill="none" style="width:100%;height:auto">
-      <path d="M22 36 L40 16 L52 34 L68 34 L80 16 L98 36 L94 94 Q60 108 26 94 Z" fill="#450a0a" stroke="#ff4b4b" stroke-width="4"/>
-      <circle cx="45" cy="58" r="7" fill="#fbbf24"/><circle cx="75" cy="58" r="7" fill="#fbbf24"/>
-      <path d="M42 82 L50 74 L60 82 L70 74 L78 82" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+    const SVG_BOSS = `<svg viewBox="0 0 120 120" fill="none" style="width:100%;height:auto;filter:drop-shadow(0 8px 18px rgba(255,75,75,0.4))">
+      <path d="M18 38 L36 12 L52 32 L68 32 L84 12 L102 38 L95 94 Q60 112 25 94 Z" fill="#450a0a" stroke="#ff4b4b" stroke-width="3.5"/>
+      <path d="M35 48 L52 56 M85 48 L68 56" stroke="#ff4b4b" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="45" cy="60" r="6.5" fill="#fbbf24"/><circle cx="75" cy="60" r="6.5" fill="#fbbf24"/>
+      <path d="M38 84 L48 75 L60 85 L72 75 L82 84" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
     </svg>`;
 
     document.getElementById("tecnito-avatar").innerHTML = SVG_TECNITO;
@@ -288,15 +337,17 @@
       {
         id: 1, icon: "👋", name: "Hola Print",
         steps: [
-          { type: "tiles", tecnito: "¡Hola! Soy <strong>Tecnito</strong>. Toca los bloques en orden para mostrar un mensaje en Python.", title: "Ordena el primer hechizo print()", bank: ['print', '(', '"Hola"', ')'], answer: 'print("Hola")' },
-          { type: "choice", tecnito: "¡Ojo! En Python el texto siempre necesita comillas.", title: "¿Cuál de estas líneas es correcta?", opts: ['print(Hola)', 'print("Hola")', 'echo "Hola"', 'imprime("Hola")'], correct: 1 },
-          { type: "code", tecnito: "¡Ahora tú en la consola real! Haz que salga exactamente TecnoCore.", title: "Imprime TecnoCore en Python", starter: 'print("")', expected: "TecnoCore" }
+          { type: "teach", tecnito: "¡Bienvenido! Antes de jugar, déjame enseñarte tu primer comando en Python.", title: "📘 Lección 1: Mostrar mensajes con print()", explain: "En Python usamos <strong>print()</strong> para escribir cualquier texto en la pantalla. Todo texto (llamado <em>string</em>) debe ir siempre entre comillas <code>\" \"</code>.", example: 'print("Hola Mundo")\nprint("Soy Tecnito")', tip: "Si olvidas las comillas en un texto, Python creerá que es una variable y dará error." },
+          { type: "tiles", tecnito: "¡Ahora te toca! Toca los bloques en orden para mostrar un mensaje en Python.", title: "Ordena el primer hechizo print()", bank: ['print', '(', '"Hola"', ')'], answer: 'print("Hola")' },
+          { type: "choice", tecnito: "¡Ojo! Recuerda lo que te acabo de enseñar sobre las comillas.", title: "¿Cuál de estas líneas es correcta?", opts: ['print(Hola)', 'print("Hola")', 'echo "Hola"', 'imprime("Hola")'], correct: 1 },
+          { type: "code", tecnito: "¡Consola real! Haz que salga exactamente TecnoCore.", title: "Imprime TecnoCore en Python", starter: 'print("")', expected: "TecnoCore" }
         ]
       },
       {
         id: 2, icon: "📦", name: "Variables",
         steps: [
-          { type: "tiles", tecnito: "Una <strong>variable</strong> es una caja con nombre donde guardamos un dato.", title: "Guarda 10 en la variable nota", bank: ['nota', '=', '10'], answer: 'nota=10' },
+          { type: "teach", tecnito: "¡Genial! Ahora vamos a aprender a guardar datos en la memoria.", title: "📘 Lección 2: ¿Qué es una Variable?", explain: "Piensa en una variable como una <strong>caja con etiqueta</strong>. Le pones un nombre y guardas dentro un número o un texto usando el signo <code>=</code>.", example: 'nombre = "Carlos"\nedad = 21\nprint(nombre)', tip: "Cuando imprimes una variable con print(nombre), NO lleva comillas." },
+          { type: "tiles", tecnito: "Una <strong>variable</strong> guarda un dato con <code>=</code>.", title: "Guarda 10 en la variable nota", bank: ['nota', '=', '10'], answer: 'nota=10' },
           { type: "blank", tecnito: "Completa el hueco para imprimir lo que hay dentro de la caja.", title: "Muestra el valor de curso", codeBefore: 'curso = "ASIR"\n', codeAfter: '(curso)', blankAnswer: "print" },
           { type: "code", tecnito: "Crea una variable <strong>x = 5</strong> e imprímela.", title: "Crea e imprime x", starter: 'x = 5\n', expected: "5" }
         ]
@@ -304,7 +355,8 @@
       {
         id: 3, icon: "🧮", name: "Mates",
         steps: [
-          { type: "choice", tecnito: "Python calcula al instante. ¿Qué símbolo multiplica?", title: "¿Qué imprime print(3 * 4)?", opts: ["7", "12", "34", "Error"], correct: 1 },
+          { type: "teach", tecnito: "Python también es una calculadora ultrarrápida. ¡Mira qué fácil!", title: "📘 Lección 3: Operaciones Matemáticas", explain: "Puedes sumar (<code>+</code>), restar (<code>-</code>), multiplicar (<code>*</code>), dividir (<code>/</code>) y hacer potencias con doble asterisco (<code>**</code>).", example: 'print(5 + 3)    # Sale 8\nprint(2 ** 3)   # 2 elevado a 3 = 8', tip: "Para multiplicar se usa * (asterisco), nunca la letra x." },
+          { type: "choice", tecnito: "Python calcula al instante. ¿Qué imprime esto?", title: "¿Qué imprime print(3 * 4)?", opts: ["7", "12", "34", "Error"], correct: 1 },
           { type: "tiles", tecnito: "Para potencias se usan dos asteriscos <strong>**</strong>.", title: "Calcula 2 elevado a 3", bank: ['print', '(', '2', '**', '3', ')'], answer: 'print(2**3)' },
           { type: "code", tecnito: "Haz que la consola imprima el resultado de <strong>10 + 15</strong>.", title: "Suma 10 + 15", starter: 'print(0)', expected: "25" }
         ]
@@ -312,31 +364,35 @@
       {
         id: 4, icon: "🔀", name: "If / Else",
         steps: [
-          { type: "blank", tecnito: "Con <strong>if</strong> tomamos decisiones si se cumple una condición.", title: "Completa la condición", codeBefore: 'edad = 20\n', codeAfter: ' edad >= 18:\n    print("Mayor")', blankAnswer: "if" },
-          { type: "choice", tecnito: "¡Caza el bug! Sin sangría (espacios) Python protesta.", title: "¿Qué pasa si nota = 4?", snippet: 'if nota >= 5:\n    print("Aprobado")\nelse:\n    print("Repasar")', opts: ["Imprime Aprobado", "Imprime Repasar", "No imprime nada", "Da error"], correct: 1 },
+          { type: "teach", tecnito: "¡Subimos de nivel! Vamos a enseñarle a Python a tomar decisiones.", title: "📘 Lección 4: Condicionales if / else", explain: "Con <strong>if</strong> (si se cumple...) y <strong>else</strong> (si no...) el programa elige qué hacer. Fíjate en los dos puntos <code>:</code> y en los <strong>4 espacios</strong> de sangría abajo.", example: 'nota = 7\nif nota >= 5:\n    print("Aprobado")\nelse:\n    print("Suspenso")', tip: "Para comparar si dos cosas son iguales en un if se usa == (doble igual)." },
+          { type: "blank", tecnito: "Con <strong>if</strong> comprobamos una condición.", title: "Completa la condición", codeBefore: 'edad = 20\n', codeAfter: ' edad >= 18:\n    print("Mayor")', blankAnswer: "if" },
+          { type: "choice", tecnito: "¡Aplica lo aprendido! Mira el valor de nota.", title: "¿Qué pasa si nota = 4?", snippet: 'if nota >= 5:\n    print("Aprobado")\nelse:\n    print("Repasar")', opts: ["Imprime Aprobado", "Imprime Repasar", "No imprime nada", "Da error"], correct: 1 },
           { type: "code", tecnito: "Completa el <strong>if</strong> para que imprima <strong>OK</strong> cuando x = 10.", title: "Decisiones en Python", starter: 'x = 10\nif x == 10:\n    print("")', expected: "OK" }
         ]
       },
       {
         id: 5, icon: "🔁", name: "Bucle For",
         steps: [
-          { type: "tiles", tecnito: "El bucle <strong>for</strong> automatiza repeticiones sin copiar y pegar.", title: "Construye un bucle de 3 vueltas", bank: ['for', 'i', 'in', 'range(3):'], answer: 'foriinrange(3):' },
-          { type: "choice", tecnito: "Recuerda: range(1, 4) empieza en 1 y para antes del 4.", title: "¿Qué números imprime?", snippet: 'for i in range(1, 4):\n    print(i)', opts: ["1, 2, 3, 4", "0, 1, 2", "1, 2, 3", "4"], correct: 2 },
+          { type: "teach", tecnito: "¿Y si tienes que repetir algo 100 veces? ¡No lo copies! Usa un bucle.", title: "📘 Lección 5: El Bucle for y range()", explain: "El bucle <strong>for</strong> repite el código que lleva sangría debajo. Con <code>range(inicio, fin)</code> recorres números (ojo: el número <em>fin</em> nunca se incluye).", example: 'for i in range(1, 4):\n    print(i)\n# Imprime: 1, 2, 3', tip: "range(3) empieza desde 0: imprime 0, 1 y 2." },
+          { type: "tiles", tecnito: "Construye la cabecera de un bucle <strong>for</strong>.", title: "Construye un bucle de 3 vueltas", bank: ['for', 'i', 'in', 'range(3):'], answer: 'foriinrange(3):' },
+          { type: "choice", tecnito: "Recuerda: el último número de range(1, 4) no entra.", title: "¿Qué números imprime?", snippet: 'for i in range(1, 4):\n    print(i)', opts: ["1, 2, 3, 4", "0, 1, 2", "1, 2, 3", "4"], correct: 2 },
           { type: "code", tecnito: "Imprime los números <strong>1, 2, 3</strong> usando for.", title: "Bucle for en vivo", starter: 'for i in range(1, 2):\n    print(i)', expected: "1\n2\n3" }
         ]
       },
       {
         id: 6, icon: "⏳", name: "While",
         steps: [
-          { type: "blank", tecnito: "El bucle <strong>while</strong> sigue mientras la condición sea cierta.", title: "Completa el bucle", codeBefore: 'n = 3\n', codeAfter: ' n > 0:\n    print(n)\n    n -= 1', blankAnswer: "while" },
-          { type: "choice", tecnito: "¡Cuidado! Si no cambias la variable dentro del while...", title: "¿Qué ocurre si olvidas n -= 1?", opts: ["Se ejecuta 1 vez", "Bucle infinito", "Se borra n", "Nada"], correct: 1 },
+          { type: "teach", tecnito: "Otro tipo de bucle: repetir <em>mientras</em> algo siga siendo verdad.", title: "📘 Lección 6: El Bucle while", explain: "Un bucle <strong>while</strong> sigue dando vueltas mientras la condición sea cierta. Siempre debes cambiar la variable dentro (ej. <code>n -= 1</code>) para que algún día termine.", example: 'n = 3\nwhile n > 0:\n    print(n)\n    n -= 1', tip: "Si olvidas restar o sumar dentro del while, crearás un bucle infinito." },
+          { type: "blank", tecnito: "Completa la palabra clave del bucle.", title: "Completa el bucle", codeBefore: 'n = 3\n', codeAfter: ' n > 0:\n    print(n)\n    n -= 1', blankAnswer: "while" },
+          { type: "choice", tecnito: "¡Cuidado! Piensa en lo que te acabo de avisar...", title: "¿Qué ocurre si olvidas n -= 1?", opts: ["Se ejecuta 1 vez", "Bucle infinito", "Se borra n", "Nada"], correct: 1 },
           { type: "code", tecnito: "Cuenta atrás: imprime <strong>2</strong> y luego <strong>1</strong>.", title: "While en acción", starter: 'n = 2\nwhile n > 0:\n    print(n)\n    n -= 1', expected: "2\n1" }
         ]
       },
       {
         id: 7, icon: "📋", name: "Listas",
         steps: [
-          { type: "choice", tecnito: "En Python siempre empezamos a contar desde el índice <strong>0</strong>.", title: "¿Qué imprime apps[0]?", snippet: 'apps = ["Linux", "Bash", "SQL"]', opts: ["Bash", "Linux", "SQL", "0"], correct: 1 },
+          { type: "teach", tecnito: "Cuando tienes varios datos juntos, los guardas en una Lista.", title: "📘 Lección 7: Listas en Python", explain: "Una lista se escribe entre corchetes <code>[]</code>. Para leer un elemento usas su posición (empezando en <strong>0</strong>) y con <code>.append()</code> añades uno nuevo al final.", example: 'apps = ["Linux", "Bash"]\nprint(apps[0])       # Linux\napps.append("SQL")   # Añade SQL', tip: "El primer elemento siempre es [0], el segundo [1], el tercero [2]..." },
+          { type: "choice", tecnito: "Recuerda: empezamos a contar desde <strong>0</strong>.", title: "¿Qué imprime apps[0]?", snippet: 'apps = ["Linux", "Bash", "SQL"]', opts: ["Bash", "Linux", "SQL", "0"], correct: 1 },
           { type: "tiles", tecnito: "Usa <strong>.append()</strong> para añadir un elemento al final.", title: "Añade Python a la lista", bank: ['apps', '.append(', '"Python"', ')'], answer: 'apps.append("Python")' },
           { type: "code", tecnito: "Imprime el segundo elemento (<strong>Bash</strong>) de la lista.", title: "Accede a la lista", starter: 's = ["Linux", "Bash"]\nprint(s[0])', expected: "Bash" }
         ]
@@ -344,7 +400,8 @@
       {
         id: 8, icon: "⚡", name: "Funciones",
         steps: [
-          { type: "blank", tecnito: "Las funciones se definen con la palabra clave <strong>def</strong>.", title: "Define la función", codeBefore: '', codeAfter: ' saludar():\n    print("Hola")', blankAnswer: "def" },
+          { type: "teach", tecnito: "Los programadores pro no repiten código: crean sus propios comandos.", title: "📘 Lección 8: Funciones con def", explain: "Con <code>def nombre():</code> creas una función reutilizable. Si quieres que devuelva un valor usas <code>return</code>, y luego la ejecutas llamándola por su nombre: <code>nombre()</code>.", example: 'def doble(x):\n    return x * 2\n\nprint(doble(5))  # Sale 10', tip: "Definir la función no la ejecuta; tienes que llamarla después." },
+          { type: "blank", tecnito: "Las funciones se crean con la palabra clave <strong>def</strong>.", title: "Define la función", codeBefore: '', codeAfter: ' saludar():\n    print("Hola")', blankAnswer: "def" },
           { type: "tiles", tecnito: "Con <strong>return</strong> la función devuelve un resultado.", title: "Devuelve x * 2", bank: ['return', 'x', '*', '2'], answer: 'returnx*2' },
           { type: "code", tecnito: "Llama a la función <strong>hola()</strong> para que imprima <strong>Listo</strong>.", title: "Ejecuta tu función", starter: 'def hola():\n    print("Listo")\n\n# Llámala abajo\n', expected: "Listo" }
         ]
@@ -352,7 +409,8 @@
       {
         id: 9, icon: "🗝️", name: "Diccionarios",
         steps: [
-          { type: "choice", tecnito: "Los diccionarios guardan pares <strong>clave: valor</strong> entre llaves {}.", title: "¿Qué imprime user['rol']?", snippet: 'user = {"nombre": "Carlos", "rol": "Profe"}', opts: ["Carlos", "rol", "Profe", "Error"], correct: 2 },
+          { type: "teach", tecnito: "¡Casi en el Jefe Final! Aprende la estructura estrella de APIs y JSON.", title: "📘 Lección 9: Diccionarios (Clave: Valor)", explain: "Un diccionario usa llaves <code>{}</code> y guarda cada dato con una etiqueta (clave). Para leerlo, pones la clave entre corchetes.", example: 'srv = {"ip": "10.0.0.1", "puerto": 22}\nprint(srv["ip"])  # 10.0.0.1', tip: "Listas = corchetes [ ] · Diccionarios = llaves { }." },
+          { type: "choice", tecnito: "Mira la clave que estamos pidiendo entre corchetes.", title: "¿Qué imprime user['rol']?", snippet: 'user = {"nombre": "Carlos", "rol": "Profe"}', opts: ["Carlos", "rol", "Profe", "Error"], correct: 2 },
           { type: "tiles", tecnito: "Accede al valor usando corchetes y la clave entre comillas.", title: "Lee la IP del servidor", bank: ['print(', 'srv', '["ip"]', ')'], answer: 'print(srv["ip"])' },
           { type: "code", tecnito: "Imprime el curso (<strong>SMR</strong>) desde el diccionario.", title: "Diccionario en vivo", starter: 'd = {"curso": "SMR"}\n', expected: "SMR" }
         ]
@@ -465,10 +523,21 @@
       document.getElementById("footer-feedback").textContent = "";
       const btn = document.getElementById("btn-check");
       btn.className = "duo-btn";
-      btn.textContent = st.type === "code" ? "EJECUTAR Y ATACAR" : "COMPROBAR";
+      btn.textContent = st.type === "teach" ? "¡ENTENDIDO, A JUGAR! →" : st.type === "code" ? "EJECUTAR Y ATACAR" : "COMPROBAR";
 
       const stage = document.getElementById("q-stage");
-      if (st.type === "choice") {
+      if (st.type === "teach") {
+        btn.className = "duo-btn sky";
+        document.getElementById("footer-feedback").innerHTML = "💡 Lee el ejemplo y pulsa continuar cuando estés listo.";
+        stage.innerHTML = `
+          <div style="background:var(--surface);border:2px solid rgba(28,176,246,0.4);border-radius:20px;padding:20px">
+            <p style="font-size:15px;line-height:1.65;color:#e2e8f0;margin-bottom:14px">${st.explain}</p>
+            <div class="code-card" style="margin-bottom:12px">${st.example}</div>
+            <div style="background:rgba(255,200,0,0.1);border:1px solid rgba(255,200,0,0.35);border-radius:12px;padding:10px 14px;font-size:13.5px;color:var(--gold)">
+              <strong>💡 Truco de Tecnito:</strong> ${st.tip}
+            </div>
+          </div>`;
+      } else if (st.type === "choice") {
         stage.innerHTML = `${st.snippet ? `<div class="code-card">${st.snippet}</div>` : ""}
           <div class="opt-grid">
             ${st.opts.map((o, i) => `<button type="button" class="opt-btn" onclick="pickOpt(${i}, this)"><span class="opt-num">${i + 1}</span><code>${o}</code></button>`).join("")}
@@ -535,6 +604,12 @@
       }
 
       const st = activeLvl.steps[stepIdx];
+      if (st.type === "teach") {
+        playTone([440, 554], 0.1);
+        stepIdx++;
+        renderStep();
+        return;
+      }
       let ok = false;
 
       if (st.type === "choice") {

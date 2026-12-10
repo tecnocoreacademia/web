@@ -931,7 +931,8 @@ document.addEventListener("DOMContentLoaded", async () => {
               <a href="cursos.html?q=Bash" class="tc-mega-item"><span>💻</span><div>Bash Scripting<span class="tc-mega-sub">Automatización y scripts reales</span></div></a>
               <a href="cursos.html?q=Redes" class="tc-mega-item"><span>🌐</span><div>Redes y Seguridad<span class="tc-mega-sub">Subnetting, DNS, UFW e iptables</span></div></a>
               <a href="cursos.html?q=SQL" class="tc-mega-item"><span>🗄️</span><div>Bases de Datos SQL<span class="tc-mega-sub">MySQL, consultas y modelado</span></div></a>
-              <a href="laboratorio.html" class="tc-mega-item"><span>🧪</span><div>Laboratorio Interactivo<span class="tc-mega-sub">Subnetting, chmod, SQL y Test gratis</span></div></a>
+              <a href="laboratorio.html" class="tc-mega-item"><span>🧪</span><div>Laboratorio Interactivo<span class="tc-mega-sub">Subnetting, VLSM, Cron, UFW, chmod y SQL</span></div></a>
+              <a href="estudio.html" class="tc-mega-item"><span>⏱️</span><div>Centro de Estudio &amp; Duelos<span class="tc-mega-sub">Pomodoro, Flashcards, Misiones y Duelos</span></div></a>
               <a href="juegos.html" class="tc-mega-item"><span>🎮</span><div>Juegos por Niveles<span class="tc-mega-sub">Python, PHP, HTML, CSS, JS, SQL y Bash</span></div></a>
               <a href="guias.html" class="tc-mega-item"><span>📖</span><div>Guías Técnicas SEO<span class="tc-mega-sub">Tutoriales prácticos de SMR/ASIR</span></div></a>
               <a href="https://www.amazon.es/dp/B0HNN3W7JZ" target="_blank" rel="noopener" class="tc-mega-item"><span>📘</span><div>Supervivencia Digital 2026<span class="tc-mega-sub">Libro en Amazon Kindle (4,99 €)</span></div></a>
@@ -1199,4 +1200,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     const tcMeta = document.querySelector('meta[name="theme-color"]');
     if (tcMeta) tcMeta.content = document.body.classList.contains("tc-mode-light") ? "#ffffff" : "#050b18";
   };
+
+  // =========================================================================
+  // RADAR DE VISITAS WEB (1 POR SESIÓN + AVISO AL ADMINISTRADOR)
+  // =========================================================================
+  (function trackWebVisit() {
+    if (currentPage === "admin" || sessionStorage.getItem("tc_visit_logged")) return;
+    sessionStorage.setItem("tc_visit_logged", "1");
+    const apiBase = window.TC_CONFIG?.API_BASE || window.TECNOCORE_API_URL;
+    if (!apiBase) return;
+    fetch(`${apiBase}?route=visitas`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pagina: location.pathname.split("/").pop() || "index.html",
+        referrer: document.referrer || "Directo",
+        pantalla: `${window.innerWidth}x${window.innerHeight}`,
+      }),
+    }).catch(() => {});
+  })();
 });

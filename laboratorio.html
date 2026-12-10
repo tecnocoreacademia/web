@@ -62,16 +62,30 @@
       <a href="index.html">Inicio</a><span class="sep"></span><span>Laboratorio Interactivo</span>
     </nav>
 
-    <div class="pill gold"><span class="dot"></span> HERRAMIENTAS 100% GRATUITAS PARA SMR, ASIR Y LINUX</div>
-    <h1>Laboratorio <span class="grad">Interactivo TecnoCore</span></h1>
-    <p class="lead">Practica redes, permisos Linux, consultas SQL reales, generación de scripts Bash y ponte a prueba con nuestro simulacro de examen sin instalar nada.</p>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px">
+      <div>
+        <div class="pill gold"><span class="dot"></span> HERRAMIENTAS 100% GRATUITAS PARA SMR, ASIR Y LINUX</div>
+        <h1>Laboratorio <span class="grad">Interactivo TecnoCore</span></h1>
+        <p class="lead">Practica redes, VLSM, permisos Linux, SQL, Bash, Cron, Firewall, puertos, JSON y seguridad sin instalar nada.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-ghost" style="font-size:13px;padding:9px 15px" onclick="window.print()">🖨️ Imprimir Chuleta PDF</button>
+        <a href="estudio.html" class="btn btn-primary" style="font-size:13px;padding:9px 15px">🎓 Centro de Estudio &amp; Duelos →</a>
+      </div>
+    </div>
 
     <div class="lab-tabs tc-mobile-snap" id="lab-tabs">
-      <button type="button" class="lab-tab active" data-tab="subnet" onclick="switchLab('subnet')">🌐 Calculadora Subnetting</button>
-      <button type="button" class="lab-tab" data-tab="chmod" onclick="switchLab('chmod')">🔐 Simulador chmod</button>
+      <button type="button" class="lab-tab active" data-tab="subnet" onclick="switchLab('subnet')">🌐 Subnetting</button>
+      <button type="button" class="lab-tab" data-tab="vlsm" onclick="switchLab('vlsm')">🔀 VLSM Paso a Paso</button>
+      <button type="button" class="lab-tab" data-tab="chmod" onclick="switchLab('chmod')">🔐 chmod</button>
+      <button type="button" class="lab-tab" data-tab="explain" onclick="switchLab('explain')">🔍 Explicador Comandos</button>
+      <button type="button" class="lab-tab" data-tab="cron" onclick="switchLab('cron')">⏰ Cron &amp; Firewall</button>
+      <button type="button" class="lab-tab" data-tab="conv" onclick="switchLab('conv')">🔢 Bin/Hex &amp; Puertos</button>
       <button type="button" class="lab-tab" data-tab="sql" onclick="switchLab('sql')">🗄️ Playground SQL</button>
+      <button type="button" class="lab-tab" data-tab="json" onclick="switchLab('json')">🧩 JSON &amp; Gen SQL</button>
       <button type="button" class="lab-tab" data-tab="bash" onclick="switchLab('bash')">⚙️ Generador Bash</button>
-      <button type="button" class="lab-tab" data-tab="test" onclick="switchLab('test')">📝 Test SMR / ASIR</button>
+      <button type="button" class="lab-tab" data-tab="sec" onclick="switchLab('sec')">🛡️ Claves, Hash &amp; SEO</button>
+      <button type="button" class="lab-tab" data-tab="test" onclick="switchLab('test')">📝 Test SMR/ASIR</button>
     </div>
 
     <!-- 1. CALCULADORA SUBNETTING -->
@@ -190,6 +204,119 @@
       <div id="quiz-container"></div>
       <button type="button" class="btn btn-gold" style="width:100%;margin-top:10px" onclick="gradeQuiz()">Corregir Test al Instante →</button>
       <div id="quiz-result" style="display:none;margin-top:16px;padding:18px;border-radius:14px;background:var(--bg-2);border:1.5px solid var(--border-hi)"></div>
+    </section>
+
+    <!-- 6. CALCULADORA VLSM PASO A PASO (#1) -->
+    <section id="lab-vlsm" class="lab-panel card">
+      <h2 style="margin-bottom:6px">🔀 Calculadora VLSM Paso a Paso</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:14px">Introduce la red base y los hosts necesarios por subred (separados por comas). Ordenamos de mayor a menor automáticamente.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+        <div class="field" style="width:200px;margin:0"><label>Red Base</label><input id="vlsm-net" class="tc-input" value="192.168.10.0"></div>
+        <div class="field" style="flex:1;min-width:220px;margin:0"><label>Hosts por subred</label><input id="vlsm-hosts" class="tc-input" value="60, 25, 10, 2"></div>
+        <button type="button" class="btn btn-primary" onclick="calcVlsm()">Calcular Tabla VLSM →</button>
+      </div>
+      <div class="sql-table-wrap"><table class="sql-table"><thead><tr><th>Subred</th><th>Hosts Req/Disp</th><th>Red / CIDR</th><th>Máscara</th><th>Primer - Último Host</th><th>Broadcast</th></tr></thead><tbody id="vlsm-body"></tbody></table></div>
+    </section>
+
+    <!-- 7. EXPLICADOR DE COMANDOS LINUX (#2) -->
+    <section id="lab-explain" class="lab-panel card">
+      <h2 style="margin-bottom:6px">🔍 Explicador de Comandos Linux / Bash</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:14px">Pega un comando para desglosar cada parámetro, o pídele a <strong>TECNITO</strong> un análisis profundo.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button type="button" class="tc-term-chip" onclick="document.getElementById('exp-cmd').value='find /var/log -mtime +7 -exec rm {} \\;';explainCmd()">find + rm</button>
+        <button type="button" class="tc-term-chip" onclick="document.getElementById('exp-cmd').value='tar -czvf backup.tar.gz /etc';explainCmd()">tar -czvf</button>
+        <button type="button" class="tc-term-chip" onclick="document.getElementById('exp-cmd').value='ss -tulnp | grep :80';explainCmd()">ss -tulnp</button>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <input id="exp-cmd" class="tc-input" style="flex:1;min-width:240px;font-family:var(--mono)" value="tar -czvf backup.tar.gz /etc">
+        <button type="button" class="btn btn-primary" onclick="explainCmd()">Desglosar →</button>
+        <button type="button" class="btn btn-ghost" onclick="window.openTecnito && window.openTecnito('Explícame paso a paso este comando Linux: ' + document.getElementById('exp-cmd').value)">🤖 Preguntar a Tecnito</button>
+      </div>
+      <div id="exp-out" style="margin-top:14px;display:grid;gap:8px"></div>
+    </section>
+
+    <!-- 8. CRONTAB & FIREWALL UFW (#3 y #4) -->
+    <section id="lab-cron" class="lab-panel card">
+      <div class="grid-2" style="gap:18px">
+        <div>
+          <h2 style="margin-bottom:6px">⏰ Generador Visual Crontab</h2>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0">
+            <div class="field" style="margin:0"><label>Minuto</label><input id="cr-m" class="tc-input" value="0" oninput="genCron()"></div>
+            <div class="field" style="margin:0"><label>Hora</label><input id="cr-h" class="tc-input" value="3" oninput="genCron()"></div>
+            <div class="field" style="margin:0"><label>Día Mes</label><input id="cr-dm" class="tc-input" value="*" oninput="genCron()"></div>
+            <div class="field" style="margin:0"><label>Día Semana (0-6)</label><input id="cr-dw" class="tc-input" value="1" oninput="genCron()"></div>
+          </div>
+          <div class="field"><label>Comando / Script</label><input id="cr-cmd" class="tc-input" value="/home/carlos/backup.sh" oninput="genCron()"></div>
+          <div id="cr-out" style="background:var(--bg-2);padding:12px;border-radius:12px;font:700 13.5px var(--mono);color:#4ade80;border:1px solid var(--border)"></div>
+        </div>
+        <div>
+          <h2 style="margin-bottom:6px">🧱 Constructor Firewall (UFW)</h2>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0">
+            <div class="field" style="margin:0"><label>Acción</label><select id="fw-act" class="tc-select" onchange="genUfw()"><option value="allow">allow (Permitir)</option><option value="deny">deny (Bloquear)</option></select></div>
+            <div class="field" style="margin:0"><label>Puerto / Servicio</label><input id="fw-port" class="tc-input" value="22/tcp" oninput="genUfw()"></div>
+          </div>
+          <div class="field"><label>IP Origen (opcional)</label><input id="fw-ip" class="tc-input" placeholder="Ej. 192.168.1.50" oninput="genUfw()"></div>
+          <div id="fw-out" style="background:var(--bg-2);padding:12px;border-radius:12px;font:700 13.5px var(--mono);color:var(--sky);border:1px solid var(--border)"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. CONVERSOR BIN/HEX/CIDR & PUERTOS TCP/UDP (#5 y #9) -->
+    <section id="lab-conv" class="lab-panel card">
+      <div class="grid-2" style="gap:18px">
+        <div>
+          <h2 style="margin-bottom:6px">🔢 Conversor Bin / Dec / Hex</h2>
+          <div class="field" style="margin-top:10px"><label>Número Decimal (0-255 o mayor)</label><input id="cv-dec" type="number" class="tc-input" value="192" oninput="calcConv()"></div>
+          <div class="sub-grid" id="cv-out"></div>
+        </div>
+        <div>
+          <h2 style="margin-bottom:6px">🔌 Buscador Puertos TCP / UDP</h2>
+          <input id="port-q" class="tc-input" placeholder="Buscar puerto o protocolo (22, 80, DNS, MySQL...)" oninput="renderPorts()" style="margin:10px 0">
+          <div id="port-list" style="display:grid;gap:6px;max-height:240px;overflow-y:auto"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. VALIDADOR JSON & GENERADOR SQL (#6 y #7) -->
+    <section id="lab-json" class="lab-panel card">
+      <div class="grid-2" style="gap:18px">
+        <div>
+          <h2 style="margin-bottom:6px">🧩 Validador y Formateador JSON</h2>
+          <textarea id="js-in" class="tc-textarea" style="min-height:130px;font-family:var(--mono);font-size:12.5px">{"academia":"TecnoCore","cursos":["Linux","Bash","SQL"]}</textarea>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button type="button" class="btn btn-primary" style="padding:8px 14px;font-size:12.5px" onclick="formatJson(2)">Formatear JSON</button>
+            <button type="button" class="btn btn-ghost" style="padding:8px 14px;font-size:12.5px" onclick="formatJson(0)">Minificar</button>
+          </div>
+          <div id="js-msg" style="margin-top:8px;font:600 12.5px var(--mono)"></div>
+        </div>
+        <div>
+          <h2 style="margin-bottom:6px">🗄️ Generador Visual SQL</h2>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0">
+            <input id="gs-tbl" class="tc-input" value="alumnos" placeholder="Tabla" oninput="genSql()">
+            <input id="gs-cols" class="tc-input" value="nombre, nota" placeholder="Columnas" oninput="genSql()">
+          </div>
+          <input id="gs-wh" class="tc-input" value="nota >= 5 ORDER BY nota DESC" placeholder="Condición WHERE..." oninput="genSql()" style="margin-bottom:8px">
+          <div id="gs-out" style="background:var(--bg-2);padding:12px;border-radius:12px;font:700 13px var(--mono);color:#4ade80;border:1px solid var(--border)"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11. CONTRASEÑAS, HASH SHA-256 & GENERADOR SEO (#8 y #10) -->
+    <section id="lab-sec" class="lab-panel card">
+      <div class="grid-2" style="gap:18px">
+        <div>
+          <h2 style="margin-bottom:6px">🛡️ Analizador de Claves &amp; Hash SHA-256</h2>
+          <input id="sec-pw" class="tc-input" value="TecnoCore#2026!" oninput="calcSec()" style="margin:10px 0">
+          <div id="sec-strength" style="font-size:13px;font-weight:700;margin-bottom:8px"></div>
+          <div id="sec-hash" style="background:var(--bg-2);padding:10px;border-radius:10px;font:11.5px var(--mono);word-break:break-all;color:var(--sky);border:1px solid var(--border)"></div>
+        </div>
+        <div>
+          <h2 style="margin-bottom:6px">🌐 Generador Meta Tags SEO &amp; robots.txt</h2>
+          <input id="seo-t" class="tc-input" value="Mi Web ASIR" placeholder="Título" oninput="genSeo()" style="margin:6px 0">
+          <input id="seo-d" class="tc-input" value="Portal técnico de sistemas y redes." placeholder="Descripción" oninput="genSeo()" style="margin-bottom:8px">
+          <pre id="seo-out" style="background:var(--bg-2);padding:10px;border-radius:10px;font:11.5px var(--mono);color:#7dd3fc;overflow-x:auto;border:1px solid var(--border)"></pre>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -375,11 +502,106 @@
       resBox.scrollIntoView({ behavior: "smooth", block: "center" });
     }
 
+    // --- 6..11 NUEVAS HERRAMIENTAS TÉCNICAS ---
+    function calcVlsm() {
+      const base = ipToInt(document.getElementById("vlsm-net").value);
+      const hosts = document.getElementById("vlsm-hosts").value.split(",").map(x => parseInt(x.trim(), 10)).filter(x => x > 0).sort((a, b) => b - a);
+      const tb = document.getElementById("vlsm-body");
+      if (base === null || !hosts.length) { tb.innerHTML = '<tr><td colspan="6">Revisa IP o lista de hosts.</td></tr>'; return; }
+      let ptr = base;
+      tb.innerHTML = hosts.map((h, i) => {
+        const bits = Math.ceil(Math.log2(h + 2));
+        const cidr = 32 - bits;
+        const size = Math.pow(2, bits);
+        const mask = cidr === 0 ? 0 : (0xffffffff << (32 - cidr)) >>> 0;
+        const net = ptr >>> 0, broad = (ptr + size - 1) >>> 0;
+        ptr = (ptr + size) >>> 0;
+        return `<tr><td>Subred ${i + 1}</td><td>${h} / ${size - 2}</td><td><code>${intToIp(net)}/${cidr}</code></td><td>${intToIp(mask)}</td><td>${intToIp((net + 1) >>> 0)} - ${intToIp((broad - 1) >>> 0)}</td><td>${intToIp(broad)}</td></tr>`;
+      }).join("");
+    }
+
+    function explainCmd() {
+      const raw = document.getElementById("exp-cmd").value.trim();
+      const DICT = {
+        find: "Busca archivos y directorios por nombre, fecha o tamaño.",
+        tar: "Empaqueta y comprime archivos (.tar.gz).",
+        chmod: "Cambia los permisos de lectura/escritura/ejecución.",
+        ss: "Muestra sockets y puertos TCP/UDP abiertos en escucha.",
+        grep: "Filtra líneas de texto que coinciden con un patrón.",
+        "-czvf": "c=crear archivo, z=comprimir gzip, v=ver progreso, f=nombre de fichero.",
+        "-tulnp": "t=TCP, u=UDP, l=en escucha, n=puertos numéricos, p=proceso.",
+        "-mtime": "Filtra archivos modificados hace N días.",
+        "-exec": "Ejecuta un comando sobre cada resultado encontrado.",
+        "|": "Tubería (Pipe): envía la salida de la izquierda al comando de la derecha."
+      };
+      const tokens = raw.split(/\s+/).filter(Boolean);
+      document.getElementById("exp-out").innerHTML = tokens.map(t => `<div class="sub-box" style="display:flex;justify-content:space-between;gap:12px;align-items:center"><code>${t}</code><span style="font-size:13px;color:var(--muted)">${DICT[t] || (t.startsWith("/") ? "Ruta del sistema de archivos Linux." : t.startsWith("-") ? "Opción o bandera del comando." : "Argumento / parámetro.")}</span></div>`).join("");
+    }
+
+    function genCron() {
+      const m = document.getElementById("cr-m").value || "*", h = document.getElementById("cr-h").value || "*", dm = document.getElementById("cr-dm").value || "*", dw = document.getElementById("cr-dw").value || "*", cmd = document.getElementById("cr-cmd").value || "/script.sh";
+      document.getElementById("cr-out").textContent = `${m} ${h} * ${dm} ${dw} ${cmd}`.replace(`${m} ${h} * ${dm}`, `${m} ${h} ${dm} *`);
+    }
+
+    function genUfw() {
+      const act = document.getElementById("fw-act").value, port = document.getElementById("fw-port").value || "22", ip = document.getElementById("fw-ip").value.trim();
+      document.getElementById("fw-out").textContent = ip ? `sudo ufw ${act} from ${ip} to any port ${port}` : `sudo ufw ${act} ${port}`;
+    }
+
+    function calcConv() {
+      const n = Math.max(0, parseInt(document.getElementById("cv-dec").value || "0", 10));
+      document.getElementById("cv-out").innerHTML = `
+        <div class="sub-box"><div class="sub-lbl">Binario</div><div class="sub-val">${n.toString(2).padStart(8, "0")}</div></div>
+        <div class="sub-box"><div class="sub-lbl">Hexadecimal</div><div class="sub-val">0x${n.toString(16).toUpperCase()}</div></div>
+        <div class="sub-box"><div class="sub-lbl">Octal</div><div class="sub-val">${n.toString(8)}</div></div>`;
+    }
+
+    const PORTS = [
+      ["21", "FTP", "Transferencia de archivos"], ["22", "SSH / SFTP", "Acceso remoto seguro cifrado"],
+      ["25", "SMTP", "Envío de correo electrónico"], ["53", "DNS", "Resolución de nombres de dominio"],
+      ["80", "HTTP", "Tráfico web sin cifrar"], ["443", "HTTPS", "Tráfico web cifrado TLS/SSL"],
+      ["3306", "MySQL", "Base de datos relacional"], ["3389", "RDP", "Escritorio remoto Windows"]
+    ];
+    function renderPorts() {
+      const q = (document.getElementById("port-q").value || "").toLowerCase();
+      document.getElementById("port-list").innerHTML = PORTS.filter(p => p.join(" ").toLowerCase().includes(q)).map(p => `<div class="sub-box" style="display:flex;justify-content:space-between;padding:8px 12px"><span><strong>:${p[0]}</strong> · ${p[1]}</span><span style="font-size:12px;color:var(--muted)">${p[2]}</span></div>`).join("");
+    }
+
+    function formatJson(spaces) {
+      const el = document.getElementById("js-in"), msg = document.getElementById("js-msg");
+      try {
+        el.value = JSON.stringify(JSON.parse(el.value), null, spaces);
+        msg.style.color = "#4ade80"; msg.textContent = "✓ JSON válido";
+      } catch (e) { msg.style.color = "#f87171"; msg.textContent = "✗ Error JSON: " + e.message; }
+    }
+
+    function genSql() {
+      const t = document.getElementById("gs-tbl").value || "tabla", c = document.getElementById("gs-cols").value || "*", w = document.getElementById("gs-wh").value.trim();
+      document.getElementById("gs-out").textContent = `SELECT ${c} FROM ${t}${w ? " WHERE " + w : ""};`;
+    }
+
+    async function calcSec() {
+      const pw = document.getElementById("sec-pw").value;
+      const score = (pw.length >= 10 ? 1 : 0) + (/[A-Z]/.test(pw) ? 1 : 0) + (/[0-9]/.test(pw) ? 1 : 0) + (/[^A-Za-z0-9]/.test(pw) ? 1 : 0);
+      const lbls = ["Muy débil 🔴", "Mejorable 🟠", "Buena 🟡", "Muy fuerte 🟢"];
+      document.getElementById("sec-strength").textContent = `Seguridad: ${lbls[Math.max(0, score - 1)] || lbls[0]} (${pw.length} caracteres)`;
+      if (crypto?.subtle) {
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pw));
+        document.getElementById("sec-hash").textContent = "SHA-256: " + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+      }
+    }
+
+    function genSeo() {
+      const t = document.getElementById("seo-t").value, d = document.getElementById("seo-d").value;
+      document.getElementById("seo-out").textContent = `<title>${t}</title>\n<meta name="description" content="${d}">\n<meta name="robots" content="index, follow">\n\n# robots.txt\nUser-agent: *\nAllow: /`;
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
-      calcSubnet();
-      calcChmod();
-      genBash();
-      renderQuiz();
+      calcSubnet(); calcChmod(); genBash(); renderQuiz();
+      calcVlsm(); explainCmd(); genCron(); genUfw(); calcConv(); renderPorts(); genSql(); calcSec(); genSeo();
+      const h = location.hash.replace("#", "");
+      const mapHash = { subnetting: "subnet", chmod: "chmod", sql: "sql", bash: "bash", test: "test", vlsm: "vlsm", explain: "explain", cron: "cron", conv: "conv", json: "json", sec: "sec" };
+      if (mapHash[h]) switchLab(mapHash[h]);
       setTimeout(() => { initSqlDb(); runSql(); }, 450);
     });
   </script>

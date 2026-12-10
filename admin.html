@@ -288,6 +288,31 @@
           <div class="card"><div style="font-size:12px;color:var(--muted)">Cargando estadísticas del servidor...</div></div>
         </div>
 
+        <!-- RADAR DE VISITAS WEB -->
+        <div class="card" style="margin-bottom:20px;padding:18px;border-color:rgba(56,189,248,0.35)">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+            <div>
+              <h3 style="font-size:17px;margin-bottom:2px">👁️ Tráfico y Visitas a la Web</h3>
+              <p style="font-size:12.5px;color:var(--muted);margin:0">Recibes un correo automático en cada nueva sesión de visitante.</p>
+            </div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;font-family:var(--mono);font-size:12.5px">
+              <span class="pill" style="margin:0">Total: <strong id="visitas-total" style="margin-left:4px;color:var(--sky)">0</strong></span>
+              <span class="pill" style="margin:0">Hoy: <strong id="visitas-hoy" style="margin-left:4px;color:#4ade80">0</strong></span>
+              <span class="pill" style="margin:0">7 días: <strong id="visitas-7d" style="margin-left:4px;color:var(--gold-light)">0</strong></span>
+            </div>
+          </div>
+          <div class="tc-table-wrap" style="max-height:260px;overflow-y:auto">
+            <table class="tc-table">
+              <thead>
+                <tr><th>Fecha</th><th>Página</th><th>Origen</th><th>Pantalla</th></tr>
+              </thead>
+              <tbody id="tabla-visitas-body">
+                <tr><td colspan="4" style="text-align:center;color:var(--muted)">Cargando visitas...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         <div class="card" style="margin-bottom:16px;padding:16px">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -1691,7 +1716,28 @@
       return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
     }
 
+    async function cargarVisitasWeb() {
+      try {
+        const v = await adminApiFetch("admin/visitas", "GET");
+        document.getElementById("visitas-total").textContent = v.total || 0;
+        document.getElementById("visitas-hoy").textContent = v.hoy || 0;
+        document.getElementById("visitas-7d").textContent = v.ultimos7 || 0;
+        const tb = document.getElementById("tabla-visitas-body");
+        if (!v.recientes?.length) {
+          tb.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted)">${v.aviso || "Sin visitas registradas aún."}</td></tr>`;
+          return;
+        }
+        tb.innerHTML = v.recientes.map(r => `<tr>
+          <td style="font-size:12px;color:var(--muted)">${new Date(r.created_at).toLocaleString("es-ES")}</td>
+          <td><code>${r.pagina || "/"}</code></td>
+          <td style="font-size:12px">${r.referrer || "Directo"}</td>
+          <td style="font-family:var(--mono);font-size:12px">${r.pantalla || "-"}</td>
+        </tr>`).join("");
+      } catch (e) {}
+    }
+
     async function cargarServidor() {
+      cargarVisitasWeb();
       const statsGrid = document.getElementById("srv-stats-grid");
       const body = document.getElementById("tabla-servidor-body");
       try {

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Centro de Estudio, Exámenes, Misiones y Duelos · TecnoCore Academia</title>
+  <meta name="description" content="Pomodoro, Flashcards SMR/ASIR, Exámenes cronometrados, Calculadora de Nota Media FP, Misiones de servidor caído, Duelos 1vs1 y Corrector de errores con Tecnito.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://tecnocoreacademia.github.io/web/estudio.html">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="assets/tecnocore.css">
+  <style>
+    .est-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 22px}
+    .est-tab{padding:10px 15px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface);color:var(--muted);font:700 13px var(--sans);cursor:pointer;transition:.18s}
+    .est-tab:hover{border-color:var(--sky);color:var(--text)}
+    .est-tab.active{background:var(--sky-dark);border-color:var(--sky);color:#fff}
+    .est-panel{display:none;animation:tcFadeIn .22s ease}
+    .est-panel.active{display:block}
+    .flashcard{min-height:170px;background:linear-gradient(135deg,rgba(12,26,52,0.92),rgba(7,19,41,0.88));border:2px solid var(--border-hi);border-radius:20px;padding:28px;display:grid;place-items:center;text-align:center;cursor:pointer;font-size:18px;font-weight:700;transition:transform .2s}
+    .flashcard:hover{transform:scale(1.01);border-color:var(--sky)}
+    .pomo-time{font:900 54px var(--mono);color:var(--sky);letter-spacing:2px;margin:12px 0}
+    .badge-wall{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+    .ach-card{background:var(--bg-2);border:1.5px solid var(--border);border-radius:16px;padding:16px;text-align:center;opacity:.45}
+    .ach-card.on{opacity:1;border-color:var(--gold);background:rgba(234,179,8,0.08)}
+  </style>
+</head>
+<body data-page="estudio">
+
+  <main class="wrap" style="padding-top:20px;padding-bottom:64px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px">
+      <div>
+        <div class="pill"><span class="tc-pulse-dot"></span> PRODUCTIVIDAD Y RETENCIÓN SMR / ASIR</div>
+        <h1>Centro de <span class="grad">Estudio, Misiones y Duelos</span></h1>
+        <p class="lead">Pomodoro, Flashcards, Calculadora de Nota Media, Corrector con Tecnito, Incidencias de Servidor, Duelos 1vs1 y Logros.</p>
+      </div>
+      <button type="button" class="btn btn-ghost" style="font-size:13px;padding:9px 15px" onclick="window.print()">🖨️ Imprimir Resumen PDF</button>
+    </div>
+
+    <div class="est-tabs tc-mobile-snap" id="est-tabs">
+      <button type="button" class="est-tab active" data-tab="pomo" onclick="switchEst('pomo')">⏱️ Pomodoro &amp; Baúl</button>
+      <button type="button" class="est-tab" data-tab="flash" onclick="switchEst('flash')">🃏 Flashcards &amp; Media FP</button>
+      <button type="button" class="est-tab" data-tab="tecnito" onclick="switchEst('tecnito')">🤖 Corrector Tecnito</button>
+      <button type="button" class="est-tab" data-tab="misiones" onclick="switchEst('misiones')">🚨 Servidor Caído</button>
+      <button type="button" class="est-tab" data-tab="duelo" onclick="switchEst('duelo')">⚔️ Duelos 1vs1</button>
+      <button type="button" class="est-tab" data-tab="logros" onclick="switchEst('logros')">🏆 Logros</button>
+    </div>
+
+    <!-- 1. POMODORO (#11) & BAÚL DE APUNTES (#14) -->
+    <section id="est-pomo" class="est-panel active card">
+      <div class="grid-2" style="gap:20px">
+        <div style="text-align:center">
+          <h2>⏱️ Modo Pomodoro 25/5</h2>
+          <p style="font-size:13px;color:var(--muted)">Concéntrate 25 minutos y descansa 5. Sonará un aviso al terminar.</p>
+          <div class="pomo-time" id="pomo-disp">25:00</div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+            <button type="button" class="btn btn-primary" onclick="startPomo()">▶ Iniciar</button>
+            <button type="button" class="btn btn-ghost" onclick="pausePomo()">⏸ Pausar</button>
+            <button type="button" class="btn btn-ghost" onclick="resetPomo(25)">25m Estudio</button>
+            <button type="button" class="btn btn-ghost" onclick="resetPomo(5)">5m Pausa</button>
+          </div>
+          <div style="margin-top:16px;text-align:left">
+            <strong style="font-size:13px">✅ Checklist de hoy:</strong>
+            <div id="todo-list" style="display:grid;gap:6px;margin-top:8px"></div>
+            <div style="display:flex;gap:6px;margin-top:8px">
+              <input id="todo-in" class="tc-input" placeholder="Ej. Repasar subredes /26" style="min-height:38px">
+              <button type="button" class="btn btn-primary" style="padding:8px 14px;min-height:auto" onclick="addTodo()">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h2>📓 Mi Baúl de Apuntes y Errores</h2>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:10px">Guarda comandos que siempre olvidas o errores que ya resolviste (se guarda en tu navegador).</p>
+          <textarea id="vault-txt" class="tc-textarea" style="min-height:220px;font-family:var(--mono);font-size:13px" placeholder="Ej: chmod 600 ~/.ssh/id_rsa&#10;SELECT ... WHERE ..."></textarea>
+          <button type="button" class="btn btn-primary" style="margin-top:10px;width:100%" onclick="saveVault()">💾 Guardar Apuntes</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. FLASHCARDS (#12) & CALCULADORA NOTA MEDIA FP (#15) -->
+    <section id="est-flash" class="est-panel card">
+      <div class="grid-2" style="gap:20px">
+        <div>
+          <h2>🃏 Flashcards SMR / ASIR</h2>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Haz clic en la tarjeta para girarla y comprobar la respuesta.</p>
+          <div class="flashcard" id="fc-box" onclick="flipCard()"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+            <button type="button" class="btn btn-ghost" onclick="stepCard(-1)">‹ Anterior</button>
+            <span id="fc-idx" style="font:700 13px var(--mono);color:var(--sky)">1 / 6</span>
+            <button type="button" class="btn btn-primary" onclick="stepCard(1)">Siguiente ›</button>
+          </div>
+        </div>
+
+        <div>
+          <h2>🎓 Calculadora Nota Media FP (SMR / ASIR)</h2>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:10px">Introduce tus notas separadas por comas para ver tu media exacta.</p>
+          <input id="fp-notas" class="tc-input" value="9, 10, 9.5, 8.5, 10, 9.8" oninput="calcFp()">
+          <div id="fp-out" style="margin-top:14px;padding:18px;border-radius:14px;background:var(--bg-2);border:1.5px solid var(--border-hi);text-align:center"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. CORRECTOR DE ERRORES CON TECNITO (#16) + EXAMEN (#13) -->
+    <section id="est-tecnito" class="est-panel card">
+      <h2>🤖 Corrector de Prácticas y Errores con TECNITO</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:12px">Pega el error de terminal, tu script Bash/Python/PHP o consulta SQL rota y <strong>Tecnito</strong> te dice qué falla paso a paso.</p>
+      <textarea id="err-paste" class="tc-textarea" style="min-height:140px;font-family:var(--mono)" placeholder="Pega aquí tu error o código...&#10;Ej: bash: ./script.sh: Permission denied"></textarea>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <button type="button" class="btn btn-primary" onclick="askTecnitoFix()">🚀 Analizar y Corregir con TECNITO</button>
+        <a href="laboratorio.html#test" class="btn btn-gold">📝 Ir al Examen Cronometrado SMR/ASIR →</a>
+      </div>
+    </section>
+
+    <!-- 4. MISIONES "EL SERVIDOR SE HA CAÍDO" (#17) -->
+    <section id="est-misiones" class="est-panel card">
+      <h2>🚨 Misiones: "El Servidor se ha Caído"</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px">Lee el log de emergencia y escribe el comando exacto para levantar el servicio.</p>
+      <div id="mission-box" style="background:var(--bg-2);border:1.5px solid rgba(239,68,68,0.45);border-radius:16px;padding:18px"></div>
+    </section>
+
+    <!-- 5. DUELOS 1VS1 POR WHATSAPP (#18) -->
+    <section id="est-duelo" class="est-panel card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+        <div>
+          <h2 style="margin-bottom:4px">⚔️ Duelo 1vs1 Técnico (SMR / ASIR)</h2>
+          <p style="font-size:13.5px;color:var(--muted);margin:0">Responde estas 5 preguntas rápidas y envía el enlace por WhatsApp para retar a un compañero.</p>
+        </div>
+        <button type="button" class="btn btn-gold" onclick="shareDuel()">📲 Copiar enlace de Reto</button>
+      </div>
+      <div id="duel-stage"></div>
+    </section>
+
+    <!-- 6. MURO DE LOGROS (#19) -->
+    <section id="est-logros" class="est-panel card">
+      <h2>🏆 Muro de Logros e Insignias TecnoCore</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px">Tus medallas se desbloquean automáticamente al usar Juegos, Estudio y Misiones.</p>
+      <div class="badge-wall" id="ach-wall"></div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    function switchEst(tab) {
+      document.querySelectorAll(".est-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".est-panel").forEach(p => p.classList.toggle("active", p.id === `est-${tab}`));
+      if (tab === "logros") renderAchievements();
+    }
+
+    // 1. POMODORO & TODOS & VAULT
+    let pomoSec = 1500, pomoTimer = null;
+    function paintPomo() {
+      const m = String(Math.floor(pomoSec / 60)).padStart(2, "0"), s = String(pomoSec % 60).padStart(2, "0");
+      document.getElementById("pomo-disp").textContent = `${m}:${s}`;
+    }
+    function startPomo() {
+      if (pomoTimer) return;
+      pomoTimer = setInterval(() => {
+        if (pomoSec > 0) { pomoSec--; paintPomo(); }
+        else { clearInterval(pomoTimer); pomoTimer = null; window.tcToast && window.tcToast("⏰ ¡Pomodoro completado!", "success"); }
+      }, 1000);
+    }
+    function pausePomo() { clearInterval(pomoTimer); pomoTimer = null; }
+    function resetPomo(min) { pausePomo(); pomoSec = min * 60; paintPomo(); }
+
+    let todos = JSON.parse(localStorage.getItem("tc_todos") || '["Practicar Subnetting /26","Hacer 2 niveles en Juegos"]');
+    function renderTodos() {
+      document.getElementById("todo-list").innerHTML = todos.map((t, i) => `<div style="display:flex;justify-content:space-between;background:var(--bg-2);padding:7px 12px;border-radius:10px;font-size:13px"><span>• ${t}</span><button type="button" style="background:0;border:0;color:var(--red);cursor:pointer" onclick="todos.splice(${i},1);localStorage.setItem('tc_todos',JSON.stringify(todos));renderTodos()">✕</button></div>`).join("");
+    }
+    function addTodo() {
+      const inp = document.getElementById("todo-in"); if (!inp.value.trim()) return;
+      todos.push(inp.value.trim()); inp.value = ""; localStorage.setItem("tc_todos", JSON.stringify(todos)); renderTodos();
+    }
+    document.getElementById("vault-txt").value = localStorage.getItem("tc_vault") || "";
+    function saveVault() { localStorage.setItem("tc_vault", document.getElementById("vault-txt").value); window.tcToast && window.tcToast("Apuntes guardados ✓", "success"); }
+
+    // 2. FLASHCARDS & NOTA FP
+    const CARDS = [
+      { q: "¿Qué puerto usa SSH por defecto?", a: "Puerto 22 (TCP cifrado)" },
+      { q: "¿Cuántos hosts útiles tiene una máscara /26?", a: "62 hosts (64 direcciones - red - broadcast)" },
+      { q: "¿Qué comando Linux muestra los puertos abiertos en escucha?", a: "ss -tulnp" },
+      { q: "¿Cuál es el permiso octal de rwxr-xr-x?", a: "755 (4+2+1, 4+1, 4+1)" },
+      { q: "¿Qué cláusula SQL filtra resultados antes de agrupar?", a: "WHERE" },
+      { q: "¿Cómo empieza todo script Bash?", a: "#!/usr/bin/env bash" }
+    ];
+    let fcI = 0, fcFlipped = false;
+    function renderCard() {
+      const c = CARDS[fcI];
+      document.getElementById("fc-idx").textContent = `${fcI + 1} / ${CARDS.length}`;
+      document.getElementById("fc-box").innerHTML = fcFlipped ? `<div style="color:#4ade80">💡 ${c.a}</div>` : `<div>${c.q}<div style="font-size:12px;color:var(--muted);margin-top:10px">(Toca para ver respuesta)</div></div>`;
+    }
+    function flipCard() { fcFlipped = !fcFlipped; renderCard(); }
+    function stepCard(d) { fcI = (fcI + d + CARDS.length) % CARDS.length; fcFlipped = false; renderCard(); }
+
+    function calcFp() {
+      const nums = document.getElementById("fp-notas").value.split(",").map(x => parseFloat(x.trim())).filter(x => !isNaN(x));
+      if (!nums.length) return;
+      const avg = (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(3);
+      document.getElementById("fp-out").innerHTML = `<div style="font:900 34px var(--mono);color:var(--gold-light)">${avg}</div><div style="font-size:13px;color:var(--muted)">${avg >= 9 ? "🏆 Nivel Matrícula de Honor" : avg >= 5 ? "✅ Curso Aprobado" : "⚠️ Toca reforzar"}</div>`;
+    }
+
+    // 3. CORRECTOR TECNITO
+    function askTecnitoFix() {
+      const txt = document.getElementById("err-paste").value.trim();
+      if (!txt) return;
+      window.openTecnito && window.openTecnito(`Analiza este error o código de mi práctica, dime por qué falla y cómo arreglarlo:\n\n${txt}`);
+    }
+
+    // 4. MISIONES SERVIDOR CAÍDO
+    const MISSIONS = [
+      { title: "Misión 1: El servicio Nginx está caído", log: "[CRIT] nginx.service is inactive (dead). Los alumnos no ven la web.", hint: "systemctl start nginx", check: c => /systemctl\s+(start|restart)\s+nginx/i.test(c) },
+      { title: "Misión 2: El script backup.sh da Permission Denied", log: "bash: ./backup.sh: Permission denied (-rw-r--r--)", hint: "chmod +x backup.sh", check: c => /chmod\s+(\+x|7\d\d)\s+backup\.sh/i.test(c) },
+      { title: "Misión 3: Bloquear puerto 23 (Telnet) en UFW", log: "[ALERT] Puerto 23 Telnet abierto en texto plano.", hint: "sudo ufw deny 23", check: c => /ufw\s+deny\s+23/i.test(c) }
+    ];
+    let mIdx = 0;
+    function renderMission() {
+      const m = MISSIONS[mIdx];
+      document.getElementById("mission-box").innerHTML = `
+        <div style="font:800 12px var(--mono);color:#f87171;margin-bottom:6px">INCIDENCIA ${mIdx + 1}/${MISSIONS.length}</div>
+        <h3 style="margin-bottom:8px">${m.title}</h3>
+        <pre style="background:#040812;padding:12px;border-radius:10px;font:13px var(--mono);color:#fca5a5;margin-bottom:12px;white-space:pre-wrap">${m.log}</pre>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="mis-in" class="tc-input" style="flex:1;font-family:var(--mono)" placeholder="Escribe el comando solución...">
+          <button type="button" class="btn btn-primary" onclick="checkMission()">⚡ Ejecutar Fix</button>
+        </div>
+        <div id="mis-fb" style="margin-top:10px;font-size:13.5px;font-weight:700"></div>`;
+    }
+    function checkMission() {
+      const val = document.getElementById("mis-in").value.trim(), fb = document.getElementById("mis-fb"), m = MISSIONS[mIdx];
+      if (m.check(val)) {
+        localStorage.setItem("tc_missions_done", String(Math.max(parseInt(localStorage.getItem("tc_missions_done") || "0", 10), mIdx + 1)));
+        fb.style.color = "#4ade80"; fb.innerHTML = "✅ ¡Servicio restaurado! " + (mIdx < MISSIONS.length - 1 ? `<button class="tc-term-chip" onclick="mIdx++;renderMission()">Siguiente Misión →</button>` : "🏆 ¡Todas resueltas!");
+      } else {
+        fb.style.color = "#fbbf24"; fb.textContent = `⚠️ Aún caído. Pista: prueba con "${m.hint}"`;
+      }
+    }
+
+    // 5. DUELOS 1VS1
+    const DUEL_QS = [
+      { q: "¿Puerto HTTPS?", opts: ["80", "443", "22", "53"], a: 1 },
+      { q: "¿Máscara de /24?", opts: ["255.255.0.0", "255.255.255.0", "255.255.255.128", "255.0.0.0"], a: 1 },
+      { q: "¿Qué comando lista procesos en Linux?", opts: ["ps aux", "ls -p", "proc", "dir"], a: 0 },
+      { q: "¿Palabra para funciones en Python?", opts: ["func", "function", "def", "fn"], a: 2 },
+      { q: "¿Símbolo de variable en PHP y PowerShell?", opts: ["@", "#", "$", "%"], a: 2 }
+    ];
+    function renderDuel() {
+      document.getElementById("duel-stage").innerHTML = DUEL_QS.map((d, i) => `<div style="background:var(--bg-2);padding:12px;border-radius:12px;margin-bottom:8px"><strong>${i + 1}. ${d.q}</strong><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">${d.opts.map((o, j) => `<label style="font-size:13px;cursor:pointer"><input type="radio" name="dl${i}" value="${j}"> ${o}</label>`).join("")}</div></div>`).join("") + `<button type="button" class="btn btn-primary" style="width:100%" onclick="gradeDuel()">Finalizar Duelo →</button><div id="duel-res" style="margin-top:12px;font-weight:700"></div>`;
+    }
+    function gradeDuel() {
+      let ok = 0; DUEL_QS.forEach((d, i) => { const s = document.querySelector(`input[name="dl${i}"]:checked`); if (s && parseInt(s.value, 10) === d.a) ok++; });
+      localStorage.setItem("tc_duel_best", String(ok));
+      document.getElementById("duel-res").innerHTML = `⚔️ Tu puntuación: <span style="color:var(--gold-light)">${ok}/5</span>. ¡Pulsa "Copiar enlace de Reto" y reta a tu clase!`;
+    }
+    function shareDuel() {
+      const url = `${location.origin}${location.pathname}?duelo=${localStorage.getItem("tc_duel_best") || 0}#duelo`;
+      navigator.clipboard?.writeText(`⚔️ ¿Superas mi puntuación en el Duelo SMR/ASIR de TecnoCore? ${url}`).then(() => window.tcToast && window.tcToast("Enlace de duelo copiado ✓", "success"));
+    }
+
+    // 6. LOGROS
+    function renderAchievements() {
+      const py = JSON.parse(localStorage.getItem("tc_pycore_quest_v1") || "{}").xp || 0;
+      const mis = parseInt(localStorage.getItem("tc_missions_done") || "0", 10);
+      const duel = parseInt(localStorage.getItem("tc_duel_best") || "0", 10);
+      const list = [
+        { ico: "🐍", t: "Aprendiz Python", d: "Gana 100+ XP en PyCore Quest", on: py >= 100 },
+        { ico: "🚨", t: "Bombero de Sistemas", d: "Resuelve al menos 1 misión de servidor caído", on: mis >= 1 },
+        { ico: "⚔️", t: "Duelista Técnico", d: "Saca 4/5 o más en un Duelo 1vs1", on: duel >= 4 },
+        { ico: "📓", t: "Organizado Pro", d: "Guarda apuntes en tu Baúl", on: (localStorage.getItem("tc_vault") || "").length > 5 }
+      ];
+      document.getElementById("ach-wall").innerHTML = list.map(a => `<div class="ach-card ${a.on ? "on" : ""}"><div style="font-size:32px">${a.ico}</div><div style="font-weight:800;margin:6px 0 4px">${a.t}</div><div style="font-size:12px;color:var(--muted)">${a.d}</div></div>`).join("");
+    }
+
+    renderTodos(); renderCard(); calcFp(); renderMission(); renderDuel();
+    if (location.hash === "#duelo") switchEst("duelo");
+  </script>
+</body>
+</html>

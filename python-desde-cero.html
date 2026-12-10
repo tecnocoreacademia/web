@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Curso Cero de Python Gratis · Aprende Jugando por Niveles | TecnoCore</title>
+  <meta name="description" content="Aprende Python desde cero gratis y sin instalar nada. Curso interactivo gamificado en 10 niveles con consola en vivo, retos prácticos, XP y ayuda de Tecnito IA.">
+  <meta name="keywords" content="aprender python desde cero gratis, curso python gratis español, ejercicios python interactivos, programar en python online, curso cero python, TecnoCore Academia">
+  <meta name="author" content="Carlos José Prieto Delgado · TecnoCore Academia">
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
+  <link rel="canonical" href="https://tecnocoreacademia.github.io/web/python-desde-cero.html">
+  <meta property="og:title" content="Curso Cero de Python Gratis · 10 Niveles Gamificados">
+  <meta property="og:description" content="Escribe y ejecuta Python real en tu navegador paso a paso, gana XP y supera los 10 niveles desde cero.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tecnocoreacademia.github.io/web/python-desde-cero.html">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/logo.png">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="assets/tecnocore.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Course",
+        "name": "Curso Cero de Python Gratis por Niveles",
+        "description": "Curso introductorio interactivo y gamificado de Python 3 desde cero en español, con ejecución en el navegador y 10 niveles prácticos.",
+        "provider": {
+          "@type": "Organization",
+          "name": "TecnoCore Academia",
+          "sameAs": "https://tecnocoreacademia.github.io/web/"
+        },
+        "isAccessibleForFree": true,
+        "inLanguage": "es"
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "¿Necesito instalar Python en mi ordenador para hacer este curso cero?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. Todo el código Python se ejecuta directamente en tu navegador web desde PC o móvil sin instalar nada." }
+          },
+          {
+            "@type": "Question",
+            "name": "¿Este curso cero de Python es totalmente gratuito?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Sí, los 10 niveles gamificados son 100% gratuitos y abiertos sin registro previo." }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <style>
+    .py-hud{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;background:var(--card);border:1.5px solid var(--border-hi);border-radius:20px;padding:16px 20px;margin-bottom:18px}
+    .py-xp-wrap{flex:1;min-width:210px}
+    .py-xp-bar{height:10px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;margin-top:6px}
+    .py-xp-fill{height:100%;width:0%;background:linear-gradient(90deg,#38bdf8,#22c55e);border-radius:999px;transition:width .45s cubic-bezier(.22,1,.36,1)}
+    .py-levels-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:18px;scrollbar-width:none}
+    .py-levels-strip::-webkit-scrollbar{display:none}
+    .py-lvl-btn{flex:0 0 auto;border:1.5px solid var(--border);background:var(--card);color:var(--muted);border-radius:14px;padding:9px 14px;font:700 12.5px var(--sans);cursor:pointer;transition:.18s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+    .py-lvl-btn:hover{border-color:var(--sky);color:var(--text)}
+    .py-lvl-btn.active{border-color:var(--sky);background:rgba(56,189,248,0.16);color:var(--text);box-shadow:0 6px 20px rgba(56,189,248,0.18)}
+    .py-lvl-btn.done{border-color:rgba(34,197,94,0.5);color:#4ade80}
+    .py-arena{display:grid;grid-template-columns:0.95fr 1.05fr;gap:18px;align-items:stretch}
+    @media(max-width:900px){.py-arena{grid-template-columns:1fr}}
+    .py-code-box{width:100%;min-height:200px;background:#040914;color:#e2e8f0;border:1.5px solid var(--border-hi);border-radius:16px;padding:14px;font:500 14px/1.6 var(--mono);resize:vertical;outline:none;tab-size:4}
+    .py-code-box:focus{border-color:var(--sky)}
+    .py-out-box{background:#02060f;border:1px solid rgba(148,163,184,0.22);border-radius:14px;padding:13px 15px;min-height:92px;font:500 13.5px/1.55 var(--mono);color:#4ade80;white-space:pre-wrap;overflow-x:auto}
+    .py-out-box.err{color:#f87171;border-color:rgba(239,68,68,0.45)}
+    .py-feedback{display:none;border-radius:14px;padding:13px 16px;margin-top:12px;font-size:13.5px;font-weight:600}
+    .py-feedback.ok{display:block;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.45);color:#4ade80}
+    .py-feedback.fail{display:block;background:rgba(234,179,8,0.12);border:1px solid rgba(234,179,8,0.4);color:var(--gold-light)}
+    .py-code-sample{background:rgba(2,6,15,0.7);border:1px solid rgba(56,189,248,0.22);border-radius:12px;padding:11px 13px;font:500 13px/1.5 var(--mono);color:#7dd3fc;margin:10px 0;white-space:pre-wrap}
+  </style>
+</head>
+<body data-page="python-cero">
+
+  <main class="wrap" style="padding-top:24px;padding-bottom:60px">
+    <!-- CABECERA SEO -->
+    <section style="margin-bottom:20px">
+      <div class="pill"><span class="tc-pulse-dot"></span> CURSO CERO 100% GRATIS · SIN REGISTRO</div>
+      <h1 style="font-size:clamp(26px,4.5vw,42px);margin-bottom:8px">Aprende <span class="grad">Python desde Cero</span> Jugando 🐍</h1>
+      <p style="color:var(--muted);font-size:15px;max-width:720px">
+        Supera los 10 niveles interactivos escribiendo código Python real directamente en tu navegador, gana <strong>1.000 XP</strong> y desbloquea tu insignia de Curso Cero.
+      </p>
+    </section>
+
+    <!-- HUD GAMIFICADO -->
+    <div class="py-hud">
+      <div style="display:flex;align-items:center;gap:12px">
+        <div style="width:46px;height:46px;border-radius:14px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.4);display:grid;place-items:center;font-size:22px">🐍</div>
+        <div>
+          <div style="font-size:12px;color:var(--muted);font-weight:700">TU PROGRESO</div>
+          <div style="font-size:18px;font-weight:800"><span id="hud-done">0</span> / 10 Niveles</div>
+        </div>
+      </div>
+
+      <div class="py-xp-wrap">
+        <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700">
+          <span id="hud-rank" style="color:var(--sky)">🌱 Aprendiz Python</span>
+          <span><span id="hud-xp">0</span> / 1000 XP</span>
+        </div>
+        <div class="py-xp-bar"><div class="py-xp-fill" id="hud-xp-fill"></div></div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-ghost" style="padding:8px 14px;font-size:12.5px;min-height:auto" onclick="askTecnitoLevel()">🤖 Pista a Tecnito</button>
+        <button type="button" class="btn btn-ghost" style="padding:8px 12px;font-size:12.5px;min-height:auto" onclick="resetProgress()" title="Reiniciar progreso">↺</button>
+      </div>
+    </div>
+
+    <!-- SELECTOR DE LOS 10 NIVELES -->
+    <div class="py-levels-strip" id="py-levels-strip"></div>
+
+    <!-- ARENA DE JUEGO -->
+    <div class="py-arena">
+      <!-- IZQUIERDA: EXPLICACIÓN + MISIÓN -->
+      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+            <span class="pill" id="lvl-badge" style="margin:0">NIVEL 1 · +100 XP</span>
+            <span id="lvl-status" style="font:700 12px var(--mono);color:var(--muted)">PENDIENTE</span>
+          </div>
+          <h2 id="lvl-title" style="font-size:22px;margin-bottom:10px"></h2>
+          <p id="lvl-theory" style="font-size:14px;color:var(--muted);line-height:1.65"></p>
+          <div class="py-code-sample" id="lvl-example"></div>
+
+          <div style="background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.3);border-radius:14px;padding:13px 15px;margin-top:12px">
+            <div style="font:800 11.5px var(--mono);color:var(--sky);margin-bottom:4px">🎯 MISIÓN PARA SUPERAR EL NIVEL</div>
+            <div id="lvl-mission" style="font-size:13.5px;font-weight:600;line-height:1.5"></div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+          <button type="button" class="btn btn-ghost" style="padding:8px 14px;font-size:12.5px;min-height:auto" onclick="toggleHint()">💡 Ver pista</button>
+          <button type="button" class="btn btn-ghost" style="padding:8px 14px;font-size:12.5px;min-height:auto" onclick="fillSolution()">✨ Ver solución</button>
+        </div>
+        <div id="lvl-hint-box" style="display:none;margin-top:10px;font-size:13px;color:var(--gold-light);background:rgba(234,179,8,0.1);border:1px solid rgba(234,179,8,0.35);border-radius:12px;padding:10px 13px"></div>
+      </div>
+
+      <!-- DERECHA: EDITOR + CONSOLA -->
+      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <span style="font:700 12.5px var(--mono);color:var(--sky)">main.py (Python 3)</span>
+            <button type="button" class="tc-term-chip" onclick="restoreStarter()">↺ Código inicial</button>
+          </div>
+          <textarea id="py-editor" class="py-code-box" spellcheck="false" aria-label="Editor de código Python"></textarea>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+            <button type="button" class="btn btn-primary" id="btn-run-py" style="flex:1" onclick="runPythonLevel()">▶ Ejecutar y Comprobar</button>
+            <button type="button" class="btn btn-gold" id="btn-next-lvl" style="display:none" onclick="nextLevel()">Siguiente Nivel →</button>
+          </div>
+
+          <div style="font:700 11.5px var(--mono);color:var(--muted);margin-bottom:6px">SALIDA DE CONSOLA:</div>
+          <div id="py-output" class="py-out-box">(Pulsa "Ejecutar y Comprobar" para ver el resultado)</div>
+          <div id="py-feedback" class="py-feedback"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BANNER FINAL AL COMPLETAR LOS 10 NIVELES -->
+    <div id="py-victory-card" class="card" style="display:none;margin-top:22px;text-align:center;border-color:rgba(234,179,8,0.6);background:linear-gradient(135deg,rgba(12,26,52,0.95),rgba(234,179,8,0.12));padding:30px">
+      <div style="font-size:44px;margin-bottom:8px">🏆</div>
+      <div class="pill gold"><span class="dot"></span> 1000 / 1000 XP · CURSO CERO COMPLETADO</div>
+      <h2 style="font-size:clamp(22px,3.5vw,32px);margin-bottom:8px">¡Enhorabuena! Ya dominas la base de Python 🐍</h2>
+      <p style="color:var(--muted);max-width:600px;margin:0 auto 18px;font-size:14.5px">
+        Has completado todos los retos desde <code>print()</code> hasta diccionarios y funciones. Da el salto al <strong>Campus Virtual TecnoCore</strong> para hacer cursos completos con diploma oficial verificable.
+      </p>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+        <a href="registro.html" class="btn btn-primary">Crear Cuenta Gratis en el Campus 🚀</a>
+        <a href="cursos.html" class="btn btn-ghost">Ver Catálogo de Cursos →</a>
+      </div>
+    </div>
+
+    <!-- TEMARIO SEO INDEXABLE POR GOOGLE -->
+    <section class="section" style="margin-top:34px">
+      <div class="pill"><span class="dot"></span> TEMARIO DEL CURSO CERO</div>
+      <h2>Qué aprenderás en estos <span class="grad">10 niveles de Python</span></h2>
+      <div class="grid-3" style="margin-top:14px">
+        <div class="card"><h3>1–3. Bases y Variables</h3><p style="color:var(--muted);font-size:13.5px">Salida por pantalla con <code>print()</code>, variables numéricas, texto (strings) y operaciones matemáticas básicas.</p></div>
+        <div class="card"><h3>4–6. Lógica y Bucles</h3><p style="color:var(--muted);font-size:13.5px">Toma de decisiones con <code>if / elif / else</code> y automatización repetitiva con bucles <code>for</code> y <code>while</code>.</p></div>
+        <div class="card"><h3>7–10. Estructuras y Reto Final</h3><p style="color:var(--muted);font-size:13.5px">Listas, funciones reutilizables con <code>def</code>, diccionarios clave-valor y un proyecto integrador final.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
+  <script src="js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    const LEVELS = [
+      {
+        id: 1,
+        name: "Hola Mundo",
+        title: "Nivel 1: Tu primer hechizo con print()",
+        theory: "En Python, la función <code>print()</code> sirve para mostrar mensajes por pantalla. Todo texto debe ir entre comillas.",
+        example: 'print("Bienvenido a TecnoCore")',
+        mission: 'Haz que el programa imprima exactamente: Hola Python',
+        starter: '# Escribe tu código abajo\nprint("")',
+        hint: 'Coloca Hola Python dentro de las comillas de print("Hola Python").',
+        solution: 'print("Hola Python")',
+        check: (out) => out.trim() === "Hola Python"
+      },
+      {
+        id: 2,
+        name: "Variables",
+        title: "Nivel 2: Cajas con memoria (Variables)",
+        theory: "Una variable guarda un dato con un nombre para usarlo después, sin necesidad de declararle el tipo.",
+        example: 'curso = "ASIR"\nprint(curso)',
+        mission: 'Crea una variable llamada <code>academia</code> con el valor <code>"TecnoCore"</code> e imprímela con <code>print(academia)</code>.',
+        starter: '# Crea la variable academia y muéstrala\n',
+        hint: 'Escribe: academia = "TecnoCore" y en la línea siguiente print(academia)',
+        solution: 'academia = "TecnoCore"\nprint(academia)',
+        check: (out, code) => out.trim() === "TecnoCore" && /academia\s*=/.test(code)
+      },
+      {
+        id: 3,
+        name: "Operaciones",
+        title: "Nivel 3: Calculadora en Python",
+        theory: "Python opera con números al instante usando <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> y potencias con <code>**</code>.",
+        example: 'nota = 5 + 4\nprint(nota)',
+        mission: 'Calcula cuánto es <code>15 * 4 + 10</code> y muestra el resultado por pantalla (debe salir <code>70</code>).',
+        starter: 'resultado = 0\nprint(resultado)',
+        hint: 'Cambia el 0 por 15 * 4 + 10',
+        solution: 'resultado = 15 * 4 + 10\nprint(resultado)',
+        check: (out) => out.trim() === "70"
+      },
+      {
+        id: 4,
+        name: "Condicionales",
+        title: "Nivel 4: Decisiones con if / else",
+        theory: "Con <code>if</code> y <code>else</code> tu programa decide qué camino tomar según una condición. ¡Ojo a los 4 espacios de sangría!",
+        example: 'edad = 20\nif edad >= 18:\n    print("Mayor")\nelse:\n    print("Menor")',
+        mission: 'Tienes <code>nota = 8</code>. Si es mayor o igual que 5, imprime <code>Aprobado</code>; si no, imprime <code>Suspenso</code>.',
+        starter: 'nota = 8\n# Escribe tu if / else abajo\n',
+        hint: 'if nota >= 5:\n    print("Aprobado")\nelse:\n    print("Suspenso")',
+        solution: 'nota = 8\nif nota >= 5:\n    print("Aprobado")\nelse:\n    print("Suspenso")',
+        check: (out, code) => out.trim() === "Aprobado" && /if\s+nota/.test(code)
+      },
+      {
+        id: 5,
+        name: "Bucle for",
+        title: "Nivel 5: Automatiza con bucles for",
+        theory: "El bucle <code>for</code> repite instrucciones un número exacto de veces usando <code>range(inicio, fin)</code> (el último número no se incluye).",
+        example: 'for i in range(1, 4):\n    print(i)  # Imprime 1, 2, 3',
+        mission: 'Usa un bucle <code>for</code> para imprimir los números del <code>1</code> al <code>5</code> (uno por línea).',
+        starter: 'for i in range(1, 2):\n    print(i)',
+        hint: 'Cambia range(1, 2) por range(1, 6).',
+        solution: 'for i in range(1, 6):\n    print(i)',
+        check: (out, code) => out.trim().replace(/\r/g, "") === "1\n2\n3\n4\n5" && /for\s+/.test(code)
+      },
+      {
+        id: 6,
+        name: "Bucle while",
+        title: "Nivel 6: Cuenta atrás con while",
+        theory: "Un bucle <code>while</code> se repite mientras una condición sea verdadera. ¡Recuerda modificar la variable para no crear un bucle infinito!",
+        example: 'x = 1\nwhile x <= 3:\n    print(x)\n    x += 1',
+        mission: 'Empieza en <code>n = 3</code> y usa <code>while</code> para imprimir <code>3</code>, <code>2</code>, <code>1</code> y luego fuera del bucle imprime <code>Despegue</code>.',
+        starter: 'n = 3\nwhile n > 0:\n    print(n)\n    n -= 1\n',
+        hint: 'Solo te falta añadir print("Despegue") sin sangría al final.',
+        solution: 'n = 3\nwhile n > 0:\n    print(n)\n    n -= 1\nprint("Despegue")',
+        check: (out, code) => out.trim().replace(/\r/g, "") === "3\n2\n1\nDespegue" && /while\s+/.test(code)
+      },
+      {
+        id: 7,
+        name: "Listas",
+        title: "Nivel 7: Colecciones con Listas",
+        theory: "Una lista guarda varios elementos ordenados entre corchetes <code>[]</code>. El primer elemento está en la posición <code>0</code>.",
+        example: 'modulos = ["Linux", "Bash", "SQL"]\nprint(modulos[0])  # Linux',
+        mission: 'Dada la lista <code>sistemas = ["Debian", "Ubuntu", "Fedora"]</code>, imprime el segundo elemento (<code>Ubuntu</code>) y después añade <code>"Arch"</code> con <code>.append()</code> e imprime la lista.',
+        starter: 'sistemas = ["Debian", "Ubuntu", "Fedora"]\n# Imprime Ubuntu, añade Arch e imprime sistemas\n',
+        hint: 'print(sistemas[1])\nsistemas.append("Arch")\nprint(sistemas)',
+        solution: 'sistemas = ["Debian", "Ubuntu", "Fedora"]\nprint(sistemas[1])\nsistemas.append("Arch")\nprint(sistemas)',
+        check: (out) => out.includes("Ubuntu") && out.includes("Arch")
+      },
+      {
+        id: 8,
+        name: "Funciones",
+        title: "Nivel 8: Crea tus propias funciones (def)",
+        theory: "Con <code>def</code> empaquetas código reutilizable que recibe parámetros y devuelve resultados con <code>return</code>.",
+        example: 'def doble(x):\n    return x * 2\nprint(doble(5))',
+        mission: 'Crea una función <code>saludar(nombre)</code> que devuelva o imprima <code>"Hola, " + nombre</code> y llámala con <code>"Carlos"</code> para que salga <code>Hola, Carlos</code>.',
+        starter: 'def saludar(nombre):\n    return "Hola, " + nombre\n\n# Llama a saludar("Carlos") e imprímelo\n',
+        hint: 'Añade abajo: print(saludar("Carlos"))',
+        solution: 'def saludar(nombre):\n    return "Hola, " + nombre\n\nprint(saludar("Carlos"))',
+        check: (out, code) => out.trim() === "Hola, Carlos" && /def\s+saludar/.test(code)
+      },
+      {
+        id: 9,
+        name: "Diccionarios",
+        title: "Nivel 9: Datos Clave-Valor (Diccionarios)",
+        theory: "Los diccionarios usan llaves <code>{}</code> para asociar una clave con su valor, igual que un objeto JSON.",
+        example: 'server = {"ip": "10.0.0.1", "puerto": 22}\nprint(server["puerto"])',
+        mission: 'Crea un diccionario <code>alumno = {"nombre": "Lucia", "curso": "ASIR"}</code> e imprime el valor de la clave <code>"curso"</code>.',
+        starter: 'alumno = {"nombre": "Lucia", "curso": "ASIR"}\n',
+        hint: 'Escribe abajo: print(alumno["curso"])',
+        solution: 'alumno = {"nombre": "Lucia", "curso": "ASIR"}\nprint(alumno["curso"])',
+        check: (out, code) => out.trim() === "ASIR" && /alumno\[/.test(code)
+      },
+      {
+        id: 10,
+        name: "Boss Final",
+        title: "Nivel 10 (Jefe Final): Filtro de Notas",
+        theory: "¡Último reto! Combina listas, bucles y condicionales como un programador real.",
+        example: 'for n in [4, 7, 9]:\n    if n >= 5:\n        print(n)',
+        mission: 'Recorre la lista <code>notas = [3, 6, 4, 9, 10]</code> e imprime solo las notas aprobadas (mayores o iguales que <code>5</code>). Deben salir <code>6</code>, <code>9</code> y <code>10</code>.',
+        starter: 'notas = [3, 6, 4, 9, 10]\n# Recorre notas e imprime las >= 5\n',
+        hint: 'for n in notas:\n    if n >= 5:\n        print(n)',
+        solution: 'notas = [3, 6, 4, 9, 10]\nfor n in notas:\n    if n >= 5:\n        print(n)',
+        check: (out) => out.trim().replace(/\r/g, "") === "6\n9\n10"
+      }
+    ];
+
+    const STORE_KEY = "tc_python_cero_progress";
+    let state = JSON.parse(localStorage.getItem(STORE_KEY) || '{"done":[],"current":0}');
+    if (!Array.isArray(state.done)) state.done = [];
+    let currentIdx = Math.min(Math.max(state.current || 0, 0), LEVELS.length - 1);
+
+    function saveState() {
+      state.current = currentIdx;
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    }
+
+    function renderHUD() {
+      const doneCount = state.done.length;
+      const xp = doneCount * 100;
+      document.getElementById("hud-done").textContent = doneCount;
+      document.getElementById("hud-xp").textContent = xp;
+      document.getElementById("hud-xp-fill").style.width = `${(xp / 1000) * 100}%`;
+      const rank = xp >= 1000 ? "🏆 Maestro Python Cero" : xp >= 600 ? "⚡ Hacker Junior" : xp >= 300 ? "💻 Scripter" : "🌱 Aprendiz Python";
+      document.getElementById("hud-rank").textContent = rank;
+      document.getElementById("py-victory-card").style.display = doneCount === LEVELS.length ? "block" : "none";
+
+      document.getElementById("py-levels-strip").innerHTML = LEVELS.map((lv, idx) => {
+        const isDone = state.done.includes(lv.id);
+        const isActive = idx === currentIdx;
+        return `<button type="button" class="py-lvl-btn ${isDone ? "done" : ""} ${isActive ? "active" : ""}" onclick="selectLevel(${idx})">
+          <span>${isDone ? "✅" : `${lv.id}.`}</span> ${lv.name}
+        </button>`;
+      }).join("");
+    }
+
+    window.selectLevel = function (idx) {
+      currentIdx = idx;
+      saveState();
+      const lv = LEVELS[currentIdx];
+      const isDone = state.done.includes(lv.id);
+      document.getElementById("lvl-badge").textContent = `NIVEL ${lv.id} / 10 · +100 XP`;
+      document.getElementById("lvl-status").textContent = isDone ? "✅ SUPERADO" : "PENDIENTE";
+      document.getElementById("lvl-status").style.color = isDone ? "#4ade80" : "var(--muted)";
+      document.getElementById("lvl-title").textContent = lv.title;
+      document.getElementById("lvl-theory").innerHTML = lv.theory;
+      document.getElementById("lvl-example").textContent = lv.example;
+      document.getElementById("lvl-mission").innerHTML = lv.mission;
+      document.getElementById("py-editor").value = lv.starter;
+      document.getElementById("lvl-hint-box").style.display = "none";
+      document.getElementById("lvl-hint-box").textContent = lv.hint;
+      document.getElementById("py-output").className = "py-out-box";
+      document.getElementById("py-output").textContent = '(Pulsa "Ejecutar y Comprobar" para ver el resultado)';
+      document.getElementById("py-feedback").className = "py-feedback";
+      document.getElementById("btn-next-lvl").style.display = isDone && currentIdx < LEVELS.length - 1 ? "inline-flex" : "none";
+      renderHUD();
+    };
+
+    window.restoreStarter = function () { document.getElementById("py-editor").value = LEVELS[currentIdx].starter; };
+    window.toggleHint = function () {
+      const box = document.getElementById("lvl-hint-box");
+      box.style.display = box.style.display === "none" ? "block" : "none";
+    };
+    window.fillSolution = function () { document.getElementById("py-editor").value = LEVELS[currentIdx].solution; };
+    window.nextLevel = function () { if (currentIdx < LEVELS.length - 1) selectLevel(currentIdx + 1); };
+    window.resetProgress = function () {
+      state = { done: [], current: 0 };
+      localStorage.removeItem(STORE_KEY);
+      selectLevel(0);
+    };
+    window.askTecnitoLevel = function () {
+      const lv = LEVELS[currentIdx];
+      const msg = `Estoy en el "${lv.title}" del Curso Cero de Python. La misión pide: ${lv.mission.replace(/<[^>]+>/g, "")}. ¿Me das una explicación rápida?`;
+      window.openTecnito && window.openTecnito(msg);
+    };
+
+    window.runPythonLevel = function () {
+      const code = document.getElementById("py-editor").value;
+      const outEl = document.getElementById("py-output");
+      const fbEl = document.getElementById("py-feedback");
+      const lv = LEVELS[currentIdx];
+      let outputBuffer = "";
+
+      if (typeof Sk === "undefined") {
+        outEl.className = "py-out-box err";
+        outEl.textContent = "Error: No se pudo cargar el intérprete Python (Skulpt). Recarga la página.";
+        return;
+      }
+
+      Sk.configure({
+        output: (txt) => { outputBuffer += txt; },
+        read: (x) => {
+          if (Sk.builtinFiles === undefined || Sk.builtinFiles["files"][x] === undefined) throw "Archivo no encontrado: " + x;
+          return Sk.builtinFiles["files"][x];
+        },
+        execLimit: 3000
+      });
+
+      Sk.misceval.asyncToPromise(() => Sk.importMainWithBody("<stdin>", false, code, true))
+        .then(() => {
+          outEl.className = "py-out-box";
+          outEl.textContent = outputBuffer || "(El programa terminó sin imprimir nada)";
+          if (lv.check(outputBuffer, code)) {
+            if (!state.done.includes(lv.id)) state.done.push(lv.id);
+            saveState();
+            renderHUD();
+            document.getElementById("lvl-status").textContent = "✅ SUPERADO";
+            document.getElementById("lvl-status").style.color = "#4ade80";
+            fbEl.className = "py-feedback ok";
+            fbEl.innerHTML = lv.id === 10
+              ? "🏆 ¡JEFE FINAL DERROTADO! Has completado el Curso Cero de Python (+100 XP)."
+              : `✅ ¡Brutal! Nivel ${lv.id} superado (+100 XP).`;
+            if (currentIdx < LEVELS.length - 1) {
+              document.getElementById("btn-next-lvl").style.display = "inline-flex";
+            }
+          } else {
+            fbEl.className = "py-feedback fail";
+            fbEl.textContent = "⚠️ El código se ejecutó, pero la salida aún no coincide con la misión. Revisa el objetivo o pulsa 'Ver pista'.";
+          }
+        })
+        .catch((err) => {
+          outEl.className = "py-out-box err";
+          outEl.textContent = String(err);
+          fbEl.className = "py-feedback fail";
+          fbEl.textContent = "❌ Hay un error de sintaxis o ejecución en tu Python. Léelo arriba o pregunta a Tecnito.";
+        });
+    };
+
+    // Soporte de tecla Tab en el editor
+    document.getElementById("py-editor").addEventListener("keydown", function (e) {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const start = this.selectionStart;
+        const end = this.selectionEnd;
+        this.value = this.value.substring(0, start) + "    " + this.value.substring(end);
+        this.selectionStart = this.selectionEnd = start + 4;
+      }
+    });
+
+    selectLevel(currentIdx);
+  </script>
+</body>
+</html>

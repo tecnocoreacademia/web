@@ -932,10 +932,12 @@ document.addEventListener("DOMContentLoaded", async () => {
               <a href="cursos.html?q=Redes" class="tc-mega-item"><span>🌐</span><div>Redes y Seguridad<span class="tc-mega-sub">Subnetting, DNS, UFW e iptables</span></div></a>
               <a href="cursos.html?q=SQL" class="tc-mega-item"><span>🗄️</span><div>Bases de Datos SQL<span class="tc-mega-sub">MySQL, consultas y modelado</span></div></a>
               <a href="laboratorio.html" class="tc-mega-item"><span>🧪</span><div>Laboratorio Interactivo<span class="tc-mega-sub">Subnetting, chmod, SQL y Test gratis</span></div></a>
+              <a href="juegos.html" class="tc-mega-item"><span>🎮</span><div>Juegos por Niveles<span class="tc-mega-sub">Python, PHP, HTML, CSS, JS, SQL y Bash</span></div></a>
               <a href="guias.html" class="tc-mega-item"><span>📖</span><div>Guías Técnicas SEO<span class="tc-mega-sub">Tutoriales prácticos de SMR/ASIR</span></div></a>
               <a href="https://www.amazon.es/dp/B0HNN3W7JZ" target="_blank" rel="noopener" class="tc-mega-item"><span>📘</span><div>Supervivencia Digital 2026<span class="tc-mega-sub">Libro en Amazon Kindle (4,99 €)</span></div></a>
             </div>
           </div>
+          <a href="juegos.html" class="${currentPage === 'juegos' ? 'active' : ''}">🎮 Juegos</a>
           <a href="ahora-en-tecnocore.html" class="${currentPage === 'ahora' ? 'active' : ''}">Ahora en TecnoCore</a>
           <a href="clases-particulares.html" class="${currentPage === 'clases' ? 'active' : ''}">Clases Particulares</a>
           <a href="sobre-mi.html" class="${currentPage === 'sobre-mi' ? 'active' : ''}">Sobre Mí</a>
@@ -961,6 +963,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="drawer-sec">Navegación</div>
         <a href="index.html" class="drawer-link ${currentPage === 'inicio' ? 'active' : ''}">🏠 Inicio</a>
         <a href="cursos.html" class="drawer-link ${currentPage === 'cursos' ? 'active' : ''}">💻 Cursos y Libro</a>
+        <a href="juegos.html" class="drawer-link ${currentPage === 'juegos' ? 'active' : ''}">🎮 Juegos por Niveles</a>
         <a href="laboratorio.html" class="drawer-link ${currentPage === 'laboratorio' ? 'active' : ''}">🧪 Laboratorio Gratis</a>
         <a href="guias.html" class="drawer-link ${currentPage === 'guias' ? 'active' : ''}">📖 Guías Técnicas</a>
         <a href="ahora-en-tecnocore.html" class="drawer-link ${currentPage === 'ahora' ? 'active' : ''}">🔥 Ahora en TecnoCore</a>
@@ -1027,6 +1030,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <h4 style="font-size:15px;color:#fff;margin-bottom:12px;font-weight:800">Formación y Servicios</h4>
           <ul style="list-style:none;font-size:13.5px;line-height:2.1;color:var(--muted)">
             <li><a href="cursos.html" style="color:var(--sky)">→ Catálogo de Cursos Online</a></li>
+            <li><a href="juegos.html" style="color:var(--sky)">→ Juegos por Niveles (Python, PHP, SQL...)</a></li>
             <li><a href="laboratorio.html" style="color:var(--sky)">→ Laboratorio Gratis (Subnetting, chmod, SQL)</a></li>
             <li><a href="guias.html" style="color:var(--sky)">→ Guías Técnicas SMR y ASIR</a></li>
             <li><a href="ahora-en-tecnocore.html" style="color:var(--sky)">→ Ahora en TecnoCore (Redes)</a></li>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Juegos para Aprender Programación Gratis · TecnoCore Quests</title>
+  <meta name="description" content="Aprende Python, PHP, HTML, CSS, JavaScript, PowerShell, SQL y Bash jugando estilo Duolingo con Tecnito. Niveles 1 al 5 totalmente gratis en TecnoCore Academia.">
+  <meta name="keywords" content="juegos programar gratis, aprender php jugando, aprender html css js jugando, aprender sql bash powershell jugando, TecnoCore Academia">
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
+  <link rel="canonical" href="https://tecnocoreacademia.github.io/web/juegos.html">
+  <meta property="og:title" content="Juegos TecnoCore · Aprende Código y Sistemas Jugando">
+  <meta property="og:description" content="8 videojuegos educativos estilo Duolingo con Tecnito: Python, PHP, HTML, CSS, JS, PowerShell, SQL y Bash.">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/logo.png">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="assets/tecnocore.css">
+  <style>
+    .games-hero{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:22px;background:linear-gradient(145deg,rgba(12,26,52,0.92),rgba(7,19,41,0.88));border:1.5px solid var(--border-hi);border-radius:24px;padding:28px;margin-bottom:26px}
+    body.light .games-hero{background:linear-gradient(145deg,#ffffff,#f1f5f9)}
+    .games-logo-badge{display:inline-flex;align-items:center;gap:12px;margin-bottom:12px}
+    .games-logo-badge img{width:52px;height:52px;border-radius:14px;border:2px solid var(--sky);object-fit:cover;box-shadow:0 8px 24px rgba(56,189,248,0.28)}
+    .game-card{display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;transition:transform .2s,border-color .2s}
+    .game-card:hover{transform:translateY(-4px);border-color:var(--sky)}
+    .game-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+    .game-ico{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:26px;background:rgba(56,189,248,0.12);border:1.5px solid rgba(56,189,248,0.3)}
+    .game-prog-track{height:8px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;margin:12px 0 6px}
+    .game-prog-fill{height:100%;background:linear-gradient(90deg,#38bdf8,#22c55e);border-radius:999px;width:0%;transition:width .4s ease}
+  </style>
+</head>
+<body data-page="juegos">
+
+  <main class="wrap" style="padding-top:24px;padding-bottom:64px">
+    <section class="games-hero">
+      <div style="flex:1;min-width:260px">
+        <div class="games-logo-badge">
+          <img src="logo.png" alt="Logo TecnoCore Academia">
+          <div class="pill" style="margin:0"><span class="tc-pulse-dot"></span> TECNOCORE QUESTS · MODO VIDEOJUEGO</div>
+        </div>
+        <h1 style="font-size:clamp(26px,4.5vw,42px);margin-bottom:8px">Aprende código jugando <span class="grad">estilo Duolingo</span> 🎮</h1>
+        <p style="color:var(--muted);font-size:15px;max-width:650px;margin:0">
+          <strong>Tecnito</strong> te enseña paso a paso antes de cada reto. Juega gratis los <strong>niveles 1 al 5</strong> en todos los lenguajes y desbloquea del <strong>6 al Jefe Final</strong> entrando gratis al Campus.
+        </p>
+      </div>
+      <div style="text-align:center;min-width:150px">
+        <div id="hero-tecnito" style="width:110px;margin:0 auto"></div>
+        <div style="font:700 12px var(--mono);color:var(--sky);margin-top:4px">¡Elige tu misión!</div>
+      </div>
+    </section>
+
+    <section>
+      <div id="games-grid" class="grid-3" style="gap:18px"></div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    document.getElementById("hero-tecnito").innerHTML = `<svg viewBox="0 0 140 140" fill="none" style="width:100%;height:auto;filter:drop-shadow(0 10px 22px rgba(28,176,246,0.32))">
+      <defs>
+        <linearGradient id="tcB" x1="20" y1="25" x2="120" y2="125" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#1e3a8a"/></linearGradient>
+      </defs>
+      <circle cx="70" cy="14" r="6" fill="#4ade80"/><path d="M70 18 V32" stroke="#7dd3fc" stroke-width="4" stroke-linecap="round"/>
+      <rect x="14" y="54" width="12" height="30" rx="6" fill="#0ea5e9"/><rect x="114" y="54" width="12" height="30" rx="6" fill="#0ea5e9"/>
+      <rect x="24" y="30" width="92" height="76" rx="34" fill="url(#tcB)" stroke="#bae6fd" stroke-width="2.5"/>
+      <rect x="35" y="47" width="70" height="38" rx="19" fill="#071124" stroke="#38bdf8" stroke-width="2"/>
+      <circle cx="54" cy="65" r="7" fill="#38bdf8"/><circle cx="86" cy="65" r="7" fill="#38bdf8"/>
+      <path d="M58 92 Q70 100 82 92" stroke="#4ade80" stroke-width="3.8" stroke-linecap="round"/>
+    </svg>`;
+
+    const GAMES = [
+      { id: "python", name: "Python Quest", icon: "🐍", badge: "10 NIVELES GRATIS", badgeCls: "color:#4ade80;border-color:rgba(34,197,94,0.45)", desc: "Print, variables, bucles for/while, listas, funciones y Jefe Final con consola real.", href: "python-desde-cero.html", store: "tc_pycore_quest_v1" },
+      { id: "html", name: "HTML5 Quest", icon: "🌐", badge: "1-5 GRATIS · 6-10 CAMPUS", badgeCls: "", desc: "Etiquetas, enlaces, imágenes, listas, formularios y estructura web semántica.", href: "juego.html?lang=html", store: "tc_quest_html" },
+      { id: "css", name: "CSS3 Quest", icon: "🎨", badge: "1-5 GRATIS · 6-10 CAMPUS", badgeCls: "", desc: "Colores, fuentes, cajas, Flexbox, Grid y diseño responsive paso a paso.", href: "juego.html?lang=css", store: "tc_quest_css" },
+      { id: "js", name: "JavaScript Quest", icon: "⚡", badge: "1-5 GRATIS · 6-10 CAMPUS", badgeCls: "", desc: "console.log, variables, funciones, arrays, DOM y eventos con ejecución real.", href: "juego.html?lang=js", store: "tc_quest_js" },
+      { id: "php", name: "PHP Quest", icon: "🐘", badge: "1-5 GRATIS · 6-10 CAMPUS", badgeCls: "", desc: "Echo, variables $, arrays, condicionales, funciones y formularios de servidor.", href: "juego.html?lang=php", store: "tc_quest_php" },
+      { id: "sql", name: "SQL / MySQL Quest", icon: "🗄️", badge: "1-5 GRATIS · 6-10 CAMPUS", badgeCls: "", desc: "SELECT, WHERE, ORDER BY, INSERT, UPDATE, JOIN y consultas reales.", href: "juego.html?lang=sql", store: "tc_quest_sql" },
+      { id: "bash", name: "Bash Scripting Quest", icon: "🐧", badge: "1-5 GRATIS · 6-10 CAMPUS", badgeCls: "", desc: "echo, variables, permisos chmod, condicionales, bucles y scripts Linux.", href: "juego.html?lang=bash", store: "tc_quest_bash" },
+      { id: "powershell", name: "PowerShell Quest", icon: "💠", badge: "1-5 GRATIS · 6-10 CAMPUS", badgeCls: "", desc: "Cmdlets Get-*, tuberías |, variables $, bucles y administración Windows.", href: "juego.html?lang=powershell", store: "tc_quest_powershell" }
+    ];
+
+    document.getElementById("games-grid").innerHTML = GAMES.map(g => {
+      let done = 0, xp = 0;
+      try {
+        const s = JSON.parse(localStorage.getItem(g.store) || "{}");
+        done = Array.isArray(s.done) ? s.done.length : 0;
+        xp = s.xp || 0;
+      } catch (e) {}
+      const pct = Math.min(100, Math.round((done / 10) * 100));
+      return `<div class="card game-card">
+        <div>
+          <div class="game-top">
+            <div class="game-ico">${g.icon}</div>
+            <span class="pill" style="margin:0;font-size:10.5px;${g.badgeCls}">${g.badge}</span>
+          </div>
+          <h2 style="font-size:20px;margin-bottom:6px">${g.name}</h2>
+          <p style="font-size:13.5px;color:var(--muted);line-height:1.55;margin:0">${g.desc}</p>
+        </div>
+        <div>
+          <div class="game-prog-track"><div class="game-prog-fill" style="width:${pct}%"></div></div>
+          <div style="display:flex;justify-content:space-between;font:700 11.5px var(--mono);color:var(--muted);margin-bottom:14px">
+            <span>${done}/10 niveles</span>
+            <span style="color:var(--sky)">💎 ${xp} XP</span>
+          </div>
+          <a href="${g.href}" class="btn btn-primary" style="width:100%">🎮 Jugar ${g.name.replace(" Quest","")} →</a>
+        </div>
+      </div>`;
+    }).join("");
+  </script>
+</body>
+</html>

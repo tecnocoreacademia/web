@@ -3,450 +3,645 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Curso Cero de Python Gratis · Aprende Jugando por Niveles | TecnoCore</title>
-  <meta name="description" content="Aprende Python desde cero gratis y sin instalar nada. Curso interactivo gamificado en 10 niveles con consola en vivo, retos prácticos, XP y ayuda de Tecnito IA.">
-  <meta name="keywords" content="aprender python desde cero gratis, curso python gratis español, ejercicios python interactivos, programar en python online, curso cero python, TecnoCore Academia">
-  <meta name="author" content="Carlos José Prieto Delgado · TecnoCore Academia">
+  <title>PyCore Quest · Aprende Python Jugando (Curso Cero Gratis) | TecnoCore</title>
+  <meta name="description" content="Videojuego educativo estilo Duolingo para aprender Python desde cero gratis en 10 niveles con Tecnito, vidas, XP, bloques interactivos, consola real y Jefe Final.">
+  <meta name="keywords" content="aprender python jugando, duolingo python español, curso cero python gratis, ejercicios python interactivos, TecnoCore Academia">
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
   <link rel="canonical" href="https://tecnocoreacademia.github.io/web/python-desde-cero.html">
-  <meta property="og:title" content="Curso Cero de Python Gratis · 10 Niveles Gamificados">
-  <meta property="og:description" content="Escribe y ejecuta Python real en tu navegador paso a paso, gana XP y supera los 10 niveles desde cero.">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://tecnocoreacademia.github.io/web/python-desde-cero.html">
+  <meta property="og:title" content="PyCore Quest · El Videojuego para Aprender Python Gratis">
+  <meta property="og:description" content="10 niveles, Tecnito guiándote, bloques interactivos, consola Python real y Jefe Final. 100% gratis.">
   <meta property="og:image" content="https://tecnocoreacademia.github.io/web/logo.png">
   <link rel="icon" type="image/png" href="logo.png">
-  <link rel="stylesheet" href="assets/tecnocore.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "Course",
-        "name": "Curso Cero de Python Gratis por Niveles",
-        "description": "Curso introductorio interactivo y gamificado de Python 3 desde cero en español, con ejecución en el navegador y 10 niveles prácticos.",
-        "provider": {
-          "@type": "Organization",
-          "name": "TecnoCore Academia",
-          "sameAs": "https://tecnocoreacademia.github.io/web/"
-        },
-        "isAccessibleForFree": true,
-        "inLanguage": "es"
-      },
-      {
-        "@type": "FAQPage",
-        "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "¿Necesito instalar Python en mi ordenador para hacer este curso cero?",
-            "acceptedAnswer": { "@type": "Answer", "text": "No. Todo el código Python se ejecuta directamente en tu navegador web desde PC o móvil sin instalar nada." }
-          },
-          {
-            "@type": "Question",
-            "name": "¿Este curso cero de Python es totalmente gratuito?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Sí, los 10 niveles gamificados son 100% gratuitos y abiertos sin registro previo." }
-          }
-        ]
-      }
-    ]
+    "@type": "Course",
+    "name": "PyCore Quest · Curso Cero de Python Gratis",
+    "description": "Videojuego interactivo estilo Duolingo en 10 niveles para aprender Python desde cero sin instalar nada.",
+    "provider": { "@type": "Organization", "name": "TecnoCore Academia" },
+    "isAccessibleForFree": true,
+    "inLanguage": "es"
   }
   </script>
   <style>
-    .py-hud{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;background:var(--card);border:1.5px solid var(--border-hi);border-radius:20px;padding:16px 20px;margin-bottom:18px}
-    .py-xp-wrap{flex:1;min-width:210px}
-    .py-xp-bar{height:10px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;margin-top:6px}
-    .py-xp-fill{height:100%;width:0%;background:linear-gradient(90deg,#38bdf8,#22c55e);border-radius:999px;transition:width .45s cubic-bezier(.22,1,.36,1)}
-    .py-levels-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:18px;scrollbar-width:none}
-    .py-levels-strip::-webkit-scrollbar{display:none}
-    .py-lvl-btn{flex:0 0 auto;border:1.5px solid var(--border);background:var(--card);color:var(--muted);border-radius:14px;padding:9px 14px;font:700 12.5px var(--sans);cursor:pointer;transition:.18s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-    .py-lvl-btn:hover{border-color:var(--sky);color:var(--text)}
-    .py-lvl-btn.active{border-color:var(--sky);background:rgba(56,189,248,0.16);color:var(--text);box-shadow:0 6px 20px rgba(56,189,248,0.18)}
-    .py-lvl-btn.done{border-color:rgba(34,197,94,0.5);color:#4ade80}
-    .py-arena{display:grid;grid-template-columns:0.95fr 1.05fr;gap:18px;align-items:stretch}
-    @media(max-width:900px){.py-arena{grid-template-columns:1fr}}
-    .py-code-box{width:100%;min-height:200px;background:#040914;color:#e2e8f0;border:1.5px solid var(--border-hi);border-radius:16px;padding:14px;font:500 14px/1.6 var(--mono);resize:vertical;outline:none;tab-size:4}
-    .py-code-box:focus{border-color:var(--sky)}
-    .py-out-box{background:#02060f;border:1px solid rgba(148,163,184,0.22);border-radius:14px;padding:13px 15px;min-height:92px;font:500 13.5px/1.55 var(--mono);color:#4ade80;white-space:pre-wrap;overflow-x:auto}
-    .py-out-box.err{color:#f87171;border-color:rgba(239,68,68,0.45)}
-    .py-feedback{display:none;border-radius:14px;padding:13px 16px;margin-top:12px;font-size:13.5px;font-weight:600}
-    .py-feedback.ok{display:block;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.45);color:#4ade80}
-    .py-feedback.fail{display:block;background:rgba(234,179,8,0.12);border:1px solid rgba(234,179,8,0.4);color:var(--gold-light)}
-    .py-code-sample{background:rgba(2,6,15,0.7);border:1px solid rgba(56,189,248,0.22);border-radius:12px;padding:11px 13px;font:500 13px/1.5 var(--mono);color:#7dd3fc;margin:10px 0;white-space:pre-wrap}
+    :root{
+      --bg:#0b1220; --surface:#131f35; --surface2:#192844; --border:#273a5e;
+      --text:#f8fafc; --muted:#94a3b8; --green:#58cc02; --green-dark:#46a302;
+      --sky:#1cb0f6; --sky-dark:#148cc7; --gold:#ffc800; --red:#ff4b4b; --purple:#ce82ff;
+      --font:'Poppins',sans-serif; --mono:'JetBrains Mono',monospace;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+    button{font-family:var(--font);cursor:pointer}
+    a{color:inherit;text-decoration:none}
+
+    /* TOP GAME HUD */
+    .game-hud{position:sticky;top:0;z-index:40;background:rgba(11,18,32,0.92);backdrop-filter:blur(16px);border-bottom:2px solid var(--border);padding:10px 18px}
+    .hud-inner{max-width:980px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .brand-game{display:flex;align-items:center;gap:10px}
+    .brand-game img{width:38px;height:38px;border-radius:11px;border:2px solid var(--sky);object-fit:cover}
+    .brand-title{font-weight:900;font-size:16px;letter-spacing:-0.3px;line-height:1.1}
+    .brand-sub{font-size:10.5px;color:var(--sky);font-weight:700}
+    .hud-stats{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .stat-pill{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:2px solid var(--border);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px}
+    .exit-pill{font-size:12px;font-weight:700;color:var(--muted);padding:6px 12px;border-radius:999px;border:1.5px solid var(--border);background:transparent}
+    .exit-pill:hover{color:#fff;border-color:var(--sky)}
+
+    /* DUOLINGO WINDING MAP */
+    .map-container{max-width:680px;margin:0 auto;padding:24px 16px 80px}
+    .world-banner{border-radius:22px;padding:18px 22px;margin:20px 0 26px;display:flex;align-items:center;justify-content:space-between;gap:14px;box-shadow:0 6px 0 rgba(0,0,0,0.28)}
+    .world-banner.w1{background:linear-gradient(135deg,#1cb0f6,#0071e3)}
+    .world-banner.w2{background:linear-gradient(135deg,#58cc02,#389e0d)}
+    .world-banner.w3{background:linear-gradient(135deg,#a855f7,#7e22ce)}
+    .world-banner.w4{background:linear-gradient(135deg,#ef4444,#b91c1c)}
+    .world-tag{font-size:11px;font-weight:800;letter-spacing:1px;opacity:.9;text-transform:uppercase}
+    .world-name{font-size:20px;font-weight:900}
+
+    .path-column{display:flex;flex-direction:column;align-items:center;gap:22px;position:relative;padding:8px 0}
+    .path-row{display:flex;align-items:center;justify-content:center;gap:24px;width:100%;position:relative}
+    .node-wrap{display:flex;flex-direction:column;align-items:center;position:relative;transition:transform .2s}
+    .node-wrap.off-l{transform:translateX(-46px)}
+    .node-wrap.off-r{transform:translateX(46px)}
+    .node-btn{width:76px;height:76px;border-radius:50%;border:0;font-size:28px;font-weight:900;color:#fff;display:grid;place-items:center;position:relative;transition:transform .12s,box-shadow .12s}
+    .node-btn.unlocked{background:var(--sky);box-shadow:0 7px 0 var(--sky-dark)}
+    .node-btn.done{background:var(--green);box-shadow:0 7px 0 var(--green-dark)}
+    .node-btn.boss{background:linear-gradient(135deg,#ff4b4b,#dc2626);box-shadow:0 7px 0 #991b1b;width:88px;height:88px;font-size:34px}
+    .node-btn.locked{background:#22304a;color:#64748b;box-shadow:0 7px 0 #162033;cursor:not-allowed}
+    .node-btn:not(.locked):active{transform:translateY(5px);box-shadow:0 2px 0 rgba(0,0,0,0.4)}
+    .node-btn.current{animation:pulseNode 1.8s infinite}
+    @keyframes pulseNode{0%,100%{box-shadow:0 7px 0 var(--sky-dark),0 0 0 0 rgba(28,176,246,0.55)}50%{box-shadow:0 7px 0 var(--sky-dark),0 0 0 14px rgba(28,176,246,0)}}
+    .node-label{margin-top:8px;font-size:12.5px;font-weight:700;color:var(--text);background:var(--surface);padding:3px 11px;border-radius:999px;border:1.5px solid var(--border);text-align:center}
+    .start-tag{position:absolute;top:-28px;background:#fff;color:#0b1220;font-size:11px;font-weight:900;padding:3px 10px;border-radius:10px;letter-spacing:.5px;box-shadow:0 4px 10px rgba(0,0,0,0.25);animation:bounceTag 1.5s infinite}
+    @keyframes bounceTag{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+    .side-mascot{width:92px;display:flex;flex-direction:column;align-items:center;text-align:center}
+
+    /* FULL-SCREEN LESSON / PLAY ARENA */
+    #lesson-screen{display:none;position:fixed;inset:0;z-index:80;background:var(--bg);flex-direction:column;overflow-y:auto}
+    #lesson-screen.open{display:flex}
+    .lesson-top{max-width:780px;width:100%;margin:0 auto;padding:18px 18px 10px;display:flex;align-items:center;gap:14px}
+    .close-lesson{background:transparent;border:0;color:var(--muted);font-size:24px;font-weight:800;padding:4px 8px}
+    .prog-track{flex:1;height:14px;background:var(--surface2);border-radius:999px;overflow:hidden}
+    .prog-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--green),#89e219);border-radius:999px;transition:width .35s ease}
+    .lesson-body{max-width:740px;width:100%;margin:0 auto;padding:14px 18px 24px;flex:1;display:flex;flex-direction:column;justify-content:center}
+
+    /* TECNITO DIALOGUE */
+    .tecnito-row{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+    .tecnito-speech{flex:1;background:var(--surface);border:2px solid var(--border);border-radius:18px;padding:13px 16px;font-size:14px;font-weight:500;line-height:1.5;position:relative}
+    .tecnito-speech strong{color:var(--sky)}
+
+    /* BOSS HP BAR */
+    .boss-panel{display:none;background:linear-gradient(135deg,rgba(255,75,75,0.14),rgba(17,24,39,0.9));border:2px solid rgba(255,75,75,0.45);border-radius:20px;padding:14px 18px;margin-bottom:16px;align-items:center;gap:16px}
+    .boss-panel.show{display:flex}
+    .boss-hp-track{flex:1;height:12px;background:#1f2937;border-radius:999px;overflow:hidden;margin-top:6px}
+    .boss-hp-fill{height:100%;width:100%;background:linear-gradient(90deg,#ef4444,#f97316);transition:width .4s ease}
+    .shake{animation:shakeAnim .35s}
+    @keyframes shakeAnim{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+
+    .q-title{font-size:clamp(19px,3vw,24px);font-weight:800;margin-bottom:14px}
+    .code-card{background:#060a14;border:2px solid var(--border);border-radius:16px;padding:14px 16px;font-family:var(--mono);font-size:14px;color:#7dd3fc;margin-bottom:16px;white-space:pre-wrap}
+
+    /* OPTIONS (CHOICE) */
+    .opt-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    @media(max-width:600px){.opt-grid{grid-template-columns:1fr}}
+    .opt-btn{background:var(--surface);border:2px solid var(--border);box-shadow:0 4px 0 var(--border);border-radius:16px;padding:14px 16px;text-align:left;color:var(--text);font-size:14px;font-weight:600;display:flex;align-items:center;gap:10px;transition:.12s}
+    .opt-btn:hover{border-color:var(--sky)}
+    .opt-btn.selected{border-color:var(--sky);background:rgba(28,176,246,0.16);box-shadow:0 4px 0 var(--sky-dark)}
+    .opt-num{width:26px;height:26px;border-radius:8px;border:1.5px solid var(--border);display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--muted);flex-shrink:0}
+
+    /* BLOCK BUILDER (DUOLINGO TILES) */
+    .tray{min-height:62px;background:#070d1a;border:2px dashed var(--border);border-radius:16px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+    .bank{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
+    .tile{background:var(--surface2);border:2px solid var(--border);box-shadow:0 4px 0 var(--border);color:#fff;font-family:var(--mono);font-size:13.5px;font-weight:700;padding:8px 14px;border-radius:12px;transition:.1s}
+    .tile:active{transform:translateY(3px);box-shadow:0 1px 0 var(--border)}
+    .tile.used{opacity:0.25;pointer-events:none}
+
+    /* FILL IN BLANK */
+    .blank-input{background:#060a14;border:2px solid var(--sky);border-radius:10px;padding:4px 10px;color:#4ade80;font-family:var(--mono);font-size:15px;font-weight:700;width:130px;outline:none;text-align:center}
+
+    /* CODE CONSOLE */
+    .py-editor{width:100%;min-height:135px;background:#050912;color:#e2e8f0;border:2px solid var(--border);border-radius:16px;padding:12px;font-family:var(--mono);font-size:13.5px;outline:none;resize:vertical}
+    .py-out{background:#04070e;border:1.5px solid var(--border);border-radius:12px;padding:10px 13px;font-family:var(--mono);font-size:13px;color:#4ade80;margin-top:10px;min-height:46px;white-space:pre-wrap}
+
+    /* BOTTOM CHECK BAR */
+    .lesson-footer{border-top:2px solid var(--border);padding:16px 18px;background:var(--surface)}
+    .lesson-footer.ok{background:rgba(88,204,2,0.16);border-color:var(--green)}
+    .lesson-footer.bad{background:rgba(255,75,75,0.16);border-color:var(--red)}
+    .footer-inner{max-width:740px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+    .duo-btn{border:0;border-radius:16px;padding:13px 28px;font-size:15px;font-weight:800;letter-spacing:.3px;color:#fff;background:var(--green);box-shadow:0 5px 0 var(--green-dark);transition:.1s}
+    .duo-btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--green-dark)}
+    .duo-btn.sky{background:var(--sky);box-shadow:0 5px 0 var(--sky-dark)}
+    .duo-btn.red{background:var(--red);box-shadow:0 5px 0 #c81e1e}
+
+    /* MODAL */
+    .modal-bg{display:none;position:fixed;inset:0;z-index:100;background:rgba(0,0,0,0.75);backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:18px}
+    .modal-bg.open{display:flex}
+    .modal-card{max-width:440px;width:100%;background:var(--surface);border:2px solid var(--border);border-radius:26px;padding:28px;text-align:center}
+
+    /* SEO FOOTER COMPACT */
+    .seo-footer{max-width:680px;margin:20px auto 0;padding:22px;background:var(--surface);border:1.5px solid var(--border);border-radius:20px;font-size:13px;color:var(--muted)}
   </style>
 </head>
-<body data-page="python-cero">
+<body>
 
-  <main class="wrap" style="padding-top:24px;padding-bottom:60px">
-    <!-- CABECERA SEO -->
-    <section style="margin-bottom:20px">
-      <div class="pill"><span class="tc-pulse-dot"></span> CURSO CERO 100% GRATIS · SIN REGISTRO</div>
-      <h1 style="font-size:clamp(26px,4.5vw,42px);margin-bottom:8px">Aprende <span class="grad">Python desde Cero</span> Jugando 🐍</h1>
-      <p style="color:var(--muted);font-size:15px;max-width:720px">
-        Supera los 10 niveles interactivos escribiendo código Python real directamente en tu navegador, gana <strong>1.000 XP</strong> y desbloquea tu insignia de Curso Cero.
-      </p>
-    </section>
-
-    <!-- HUD GAMIFICADO -->
-    <div class="py-hud">
-      <div style="display:flex;align-items:center;gap:12px">
-        <div style="width:46px;height:46px;border-radius:14px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.4);display:grid;place-items:center;font-size:22px">🐍</div>
+  <!-- TOP GAME HUD -->
+  <header class="game-hud">
+    <div class="hud-inner">
+      <div class="brand-game">
+        <img src="logo.png" alt="Logo TecnoCore">
         <div>
-          <div style="font-size:12px;color:var(--muted);font-weight:700">TU PROGRESO</div>
-          <div style="font-size:18px;font-weight:800"><span id="hud-done">0</span> / 10 Niveles</div>
+          <div class="brand-title">PyCore Quest</div>
+          <div class="brand-sub">BY TECNOCORE ACADEMIA</div>
         </div>
       </div>
 
-      <div class="py-xp-wrap">
-        <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700">
-          <span id="hud-rank" style="color:var(--sky)">🌱 Aprendiz Python</span>
-          <span><span id="hud-xp">0</span> / 1000 XP</span>
-        </div>
-        <div class="py-xp-bar"><div class="py-xp-fill" id="hud-xp-fill"></div></div>
-      </div>
-
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" class="btn btn-ghost" style="padding:8px 14px;font-size:12.5px;min-height:auto" onclick="askTecnitoLevel()">🤖 Pista a Tecnito</button>
-        <button type="button" class="btn btn-ghost" style="padding:8px 12px;font-size:12.5px;min-height:auto" onclick="resetProgress()" title="Reiniciar progreso">↺</button>
+      <div class="hud-stats">
+        <div class="stat-pill" title="Racha">🔥 <span id="hud-streak">1</span></div>
+        <div class="stat-pill" style="color:var(--sky)" title="Experiencia">💎 <span id="hud-xp">0</span> XP</div>
+        <div class="stat-pill" style="color:var(--red)" title="Vidas">❤️ <span id="hud-hearts">5</span></div>
+        <button type="button" class="exit-pill" id="btn-sound" onclick="toggleSound()">🔊</button>
+        <a href="index.html" class="exit-pill">← Web TecnoCore</a>
       </div>
     </div>
+  </header>
 
-    <!-- SELECTOR DE LOS 10 NIVELES -->
-    <div class="py-levels-strip" id="py-levels-strip"></div>
+  <!-- MAPA DE MUNDOS ESTILO DUOLINGO -->
+  <main class="map-container">
+    <div id="map-worlds"></div>
 
-    <!-- ARENA DE JUEGO -->
-    <div class="py-arena">
-      <!-- IZQUIERDA: EXPLICACIÓN + MISIÓN -->
-      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
-        <div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
-            <span class="pill" id="lvl-badge" style="margin:0">NIVEL 1 · +100 XP</span>
-            <span id="lvl-status" style="font:700 12px var(--mono);color:var(--muted)">PENDIENTE</span>
-          </div>
-          <h2 id="lvl-title" style="font-size:22px;margin-bottom:10px"></h2>
-          <p id="lvl-theory" style="font-size:14px;color:var(--muted);line-height:1.65"></p>
-          <div class="py-code-sample" id="lvl-example"></div>
-
-          <div style="background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.3);border-radius:14px;padding:13px 15px;margin-top:12px">
-            <div style="font:800 11.5px var(--mono);color:var(--sky);margin-bottom:4px">🎯 MISIÓN PARA SUPERAR EL NIVEL</div>
-            <div id="lvl-mission" style="font-size:13.5px;font-weight:600;line-height:1.5"></div>
-          </div>
-        </div>
-
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
-          <button type="button" class="btn btn-ghost" style="padding:8px 14px;font-size:12.5px;min-height:auto" onclick="toggleHint()">💡 Ver pista</button>
-          <button type="button" class="btn btn-ghost" style="padding:8px 14px;font-size:12.5px;min-height:auto" onclick="fillSolution()">✨ Ver solución</button>
-        </div>
-        <div id="lvl-hint-box" style="display:none;margin-top:10px;font-size:13px;color:var(--gold-light);background:rgba(234,179,8,0.1);border:1px solid rgba(234,179,8,0.35);border-radius:12px;padding:10px 13px"></div>
-      </div>
-
-      <!-- DERECHA: EDITOR + CONSOLA -->
-      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
-        <div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <span style="font:700 12.5px var(--mono);color:var(--sky)">main.py (Python 3)</span>
-            <button type="button" class="tc-term-chip" onclick="restoreStarter()">↺ Código inicial</button>
-          </div>
-          <textarea id="py-editor" class="py-code-box" spellcheck="false" aria-label="Editor de código Python"></textarea>
-
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
-            <button type="button" class="btn btn-primary" id="btn-run-py" style="flex:1" onclick="runPythonLevel()">▶ Ejecutar y Comprobar</button>
-            <button type="button" class="btn btn-gold" id="btn-next-lvl" style="display:none" onclick="nextLevel()">Siguiente Nivel →</button>
-          </div>
-
-          <div style="font:700 11.5px var(--mono);color:var(--muted);margin-bottom:6px">SALIDA DE CONSOLA:</div>
-          <div id="py-output" class="py-out-box">(Pulsa "Ejecutar y Comprobar" para ver el resultado)</div>
-          <div id="py-feedback" class="py-feedback"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- BANNER FINAL AL COMPLETAR LOS 10 NIVELES -->
-    <div id="py-victory-card" class="card" style="display:none;margin-top:22px;text-align:center;border-color:rgba(234,179,8,0.6);background:linear-gradient(135deg,rgba(12,26,52,0.95),rgba(234,179,8,0.12));padding:30px">
-      <div style="font-size:44px;margin-bottom:8px">🏆</div>
-      <div class="pill gold"><span class="dot"></span> 1000 / 1000 XP · CURSO CERO COMPLETADO</div>
-      <h2 style="font-size:clamp(22px,3.5vw,32px);margin-bottom:8px">¡Enhorabuena! Ya dominas la base de Python 🐍</h2>
-      <p style="color:var(--muted);max-width:600px;margin:0 auto 18px;font-size:14.5px">
-        Has completado todos los retos desde <code>print()</code> hasta diccionarios y funciones. Da el salto al <strong>Campus Virtual TecnoCore</strong> para hacer cursos completos con diploma oficial verificable.
-      </p>
-      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
-        <a href="registro.html" class="btn btn-primary">Crear Cuenta Gratis en el Campus 🚀</a>
-        <a href="cursos.html" class="btn btn-ghost">Ver Catálogo de Cursos →</a>
-      </div>
-    </div>
-
-    <!-- TEMARIO SEO INDEXABLE POR GOOGLE -->
-    <section class="section" style="margin-top:34px">
-      <div class="pill"><span class="dot"></span> TEMARIO DEL CURSO CERO</div>
-      <h2>Qué aprenderás en estos <span class="grad">10 niveles de Python</span></h2>
-      <div class="grid-3" style="margin-top:14px">
-        <div class="card"><h3>1–3. Bases y Variables</h3><p style="color:var(--muted);font-size:13.5px">Salida por pantalla con <code>print()</code>, variables numéricas, texto (strings) y operaciones matemáticas básicas.</p></div>
-        <div class="card"><h3>4–6. Lógica y Bucles</h3><p style="color:var(--muted);font-size:13.5px">Toma de decisiones con <code>if / elif / else</code> y automatización repetitiva con bucles <code>for</code> y <code>while</code>.</p></div>
-        <div class="card"><h3>7–10. Estructuras y Reto Final</h3><p style="color:var(--muted);font-size:13.5px">Listas, funciones reutilizables con <code>def</code>, diccionarios clave-valor y un proyecto integrador final.</p></div>
-      </div>
+    <!-- BLOQUE SEO PARA GOOGLE -->
+    <section class="seo-footer">
+      <h1 style="font-size:17px;color:#fff;margin-bottom:6px">Curso Cero de Python Gratis por Niveles — PyCore Quest</h1>
+      <p>Aprende programación en Python 3 desde cero jugando en 10 niveles interactivos: <code>print()</code>, variables, operaciones, condicionales <code>if/else</code>, bucles <code>for</code> y <code>while</code>, listas, funciones <code>def</code>, diccionarios y el Jefe Final. 100% gratis, sin registro y con consola real en tu navegador.</p>
     </section>
   </main>
 
+  <!-- PANTALLA DE JUEGO / LECCIÓN -->
+  <div id="lesson-screen">
+    <div class="lesson-top">
+      <button type="button" class="close-lesson" onclick="closeLesson()" aria-label="Salir">✕</button>
+      <div class="prog-track"><div class="prog-fill" id="lesson-prog"></div></div>
+      <div class="stat-pill" style="color:var(--red);padding:4px 10px">❤️ <span id="lesson-hearts">5</span></div>
+    </div>
+
+    <div class="lesson-body">
+      <!-- JEFE FINAL HP -->
+      <div class="boss-panel" id="boss-panel">
+        <div id="boss-svg" style="width:68px;flex-shrink:0"></div>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;color:#fca5a5">
+            <span>🐉 EL DRAGÓN DEL BUG INFINITO</span>
+            <span id="boss-hp-txt">3 / 3 HP</span>
+          </div>
+          <div class="boss-hp-track"><div class="boss-hp-fill" id="boss-hp-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- TECNITO HABLANDO -->
+      <div class="tecnito-row">
+        <div id="tecnito-avatar" style="width:66px;flex-shrink:0"></div>
+        <div class="tecnito-speech" id="tecnito-msg"></div>
+      </div>
+
+      <h2 class="q-title" id="q-title"></h2>
+      <div id="q-stage"></div>
+    </div>
+
+    <footer class="lesson-footer" id="lesson-footer">
+      <div class="footer-inner">
+        <div id="footer-feedback" style="font-size:14.5px;font-weight:700"></div>
+        <button type="button" class="duo-btn" id="btn-check" onclick="handleAction()">COMPROBAR</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- MODAL SIN CORAZONES / VICTORIA -->
+  <div class="modal-bg" id="game-modal">
+    <div class="modal-card" id="modal-content"></div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
-  <script src="js/config.js"></script>
-  <script src="assets/js/api.js"></script>
-  <script src="assets/js/layout.js"></script>
   <script>
+    // === DIBUJITOS SVG ===
+    const SVG_TECNITO = `<svg viewBox="0 0 120 120" fill="none" style="width:100%;height:auto">
+      <rect x="20" y="28" width="80" height="68" rx="24" fill="#132342" stroke="#1cb0f6" stroke-width="4"/>
+      <line x1="60" y1="10" x2="60" y2="28" stroke="#1cb0f6" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="60" cy="10" r="6" fill="#58cc02"/>
+      <rect x="34" y="46" width="52" height="26" rx="13" fill="#071021"/>
+      <circle cx="48" cy="59" r="5" fill="#1cb0f6"/><circle cx="72" cy="59" r="5" fill="#1cb0f6"/>
+      <path d="M50 82 Q60 90 70 82" stroke="#58cc02" stroke-width="3.5" stroke-linecap="round"/>
+    </svg>`;
+
+    const SVG_CHEST = `<svg viewBox="0 0 80 70" fill="none" style="width:54px">
+      <rect x="10" y="24" width="60" height="36" rx="8" fill="#d97706" stroke="#fbbf24" stroke-width="3"/>
+      <rect x="10" y="14" width="60" height="16" rx="7" fill="#f59e0b" stroke="#fde047" stroke-width="3"/>
+      <rect x="34" y="25" width="12" height="14" rx="3" fill="#fde047"/>
+    </svg>`;
+
+    const SVG_BOSS = `<svg viewBox="0 0 120 120" fill="none" style="width:100%;height:auto">
+      <path d="M22 36 L40 16 L52 34 L68 34 L80 16 L98 36 L94 94 Q60 108 26 94 Z" fill="#450a0a" stroke="#ff4b4b" stroke-width="4"/>
+      <circle cx="45" cy="58" r="7" fill="#fbbf24"/><circle cx="75" cy="58" r="7" fill="#fbbf24"/>
+      <path d="M42 82 L50 74 L60 82 L70 74 L78 82" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+    </svg>`;
+
+    document.getElementById("tecnito-avatar").innerHTML = SVG_TECNITO;
+    document.getElementById("boss-svg").innerHTML = SVG_BOSS;
+
+    // === AUDIO SINTETIZADO (ZERO ARCHIVOS) ===
+    let soundOn = true;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let actx = null;
+    function playTone(freqs, dur = 0.12, type = "sine") {
+      if (!soundOn || !AudioCtx) return;
+      try {
+        if (!actx) actx = new AudioCtx();
+        freqs.forEach((f, idx) => {
+          const o = actx.createOscillator();
+          const g = actx.createGain();
+          o.type = type;
+          o.frequency.value = f;
+          g.gain.setValueAtTime(0.12, actx.currentTime + idx * 0.08);
+          g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + idx * 0.08 + dur);
+          o.connect(g); g.connect(actx.destination);
+          o.start(actx.currentTime + idx * 0.08);
+          o.stop(actx.currentTime + idx * 0.08 + dur);
+        });
+      } catch (e) {}
+    }
+    window.toggleSound = () => {
+      soundOn = !soundOn;
+      document.getElementById("btn-sound").textContent = soundOn ? "🔊" : "🔇";
+    };
+
+    // === 10 NIVELES (3 RETOS POR NIVEL) ===
+    const WORLDS = [
+      { id: 1, cls: "w1", tag: "MUNDO 1", title: "Aldea del Print y Variables", levels: [1, 2, 3] },
+      { id: 2, cls: "w2", tag: "MUNDO 2", title: "Bosque de la Lógica y Bucles", levels: [4, 5, 6] },
+      { id: 3, cls: "w3", tag: "MUNDO 3", title: "Ciudad de Datos y Funciones", levels: [7, 8, 9] },
+      { id: 4, cls: "w4", tag: "MUNDO FINAL", title: "Castillo del Bug Infinito", levels: [10] }
+    ];
+
     const LEVELS = [
       {
-        id: 1,
-        name: "Hola Mundo",
-        title: "Nivel 1: Tu primer hechizo con print()",
-        theory: "En Python, la función <code>print()</code> sirve para mostrar mensajes por pantalla. Todo texto debe ir entre comillas.",
-        example: 'print("Bienvenido a TecnoCore")',
-        mission: 'Haz que el programa imprima exactamente: Hola Python',
-        starter: '# Escribe tu código abajo\nprint("")',
-        hint: 'Coloca Hola Python dentro de las comillas de print("Hola Python").',
-        solution: 'print("Hola Python")',
-        check: (out) => out.trim() === "Hola Python"
+        id: 1, icon: "👋", name: "Hola Print",
+        steps: [
+          { type: "tiles", tecnito: "¡Hola! Soy <strong>Tecnito</strong>. Toca los bloques en orden para mostrar un mensaje en Python.", title: "Ordena el primer hechizo print()", bank: ['print', '(', '"Hola"', ')'], answer: 'print("Hola")' },
+          { type: "choice", tecnito: "¡Ojo! En Python el texto siempre necesita comillas.", title: "¿Cuál de estas líneas es correcta?", opts: ['print(Hola)', 'print("Hola")', 'echo "Hola"', 'imprime("Hola")'], correct: 1 },
+          { type: "code", tecnito: "¡Ahora tú en la consola real! Haz que salga exactamente TecnoCore.", title: "Imprime TecnoCore en Python", starter: 'print("")', expected: "TecnoCore" }
+        ]
       },
       {
-        id: 2,
-        name: "Variables",
-        title: "Nivel 2: Cajas con memoria (Variables)",
-        theory: "Una variable guarda un dato con un nombre para usarlo después, sin necesidad de declararle el tipo.",
-        example: 'curso = "ASIR"\nprint(curso)',
-        mission: 'Crea una variable llamada <code>academia</code> con el valor <code>"TecnoCore"</code> e imprímela con <code>print(academia)</code>.',
-        starter: '# Crea la variable academia y muéstrala\n',
-        hint: 'Escribe: academia = "TecnoCore" y en la línea siguiente print(academia)',
-        solution: 'academia = "TecnoCore"\nprint(academia)',
-        check: (out, code) => out.trim() === "TecnoCore" && /academia\s*=/.test(code)
+        id: 2, icon: "📦", name: "Variables",
+        steps: [
+          { type: "tiles", tecnito: "Una <strong>variable</strong> es una caja con nombre donde guardamos un dato.", title: "Guarda 10 en la variable nota", bank: ['nota', '=', '10'], answer: 'nota=10' },
+          { type: "blank", tecnito: "Completa el hueco para imprimir lo que hay dentro de la caja.", title: "Muestra el valor de curso", codeBefore: 'curso = "ASIR"\n', codeAfter: '(curso)', blankAnswer: "print" },
+          { type: "code", tecnito: "Crea una variable <strong>x = 5</strong> e imprímela.", title: "Crea e imprime x", starter: 'x = 5\n', expected: "5" }
+        ]
       },
       {
-        id: 3,
-        name: "Operaciones",
-        title: "Nivel 3: Calculadora en Python",
-        theory: "Python opera con números al instante usando <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> y potencias con <code>**</code>.",
-        example: 'nota = 5 + 4\nprint(nota)',
-        mission: 'Calcula cuánto es <code>15 * 4 + 10</code> y muestra el resultado por pantalla (debe salir <code>70</code>).',
-        starter: 'resultado = 0\nprint(resultado)',
-        hint: 'Cambia el 0 por 15 * 4 + 10',
-        solution: 'resultado = 15 * 4 + 10\nprint(resultado)',
-        check: (out) => out.trim() === "70"
+        id: 3, icon: "🧮", name: "Mates",
+        steps: [
+          { type: "choice", tecnito: "Python calcula al instante. ¿Qué símbolo multiplica?", title: "¿Qué imprime print(3 * 4)?", opts: ["7", "12", "34", "Error"], correct: 1 },
+          { type: "tiles", tecnito: "Para potencias se usan dos asteriscos <strong>**</strong>.", title: "Calcula 2 elevado a 3", bank: ['print', '(', '2', '**', '3', ')'], answer: 'print(2**3)' },
+          { type: "code", tecnito: "Haz que la consola imprima el resultado de <strong>10 + 15</strong>.", title: "Suma 10 + 15", starter: 'print(0)', expected: "25" }
+        ]
       },
       {
-        id: 4,
-        name: "Condicionales",
-        title: "Nivel 4: Decisiones con if / else",
-        theory: "Con <code>if</code> y <code>else</code> tu programa decide qué camino tomar según una condición. ¡Ojo a los 4 espacios de sangría!",
-        example: 'edad = 20\nif edad >= 18:\n    print("Mayor")\nelse:\n    print("Menor")',
-        mission: 'Tienes <code>nota = 8</code>. Si es mayor o igual que 5, imprime <code>Aprobado</code>; si no, imprime <code>Suspenso</code>.',
-        starter: 'nota = 8\n# Escribe tu if / else abajo\n',
-        hint: 'if nota >= 5:\n    print("Aprobado")\nelse:\n    print("Suspenso")',
-        solution: 'nota = 8\nif nota >= 5:\n    print("Aprobado")\nelse:\n    print("Suspenso")',
-        check: (out, code) => out.trim() === "Aprobado" && /if\s+nota/.test(code)
+        id: 4, icon: "🔀", name: "If / Else",
+        steps: [
+          { type: "blank", tecnito: "Con <strong>if</strong> tomamos decisiones si se cumple una condición.", title: "Completa la condición", codeBefore: 'edad = 20\n', codeAfter: ' edad >= 18:\n    print("Mayor")', blankAnswer: "if" },
+          { type: "choice", tecnito: "¡Caza el bug! Sin sangría (espacios) Python protesta.", title: "¿Qué pasa si nota = 4?", snippet: 'if nota >= 5:\n    print("Aprobado")\nelse:\n    print("Repasar")', opts: ["Imprime Aprobado", "Imprime Repasar", "No imprime nada", "Da error"], correct: 1 },
+          { type: "code", tecnito: "Completa el <strong>if</strong> para que imprima <strong>OK</strong> cuando x = 10.", title: "Decisiones en Python", starter: 'x = 10\nif x == 10:\n    print("")', expected: "OK" }
+        ]
       },
       {
-        id: 5,
-        name: "Bucle for",
-        title: "Nivel 5: Automatiza con bucles for",
-        theory: "El bucle <code>for</code> repite instrucciones un número exacto de veces usando <code>range(inicio, fin)</code> (el último número no se incluye).",
-        example: 'for i in range(1, 4):\n    print(i)  # Imprime 1, 2, 3',
-        mission: 'Usa un bucle <code>for</code> para imprimir los números del <code>1</code> al <code>5</code> (uno por línea).',
-        starter: 'for i in range(1, 2):\n    print(i)',
-        hint: 'Cambia range(1, 2) por range(1, 6).',
-        solution: 'for i in range(1, 6):\n    print(i)',
-        check: (out, code) => out.trim().replace(/\r/g, "") === "1\n2\n3\n4\n5" && /for\s+/.test(code)
+        id: 5, icon: "🔁", name: "Bucle For",
+        steps: [
+          { type: "tiles", tecnito: "El bucle <strong>for</strong> automatiza repeticiones sin copiar y pegar.", title: "Construye un bucle de 3 vueltas", bank: ['for', 'i', 'in', 'range(3):'], answer: 'foriinrange(3):' },
+          { type: "choice", tecnito: "Recuerda: range(1, 4) empieza en 1 y para antes del 4.", title: "¿Qué números imprime?", snippet: 'for i in range(1, 4):\n    print(i)', opts: ["1, 2, 3, 4", "0, 1, 2", "1, 2, 3", "4"], correct: 2 },
+          { type: "code", tecnito: "Imprime los números <strong>1, 2, 3</strong> usando for.", title: "Bucle for en vivo", starter: 'for i in range(1, 2):\n    print(i)', expected: "1\n2\n3" }
+        ]
       },
       {
-        id: 6,
-        name: "Bucle while",
-        title: "Nivel 6: Cuenta atrás con while",
-        theory: "Un bucle <code>while</code> se repite mientras una condición sea verdadera. ¡Recuerda modificar la variable para no crear un bucle infinito!",
-        example: 'x = 1\nwhile x <= 3:\n    print(x)\n    x += 1',
-        mission: 'Empieza en <code>n = 3</code> y usa <code>while</code> para imprimir <code>3</code>, <code>2</code>, <code>1</code> y luego fuera del bucle imprime <code>Despegue</code>.',
-        starter: 'n = 3\nwhile n > 0:\n    print(n)\n    n -= 1\n',
-        hint: 'Solo te falta añadir print("Despegue") sin sangría al final.',
-        solution: 'n = 3\nwhile n > 0:\n    print(n)\n    n -= 1\nprint("Despegue")',
-        check: (out, code) => out.trim().replace(/\r/g, "") === "3\n2\n1\nDespegue" && /while\s+/.test(code)
+        id: 6, icon: "⏳", name: "While",
+        steps: [
+          { type: "blank", tecnito: "El bucle <strong>while</strong> sigue mientras la condición sea cierta.", title: "Completa el bucle", codeBefore: 'n = 3\n', codeAfter: ' n > 0:\n    print(n)\n    n -= 1', blankAnswer: "while" },
+          { type: "choice", tecnito: "¡Cuidado! Si no cambias la variable dentro del while...", title: "¿Qué ocurre si olvidas n -= 1?", opts: ["Se ejecuta 1 vez", "Bucle infinito", "Se borra n", "Nada"], correct: 1 },
+          { type: "code", tecnito: "Cuenta atrás: imprime <strong>2</strong> y luego <strong>1</strong>.", title: "While en acción", starter: 'n = 2\nwhile n > 0:\n    print(n)\n    n -= 1', expected: "2\n1" }
+        ]
       },
       {
-        id: 7,
-        name: "Listas",
-        title: "Nivel 7: Colecciones con Listas",
-        theory: "Una lista guarda varios elementos ordenados entre corchetes <code>[]</code>. El primer elemento está en la posición <code>0</code>.",
-        example: 'modulos = ["Linux", "Bash", "SQL"]\nprint(modulos[0])  # Linux',
-        mission: 'Dada la lista <code>sistemas = ["Debian", "Ubuntu", "Fedora"]</code>, imprime el segundo elemento (<code>Ubuntu</code>) y después añade <code>"Arch"</code> con <code>.append()</code> e imprime la lista.',
-        starter: 'sistemas = ["Debian", "Ubuntu", "Fedora"]\n# Imprime Ubuntu, añade Arch e imprime sistemas\n',
-        hint: 'print(sistemas[1])\nsistemas.append("Arch")\nprint(sistemas)',
-        solution: 'sistemas = ["Debian", "Ubuntu", "Fedora"]\nprint(sistemas[1])\nsistemas.append("Arch")\nprint(sistemas)',
-        check: (out) => out.includes("Ubuntu") && out.includes("Arch")
+        id: 7, icon: "📋", name: "Listas",
+        steps: [
+          { type: "choice", tecnito: "En Python siempre empezamos a contar desde el índice <strong>0</strong>.", title: "¿Qué imprime apps[0]?", snippet: 'apps = ["Linux", "Bash", "SQL"]', opts: ["Bash", "Linux", "SQL", "0"], correct: 1 },
+          { type: "tiles", tecnito: "Usa <strong>.append()</strong> para añadir un elemento al final.", title: "Añade Python a la lista", bank: ['apps', '.append(', '"Python"', ')'], answer: 'apps.append("Python")' },
+          { type: "code", tecnito: "Imprime el segundo elemento (<strong>Bash</strong>) de la lista.", title: "Accede a la lista", starter: 's = ["Linux", "Bash"]\nprint(s[0])', expected: "Bash" }
+        ]
       },
       {
-        id: 8,
-        name: "Funciones",
-        title: "Nivel 8: Crea tus propias funciones (def)",
-        theory: "Con <code>def</code> empaquetas código reutilizable que recibe parámetros y devuelve resultados con <code>return</code>.",
-        example: 'def doble(x):\n    return x * 2\nprint(doble(5))',
-        mission: 'Crea una función <code>saludar(nombre)</code> que devuelva o imprima <code>"Hola, " + nombre</code> y llámala con <code>"Carlos"</code> para que salga <code>Hola, Carlos</code>.',
-        starter: 'def saludar(nombre):\n    return "Hola, " + nombre\n\n# Llama a saludar("Carlos") e imprímelo\n',
-        hint: 'Añade abajo: print(saludar("Carlos"))',
-        solution: 'def saludar(nombre):\n    return "Hola, " + nombre\n\nprint(saludar("Carlos"))',
-        check: (out, code) => out.trim() === "Hola, Carlos" && /def\s+saludar/.test(code)
+        id: 8, icon: "⚡", name: "Funciones",
+        steps: [
+          { type: "blank", tecnito: "Las funciones se definen con la palabra clave <strong>def</strong>.", title: "Define la función", codeBefore: '', codeAfter: ' saludar():\n    print("Hola")', blankAnswer: "def" },
+          { type: "tiles", tecnito: "Con <strong>return</strong> la función devuelve un resultado.", title: "Devuelve x * 2", bank: ['return', 'x', '*', '2'], answer: 'returnx*2' },
+          { type: "code", tecnito: "Llama a la función <strong>hola()</strong> para que imprima <strong>Listo</strong>.", title: "Ejecuta tu función", starter: 'def hola():\n    print("Listo")\n\n# Llámala abajo\n', expected: "Listo" }
+        ]
       },
       {
-        id: 9,
-        name: "Diccionarios",
-        title: "Nivel 9: Datos Clave-Valor (Diccionarios)",
-        theory: "Los diccionarios usan llaves <code>{}</code> para asociar una clave con su valor, igual que un objeto JSON.",
-        example: 'server = {"ip": "10.0.0.1", "puerto": 22}\nprint(server["puerto"])',
-        mission: 'Crea un diccionario <code>alumno = {"nombre": "Lucia", "curso": "ASIR"}</code> e imprime el valor de la clave <code>"curso"</code>.',
-        starter: 'alumno = {"nombre": "Lucia", "curso": "ASIR"}\n',
-        hint: 'Escribe abajo: print(alumno["curso"])',
-        solution: 'alumno = {"nombre": "Lucia", "curso": "ASIR"}\nprint(alumno["curso"])',
-        check: (out, code) => out.trim() === "ASIR" && /alumno\[/.test(code)
+        id: 9, icon: "🗝️", name: "Diccionarios",
+        steps: [
+          { type: "choice", tecnito: "Los diccionarios guardan pares <strong>clave: valor</strong> entre llaves {}.", title: "¿Qué imprime user['rol']?", snippet: 'user = {"nombre": "Carlos", "rol": "Profe"}', opts: ["Carlos", "rol", "Profe", "Error"], correct: 2 },
+          { type: "tiles", tecnito: "Accede al valor usando corchetes y la clave entre comillas.", title: "Lee la IP del servidor", bank: ['print(', 'srv', '["ip"]', ')'], answer: 'print(srv["ip"])' },
+          { type: "code", tecnito: "Imprime el curso (<strong>SMR</strong>) desde el diccionario.", title: "Diccionario en vivo", starter: 'd = {"curso": "SMR"}\n', expected: "SMR" }
+        ]
       },
       {
-        id: 10,
-        name: "Boss Final",
-        title: "Nivel 10 (Jefe Final): Filtro de Notas",
-        theory: "¡Último reto! Combina listas, bucles y condicionales como un programador real.",
-        example: 'for n in [4, 7, 9]:\n    if n >= 5:\n        print(n)',
-        mission: 'Recorre la lista <code>notas = [3, 6, 4, 9, 10]</code> e imprime solo las notas aprobadas (mayores o iguales que <code>5</code>). Deben salir <code>6</code>, <code>9</code> y <code>10</code>.',
-        starter: 'notas = [3, 6, 4, 9, 10]\n# Recorre notas e imprime las >= 5\n',
-        hint: 'for n in notas:\n    if n >= 5:\n        print(n)',
-        solution: 'notas = [3, 6, 4, 9, 10]\nfor n in notas:\n    if n >= 5:\n        print(n)',
-        check: (out) => out.trim().replace(/\r/g, "") === "6\n9\n10"
+        id: 10, icon: "🐉", name: "JEFE FINAL", boss: true,
+        steps: [
+          { type: "choice", tecnito: "¡Ataca al Dragón del Bug! ¿Qué línea tiene un error de sintaxis?", title: "Ataque 1: Caza el Bug", opts: ['x = 5', 'if x == 5:', 'for i in range(3)', 'print("Fin")'], correct: 2 },
+          { type: "tiles", tecnito: "¡Segundo golpe! Ordena la función que filtra aprobados.", title: "Ataque 2: Arma el filtro", bank: ['if', 'nota', '>=', '5:'], answer: 'ifnota>=5:' },
+          { type: "code", tecnito: "¡GOLPE FINAL! Recorre <code>[3, 7, 9]</code> e imprime solo los mayores o iguales a 5 (<code>7</code> y <code>9</code>).", title: "Ataque Final en Python", starter: 'for n in [3, 7, 9]:\n    if n >= 5:\n        print(n)', expected: "7\n9" }
+        ]
       }
     ];
 
-    const STORE_KEY = "tc_python_cero_progress";
-    let state = JSON.parse(localStorage.getItem(STORE_KEY) || '{"done":[],"current":0}');
-    if (!Array.isArray(state.done)) state.done = [];
-    let currentIdx = Math.min(Math.max(state.current || 0, 0), LEVELS.length - 1);
+    const KEY = "tc_pycore_quest_v1";
+    let save = JSON.parse(localStorage.getItem(KEY) || '{"xp":0,"hearts":5,"streak":1,"done":[]}');
+    if (!Array.isArray(save.done)) save.done = [];
 
-    function saveState() {
-      state.current = currentIdx;
-      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    let activeLvl = null;
+    let stepIdx = 0;
+    let bossHp = 3;
+    let checkedState = false;
+    let lastPassed = false;
+    let selectedOpt = null;
+    let builtTiles = [];
+
+    function persist() {
+      localStorage.setItem(KEY, JSON.stringify(save));
+      document.getElementById("hud-xp").textContent = save.xp;
+      document.getElementById("hud-hearts").textContent = save.hearts;
+      document.getElementById("hud-streak").textContent = save.streak;
+      document.getElementById("lesson-hearts").textContent = save.hearts;
     }
 
-    function renderHUD() {
-      const doneCount = state.done.length;
-      const xp = doneCount * 100;
-      document.getElementById("hud-done").textContent = doneCount;
-      document.getElementById("hud-xp").textContent = xp;
-      document.getElementById("hud-xp-fill").style.width = `${(xp / 1000) * 100}%`;
-      const rank = xp >= 1000 ? "🏆 Maestro Python Cero" : xp >= 600 ? "⚡ Hacker Junior" : xp >= 300 ? "💻 Scripter" : "🌱 Aprendiz Python";
-      document.getElementById("hud-rank").textContent = rank;
-      document.getElementById("py-victory-card").style.display = doneCount === LEVELS.length ? "block" : "none";
+    function renderMap() {
+      const maxUnlocked = save.done.length ? Math.min(Math.max(...save.done) + 1, 10) : 1;
+      const root = document.getElementById("map-worlds");
+      const offsets = ["", "off-l", "off-r"];
 
-      document.getElementById("py-levels-strip").innerHTML = LEVELS.map((lv, idx) => {
-        const isDone = state.done.includes(lv.id);
-        const isActive = idx === currentIdx;
-        return `<button type="button" class="py-lvl-btn ${isDone ? "done" : ""} ${isActive ? "active" : ""}" onclick="selectLevel(${idx})">
-          <span>${isDone ? "✅" : `${lv.id}.`}</span> ${lv.name}
-        </button>`;
+      root.innerHTML = WORLDS.map((w, wi) => {
+        const nodesHtml = w.levels.map((lid, li) => {
+          const lv = LEVELS.find(x => x.id === lid);
+          const isDone = save.done.includes(lid);
+          const isCurrent = lid === maxUnlocked && !isDone;
+          const isLocked = lid > maxUnlocked;
+          const cls = lv.boss ? "boss" : isDone ? "done" : isLocked ? "locked" : "unlocked";
+          const off = lv.boss ? "" : offsets[(lid - 1) % 3];
+          const mascot = (lid === 2) ? `<div class="side-mascot">${SVG_TECNITO}<span style="font-size:11px;color:var(--sky);font-weight:700">¡Ánimo!</span></div>`
+                       : (lid === 5) ? `<div class="side-mascot" title="Cofre de Bonus">${SVG_CHEST}<span style="font-size:11px;color:var(--gold);font-weight:700">+50 XP</span></div>` : "";
+          return `<div class="path-row">
+            ${li % 2 === 1 ? mascot : ""}
+            <div class="node-wrap ${off}">
+              ${isCurrent ? '<div class="start-tag">EMPEZAR</div>' : ''}
+              <button type="button" class="node-btn ${cls} ${isCurrent ? 'current' : ''}" ${isLocked ? 'disabled' : `onclick="openLesson(${lid})"`}>
+                ${isDone ? "✓" : isLocked ? "🔒" : lv.icon}
+              </button>
+              <div class="node-label">${lv.id}. ${lv.name}</div>
+            </div>
+            ${li % 2 === 0 ? mascot : ""}
+          </div>`;
+        }).join("");
+
+        return `<section>
+          <div class="world-banner ${w.cls}">
+            <div><div class="world-tag">${w.tag}</div><div class="world-name">${w.title}</div></div>
+            <div style="font-size:28px">${wi === 3 ? "🐉" : "🗺️"}</div>
+          </div>
+          <div class="path-column">${nodesHtml}</div>
+        </section>`;
       }).join("");
+      persist();
     }
 
-    window.selectLevel = function (idx) {
-      currentIdx = idx;
-      saveState();
-      const lv = LEVELS[currentIdx];
-      const isDone = state.done.includes(lv.id);
-      document.getElementById("lvl-badge").textContent = `NIVEL ${lv.id} / 10 · +100 XP`;
-      document.getElementById("lvl-status").textContent = isDone ? "✅ SUPERADO" : "PENDIENTE";
-      document.getElementById("lvl-status").style.color = isDone ? "#4ade80" : "var(--muted)";
-      document.getElementById("lvl-title").textContent = lv.title;
-      document.getElementById("lvl-theory").innerHTML = lv.theory;
-      document.getElementById("lvl-example").textContent = lv.example;
-      document.getElementById("lvl-mission").innerHTML = lv.mission;
-      document.getElementById("py-editor").value = lv.starter;
-      document.getElementById("lvl-hint-box").style.display = "none";
-      document.getElementById("lvl-hint-box").textContent = lv.hint;
-      document.getElementById("py-output").className = "py-out-box";
-      document.getElementById("py-output").textContent = '(Pulsa "Ejecutar y Comprobar" para ver el resultado)';
-      document.getElementById("py-feedback").className = "py-feedback";
-      document.getElementById("btn-next-lvl").style.display = isDone && currentIdx < LEVELS.length - 1 ? "inline-flex" : "none";
-      renderHUD();
+    window.openLesson = function (lid) {
+      if (save.hearts <= 0) { showRefillModal(); return; }
+      activeLvl = LEVELS.find(x => x.id === lid);
+      stepIdx = 0;
+      bossHp = 3;
+      document.getElementById("lesson-screen").classList.add("open");
+      renderStep();
     };
 
-    window.restoreStarter = function () { document.getElementById("py-editor").value = LEVELS[currentIdx].starter; };
-    window.toggleHint = function () {
-      const box = document.getElementById("lvl-hint-box");
-      box.style.display = box.style.display === "none" ? "block" : "none";
-    };
-    window.fillSolution = function () { document.getElementById("py-editor").value = LEVELS[currentIdx].solution; };
-    window.nextLevel = function () { if (currentIdx < LEVELS.length - 1) selectLevel(currentIdx + 1); };
-    window.resetProgress = function () {
-      state = { done: [], current: 0 };
-      localStorage.removeItem(STORE_KEY);
-      selectLevel(0);
-    };
-    window.askTecnitoLevel = function () {
-      const lv = LEVELS[currentIdx];
-      const msg = `Estoy en el "${lv.title}" del Curso Cero de Python. La misión pide: ${lv.mission.replace(/<[^>]+>/g, "")}. ¿Me das una explicación rápida?`;
-      window.openTecnito && window.openTecnito(msg);
+    window.closeLesson = function () {
+      document.getElementById("lesson-screen").classList.remove("open");
+      renderMap();
     };
 
-    window.runPythonLevel = function () {
-      const code = document.getElementById("py-editor").value;
-      const outEl = document.getElementById("py-output");
-      const fbEl = document.getElementById("py-feedback");
-      const lv = LEVELS[currentIdx];
-      let outputBuffer = "";
+    function renderStep() {
+      checkedState = false;
+      lastPassed = false;
+      selectedOpt = null;
+      builtTiles = [];
 
-      if (typeof Sk === "undefined") {
-        outEl.className = "py-out-box err";
-        outEl.textContent = "Error: No se pudo cargar el intérprete Python (Skulpt). Recarga la página.";
+      const st = activeLvl.steps[stepIdx];
+      document.getElementById("lesson-prog").style.width = `${(stepIdx / activeLvl.steps.length) * 100}%`;
+      document.getElementById("tecnito-msg").innerHTML = st.tecnito;
+      document.getElementById("q-title").textContent = st.title;
+
+      const bossPanel = document.getElementById("boss-panel");
+      if (activeLvl.boss) {
+        bossPanel.classList.add("show");
+        document.getElementById("boss-hp-txt").textContent = `${bossHp} / 3 HP`;
+        document.getElementById("boss-hp-fill").style.width = `${(bossHp / 3) * 100}%`;
+      } else {
+        bossPanel.classList.remove("show");
+      }
+
+      const footer = document.getElementById("lesson-footer");
+      footer.className = "lesson-footer";
+      document.getElementById("footer-feedback").textContent = "";
+      const btn = document.getElementById("btn-check");
+      btn.className = "duo-btn";
+      btn.textContent = st.type === "code" ? "EJECUTAR Y ATACAR" : "COMPROBAR";
+
+      const stage = document.getElementById("q-stage");
+      if (st.type === "choice") {
+        stage.innerHTML = `${st.snippet ? `<div class="code-card">${st.snippet}</div>` : ""}
+          <div class="opt-grid">
+            ${st.opts.map((o, i) => `<button type="button" class="opt-btn" onclick="pickOpt(${i}, this)"><span class="opt-num">${i + 1}</span><code>${o}</code></button>`).join("")}
+          </div>`;
+      } else if (st.type === "tiles") {
+        const shuffled = [...st.bank].sort(() => Math.random() - 0.5);
+        stage.innerHTML = `
+          <div class="tray" id="tile-tray"><span style="color:var(--muted);font-size:13px">Toca los bloques de abajo en orden...</span></div>
+          <div class="bank" id="tile-bank">
+            ${shuffled.map((t, i) => `<button type="button" class="tile" data-bi="${i}" data-val='${t.replace(/'/g, "&apos;")}' onclick="addTile(this)">${t}</button>`).join("")}
+          </div>`;
+      } else if (st.type === "blank") {
+        stage.innerHTML = `<div class="code-card">${st.codeBefore}<input id="blank-in" class="blank-input" placeholder="???" autocomplete="off">${st.codeAfter}</div>`;
+        setTimeout(() => document.getElementById("blank-in")?.focus(), 50);
+      } else if (st.type === "code") {
+        stage.innerHTML = `<textarea id="live-py" class="py-editor" spellcheck="false">${st.starter}</textarea>
+          <div class="py-out" id="live-out">(La salida aparecerá aquí)</div>`;
+      }
+    }
+
+    window.pickOpt = (i, el) => {
+      if (checkedState) return;
+      selectedOpt = i;
+      document.querySelectorAll(".opt-btn").forEach(b => b.classList.remove("selected"));
+      el.classList.add("selected");
+    };
+
+    window.addTile = (btn) => {
+      if (checkedState) return;
+      const idx = btn.dataset.bi;
+      builtTiles.push({ idx, val: btn.dataset.val });
+      btn.classList.add("used");
+      paintTray();
+    };
+
+    window.removeTile = (pos) => {
+      if (checkedState) return;
+      const item = builtTiles.splice(pos, 1)[0];
+      const bankBtn = document.querySelector(`.tile[data-bi="${item.idx}"]`);
+      if (bankBtn) bankBtn.classList.remove("used");
+      paintTray();
+    };
+
+    function paintTray() {
+      const tray = document.getElementById("tile-tray");
+      if (!builtTiles.length) {
+        tray.innerHTML = '<span style="color:var(--muted);font-size:13px">Toca los bloques de abajo en orden...</span>';
+        return;
+      }
+      tray.innerHTML = builtTiles.map((it, p) => `<button type="button" class="tile" onclick="removeTile(${p})">${it.val}</button>`).join("");
+    }
+
+    window.handleAction = async function () {
+      if (checkedState) {
+        if (lastPassed) {
+          stepIdx++;
+          if (stepIdx >= activeLvl.steps.length) {
+            finishLevel();
+            return;
+          }
+        }
+        renderStep();
         return;
       }
 
-      Sk.configure({
-        output: (txt) => { outputBuffer += txt; },
-        read: (x) => {
-          if (Sk.builtinFiles === undefined || Sk.builtinFiles["files"][x] === undefined) throw "Archivo no encontrado: " + x;
-          return Sk.builtinFiles["files"][x];
-        },
-        execLimit: 3000
-      });
+      const st = activeLvl.steps[stepIdx];
+      let ok = false;
 
-      Sk.misceval.asyncToPromise(() => Sk.importMainWithBody("<stdin>", false, code, true))
-        .then(() => {
-          outEl.className = "py-out-box";
-          outEl.textContent = outputBuffer || "(El programa terminó sin imprimir nada)";
-          if (lv.check(outputBuffer, code)) {
-            if (!state.done.includes(lv.id)) state.done.push(lv.id);
-            saveState();
-            renderHUD();
-            document.getElementById("lvl-status").textContent = "✅ SUPERADO";
-            document.getElementById("lvl-status").style.color = "#4ade80";
-            fbEl.className = "py-feedback ok";
-            fbEl.innerHTML = lv.id === 10
-              ? "🏆 ¡JEFE FINAL DERROTADO! Has completado el Curso Cero de Python (+100 XP)."
-              : `✅ ¡Brutal! Nivel ${lv.id} superado (+100 XP).`;
-            if (currentIdx < LEVELS.length - 1) {
-              document.getElementById("btn-next-lvl").style.display = "inline-flex";
-            }
-          } else {
-            fbEl.className = "py-feedback fail";
-            fbEl.textContent = "⚠️ El código se ejecutó, pero la salida aún no coincide con la misión. Revisa el objetivo o pulsa 'Ver pista'.";
-          }
-        })
-        .catch((err) => {
-          outEl.className = "py-out-box err";
-          outEl.textContent = String(err);
-          fbEl.className = "py-feedback fail";
-          fbEl.textContent = "❌ Hay un error de sintaxis o ejecución en tu Python. Léelo arriba o pregunta a Tecnito.";
-        });
+      if (st.type === "choice") {
+        if (selectedOpt === null) return;
+        ok = selectedOpt === st.correct;
+      } else if (st.type === "tiles") {
+        if (!builtTiles.length) return;
+        ok = builtTiles.map(x => x.val).join("").replace(/\s+/g, "") === st.answer;
+      } else if (st.type === "blank") {
+        const val = (document.getElementById("blank-in")?.value || "").trim();
+        if (!val) return;
+        ok = val === st.blankAnswer;
+      } else if (st.type === "code") {
+        const code = document.getElementById("live-py").value;
+        const outEl = document.getElementById("live-out");
+        let buf = "";
+        try {
+          Sk.configure({
+            output: t => { buf += t; },
+            read: x => { if (!Sk.builtinFiles?.files[x]) throw "No file"; return Sk.builtinFiles.files[x]; },
+            execLimit: 3000
+          });
+          await Sk.misceval.asyncToPromise(() => Sk.importMainWithBody("<stdin>", false, code, true));
+          outEl.style.color = "#4ade80";
+          outEl.textContent = buf || "(Sin salida)";
+          ok = buf.trim().replace(/\r/g, "") === st.expected;
+        } catch (e) {
+          outEl.style.color = "#ff4b4b";
+          outEl.textContent = String(e);
+          ok = false;
+        }
+      }
+
+      checkedState = true;
+      lastPassed = ok;
+      const footer = document.getElementById("lesson-footer");
+      const fb = document.getElementById("footer-feedback");
+      const btn = document.getElementById("btn-check");
+
+      if (ok) {
+        playTone([523, 659, 784], 0.14);
+        if (activeLvl.boss && bossHp > 0) {
+          bossHp--;
+          document.getElementById("boss-hp-txt").textContent = `${bossHp} / 3 HP`;
+          document.getElementById("boss-hp-fill").style.width = `${(bossHp / 3) * 100}%`;
+          document.getElementById("boss-panel").classList.add("shake");
+          setTimeout(() => document.getElementById("boss-panel").classList.remove("shake"), 380);
+        }
+        footer.className = "lesson-footer ok";
+        fb.innerHTML = "✅ ¡Brutal! Respuesta correcta.";
+        btn.className = "duo-btn";
+        btn.textContent = stepIdx === activeLvl.steps.length - 1 ? "COMPLETAR NIVEL" : "CONTINUAR →";
+      } else {
+        playTone([220, 165], 0.18, "sawtooth");
+        save.hearts = Math.max(0, save.hearts - 1);
+        persist();
+        footer.className = "lesson-footer bad";
+        fb.innerHTML = "❌ ¡Ups! Has perdido 1 corazón. Inténtalo de nuevo.";
+        btn.className = "duo-btn red";
+        btn.textContent = save.hearts === 0 ? "RECARGAR VIDAS" : "REINTENTAR";
+        if (save.hearts === 0) {
+          btn.onclick = () => { showRefillModal(); btn.onclick = handleAction; };
+        }
+      }
     };
 
-    // Soporte de tecla Tab en el editor
-    document.getElementById("py-editor").addEventListener("keydown", function (e) {
-      if (e.key === "Tab") {
-        e.preventDefault();
-        const start = this.selectionStart;
-        const end = this.selectionEnd;
-        this.value = this.value.substring(0, start) + "    " + this.value.substring(end);
-        this.selectionStart = this.selectionEnd = start + 4;
+    function finishLevel() {
+      playTone([523, 659, 784, 1046], 0.18);
+      if (!save.done.includes(activeLvl.id)) {
+        save.done.push(activeLvl.id);
+        save.xp += activeLvl.boss ? 200 : 100;
+        save.streak++;
       }
-    });
+      persist();
+      document.getElementById("lesson-screen").classList.remove("open");
+      renderMap();
 
-    selectLevel(currentIdx);
+      const m = document.getElementById("game-modal");
+      document.getElementById("modal-content").innerHTML = activeLvl.boss ? `
+        <div style="font-size:52px">🏆</div>
+        <h2 style="font-size:24px;margin:10px 0;color:var(--gold)">¡HAS DERROTADO AL JEFE FINAL!</h2>
+        <p style="color:var(--muted);font-size:14px;margin-bottom:20px">Completaste los 10 niveles de PyCore Quest con <strong>${save.xp} XP</strong>. ¿Listo para llevar tu nivel a un diploma oficial?</p>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <a href="registro.html" class="duo-btn sky">Crear Cuenta Gratis en TecnoCore 🚀</a>
+          <button type="button" class="exit-pill" onclick="closeModal()">Seguir en el mapa</button>
+        </div>` : `
+        <div style="font-size:48px">🎉</div>
+        <h2 style="font-size:23px;margin:10px 0;color:var(--green)">¡Nivel ${activeLvl.id} Superado!</h2>
+        <p style="color:var(--muted);font-size:14px;margin-bottom:18px">+100 XP añadidos a tu perfil. Tecnito está orgulloso de ti.</p>
+        <button type="button" class="duo-btn" style="width:100%" onclick="closeModal()">CONTINUAR AVENTURA →</button>`;
+      m.classList.add("open");
+    }
+
+    function showRefillModal() {
+      const m = document.getElementById("game-modal");
+      document.getElementById("modal-content").innerHTML = `
+        <div style="width:82px;margin:0 auto 10px">${SVG_TECNITO}</div>
+        <h2 style="font-size:22px;margin-bottom:8px">¡Te quedaste sin corazones!</h2>
+        <p style="color:var(--muted);font-size:14px;margin-bottom:18px">Tecnito te regala 5 corazones nuevos para que no pares de aprender Python.</p>
+        <button type="button" class="duo-btn sky" style="width:100%" onclick="refillHearts()">❤️ Recargar 5 Vidas Gratis</button>`;
+      m.classList.add("open");
+    }
+
+    window.refillHearts = () => { save.hearts = 5; persist(); closeModal(); };
+    window.closeModal = () => { document.getElementById("game-modal").classList.remove("open"); };
+
+    renderMap();
   </script>
 </body>
 </html>

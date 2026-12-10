@@ -540,7 +540,7 @@
 
     function genCron() {
       const m = document.getElementById("cr-m").value || "*", h = document.getElementById("cr-h").value || "*", dm = document.getElementById("cr-dm").value || "*", dw = document.getElementById("cr-dw").value || "*", cmd = document.getElementById("cr-cmd").value || "/script.sh";
-      document.getElementById("cr-out").textContent = `${m} ${h} * ${dm} ${dw} ${cmd}`.replace(`${m} ${h} * ${dm}`, `${m} ${h} ${dm} *`);
+      document.getElementById("cr-out").textContent = `${m} ${h} ${dm} * ${dw} ${cmd}`;
     }
 
     function genUfw() {

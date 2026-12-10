@@ -550,13 +550,25 @@ document.addEventListener("DOMContentLoaded", async () => {
       `;
       document.body.appendChild(tModal);
 
+      const localTecnitoFallback = (prompt) => {
+        const p = prompt.toLowerCase();
+        if (p.includes("permission denied")) return "Ese error (**Permission denied**) ocurre porque el script no tiene permiso de ejecución o requiere `sudo`. Ejecuta `chmod +x tu_script.sh` y vuelve a lanzarlo con `./tu_script.sh`.";
+        if (p.includes("syntaxerror") || p.includes("indentationerror")) return "Tienes un fallo de sintaxis o sangría: revisa que no falten **dos puntos (`:`)**, **paréntesis/comillas sin cerrar** o **4 espacios** tras un `if`/`for`/`def`.";
+        if (p.includes("command not found")) return "El comando no está instalado o está mal escrito. En Debian/Ubuntu prueba `sudo apt update && sudo apt install <paquete>` o revisa si te falta `./` delante de un script local.";
+        if (p.includes("chmod") || p.includes("permis")) return "`chmod` suma **r=4, w=2, x=1**. Por ejemplo `chmod 755 archivo` da rwx al dueño y r-x al resto. Pruébalo en `laboratorio.html#chmod`.";
+        if (p.includes("subnet") || p.includes("cidr") || p.includes("vlsm") || p.includes("ip")) return "Para calcular hosts útiles en IPv4 usa **2^(32 - CIDR) - 2**. Puedes resolverlo paso a paso en `laboratorio.html#vlsm`.";
+        if (p.includes("select") || p.includes("sql") || p.includes("where")) return "Revisa que las cadenas en SQL vayan con comillas simples `'texto'` y recuerda no lanzar `UPDATE` o `DELETE` sin `WHERE`.";
+        return "Soy **Tecnito** 🤖. Revisa la sintaxis línea a línea, comprueba permisos (`chmod +x`) y si quieres practicar paso a paso entra en `laboratorio.html` o `juegos.html`.";
+      };
+
       const sendTecnitoMsg = async (q) => {
         const chat = document.getElementById("tc-tutor-chat");
         if (!q || !chat) return;
-        chat.innerHTML += `<div style="align-self:flex-end;max-width:84%;background:var(--sky-dark,#0284c7);color:#ffffff;padding:9px 13px;border-radius:14px 14px 4px 14px;font-weight:500">${q.replace(/</g, "&lt;")}</div>`;
+        chat.innerHTML += `<div style="align-self:flex-end;max-width:84%;background:var(--sky-dark,#0284c7);color:#ffffff;padding:9px 13px;border-radius:14px 14px 4px 14px;font-weight:500">${q.replace(/</g, "&lt;").replace(/\n/g, "<br>")}</div>`;
         const waitId = "tw-" + Date.now();
-        chat.innerHTML += `<div id="${waitId}" style="align-self:flex-start;max-width:88%;background:var(--surface);border:1px solid var(--border);padding:10px 13px;border-radius:14px 14px 14px 4px;color:var(--muted)">Tecnito está escribiendo...</div>`;
+        chat.innerHTML += `<div id="${waitId}" style="align-self:flex-start;max-width:88%;background:var(--surface);border:1px solid var(--border);padding:10px 13px;border-radius:14px 14px 14px 4px;color:var(--muted)">Tecnito está pensando...</div>`;
         chat.scrollTop = chat.scrollHeight;
+        let reply = "";
         try {
           const cfg = window.TC_CONFIG || {};
           const r = await fetch(`${cfg.FUNCTIONS_URL}/api/tutor-ia`, {
@@ -568,16 +580,15 @@ document.addEventListener("DOMContentLoaded", async () => {
             },
             body: JSON.stringify({ pregunta: q })
           });
-          const d = await r.json();
-          const el = document.getElementById(waitId);
-          if (el) {
-            el.style.color = "var(--text)";
-            el.innerHTML = `<div style="font:800 10px var(--mono);color:var(--sky);margin-bottom:3px">TECNITO</div>` +
-              (d.respuesta || "No pude responder ahora.").replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
-          }
-        } catch (_) {
-          const el = document.getElementById(waitId);
-          if (el) el.textContent = "Ahora mismo no puedo conectar con el servidor de Tecnito.";
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.respuesta) reply = d.respuesta;
+        } catch (_) {}
+        if (!reply) reply = localTecnitoFallback(q);
+        const el = document.getElementById(waitId);
+        if (el) {
+          el.style.color = "var(--text)";
+          el.innerHTML = `<div style="font:800 10px var(--mono);color:var(--sky);margin-bottom:3px">TECNITO</div>` +
+            reply.replace(/</g, "&lt;").replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\n/g, "<br>");
         }
         chat.scrollTop = chat.scrollHeight;
       };
@@ -1207,11 +1218,15 @@ document.addEventListener("DOMContentLoaded", async () => {
   (function trackWebVisit() {
     if (currentPage === "admin" || sessionStorage.getItem("tc_visit_logged")) return;
     sessionStorage.setItem("tc_visit_logged", "1");
-    const apiBase = window.TC_CONFIG?.API_BASE || window.TECNOCORE_API_URL;
-    if (!apiBase) return;
-    fetch(`${apiBase}?route=visitas`, {
+    const cfg = window.TC_CONFIG || {};
+    if (!cfg.FUNCTIONS_URL) return;
+    fetch(`${cfg.FUNCTIONS_URL}/api/visitas`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
+        "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`
+      },
       body: JSON.stringify({
         pagina: location.pathname.split("/").pop() || "index.html",
         referrer: document.referrer || "Directo",

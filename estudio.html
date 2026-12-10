@@ -203,8 +203,16 @@
     // 3. CORRECTOR TECNITO
     function askTecnitoFix() {
       const txt = document.getElementById("err-paste").value.trim();
-      if (!txt) return;
-      window.openTecnito && window.openTecnito(`Analiza este error o código de mi práctica, dime por qué falla y cómo arreglarlo:\n\n${txt}`);
+      if (!txt) {
+        window.tcToast && window.tcToast("Pega primero tu error o código para analizarlo.", "info");
+        document.getElementById("err-paste").focus();
+        return;
+      }
+      if (window.openTecnito) {
+        window.openTecnito(`Analiza este error o código de mi práctica, dime por qué falla y cómo arreglarlo:\n\n${txt}`);
+      } else {
+        window.tcToast && window.tcToast("Cargando a Tecnito, inténtalo de nuevo en 1 segundo.", "info");
+      }
     }
 
     // 4. MISIONES SERVIDOR CAÍDO
@@ -245,7 +253,9 @@
       { q: "¿Símbolo de variable en PHP y PowerShell?", opts: ["@", "#", "$", "%"], a: 2 }
     ];
     function renderDuel() {
-      document.getElementById("duel-stage").innerHTML = DUEL_QS.map((d, i) => `<div style="background:var(--bg-2);padding:12px;border-radius:12px;margin-bottom:8px"><strong>${i + 1}. ${d.q}</strong><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">${d.opts.map((o, j) => `<label style="font-size:13px;cursor:pointer"><input type="radio" name="dl${i}" value="${j}"> ${o}</label>`).join("")}</div></div>`).join("") + `<button type="button" class="btn btn-primary" style="width:100%" onclick="gradeDuel()">Finalizar Duelo →</button><div id="duel-res" style="margin-top:12px;font-weight:700"></div>`;
+      const chall = new URLSearchParams(location.search).get("duelo");
+      const banner = chall !== null ? `<div style="background:rgba(234,179,8,0.14);border:1.5px solid rgba(234,179,8,0.5);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:700;color:var(--gold-light)">⚔️ ¡Te han retado! Puntuación a batir: ${chall}/5</div>` : "";
+      document.getElementById("duel-stage").innerHTML = banner + DUEL_QS.map((d, i) => `<div style="background:var(--bg-2);padding:12px;border-radius:12px;margin-bottom:8px"><strong>${i + 1}. ${d.q}</strong><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">${d.opts.map((o, j) => `<label style="font-size:13px;cursor:pointer"><input type="radio" name="dl${i}" value="${j}"> ${o}</label>`).join("")}</div></div>`).join("") + `<button type="button" class="btn btn-primary" style="width:100%" onclick="gradeDuel()">Finalizar Duelo →</button><div id="duel-res" style="margin-top:12px;font-weight:700"></div>`;
     }
     function gradeDuel() {
       let ok = 0; DUEL_QS.forEach((d, i) => { const s = document.querySelector(`input[name="dl${i}"]:checked`); if (s && parseInt(s.value, 10) === d.a) ok++; });

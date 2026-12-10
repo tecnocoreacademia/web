@@ -1717,12 +1717,12 @@
     }
 
     async function cargarVisitasWeb() {
+      const tb = document.getElementById("tabla-visitas-body");
       try {
-        const v = await adminApiFetch("admin/visitas", "GET");
+        const v = await adminApiFetch("admin-visitas", "GET");
         document.getElementById("visitas-total").textContent = v.total || 0;
         document.getElementById("visitas-hoy").textContent = v.hoy || 0;
         document.getElementById("visitas-7d").textContent = v.ultimos7 || 0;
-        const tb = document.getElementById("tabla-visitas-body");
         if (!v.recientes?.length) {
           tb.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted)">${v.aviso || "Sin visitas registradas aún."}</td></tr>`;
           return;
@@ -1733,7 +1733,9 @@
           <td style="font-size:12px">${r.referrer || "Directo"}</td>
           <td style="font-family:var(--mono);font-size:12px">${r.pantalla || "-"}</td>
         </tr>`).join("");
-      } catch (e) {}
+      } catch (e) {
+        if (tb) tb.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#fbbf24">⚠️ Falta desplegar la Edge Function <code>api</code> en Supabase o crear la tabla <code>visitas_web</code>.</td></tr>`;
+      }
     }
 
     async function cargarServidor() {

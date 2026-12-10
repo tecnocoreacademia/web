@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Laboratorio Gratis SMR y ASIR · Calculadora Subnetting, chmod, SQL y Test · TecnoCore</title>
+  <meta name="description" content="Herramientas interactivas gratuitas para estudiantes de SMR, ASIR y Linux: calculadora visual de subnetting IPv4, simulador chmod, playground SQL en vivo, generador Bash y test de nivel.">
+  <meta name="keywords" content="calculadora subnetting ipv4, simulador chmod linux, playground sql online gratis, test examen SMR ASIR, generador scripts bash">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://tecnocoreacademia.github.io/web/laboratorio.html">
+  <meta property="og:title" content="Laboratorio Interactivo Gratis · TecnoCore Academia">
+  <meta property="og:description" content="Calculadora IPv4, Simulador chmod, SQL Playground en el navegador, Generador Bash y Simulacro de Examen SMR/ASIR.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tecnocoreacademia.github.io/web/laboratorio.html">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/logo.png">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="assets/tecnocore.css">
+  <script src="https://cdn.jsdelivr.net/npm/alasql@4.4.0/dist/alasql.min.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Laboratorio Interactivo TecnoCore (Subnetting, chmod, SQL, Bash y Test SMR/ASIR)",
+    "url": "https://tecnocoreacademia.github.io/web/laboratorio.html",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Web",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+  }
+  </script>
+  <style>
+    .lab-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 22px; }
+    .lab-tab {
+      padding: 10px 16px; border-radius: 12px; border: 1.5px solid var(--border);
+      background: var(--surface); color: var(--muted); font: 700 13px var(--sans);
+      cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; gap: 7px;
+    }
+    .lab-tab:hover { border-color: var(--border-hi); color: var(--text); }
+    .lab-tab.active { background: var(--sky-dark); border-color: var(--sky); color: #fff; }
+    .lab-panel { display: none; animation: tcFadeIn 0.25s ease; }
+    .lab-panel.active { display: block; }
+    .sub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 14px; }
+    .sub-box { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+    .sub-lbl { font: 800 10.5px var(--mono); color: var(--muted); text-transform: uppercase; }
+    .sub-val { font: 800 15px var(--mono); color: var(--sky); margin-top: 4px; word-break: break-all; }
+    .chmod-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 16px 0; }
+    .chmod-col { background: var(--bg-2); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .chmod-col label { display: flex; align-items: center; gap: 8px; font-size: 13.5px; padding: 5px 0; cursor: pointer; }
+    .chmod-col input { width: 17px; height: 17px; accent-color: var(--sky); }
+    .sql-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; margin-top: 12px; }
+    .sql-table { width: 100%; border-collapse: collapse; font: 13px var(--mono); }
+    .sql-table th { background: var(--bg-2); padding: 9px 12px; text-align: left; color: var(--sky); border-bottom: 1px solid var(--border); }
+    .sql-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); color: var(--text); }
+    .quiz-q { background: var(--bg-2); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+    .quiz-opt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; cursor: pointer; margin-top: 6px; border: 1px solid transparent; transition: 0.15s; }
+    .quiz-opt:hover { background: rgba(56,189,248,0.08); border-color: var(--border); }
+  </style>
+</head>
+<body data-page="laboratorio">
+
+  <main class="wrap" style="padding-top:20px;padding-bottom:60px">
+    <nav class="tc-breadcrumb" aria-label="Ruta de navegación">
+      <a href="index.html">Inicio</a><span class="sep"></span><span>Laboratorio Interactivo</span>
+    </nav>
+
+    <div class="pill gold"><span class="dot"></span> HERRAMIENTAS 100% GRATUITAS PARA SMR, ASIR Y LINUX</div>
+    <h1>Laboratorio <span class="grad">Interactivo TecnoCore</span></h1>
+    <p class="lead">Practica redes, permisos Linux, consultas SQL reales, generación de scripts Bash y ponte a prueba con nuestro simulacro de examen sin instalar nada.</p>
+
+    <div class="lab-tabs tc-mobile-snap" id="lab-tabs">
+      <button type="button" class="lab-tab active" data-tab="subnet" onclick="switchLab('subnet')">🌐 Calculadora Subnetting</button>
+      <button type="button" class="lab-tab" data-tab="chmod" onclick="switchLab('chmod')">🔐 Simulador chmod</button>
+      <button type="button" class="lab-tab" data-tab="sql" onclick="switchLab('sql')">🗄️ Playground SQL</button>
+      <button type="button" class="lab-tab" data-tab="bash" onclick="switchLab('bash')">⚙️ Generador Bash</button>
+      <button type="button" class="lab-tab" data-tab="test" onclick="switchLab('test')">📝 Test SMR / ASIR</button>
+    </div>
+
+    <!-- 1. CALCULADORA SUBNETTING -->
+    <section id="lab-subnet" class="lab-panel active card">
+      <h2 style="margin-bottom:6px">🌐 Calculadora Visual de Subnetting IPv4</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px">Introduce una dirección IP y su prefijo CIDR (ejemplo: <code>192.168.10.45/26</code>) para obtener todos los parámetros de red paso a paso.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+        <div class="field" style="flex:1;min-width:200px;margin:0">
+          <label for="sub-ip">Dirección IPv4</label>
+          <input type="text" id="sub-ip" class="tc-input" value="192.168.1.45" placeholder="Ej. 192.168.1.45">
+        </div>
+        <div class="field" style="width:140px;margin:0">
+          <label for="sub-cidr">CIDR (/0 - /32)</label>
+          <select id="sub-cidr" class="tc-select"></select>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="calcSubnet()">Calcular Red →</button>
+      </div>
+      <div class="sub-grid" id="sub-results"></div>
+      <div id="sub-binary" style="margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--bg-2);border:1px solid var(--border);font:12px/1.7 var(--mono);color:var(--muted)"></div>
+    </section>
+
+    <!-- 2. SIMULADOR CHMOD -->
+    <section id="lab-chmod" class="lab-panel card">
+      <h2 style="margin-bottom:6px">🔐 Simulador Interactivo de Permisos Linux (<code>chmod</code>)</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:14px">Marca los permisos para Propietario (u), Grupo (g) y Otros (o) o usa un preset rápido.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+        <button type="button" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="setChmodPreset('755')">755 (Script / Carpeta)</button>
+        <button type="button" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="setChmodPreset('644')">644 (Archivo Web)</button>
+        <button type="button" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="setChmodPreset('600')">600 (Clave SSH Privada)</button>
+        <button type="button" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;min-height:auto" onclick="setChmodPreset('700')">700 (Solo Dueño)</button>
+      </div>
+      <div class="chmod-grid">
+        <div class="chmod-col">
+          <strong style="color:var(--sky);font-size:13px">👤 Propietario (u)</strong>
+          <label><input type="checkbox" id="ch-ur" checked onchange="calcChmod()"> Lectura (r = 4)</label>
+          <label><input type="checkbox" id="ch-uw" checked onchange="calcChmod()"> Escritura (w = 2)</label>
+          <label><input type="checkbox" id="ch-ux" checked onchange="calcChmod()"> Ejecución (x = 1)</label>
+        </div>
+        <div class="chmod-col">
+          <strong style="color:var(--gold-light);font-size:13px">👥 Grupo (g)</strong>
+          <label><input type="checkbox" id="ch-gr" checked onchange="calcChmod()"> Lectura (r = 4)</label>
+          <label><input type="checkbox" id="ch-gw" onchange="calcChmod()"> Escritura (w = 2)</label>
+          <label><input type="checkbox" id="ch-gx" checked onchange="calcChmod()"> Ejecución (x = 1)</label>
+        </div>
+        <div class="chmod-col">
+          <strong style="color:#4ade80);font-size:13px">🌍 Otros (o)</strong>
+          <label><input type="checkbox" id="ch-or" checked onchange="calcChmod()"> Lectura (r = 4)</label>
+          <label><input type="checkbox" id="ch-ow" onchange="calcChmod()"> Escritura (w = 2)</label>
+          <label><input type="checkbox" id="ch-ox" checked onchange="calcChmod()"> Ejecución (x = 1)</label>
+        </div>
+      </div>
+      <div class="sub-grid">
+        <div class="sub-box"><div class="sub-lbl">Valor Octal</div><div class="sub-val" id="ch-octal">755</div></div>
+        <div class="sub-box"><div class="sub-lbl">Notación Simbólica</div><div class="sub-val" id="ch-sym">-rwxr-xr-x</div></div>
+        <div class="sub-box" style="grid-column:span 2"><div class="sub-lbl">Comando listo para copiar</div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px"><code id="ch-cmd" style="font:800 15px var(--mono);color:#4ade80">chmod 755 mi_script.sh</code><button type="button" class="btn btn-primary" style="padding:5px 12px;font-size:12px;min-height:auto" onclick="copyText(document.getElementById('ch-cmd').textContent)">📋 Copiar</button></div></div>
+      </div>
+    </section>
+
+    <!-- 3. PLAYGROUND SQL -->
+    <section id="lab-sql" class="lab-panel card">
+      <h2 style="margin-bottom:6px">🗄️ Playground SQL en Vivo (En tu navegador)</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:12px">Base de datos precargada con las tablas <code>alumnos</code> (id, nombre, ciclo, nota) y <code>cursos</code> (id, titulo, horas, precio). Ejecuta consultas reales al instante.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px;min-height:auto" onclick="setSql('SELECT * FROM alumnos ORDER BY nota DESC;')">Ver alumnos por nota</button>
+        <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px;min-height:auto" onclick="setSql('SELECT ciclo, COUNT(*) AS total, AVG(nota) AS media FROM alumnos GROUP BY ciclo;')">Media por ciclo (GROUP BY)</button>
+        <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px;min-height:auto" onclick="setSql('SELECT * FROM cursos WHERE precio = 0 OR horas >= 20;')">Cursos gratis o +20h</button>
+      </div>
+      <textarea id="sql-editor" class="tc-textarea" style="font-family:var(--mono);font-size:13.5px;min-height:110px">SELECT nombre, ciclo, nota FROM alumnos WHERE nota >= 8 ORDER BY nota DESC;</textarea>
+      <div style="margin-top:10px;display:flex;gap:10px;align-items:center">
+        <button type="button" class="btn btn-primary" onclick="runSql()">▶ Ejecutar Consulta SQL</button>
+        <span id="sql-status" style="font-size:12.5px;color:var(--muted)"></span>
+      </div>
+      <div id="sql-output" class="sql-table-wrap"></div>
+    </section>
+
+    <!-- 4. GENERADOR DE SCRIPTS BASH -->
+    <section id="lab-bash" class="lab-panel card">
+      <h2 style="margin-bottom:6px">⚙️ Generador Automático de Scripts Bash</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:14px">Elige qué tarea quieres automatizar y genera un script profesional con control de errores (<code>set -euo pipefail</code>) listo para descargar.</p>
+      <div class="grid-2">
+        <div class="field">
+          <label for="bash-tpl">Plantilla de automatización</label>
+          <select id="bash-tpl" class="tc-select" onchange="genBash()">
+            <option value="backup">📦 Backup comprimido (.tar.gz) con fecha</option>
+            <option value="monitor">📊 Monitor de CPU, RAM y Disco</option>
+            <option value="usuarios">👥 Creación segura de usuarios en lote</option>
+            <option value="puertos">🌐 Auditoría rápida de puertos y red</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="bash-param">Ruta / Objetivo (ej. /var/www o 80,443)</label>
+          <input type="text" id="bash-param" class="tc-input" value="/var/www/html" oninput="genBash()">
+        </div>
+      </div>
+      <div class="tc-code-wrap">
+        <div class="tc-code-head">
+          <span>SCRIPT BASH GENERADO</span>
+          <div style="display:flex;gap:8px">
+            <button type="button" class="tc-copy-btn" onclick="copyText(document.getElementById('bash-code').textContent)">📋 Copiar</button>
+            <button type="button" class="tc-copy-btn" onclick="downloadBash()">📥 Descargar .sh</button>
+          </div>
+        </div>
+        <pre class="tc-code-pre"><code id="bash-code"></code></pre>
+      </div>
+    </section>
+
+    <!-- 5. TEST DE NIVEL SMR / ASIR -->
+    <section id="lab-test" class="lab-panel card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+        <div>
+          <h2 style="margin-bottom:4px">📝 Simulacro de Examen SMR &amp; ASIR (Reto Semanal)</h2>
+          <p style="font-size:13.5px;color:var(--muted);margin:0">Responde estas 8 preguntas clave de Sistemas, Redes, Bash y SQL para medir tu nivel real.</p>
+        </div>
+        <button type="button" class="btn btn-ghost" onclick="renderQuiz()">🔄 Nuevas preguntas</button>
+      </div>
+      <div id="quiz-container"></div>
+      <button type="button" class="btn btn-gold" style="width:100%;margin-top:10px" onclick="gradeQuiz()">Corregir Test al Instante →</button>
+      <div id="quiz-result" style="display:none;margin-top:16px;padding:18px;border-radius:14px;background:var(--bg-2);border:1.5px solid var(--border-hi)"></div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    function switchLab(tab) {
+      document.querySelectorAll(".lab-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".lab-panel").forEach(p => p.classList.toggle("active", p.id === `lab-${tab}`));
+    }
+    function copyText(txt) {
+      navigator.clipboard?.writeText(txt).then(() => window.tcToast && window.tcToast("Copiado al portapapeles ✓", "success"));
+    }
+
+    // --- 1. SUBNETTING ---
+    (function initCidr() {
+      const sel = document.getElementById("sub-cidr");
+      for (let i = 8; i <= 32; i++) {
+        const opt = document.createElement("option");
+        opt.value = i;
+        opt.textContent = `/${i}`;
+        if (i === 24) opt.selected = true;
+        sel.appendChild(opt);
+      }
+    })();
+    function ipToInt(ip) {
+      const p = ip.trim().split(".").map(Number);
+      if (p.length !== 4 || p.some(x => isNaN(x) || x < 0 || x > 255)) return null;
+      return ((p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]) >>> 0;
+    }
+    function intToIp(n) { return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join("."); }
+    function intToBin(n) { return [24, 16, 8, 0].map(s => ((n >>> s) & 255).toString(2).padStart(8, "0")).join("."); }
+    function calcSubnet() {
+      const ipInt = ipToInt(document.getElementById("sub-ip").value);
+      const cidr = parseInt(document.getElementById("sub-cidr").value, 10);
+      const resBox = document.getElementById("sub-results");
+      if (ipInt === null) { resBox.innerHTML = `<div style="color:var(--red)">IPv4 inválida. Usa formato A.B.C.D</div>`; return; }
+      const mask = cidr === 0 ? 0 : (0xffffffff << (32 - cidr)) >>> 0;
+      const wild = (~mask) >>> 0;
+      const net = (ipInt & mask) >>> 0;
+      const broad = (net | wild) >>> 0;
+      const hosts = cidr >= 31 ? (cidr === 32 ? 1 : 2) : Math.pow(2, 32 - cidr) - 2;
+      const first = cidr >= 31 ? net : (net + 1) >>> 0;
+      const last = cidr >= 31 ? broad : (broad - 1) >>> 0;
+      resBox.innerHTML = `
+        <div class="sub-box"><div class="sub-lbl">Dirección de Red</div><div class="sub-val">${intToIp(net)}/${cidr}</div></div>
+        <div class="sub-box"><div class="sub-lbl">Máscara Decimal</div><div class="sub-val">${intToIp(mask)}</div></div>
+        <div class="sub-box"><div class="sub-lbl">Broadcast</div><div class="sub-val">${intToIp(broad)}</div></div>
+        <div class="sub-box"><div class="sub-lbl">Primer Host Útil</div><div class="sub-val">${intToIp(first)}</div></div>
+        <div class="sub-box"><div class="sub-lbl">Último Host Útil</div><div class="sub-val">${intToIp(last)}</div></div>
+        <div class="sub-box"><div class="sub-lbl">Hosts Disponibles</div><div class="sub-val">${hosts.toLocaleString("es-ES")}</div></div>
+      `;
+      document.getElementById("sub-binary").innerHTML = `
+        <div><strong>IP Binario:</strong>      ${intToBin(ipInt)}</div>
+        <div><strong>Máscara Binario:</strong> ${intToBin(mask)}</div>
+        <div><strong>Wildcard:</strong>        ${intToIp(wild)}</div>
+      `;
+    }
+
+    // --- 2. CHMOD ---
+    function calcChmod() {
+      const val = (r, w, x) => (r ? 4 : 0) + (w ? 2 : 0) + (x ? 1 : 0);
+      const sym = (r, w, x) => (r ? "r" : "-") + (w ? "w" : "-") + (x ? "x" : "-");
+      const u = val(ch("ur"), ch("uw"), ch("ux")), g = val(ch("gr"), ch("gw"), ch("gx")), o = val(ch("or"), ch("ow"), ch("ox"));
+      const oct = `${u}${g}${o}`;
+      document.getElementById("ch-octal").textContent = oct;
+      document.getElementById("ch-sym").textContent = "-" + sym(ch("ur"), ch("uw"), ch("ux")) + sym(ch("gr"), ch("gw"), ch("gx")) + sym(ch("or"), ch("ow"), ch("ox"));
+      document.getElementById("ch-cmd").textContent = `chmod ${oct} mi_script.sh`;
+    }
+    function ch(id) { return document.getElementById(`ch-${id}`).checked; }
+    function setChmodPreset(oct) {
+      const map = { "0": [0,0,0], "1": [0,0,1], "2": [0,1,0], "4": [1,0,0], "5": [1,0,1], "6": [1,1,0], "7": [1,1,1] };
+      ["u", "g", "o"].forEach((p, i) => {
+        const b = map[oct[i]] || [0,0,0];
+        document.getElementById(`ch-${p}r`).checked = !!b[0];
+        document.getElementById(`ch-${p}w`).checked = !!b[1];
+        document.getElementById(`ch-${p}x`).checked = !!b[2];
+      });
+      calcChmod();
+    }
+
+    // --- 3. SQL PLAYGROUND ---
+    let sqlReady = false;
+    function initSqlDb() {
+      if (sqlReady || typeof alasql === "undefined") return;
+      alasql("CREATE TABLE alumnos (id INT, nombre STRING, ciclo STRING, nota NUMBER)");
+      alasql("INSERT INTO alumnos VALUES (1,'Carlos Prieto','ASIR',9.5),(2,'Lucía Gómez','ASIR',8.7),(3,'Alejandro Martín','SMR',8.0),(4,'Elena Ruiz','SMR',7.4),(5,'Marcos Díaz','ASIR',9.1)");
+      alasql("CREATE TABLE cursos (id INT, titulo STRING, horas INT, precio NUMBER)");
+      alasql("INSERT INTO cursos VALUES (1,'Linux y Terminal Desde Cero',15,0),(2,'Bash Scripting Profesional',22,19),(3,'Redes y Subnetting ASIR',20,24),(4,'SQL y MySQL Práctico',18,0)");
+      sqlReady = true;
+    }
+    function setSql(q) { document.getElementById("sql-editor").value = q; runSql(); }
+    function runSql() {
+      initSqlDb();
+      const out = document.getElementById("sql-output");
+      const st = document.getElementById("sql-status");
+      if (typeof alasql === "undefined") { st.textContent = "Cargando motor SQL..."; return; }
+      try {
+        const res = alasql(document.getElementById("sql-editor").value);
+        const rows = Array.isArray(res) ? res : [res];
+        if (rows.length === 0 || typeof rows[0] !== "object") {
+          out.innerHTML = `<div style="padding:14px;color:var(--green)">✓ Consulta ejecutada correctamente (${rows.length} resultado).</div>`;
+          st.textContent = "OK";
+          return;
+        }
+        const cols = Object.keys(rows[0]);
+        out.innerHTML = `<table class="sql-table"><thead><tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${cols.map(c => `<td>${r[c] ?? "NULL"}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+        st.textContent = `✓ ${rows.length} filas devueltas`;
+      } catch (err) {
+        out.innerHTML = `<div style="padding:14px;color:var(--red)">❌ Error SQL: ${err.message}</div>`;
+        st.textContent = "Error";
+      }
+    }
+
+    // --- 4. GENERADOR BASH ---
+    function genBash() {
+      const tpl = document.getElementById("bash-tpl").value;
+      const p = (document.getElementById("bash-param").value || "/var/www/html").trim();
+      const scripts = {
+        backup: `#!/usr/bin/env bash\n# Backup automático generado en TecnoCore Academia\nset -euo pipefail\n\nORIGEN="${p}"\nDESTINO="/var/backups"\nFECHA=$(date +"%Y-%m-%d_%H-%M")\nmkdir -p "$DESTINO"\ntar -czf "$DESTINO/backup_$FECHA.tar.gz" "$ORIGEN"\necho "[OK] Backup creado: $DESTINO/backup_$FECHA.tar.gz"`,
+        monitor: `#!/usr/bin/env bash\n# Monitor de sistema generado en TecnoCore Academia\nset -euo pipefail\n\necho "=== ESTADO DEL SERVIDOR ($(hostname)) ==="\necho "Disco (${p}):"; df -h "${p}" | tail -n 1\necho "Memoria RAM:"; free -h\necho "Carga CPU:"; uptime`,
+        usuarios: `#!/usr/bin/env bash\n# Alta segura de usuario Linux - TecnoCore Academia\nset -euo pipefail\n\nUSUARIO="${p.replace(/[^a-zA-Z0-9_-]/g, "") || "alumno"}"\nif id "$USUARIO" &>/dev/null; then\n  echo "[INFO] El usuario $USUARIO ya existe."\nelse\n  sudo useradd -m -s /bin/bash "$USUARIO"\n  echo "[OK] Usuario $USUARIO creado con su /home."\nfi`,
+        puertos: `#!/usr/bin/env bash\n# Auditoría rápida de puertos - TecnoCore Academia\nset -euo pipefail\n\necho "Puertos escuchando actualmente:"\nss -tulnp | head -n 20\necho "Comprobando conectividad hacia ${p}:"\nping -c 3 "${p}" || true`
+      };
+      document.getElementById("bash-code").textContent = scripts[tpl] || scripts.backup;
+    }
+    function downloadBash() {
+      const blob = new Blob([document.getElementById("bash-code").textContent], { type: "text/x-shellscript" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `tecnocore_${document.getElementById("bash-tpl").value}.sh`;
+      a.click();
+    }
+
+    // --- 5. TEST SMR / ASIR ---
+    const PREGUNTAS = [
+      { q: "¿Qué comando muestra los puertos TCP y UDP que están escuchando en Linux?", opts: ["ls -la", "ss -tulnp", "df -h", "chmod 755"], ans: 1, exp: "ss -tulnp lista sockets TCP (-t), UDP (-u), escuchando (-l), puertos numéricos (-n) y procesos (-p)." },
+      { q: "En una red 192.168.1.0/26, ¿cuántos hosts útiles existen?", opts: ["64", "62", "30", "126"], ans: 1, exp: "32 - 26 = 6 bits de host → 2^6 - 2 = 62 hosts útiles." },
+      { q: "¿Qué significa el permiso octal chmod 640 archivo.txt?", opts: ["rwxr--r--", "rw-r-----", "rwx------", "rw-rw-r--"], ans: 1, exp: "6 = rw- (dueño), 4 = r-- (grupo), 0 = --- (otros)." },
+      { q: "¿Por qué es peligroso ejecutar DELETE FROM usuarios; sin WHERE?", opts: ["Borra solo el primer registro", "Da error de sintaxis", "Elimina TODAS las filas de la tabla", "Reinicia MySQL"], ans: 2, exp: "Sin cláusula WHERE, DELETE elimina absolutamente todas las filas de la tabla." },
+      { q: "¿Qué línea inicial en Bash detiene el script si ocurre cualquier error?", opts: ["set -euo pipefail", "echo $?", "#!/bin/sh", "exit 1"], ans: 0, exp: "set -euo pipefail activa salida inmediata ante errores (-e), variables indefinidas (-u) y fallos en tuberías." },
+      { q: "¿Qué protocolo resuelve nombres de dominio a direcciones IP?", opts: ["DHCP", "ARP", "DNS", "ICMP"], ans: 2, exp: "DNS (puerto 53) traduce nombres como google.com a direcciones IP." },
+      { q: "¿Qué comando de Linux cambia el propietario de un archivo?", opts: ["chmod", "chown", "chgrp", "passwd"], ans: 1, exp: "chown (change owner) cambia el usuario/grupo propietario." },
+      { q: "En SQL, ¿qué cláusula filtra grupos creados con GROUP BY?", opts: ["WHERE", "ORDER BY", "HAVING", "DISTINCT"], ans: 2, exp: "WHERE filtra filas antes de agrupar; HAVING filtra grupos después de GROUP BY." }
+    ];
+    function renderQuiz() {
+      document.getElementById("quiz-result").style.display = "none";
+      document.getElementById("quiz-container").innerHTML = PREGUNTAS.map((item, idx) => `
+        <div class="quiz-q" id="qq-${idx}">
+          <div style="font-weight:700;font-size:14.5px;margin-bottom:6px">${idx + 1}. ${item.q}</div>
+          ${item.opts.map((o, oi) => `
+            <label class="quiz-opt"><input type="radio" name="q${idx}" value="${oi}"> <span>${o}</span></label>
+          `).join("")}
+          <div id="qexp-${idx}" style="display:none;font-size:12.5px;margin-top:8px;padding:8px 10px;border-radius:8px"></div>
+        </div>
+      `).join("");
+    }
+    function gradeQuiz() {
+      let ok = 0;
+      PREGUNTAS.forEach((item, idx) => {
+        const sel = document.querySelector(`input[name="q${idx}"]:checked`);
+        const expEl = document.getElementById(`qexp-${idx}`);
+        const isOk = sel && parseInt(sel.value, 10) === item.ans;
+        if (isOk) ok++;
+        expEl.style.display = "block";
+        expEl.style.background = isOk ? "rgba(34,197,94,0.12)" : "rgba(239,68,68,0.12)";
+        expEl.style.color = isOk ? "#4ade80" : "#fca5a5";
+        expEl.innerHTML = `${isOk ? "✅ ¡Correcto!" : `❌ Respuesta correcta: <strong>${item.opts[item.ans]}</strong>`} — ${item.exp}`;
+      });
+      const nota = ((ok / PREGUNTAS.length) * 10).toFixed(1);
+      const resBox = document.getElementById("quiz-result");
+      resBox.style.display = "block";
+      resBox.innerHTML = `
+        <h3 style="margin:0 0 6px">Tu puntuación: <span style="color:var(--gold-light)">${ok}/${PREGUNTAS.length} (${nota} / 10)</span></h3>
+        <p style="font-size:13.5px;color:var(--muted);margin-bottom:14px">${ok >= 6 ? "¡Muy buen nivel técnico! Sigue perfeccionándolo en nuestros cursos." : "Tienes margen de mejora rápido. Con nuestros cursos o clases particulares aprobarás sin problema."}</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <a href="cursos.html" class="btn btn-primary">Ver Cursos Recomendados →</a>
+          <a href="clases-particulares.html" class="btn btn-gold">Pedir Clase Particular 🧑‍🏫</a>
+        </div>
+      `;
+      if (ok >= 6 && window.tcConfetti) window.tcConfetti();
+      resBox.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      calcSubnet();
+      calcChmod();
+      genBash();
+      renderQuiz();
+      setTimeout(() => { initSqlDb(); runSql(); }, 450);
+    });
+  </script>
+</body>
+</html>

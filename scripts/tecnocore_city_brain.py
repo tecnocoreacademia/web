@@ -393,8 +393,36 @@ def abrir_pull_request_github(repo: str, head_branch: str, titulo: str, cuerpo: 
         return {}
 
 
+def regenerar_indice_guias() -> Optional[str]:
+    try:
+        serv_dir = REPO_ROOT / "entregables_ia" / "servicios"
+        if not serv_dir.exists():
+            return None
+        items = []
+        for f in sorted(serv_dir.glob("*.html"), reverse=True):
+            raw = f.read_text(encoding="utf-8", errors="replace")
+            m_tit = re.search(r"<h1[^>]*>(.*?)</h1>", raw, re.S) or re.search(r"<title>(.*?)</title>", raw, re.S)
+            titulo = re.sub(r"<[^>]+>", "", m_tit.group(1)).strip() if m_tit else f.stem
+            t_low = titulo.lower()
+            cat = "Python" if "python" in t_low else "SQL / BBDD" if ("sql" in t_low or "mysql" in t_low) else "Redes y Linux"
+            items.append({
+                "titulo": titulo,
+                "archivo": f"entregables_ia/servicios/{f.name}",
+                "categoria": cat,
+                "resumen": "Guía técnica práctica publicada por TecnoCore Academia."
+            })
+        idx_path = REPO_ROOT / "entregables_ia" / "index.json"
+        idx_path.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+        return "entregables_ia/index.json"
+    except Exception:
+        return None
+
+
 def commit_y_push_entregables(rutas_relativas: List[str], mensaje: str) -> bool:
     repo = configurar_git_local()
+    idx_rel = regenerar_indice_guias()
+    if idx_rel and idx_rel not in rutas_relativas:
+        rutas_relativas = list(rutas_relativas) + [idx_rel]
     try:
         subprocess.run(["git", "rebase", "--abort"], cwd=str(REPO_ROOT), check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run(["git", "checkout", "main"], cwd=str(REPO_ROOT), check=False)

@@ -1,0 +1,18 @@
+name: TecnoCore Recordatorios y Reto Semanal
+
+on:
+  schedule:
+    # Todos los lunes a las 10:00 UTC
+    - cron: "0 10 * * 1"
+  workflow_dispatch: {}
+
+jobs:
+  enviar-reactivacion:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ejecutar endpoint cron-reactivacion en Supabase
+        run: |
+          curl -sS -X POST "https://kzqnrfyuzcnqqjnsqtes.supabase.co/functions/v1/api/cron-reactivacion" \
+            -H "Content-Type: application/json" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "x-cron-secret: ${{ secrets.TELEGRAM_SECRET_TOKEN }}"

@@ -1,0 +1,26 @@
+[
+  {
+    "titulo": "Python desde Cero para SMR y ASIR: 10 Temas Esenciales",
+    "archivo": "entregables_ia/servicios/55-python-desde-cero-para-smr-y-asir-10-temas-esencia.html",
+    "categoria": "Python",
+    "resumen": "Guía estructurada en 10 temas prácticos para aprender Python orientado a administración de sistemas y FP."
+  },
+  {
+    "titulo": "Administración de Servicios de Red y Cortafuegos en Linux con Bash",
+    "archivo": "entregables_ia/servicios/53-administracion-de-servicios-de-red-y-cortafuegos-e.html",
+    "categoria": "Redes y Linux",
+    "resumen": "Configuración de servicios de red, UFW, iptables y automatización con scripts Bash."
+  },
+  {
+    "titulo": "Optimización y Consultas Avanzadas en MySQL para Alumnos de ASIR",
+    "archivo": "entregables_ia/servicios/51-optimizacion-y-consultas-avanzadas-en-mysql-para-a.html",
+    "categoria": "SQL / BBDD",
+    "resumen": "Índices, EXPLAIN, subconsultas y buenas prácticas para exámenes de Bases de Datos."
+  },
+  {
+    "titulo": "Automatización de Sistemas Operativos con Python para SMR y ASIR",
+    "archivo": "entregables_ia/servicios/48-automatizacion-de-sistemas-operativos-con-python-p.html",
+    "categoria": "Python",
+    "resumen": "Scripts en Python para gestionar archivos, procesos y tareas administrativas."
+  }
+]

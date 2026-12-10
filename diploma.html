@@ -341,6 +341,7 @@
     <div class="toolbar-actions">
       <button class="tbtn" onclick="history.back()">← Volver</button>
       <button class="tbtn" id="btn-dip-theme" onclick="toggleDiplomaTheme()">☀️ Modo Claro</button>
+      <a class="tbtn" id="btn-linkedin" href="#" target="_blank" rel="noopener noreferrer" style="display:none;background:#0a66c2;border-color:#38bdf8;color:#fff">🔗 Añadir a LinkedIn</a>
       <button class="tbtn tbtn-primary" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
       <button class="tbtn tbtn-gold" id="btn-descargar-html" onclick="descargarDiplomaHTML()" disabled>📥 Descargar Diploma HTML</button>
     </div>
@@ -518,6 +519,13 @@
         document.getElementById("d-codigo").textContent = data.codigo_diploma;
 
         document.title = `Diploma · ${data.alumno_nombre} · ${data.codigo_diploma}`;
+        const liBtn = document.getElementById("btn-linkedin");
+        if (liBtn) {
+          const dt = data.fecha_emision ? new Date(data.fecha_emision) : new Date();
+          const certUrl = `https://tecnocoreacademia.github.io/web/verificar-diploma.html?codigo=${encodeURIComponent(data.codigo_diploma)}`;
+          liBtn.href = `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(data.curso_titulo || "Curso TecnoCore")}&organizationName=${encodeURIComponent("TecnoCore Academia")}&issueYear=${dt.getFullYear()}&issueMonth=${dt.getMonth() + 1}&certId=${encodeURIComponent(data.codigo_diploma)}&certUrl=${encodeURIComponent(certUrl)}`;
+          liBtn.style.display = "inline-flex";
+        }
         loading.style.display = "none";
         document.getElementById("diploma-sheet").style.display = "flex";
         document.getElementById("btn-descargar-html").disabled = false;

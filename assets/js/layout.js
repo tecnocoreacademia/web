@@ -320,6 +320,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       const cmdItems = [
         { label: "🏠 Inicio", href: "index.html", hint: "Portada" },
         { label: "💻 Catálogo de Cursos y Libro", href: "cursos.html", hint: "Cursos" },
+        { label: "🧪 Laboratorio Gratis (Subnetting, chmod, SQL, Test)", href: "laboratorio.html", hint: "Herramientas" },
+        { label: "📖 Guías Técnicas SEO", href: "guias.html", hint: "Apuntes" },
         { label: "🔥 Ahora en TecnoCore (YouTube / TikTok)", href: "ahora-en-tecnocore.html", hint: "Redes" },
         { label: "🧑‍🏫 Clases Particulares SMR & ASIR", href: "clases-particulares.html", hint: "Tutorías" },
         { label: "👤 Sobre Mí (Carlos Prieto)", href: "sobre-mi.html", hint: "Historia" },
@@ -464,7 +466,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // Bottom Tab Bar móvil estilo YouTube / Instagram (iconos SVG limpios)
-    const tabPages = ["inicio", "cursos", "ahora", "clases", "sobre-mi", "verificar", "campus", "aula", "perfil", "404", "legal"];
+    const tabPages = ["inicio", "cursos", "laboratorio", "guias", "ahora", "clases", "sobre-mi", "verificar", "campus", "aula", "perfil", "404", "legal"];
     if (tabPages.includes(currentPage) && !document.getElementById("tc-mobile-tabbar")) {
       const campusHref = sessionUser
         ? (sessionUser.rol === "admin" ? "admin.html" : sessionUser.rol === "profesor" ? "profesor.html" : "campus.html")
@@ -497,6 +499,78 @@ document.addEventListener("DOMContentLoaded", async () => {
         </button>
       `;
       document.body.appendChild(bar);
+    }
+
+    // Tutor IA 24/7 flotante (conectado a /api/tutor-ia)
+    const tutorPages = ["inicio", "cursos", "laboratorio", "guias", "ahora", "clases", "sobre-mi", "campus", "aula"];
+    if (tutorPages.includes(currentPage) && !document.getElementById("tc-tutor-fab")) {
+      const fab = document.createElement("button");
+      fab.id = "tc-tutor-fab";
+      fab.type = "button";
+      fab.title = "Preguntar al Tutor IA 24/7";
+      fab.setAttribute("aria-label", "Abrir Tutor IA 24/7");
+      fab.innerHTML = "🤖 <span>Tutor IA</span>";
+      fab.style.cssText = window.innerWidth <= 768
+        ? "position:fixed;left:12px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:900;padding:8px 13px;border-radius:99px;border:1.5px solid var(--border-hi);background:var(--surface-solid,#0b162c);color:var(--sky);font:700 12px var(--sans);cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,0.4);display:inline-flex;align-items:center;gap:6px;"
+        : "position:fixed;left:20px;bottom:22px;z-index:900;padding:10px 16px;border-radius:99px;border:1.5px solid var(--border-hi);background:var(--surface-solid,#0b162c);color:var(--sky);font:700 13px var(--sans);cursor:pointer;box-shadow:0 10px 26px rgba(0,0,0,0.4);display:inline-flex;align-items:center;gap:7px;";
+      document.body.appendChild(fab);
+
+      const tModal = document.createElement("div");
+      tModal.className = "modal-bg";
+      tModal.id = "tc-tutor-modal";
+      tModal.innerHTML = `
+        <div class="modal-card" style="max-width:480px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <span style="font:800 12px var(--mono);color:var(--sky)">🤖 TUTOR IA TECNOCORE 24/7</span>
+            <button type="button" class="drawer-close" aria-label="Cerrar" onclick="document.getElementById('tc-tutor-modal').classList.remove('open')">✕</button>
+          </div>
+          <div id="tc-tutor-chat" style="max-height:280px;overflow-y:auto;display:grid;gap:8px;padding:10px;border-radius:12px;background:var(--bg-2);border:1px solid var(--border);margin-bottom:12px;font-size:13.5px;line-height:1.55">
+            <div style="color:var(--text)">¡Hola! Soy el Tutor IA de TecnoCore. Pregúntame dudas de <strong>Linux, Bash, Subnetting, SQL, Python</strong> o sobre nuestros cursos.</div>
+          </div>
+          <form id="tc-tutor-form" style="display:flex;gap:8px">
+            <input type="text" id="tc-tutor-in" class="tc-input" placeholder="Ej. ¿Cómo funciona chmod 755?" required style="flex:1">
+            <button type="submit" class="btn btn-primary" style="padding:8px 14px">Enviar</button>
+          </form>
+        </div>
+      `;
+      document.body.appendChild(tModal);
+
+      fab.onclick = () => {
+        tModal.classList.add("open");
+        setTimeout(() => document.getElementById("tc-tutor-in")?.focus(), 50);
+      };
+
+      document.getElementById("tc-tutor-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const inp = document.getElementById("tc-tutor-in");
+        const chat = document.getElementById("tc-tutor-chat");
+        const q = inp.value.trim();
+        if (!q) return;
+        inp.value = "";
+        chat.innerHTML += `<div style="text-align:right;color:var(--sky);font-weight:600">${q.replace(/</g, "&lt;")}</div>`;
+        const waitId = "tw-" + Date.now();
+        chat.innerHTML += `<div id="${waitId}" style="color:var(--muted)">Pensando...</div>`;
+        chat.scrollTop = chat.scrollHeight;
+        try {
+          const cfg = window.TC_CONFIG || {};
+          const r = await fetch(`${cfg.FUNCTIONS_URL}/api/tutor-ia`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
+              "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`
+            },
+            body: JSON.stringify({ pregunta: q })
+          });
+          const d = await r.json();
+          const el = document.getElementById(waitId);
+          if (el) el.innerHTML = (d.respuesta || "No pude responder ahora.").replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
+        } catch (_) {
+          const el = document.getElementById(waitId);
+          if (el) el.textContent = "Error de conexión con el Tutor IA.";
+        }
+        chat.scrollTop = chat.scrollHeight;
+      });
     }
   };
   initGlobalPolish();
@@ -830,6 +904,8 @@ document.addEventListener("DOMContentLoaded", async () => {
               <a href="cursos.html?q=Bash" class="tc-mega-item"><span>💻</span><div>Bash Scripting<span class="tc-mega-sub">Automatización y scripts reales</span></div></a>
               <a href="cursos.html?q=Redes" class="tc-mega-item"><span>🌐</span><div>Redes y Seguridad<span class="tc-mega-sub">Subnetting, DNS, UFW e iptables</span></div></a>
               <a href="cursos.html?q=SQL" class="tc-mega-item"><span>🗄️</span><div>Bases de Datos SQL<span class="tc-mega-sub">MySQL, consultas y modelado</span></div></a>
+              <a href="laboratorio.html" class="tc-mega-item"><span>🧪</span><div>Laboratorio Interactivo<span class="tc-mega-sub">Subnetting, chmod, SQL y Test gratis</span></div></a>
+              <a href="guias.html" class="tc-mega-item"><span>📖</span><div>Guías Técnicas SEO<span class="tc-mega-sub">Tutoriales prácticos de SMR/ASIR</span></div></a>
               <a href="https://www.amazon.es/dp/B0HNN3W7JZ" target="_blank" rel="noopener" class="tc-mega-item"><span>📘</span><div>Supervivencia Digital 2026<span class="tc-mega-sub">Libro en Amazon Kindle (4,99 €)</span></div></a>
             </div>
           </div>
@@ -858,6 +934,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="drawer-sec">Navegación</div>
         <a href="index.html" class="drawer-link ${currentPage === 'inicio' ? 'active' : ''}">🏠 Inicio</a>
         <a href="cursos.html" class="drawer-link ${currentPage === 'cursos' ? 'active' : ''}">💻 Cursos y Libro</a>
+        <a href="laboratorio.html" class="drawer-link ${currentPage === 'laboratorio' ? 'active' : ''}">🧪 Laboratorio Gratis</a>
+        <a href="guias.html" class="drawer-link ${currentPage === 'guias' ? 'active' : ''}">📖 Guías Técnicas</a>
         <a href="ahora-en-tecnocore.html" class="drawer-link ${currentPage === 'ahora' ? 'active' : ''}">🔥 Ahora en TecnoCore</a>
         <a href="clases-particulares.html" class="drawer-link ${currentPage === 'clases' ? 'active' : ''}">🧑‍🏫 Clases Particulares</a>
         <a href="sobre-mi.html" class="drawer-link ${currentPage === 'sobre-mi' ? 'active' : ''}">👤 Sobre Mí</a>
@@ -922,6 +1000,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           <h4 style="font-size:15px;color:#fff;margin-bottom:12px;font-weight:800">Formación y Servicios</h4>
           <ul style="list-style:none;font-size:13.5px;line-height:2.1;color:var(--muted)">
             <li><a href="cursos.html" style="color:var(--sky)">→ Catálogo de Cursos Online</a></li>
+            <li><a href="laboratorio.html" style="color:var(--sky)">→ Laboratorio Gratis (Subnetting, chmod, SQL)</a></li>
+            <li><a href="guias.html" style="color:var(--sky)">→ Guías Técnicas SMR y ASIR</a></li>
             <li><a href="ahora-en-tecnocore.html" style="color:var(--sky)">→ Ahora en TecnoCore (Redes)</a></li>
             <li><a href="clases-particulares.html" style="color:var(--sky)">→ Tutorías y Clases Particulares</a></li>
             <li><a href="sobre-mi.html" style="color:var(--sky)">→ Sobre Mí (Carlos Prieto)</a></li>

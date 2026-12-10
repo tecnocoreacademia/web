@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Guías Técnicas SEO · Linux, Bash, Python, Redes y SQL · TecnoCore Academia</title>
+  <meta name="description" content="Guías técnicas prácticas y gratuitas sobre Linux, Bash, Python, MySQL y Redes para estudiantes de SMR y ASIR en TecnoCore Academia.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://tecnocoreacademia.github.io/web/guias.html">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="assets/tecnocore.css">
+</head>
+<body data-page="guias">
+  <main class="wrap" style="padding-top:20px;padding-bottom:60px">
+    <nav class="tc-breadcrumb" aria-label="Ruta de navegación">
+      <a href="index.html">Inicio</a><span class="sep"></span><span>Guías Técnicas</span>
+    </nav>
+
+    <div class="pill"><span class="dot"></span> ARTÍCULOS Y GUÍAS TÉCNICAS</div>
+    <h1>Guías Técnicas <span class="grad">TecnoCore</span></h1>
+    <p class="lead">Apuntes, tutoriales y chuletas generadas y actualizadas continuamente para reforzar tus módulos de SMR, ASIR y programación.</p>
+
+    <div class="card" style="margin-bottom:20px;padding:14px 18px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <input type="text" id="guias-buscar" class="tc-input" placeholder="Buscar guía (ej. MySQL, Python, Cortafuegos...)" style="flex:1;min-width:220px" oninput="renderGuias()">
+      <select id="guias-cat" class="tc-select" style="width:180px" onchange="renderGuias()">
+        <option value="">Todas las áreas</option>
+        <option value="Python">Python</option>
+        <option value="Redes y Linux">Redes y Linux</option>
+        <option value="SQL / BBDD">SQL / BBDD</option>
+      </select>
+    </div>
+
+    <div id="guias-grid" class="grid-2">
+      <div class="tc-skeleton"></div>
+      <div class="tc-skeleton"></div>
+    </div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    let guiasCache = [];
+    function renderGuias() {
+      const q = (document.getElementById("guias-buscar").value || "").trim().toLowerCase();
+      const cat = document.getElementById("guias-cat").value;
+      const lista = guiasCache.filter(g => {
+        if (cat && g.categoria !== cat) return false;
+        if (q && !(g.titulo + " " + (g.resumen || "") + " " + (g.categoria || "")).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const grid = document.getElementById("guias-grid");
+      if (lista.length === 0) {
+        grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted)">No se encontraron guías con ese filtro.</div>`;
+        return;
+      }
+      grid.innerHTML = lista.map(g => `
+        <article class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+          <div>
+            <span class="badge badge-publicado" style="margin-bottom:10px">${g.categoria || "IT"}</span>
+            <h3 style="font-size:17px;margin-bottom:8px">${g.titulo}</h3>
+            <p style="font-size:13.5px;color:var(--muted);line-height:1.6">${g.resumen || ""}</p>
+          </div>
+          <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);display:flex;gap:8px">
+            <a href="${g.archivo}" target="_blank" rel="noopener" class="btn btn-primary" style="flex:1;font-size:13px">📖 Leer Guía Completa →</a>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      try {
+        const res = await fetch("entregables_ia/index.json");
+        guiasCache = await res.json();
+        renderGuias();
+      } catch (e) {
+        document.getElementById("guias-grid").innerHTML = `<div class="card" style="grid-column:1/-1;color:var(--muted)">No se pudieron cargar las guías.</div>`;
+      }
+    });
+  </script>
+</body>
+</html>

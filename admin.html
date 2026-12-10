@@ -395,6 +395,10 @@
             <label for="c-form-profesor">Profesor asignado al curso</label>
             <select id="c-form-profesor" class="tc-select"></select>
           </div>
+          <div class="field">
+            <label for="c-form-stripe">💳 Enlace de Pago Stripe (Payment Link - opcional)</label>
+            <input type="url" id="c-form-stripe" class="tc-input" placeholder="https://buy.stripe.com/...">
+          </div>
 
           <!-- PESOS DE EVALUACIÓN (DEBEN SUMAR 100%) -->
           <div style="background:var(--bg-2);padding:12px;border-radius:12px;border:1px solid var(--border);margin-bottom:14px">
@@ -751,6 +755,7 @@
       document.getElementById("c-form-pej").value = curso ? curso.peso_ejercicios : "20";
       document.getElementById("c-form-pex").value = curso ? curso.peso_examenes_bloque : "50";
       document.getElementById("c-form-ppr").value = curso ? curso.peso_proyecto_final : "30";
+      document.getElementById("c-form-stripe").value = curso && curso.stripe_payment_link ? curso.stripe_payment_link : "";
 
       const selProf = document.getElementById("c-form-profesor");
       const docentes = globalUsuarios.filter(u => u.rol === "profesor" || u.rol === "admin");
@@ -1459,7 +1464,8 @@
         duracion_estimada_horas: parseInt(document.getElementById("c-form-horas").value) || 0,
         peso_ejercicios: parseFloat(document.getElementById("c-form-pej").value) || 20,
         peso_examenes_bloque: parseFloat(document.getElementById("c-form-pex").value) || 50,
-        peso_proyecto_final: parseFloat(document.getElementById("c-form-ppr").value) || 30
+        peso_proyecto_final: parseFloat(document.getElementById("c-form-ppr").value) || 30,
+        stripe_payment_link: document.getElementById("c-form-stripe").value.trim() || null
       };
 
       try {

@@ -82,7 +82,6 @@ CREATE TABLE public.cursos (
         CHECK (tipo_acceso IN ('gratis', 'pago_unico', 'suscripcion', 'privado_invitacion')),
     precio NUMERIC(8,2) NOT NULL DEFAULT 0.00 CHECK (precio >= 0),
     precio_oferta NUMERIC(8,2) CHECK (precio_oferta IS NULL OR precio_oferta >= 0),
-    stripe_payment_link TEXT,
     moneda VARCHAR(3) NOT NULL DEFAULT 'EUR',
     plazas_maximas INTEGER CHECK (plazas_maximas IS NULL OR plazas_maximas > 0),
     acceso_dias INTEGER CHECK (acceso_dias IS NULL OR acceso_dias > 0),

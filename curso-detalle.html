@@ -388,13 +388,8 @@
             location.href = `aula.html?curso=${curso.slug}`;
           };
         } else {
-          const esPago = parseFloat(curso.precio) > 0 && curso.tipo_acceso !== "gratis";
-          const ctaLabel = (esPago && curso.stripe_payment_link)
-            ? `Comprar Curso (€${curso.precio_oferta || curso.precio}) 💳`
-            : "Matricularme ahora 🚀";
           btnMatricular.disabled = false;
-          btnMatricular.textContent = ctaLabel;
-          if (mCtaBtn) mCtaBtn.textContent = ctaLabel;
+          btnMatricular.textContent = "Matricularme ahora 🚀";
           btnMatricular.onclick = async () => {
             if (!me.authenticated) {
               location.href = `login.html?redirect=curso-detalle.html?slug=${curso.slug}`;
@@ -405,22 +400,13 @@
               btnMatricular.disabled = true;
               btnMatricular.textContent = "Procesando...";
               const matRes = await window.TC_API.matriculas.solicitar(curso.id);
-              const payLink = matRes.stripe_payment_link || curso.stripe_payment_link;
-              if (esPago && payLink && matRes.matricula?.estado_matricula !== "activa") {
-                const sep = payLink.includes("?") ? "&" : "?";
-                const ref = `${me.usuario.id}__${curso.id}`;
-                const emailParam = me.usuario.email ? `&prefilled_email=${encodeURIComponent(me.usuario.email)}` : "";
-                window.tcToast("Redirigiendo a pasarela de pago segura Stripe...", "info");
-                location.href = `${payLink}${sep}client_reference_id=${encodeURIComponent(ref)}${emailParam}`;
-                return;
-              }
               window.tcToast("¡Matrícula solicitada con éxito!", "success");
               setTimeout(() => {
                 location.href = "campus.html";
               }, 600);
             } catch (err) {
               btnMatricular.disabled = false;
-              btnMatricular.textContent = ctaLabel;
+              btnMatricular.textContent = "Matricularme ahora 🚀";
               window.tcToast("Aviso: " + err.message, "error");
             }
           };

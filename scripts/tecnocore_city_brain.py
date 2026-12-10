@@ -870,8 +870,8 @@ EDIFICIOS_REUNION: List[Dict[str, Any]] = [
         "participantes": [1, 2, 3, 4],
         "tipos_permitidos": ["nuevo_servicio", "pack_b2b", "nuevo_curso", "mejora_web"],
         "foco": (
-            "Analiza tendencias, conversión, oferta de servicios y oportunidades B2B "
-            "para hacer crecer TecnoCore Academia con criterio."
+            "Analiza qué conceptos básicos o difíciles necesitan los alumnos de SMR, ASIR e informática "
+            "y propón fichas gratuitas de estudio ('nuevo_servicio', precio 0 €), mejoras web ('mejora_web') o cursos ('nuevo_curso')."
         ),
         "bocadillo_reunion": "Cruzando tendencias, conversión y oferta...",
     },
@@ -1134,16 +1134,37 @@ def ejecutar_campana_o_servicio_real(prop: Dict[str, Any]) -> Dict[str, Any]:
     carpeta = "marketing" if tipo == "campana_redes" else ("b2b" if tipo == "pack_b2b" else "servicios")
     slug = slugify(prop["titulo"])
 
-    prompt = f"""
-Eres el departamento de {('Marketing & Growth' if tipo == 'campana_redes' else 'Producto y Servicios')} de TecnoCore Academia (Profe Carlos).
+    if tipo == "nuevo_servicio":
+        prompt = f"""
+Eres el equipo docente de TecnoCore Academia (Profe Carlos).
+Carlos ha APROBADO esta **Ficha Gratuita de Estudio** para ayudar a alumnos de SMR, ASIR y principiantes a entender un tema básico o clave de forma cristalina:
+- Título de la ficha: {prop['titulo']}
+- Objetivo: {prop['resumen_ejecutivo']}
+- Detalles JSON: {json.dumps(prop.get('datos_json') or {}, ensure_ascii=False)}
+
+IMPORTANTE: NO hagas una página de venta ni un curso comercial. Haz una **FICHA DIDÁCTICA DE ESTUDIO GRATUITA** lista para imprimir/descargar en PDF por los alumnos:
+1. Explicación clara y sin tecnicismos raros (con analogía cotidiana).
+2. Conceptos clave o tabla resumen visual.
+3. Ejemplos reales de comandos o código comentados línea a línea (`<pre><code>...</code></pre>`).
+4. Errores típicos de examen y cómo evitarlos.
+5. 3 mini-ejercicios prácticos rápidos con su solución al final.
+
+Devuelve EXCLUSIVAMENTE un JSON válido:
+{{
+  "markdown_completo": "# Título de la Ficha\\n\\nContenido educativo completo en Markdown...",
+  "html_bloques": "<div class='block'><h3>1. Qué es y para qué sirve</h3><p>...</p></div>"
+}}
+"""
+    else:
+        prompt = f"""
+Eres el departamento de {('Marketing & Growth' if tipo == 'campana_redes' else 'B2B y Alianzas')} de TecnoCore Academia (Profe Carlos).
 Carlos ha APROBADO este proyecto y necesita el material FINAL, COMPLETO y LISTO PARA USAR hoy mismo:
 - Tipo: {tipo}
 - Título: {prop['titulo']}
 - Resumen: {prop['resumen_ejecutivo']}
-- Precio: {prop.get('precio_sugerido', 0)} €
 - Detalles JSON: {json.dumps(prop.get('datos_json') or {}, ensure_ascii=False)}
 
-Genera todo el material real (si es campaña: guiones palabra por palabra con gancho de 3s, comandos/código en pantalla, CTA, copy y hashtags; si es curso/servicio/B2B: estructura de bloques/sesiones, página de venta, copy para WhatsApp/Instagram y checklist de entrega).
+Genera todo el material real (si es campaña: guiones palabra por palabra con gancho de 3s, comandos/código en pantalla, CTA, copy y hashtags; si es B2B: propuesta clara y checklist).
 
 Devuelve EXCLUSIVAMENTE un JSON válido:
 {{

@@ -61,8 +61,9 @@
             <h3 style="font-size:17px;margin-bottom:8px">${g.titulo}</h3>
             <p style="font-size:13.5px;color:var(--muted);line-height:1.6">${g.resumen || ""}</p>
           </div>
-          <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);display:flex;gap:8px">
-            <a href="${g.archivo}" target="_blank" rel="noopener" class="btn btn-primary" style="flex:1;font-size:13px">📖 Leer Guía Completa →</a>
+          <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap">
+            <a href="${g.archivo}" target="_blank" rel="noopener" class="btn btn-primary" style="flex:1;font-size:13px">📖 Leer Guía →</a>
+            ${g.pdf ? `<a href="${g.pdf}" download target="_blank" rel="noopener" class="btn btn-gold" style="font-size:13px">📥 PDF</a>` : ""}
           </div>
         </article>
       `).join("");

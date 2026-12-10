@@ -405,9 +405,11 @@ def regenerar_indice_guias() -> Optional[str]:
             titulo = re.sub(r"<[^>]+>", "", m_tit.group(1)).strip() if m_tit else f.stem
             t_low = titulo.lower()
             cat = "Python" if "python" in t_low else "SQL / BBDD" if ("sql" in t_low or "mysql" in t_low) else "Redes y Linux"
+            pdf_file = serv_dir / f"{f.stem}.pdf"
             items.append({
                 "titulo": titulo,
                 "archivo": f"entregables_ia/servicios/{f.name}",
+                "pdf": f"entregables_ia/servicios/{pdf_file.name}" if pdf_file.exists() else "",
                 "categoria": cat,
                 "resumen": "Guía técnica práctica publicada por TecnoCore Academia."
             })
@@ -518,28 +520,146 @@ def crear_rama_y_pr_codigo(
 
 
 def envolver_entregable_html(titulo: str, subtitulo: str, cuerpo_html: str) -> str:
+    logo_uri = logo_base64()
+    logo_img = f'<img src="{logo_uri}" alt="TecnoCore Academia" class="tc-logo">' if logo_uri else ""
     return f"""<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{html.escape(titulo)} · TecnoCore City</title>
+  <title>{html.escape(titulo)} · TecnoCore Academia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <style>
-    body {{ font-family: system-ui, -apple-system, sans-serif; background:#FBF9F5; color:#141824; margin:0; padding:32px 18px; line-height:1.6; }}
-    .wrap {{ max-width:860px; margin:0 auto; background:#fff; border:2px solid #E6DFD3; border-radius:22px; padding:32px; box-shadow:0 14px 34px rgba(20,24,36,.07); }}
-    .pill {{ display:inline-block; background:#EFF6FF; color:#2563EB; font-weight:800; font-size:12px; padding:4px 12px; border-radius:999px; }}
-    h1 {{ margin:10px 0 6px; font-size:26px; }}
-    .sub {{ color:#475569; margin-bottom:24px; }}
-    .block {{ background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:14px; padding:18px; margin-bottom:16px; }}
-    pre {{ background:#0F172A; color:#E2E8F0; padding:14px; border-radius:12px; overflow-x:auto; }}
+    @page {{ size: A4; margin: 12mm; }}
+    * {{ box-sizing: border-box; }}
+    body {{
+      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+      background: #050b18;
+      color: #f8fafc;
+      margin: 0;
+      padding: 24px 16px;
+      line-height: 1.65;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }}
+    .wrap {{
+      max-width: 840px;
+      margin: 0 auto;
+      background: linear-gradient(160deg, #071329 0%, #0b1d3d 100%);
+      border: 2px solid rgba(56, 189, 248, 0.38);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }}
+    .tc-head {{
+      padding: 26px 30px 22px;
+      background: radial-gradient(circle at 15% 20%, rgba(56, 189, 248, 0.22), transparent 55%),
+                  radial-gradient(circle at 85% 80%, rgba(234, 179, 8, 0.14), transparent 55%),
+                  #040a17;
+      border-bottom: 1.5px solid rgba(56, 189, 248, 0.28);
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }}
+    .tc-logo {{
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 2.5px solid #38bdf8;
+      background: #ffffff;
+      object-fit: cover;
+      flex-shrink: 0;
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.45);
+    }}
+    .pill {{
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #38bdf8;
+      font: 800 10.5px 'JetBrains Mono', monospace;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }}
+    h1 {{
+      margin: 0 0 6px;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      line-height: 1.25;
+    }}
+    .sub {{ color: #94b2d4; margin: 0; font-size: 13.5px; }}
+    .tc-body {{ padding: 26px 30px; }}
+    .block {{
+      background: rgba(5, 11, 24, 0.72);
+      border: 1.5px solid rgba(56, 189, 248, 0.22);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      page-break-inside: avoid;
+    }}
+    .block h2, .block h3 {{
+      color: #fde047;
+      margin-top: 0;
+      font-size: 16.5px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }}
+    .block p, .block li {{ color: #cbd5e1; font-size: 13.5px; }}
+    code {{
+      font-family: 'JetBrains Mono', monospace;
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 12.5px;
+    }}
+    pre {{
+      background: #020612;
+      color: #e2e8f0;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 14px 16px;
+      border-radius: 12px;
+      overflow-x: auto;
+      font: 12.5px/1.6 'JetBrains Mono', monospace;
+    }}
+    pre code {{ background: transparent; padding: 0; color: inherit; }}
+    .tc-foot {{
+      padding: 16px 30px;
+      background: #040915;
+      border-top: 1px solid rgba(56, 189, 248, 0.18);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11.5px;
+      color: #94b2d4;
+    }}
+    .tc-foot strong {{ color: #fde047; }}
   </style>
 </head>
 <body>
   <div class="wrap">
-    <span class="pill">🤖 PRODUCIDO POR TECNOCORE CITY · {datetime.now().strftime('%d/%m/%Y %H:%M')}</span>
-    <h1>{html.escape(titulo)}</h1>
-    <p class="sub">{html.escape(subtitulo)}</p>
-    {cuerpo_html}
+    <header class="tc-head">
+      {logo_img}
+      <div>
+        <span class="pill">TecnoCore Academia · Material Oficial · {datetime.now().strftime('%d/%m/%Y')}</span>
+        <h1>{html.escape(titulo)}</h1>
+        <p class="sub">{html.escape(subtitulo)}</p>
+      </div>
+    </header>
+    <main class="tc-body">
+      {cuerpo_html}
+    </main>
+    <footer class="tc-foot">
+      <div><strong>TecnoCore Academia</strong> · Carlos José Prieto Delgado</div>
+      <div>YouTube / TikTok: @tecnocore_academia</div>
+    </footer>
   </div>
 </body>
 </html>"""
@@ -1037,24 +1157,32 @@ Devuelve EXCLUSIVAMENTE un JSON válido:
 
     rel_md = f"entregables_ia/{carpeta}/{prop['id']}-{slug}.md"
     rel_html = f"entregables_ia/{carpeta}/{prop['id']}-{slug}.html"
+    rel_pdf = f"entregables_ia/{carpeta}/{prop['id']}-{slug}.pdf"
 
+    html_completo = envolver_entregable_html(prop["titulo"], prop["resumen_ejecutivo"], html_bloques)
     (REPO_ROOT / rel_md).parent.mkdir(parents=True, exist_ok=True)
     (REPO_ROOT / rel_md).write_text(md_texto, encoding="utf-8")
-    (REPO_ROOT / rel_html).write_text(
-        envolver_entregable_html(prop["titulo"], prop["resumen_ejecutivo"], html_bloques),
-        encoding="utf-8",
-    )
+    (REPO_ROOT / rel_html).write_text(html_completo, encoding="utf-8")
+
+    rutas_subir = [rel_md, rel_html]
+    try:
+        html_a_pdf(html_completo, REPO_ROOT / rel_pdf)
+        rutas_subir.append(rel_pdf)
+        log.info(f"📄 PDF TecnoCore generado: {rel_pdf}")
+    except Exception as pdf_err:
+        log.warning(f"⚠️ No se pudo generar el PDF de #{prop['id']}: {pdf_err}")
 
     commit_y_push_entregables(
-        [rel_md, rel_html],
+        rutas_subir,
         f"🤖 Entregable IA (#{prop['id']}): {prop['titulo']}",
     )
 
     repo = detectar_repo_github()
-    url_github = f"https://github.com/{repo}/blob/main/{rel_md}" if repo else ""
+    url_github = f"https://github.com/{repo}/blob/main/{rel_pdf if rel_pdf in rutas_subir else rel_md}" if repo else ""
     return {
         "entregable_md": rel_md,
         "entregable_html": rel_html,
+        "entregable_pdf": rel_pdf if rel_pdf in rutas_subir else None,
         "entregable_url": url_github,
     }
 

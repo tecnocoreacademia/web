@@ -51,7 +51,13 @@
       });
       const grid = document.getElementById("guias-grid");
       if (lista.length === 0) {
-        grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted)">No se encontraron guías con ese filtro.</div>`;
+        grid.innerHTML = `
+          <div class="card" style="grid-column:1/-1;text-align:center;padding:36px">
+            <div style="font-size:38px;margin-bottom:8px">📄</div>
+            <h3 style="margin-bottom:6px">${guiasCache.length === 0 ? "Nuevas Fichas Gratuitas en camino" : "No se encontraron fichas con ese filtro"}</h3>
+            <p style="color:var(--muted);margin-bottom:16px">Muy pronto aparecerán aquí fichas gratuitas en PDF explicando conceptos básicos de Linux, Bash, Redes y SQL. Mientras tanto, practica en el Laboratorio.</p>
+            <a href="laboratorio.html" class="btn btn-primary">Ir al Laboratorio Gratis →</a>
+          </div>`;
         return;
       }
       grid.innerHTML = lista.map(g => `

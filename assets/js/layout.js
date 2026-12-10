@@ -501,55 +501,61 @@ document.addEventListener("DOMContentLoaded", async () => {
       document.body.appendChild(bar);
     }
 
-    // Tutor IA 24/7 flotante (conectado a /api/tutor-ia)
+    // Bot oficial TECNITO (Chat visible 24/7 en voz de TecnoCore)
     const tutorPages = ["inicio", "cursos", "laboratorio", "guias", "ahora", "clases", "sobre-mi", "campus", "aula"];
     if (tutorPages.includes(currentPage) && !document.getElementById("tc-tutor-fab")) {
       const fab = document.createElement("button");
       fab.id = "tc-tutor-fab";
       fab.type = "button";
-      fab.title = "Preguntar al Tutor IA 24/7";
-      fab.setAttribute("aria-label", "Abrir Tutor IA 24/7");
-      fab.innerHTML = "🤖 <span>Tutor IA</span>";
+      fab.title = "Chatear con TECNITO (Asistente de TecnoCore)";
+      fab.setAttribute("aria-label", "Abrir chat con TECNITO");
+      fab.innerHTML = `<span class="tc-pulse-dot"></span><span>🤖 <strong>TECNITO</strong> · ¿Dudas?</span>`;
       fab.style.cssText = window.innerWidth <= 768
-        ? "position:fixed;left:12px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:900;padding:8px 13px;border-radius:99px;border:1.5px solid var(--border-hi);background:var(--surface-solid,#0b162c);color:var(--sky);font:700 12px var(--sans);cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,0.4);display:inline-flex;align-items:center;gap:6px;"
-        : "position:fixed;left:20px;bottom:22px;z-index:900;padding:10px 16px;border-radius:99px;border:1.5px solid var(--border-hi);background:var(--surface-solid,#0b162c);color:var(--sky);font:700 13px var(--sans);cursor:pointer;box-shadow:0 10px 26px rgba(0,0,0,0.4);display:inline-flex;align-items:center;gap:7px;";
+        ? "position:fixed;left:12px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:900;padding:9px 14px;border-radius:99px;border:1.5px solid var(--sky);background:linear-gradient(135deg,#071329,#0c2247);color:#f8fafc;font:600 12px var(--sans);cursor:pointer;box-shadow:0 8px 24px rgba(2,132,199,0.42);display:inline-flex;align-items:center;gap:7px;"
+        : "position:fixed;left:20px;bottom:22px;z-index:900;padding:11px 18px;border-radius:99px;border:1.5px solid var(--sky);background:linear-gradient(135deg,#071329,#0c2247);color:#f8fafc;font:600 13px var(--sans);cursor:pointer;box-shadow:0 10px 28px rgba(2,132,199,0.45);display:inline-flex;align-items:center;gap:8px;";
       document.body.appendChild(fab);
 
       const tModal = document.createElement("div");
       tModal.className = "modal-bg";
       tModal.id = "tc-tutor-modal";
       tModal.innerHTML = `
-        <div class="modal-card" style="max-width:480px">
+        <div class="modal-card" style="max-width:500px">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-            <span style="font:800 12px var(--mono);color:var(--sky)">🤖 TUTOR IA TECNOCORE 24/7</span>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:22px">🤖</span>
+              <div>
+                <div style="font:800 14px var(--sans);color:var(--text)">TECNITO · Voz de TecnoCore</div>
+                <div style="font:700 10.5px var(--mono);color:#4ade80;display:flex;align-items:center;gap:5px"><span class="tc-pulse-dot"></span> EN LÍNEA 24/7</div>
+              </div>
+            </div>
             <button type="button" class="drawer-close" aria-label="Cerrar" onclick="document.getElementById('tc-tutor-modal').classList.remove('open')">✕</button>
           </div>
-          <div id="tc-tutor-chat" style="max-height:280px;overflow-y:auto;display:grid;gap:8px;padding:10px;border-radius:12px;background:var(--bg-2);border:1px solid var(--border);margin-bottom:12px;font-size:13.5px;line-height:1.55">
-            <div style="color:var(--text)">¡Hola! Soy el Tutor IA de TecnoCore. Pregúntame dudas de <strong>Linux, Bash, Subnetting, SQL, Python</strong> o sobre nuestros cursos.</div>
+          <div id="tc-tutor-chat" style="max-height:290px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:var(--bg-2);border:1px solid var(--border);margin-bottom:10px;font-size:13.5px;line-height:1.55">
+            <div style="align-self:flex-start;max-width:88%;background:var(--surface);border:1px solid var(--border);padding:10px 13px;border-radius:14px 14px 14px 4px;color:var(--text)">
+              <div style="font:800 10px var(--mono);color:var(--sky);margin-bottom:3px">TECNITO</div>
+              ¡Hola! Soy <strong>Tecnito</strong>, el asistente de TecnoCore Academia. Aquí te ayudamos a dominar Linux, Bash, Redes, SQL, Python y a aprobar SMR/ASIR sin rodeos. ¿En qué te echo una mano hoy?
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+            <button type="button" class="tc-term-chip" onclick="window.askTecnito('¿Qué cursos tenéis en TecnoCore?')">¿Qué cursos tenéis?</button>
+            <button type="button" class="tc-term-chip" onclick="window.askTecnito('Explícame chmod 755')">chmod 755</button>
+            <button type="button" class="tc-term-chip" onclick="window.askTecnito('¿Cómo calculo subredes IPv4?')">Subnetting</button>
+            <button type="button" class="tc-term-chip" onclick="window.askTecnito('Quiero clases particulares')">Clases particulares</button>
           </div>
           <form id="tc-tutor-form" style="display:flex;gap:8px">
-            <input type="text" id="tc-tutor-in" class="tc-input" placeholder="Ej. ¿Cómo funciona chmod 755?" required style="flex:1">
-            <button type="submit" class="btn btn-primary" style="padding:8px 14px">Enviar</button>
+            <input type="text" id="tc-tutor-in" class="tc-input" placeholder="Escríbele a Tecnito..." required style="flex:1">
+            <button type="submit" class="btn btn-primary" style="padding:8px 16px">Enviar →</button>
           </form>
         </div>
       `;
       document.body.appendChild(tModal);
 
-      fab.onclick = () => {
-        tModal.classList.add("open");
-        setTimeout(() => document.getElementById("tc-tutor-in")?.focus(), 50);
-      };
-
-      document.getElementById("tc-tutor-form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const inp = document.getElementById("tc-tutor-in");
+      const sendTecnitoMsg = async (q) => {
         const chat = document.getElementById("tc-tutor-chat");
-        const q = inp.value.trim();
-        if (!q) return;
-        inp.value = "";
-        chat.innerHTML += `<div style="text-align:right;color:var(--sky);font-weight:600">${q.replace(/</g, "&lt;")}</div>`;
+        if (!q || !chat) return;
+        chat.innerHTML += `<div style="align-self:flex-end;max-width:84%;background:var(--sky-dark,#0284c7);color:#ffffff;padding:9px 13px;border-radius:14px 14px 4px 14px;font-weight:500">${q.replace(/</g, "&lt;")}</div>`;
         const waitId = "tw-" + Date.now();
-        chat.innerHTML += `<div id="${waitId}" style="color:var(--muted)">Pensando...</div>`;
+        chat.innerHTML += `<div id="${waitId}" style="align-self:flex-start;max-width:88%;background:var(--surface);border:1px solid var(--border);padding:10px 13px;border-radius:14px 14px 14px 4px;color:var(--muted)">Tecnito está escribiendo...</div>`;
         chat.scrollTop = chat.scrollHeight;
         try {
           const cfg = window.TC_CONFIG || {};
@@ -564,12 +570,33 @@ document.addEventListener("DOMContentLoaded", async () => {
           });
           const d = await r.json();
           const el = document.getElementById(waitId);
-          if (el) el.innerHTML = (d.respuesta || "No pude responder ahora.").replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
+          if (el) {
+            el.style.color = "var(--text)";
+            el.innerHTML = `<div style="font:800 10px var(--mono);color:var(--sky);margin-bottom:3px">TECNITO</div>` +
+              (d.respuesta || "No pude responder ahora.").replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
+          }
         } catch (_) {
           const el = document.getElementById(waitId);
-          if (el) el.textContent = "Error de conexión con el Tutor IA.";
+          if (el) el.textContent = "Ahora mismo no puedo conectar con el servidor de Tecnito.";
         }
         chat.scrollTop = chat.scrollHeight;
+      };
+
+      window.openTecnito = (prefill = "") => {
+        tModal.classList.add("open");
+        if (prefill) sendTecnitoMsg(prefill);
+        else setTimeout(() => document.getElementById("tc-tutor-in")?.focus(), 50);
+      };
+      window.askTecnito = (q) => sendTecnitoMsg(q);
+      fab.onclick = () => window.openTecnito();
+
+      document.getElementById("tc-tutor-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const inp = document.getElementById("tc-tutor-in");
+        const q = inp.value.trim();
+        if (!q) return;
+        inp.value = "";
+        sendTecnitoMsg(q);
       });
     }
   };

@@ -24,6 +24,40 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="assets/tecnocore.css">
+  <style>
+    /* === TECNOCORE BENTO HUB (INDEX RADICAL) === */
+    .tc-bento-hero{display:grid;grid-template-columns:1.12fr 0.88fr;gap:20px;align-items:stretch}
+    @media(max-width:920px){.tc-bento-hero{grid-template-columns:1fr}}
+    .tc-hero-card{background:linear-gradient(145deg,rgba(12,26,52,0.92),rgba(7,19,41,0.85));border:1.5px solid var(--border-hi);border-radius:22px;padding:28px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+    body.light .tc-hero-card{background:linear-gradient(145deg,#ffffff,#f1f5f9)}
+    .tc-brand-lockup{display:inline-flex;align-items:center;gap:12px;padding:7px 14px 7px 8px;border-radius:999px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.32);margin-bottom:16px;width:fit-content}
+    .tc-brand-lockup img{width:34px;height:34px;border-radius:10px;object-fit:cover;box-shadow:0 4px 14px rgba(56,189,248,0.3)}
+    .tc-brand-lockup span{font:800 12px var(--mono);letter-spacing:0.8px;color:var(--sky)}
+    .tc-intent-row{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px}
+    .tc-intent-pill{font:600 12.5px var(--sans);padding:7px 13px;border-radius:999px;border:1px solid var(--border);background:rgba(255,255,255,0.04);color:var(--text);cursor:pointer;transition:.2s}
+    .tc-intent-pill:hover{border-color:var(--sky);transform:translateY(-1px)}
+    .tc-mode-switch{display:inline-flex;background:rgba(0,0,0,0.28);border:1px solid var(--border);border-radius:999px;padding:3px;gap:4px}
+    body.light .tc-mode-switch{background:rgba(15,23,42,0.06)}
+    .tc-mode-btn{border:0;background:transparent;color:var(--muted);font:700 11.5px var(--mono);padding:5px 11px;border-radius:999px;cursor:pointer;transition:.2s}
+    .tc-mode-btn.active{background:var(--sky);color:#041024}
+    .tc-tecnito-box{display:flex;flex-direction:column;justify-content:space-between;height:100%;gap:12px}
+    .tc-tecnito-bubble{background:rgba(56,189,248,0.09);border:1px solid rgba(56,189,248,0.28);border-radius:16px;padding:14px 16px;font-size:13.5px;line-height:1.55;color:var(--text)}
+    .tc-tecnito-input-wrap{display:flex;gap:8px;align-items:center;background:rgba(5,11,24,0.65);border:1.5px solid var(--border-hi);border-radius:14px;padding:6px 6px 6px 14px}
+    body.light .tc-tecnito-input-wrap{background:#ffffff}
+    .tc-tecnito-input-wrap input{flex:1;background:transparent;border:0;outline:none;color:var(--text);font:500 13.5px var(--sans);min-width:0}
+    /* Hub con Pestañas */
+    .tc-hub-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:18px}
+    .tc-hub-tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+    .tc-hub-tabs::-webkit-scrollbar{display:none}
+    .tc-hub-tab{border:1.5px solid var(--border);background:var(--card);color:var(--muted);font:700 13.5px var(--sans);padding:10px 18px;border-radius:14px;cursor:pointer;white-space:nowrap;transition:.2s;display:inline-flex;align-items:center;gap:7px}
+    .tc-hub-tab:hover{border-color:var(--sky);color:var(--text)}
+    .tc-hub-tab.active{background:linear-gradient(135deg,rgba(56,189,248,0.2),rgba(59,130,246,0.16));border-color:var(--sky);color:var(--text);box-shadow:0 8px 24px rgba(56,189,248,0.16)}
+    .tc-hub-panel{display:none;animation:tcFadeUp .25s ease}
+    .tc-hub-panel.active{display:block}
+    @keyframes tcFadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    .tc-bento-footer-grid{display:grid;grid-template-columns:1.1fr 0.9fr;gap:18px;align-items:stretch}
+    @media(max-width:920px){.tc-bento-footer-grid{grid-template-columns:1fr}}
+  </style>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -92,43 +126,78 @@
 
   <main class="wrap">
     <!-- =================================================================== -->
-    <!-- A. CARRUSEL HERO SUPERIOR (3 DIAPOSITIVAS AUTOMÁTICAS CADA 5s)       -->
+    <!-- 1. BENTO HERO (LOGO SIEMPRE VISIBLE + TECNITO / TERMINAL EN VIVO)   -->
     <!-- =================================================================== -->
-    <section class="section" style="padding:20px 0 18px">
-      <div class="tc-hero-carousel" id="hero-carousel">
-        <button class="tc-carousel-arrow prev" id="hero-prev" aria-label="Diapositiva anterior">‹</button>
-        <button class="tc-carousel-arrow next" id="hero-next" aria-label="Siguiente diapositiva">›</button>
-
-        <div class="tc-slides-track" id="hero-track">
-          <!-- SLIDE 1: ACADEMIA & CAMPUS -->
-          <div class="tc-slide">
-            <div>
-              <div class="pill"><span class="dot"></span> ACADEMIA &amp; CAMPUS VIRTUAL</div>
-              <h1>Informática real, <span class="grad">sin rodeos</span> y paso a paso</h1>
-              <p class="lead">
-                Domina Linux, Bash y aprueba SMR/ASIR con metodología 100% práctica, boletines corregidos al detalle y aula virtual estilo Moodle.
-              </p>
-              <div class="btn-row">
-                <a href="cursos.html" class="btn btn-primary">Explorar Cursos 🚀</a>
-                <a href="campus.html" class="btn btn-ghost">Entrar al Campus 🎓</a>
-              </div>
+    <section class="section" style="padding:18px 0 14px">
+      <div class="tc-bento-hero">
+        <!-- IZQUIERDA: IDENTIDAD + PROPUESTA + ACCESO RÁPIDO -->
+        <div class="tc-hero-card">
+          <div>
+            <div class="tc-brand-lockup">
+              <img src="logo.png" alt="Logo TecnoCore Academia">
+              <span>TECNOCORE ACADEMIA · SMR &amp; ASIR</span>
             </div>
-            <div class="tc-term-shell">
-              <div class="tc-term-head">
-                <div style="display:flex;gap:6px">
-                  <span style="width:10px;height:10px;border-radius:50%;background:#ef4444;display:inline-block"></span>
-                  <span style="width:10px;height:10px;border-radius:50%;background:#eab308;display:inline-block"></span>
-                  <span style="width:10px;height:10px;border-radius:50%;background:#22c55e;display:inline-block"></span>
-                </div>
-                <span>carlos@tecnocore:~ (Terminal Interactiva)</span>
-              </div>
-              <div class="tc-term-output" id="tc-hero-term-out">
-                <div><span style="color:var(--sky)">$</span> ./tecnocore-lms --status</div>
-                <div style="color:#4ade80">[OK] Campus Virtual Moodle: ACTIVO</div>
-                <div style="color:var(--sky)">[OK] Cursos Linux, Bash &amp; FP: DISPONIBLES</div>
-                <div style="color:var(--gold-light)">[OK] Diplomas Oficiales Verificables</div>
-                <div style="color:var(--muted);margin-top:4px">Escribe <code style="color:#4ade80">help</code> o pulsa un comando abajo:</div>
-              </div>
+            <h1 style="font-size:clamp(26px,4.1vw,42px);line-height:1.12;margin-bottom:10px">
+              Informática real, <span class="grad">sin rodeos</span> y paso a paso
+            </h1>
+            <p class="lead" style="font-size:15px;margin-bottom:0">
+              Domina Linux, Bash, Redes y SQL con cursos prácticos, herramientas gratuitas y diplomas verificables.
+            </p>
+
+            <div class="tc-intent-row">
+              <button type="button" class="tc-intent-pill" onclick="tcJumpHub('cursos')">🎓 Cursos SMR/ASIR</button>
+              <button type="button" class="tc-intent-pill" onclick="tcJumpHub('lab')">🧪 Lab &amp; Fichas Gratis</button>
+              <button type="button" class="tc-intent-pill" onclick="tcJumpHub('redes')">🔥 Ahora en Redes</button>
+              <button type="button" class="tc-intent-pill" onclick="tcJumpHub('servicios')">👨‍🏫 Clases &amp; Libro</button>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top:4px">
+            <a href="cursos.html" class="btn btn-primary">Explorar Cursos 🚀</a>
+            <a href="campus.html" class="btn btn-ghost">Entrar al Campus 🎓</a>
+            <a href="sobre-mi.html" class="btn btn-gold" style="padding:11px 16px">⭐ 9,467 ASIR</a>
+          </div>
+        </div>
+
+        <!-- DERECHA: CONSOLA DUAL (TECNITO IA EN VIVO <-> TERMINAL BASH) -->
+        <div class="tc-term-shell" style="display:flex;flex-direction:column;justify-content:space-between;min-height:315px">
+          <div class="tc-term-head" style="justify-content:space-between">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="tc-pulse-dot"></span>
+              <span id="tc-console-title" style="font-weight:700">TECNITO · Voz de TecnoCore</span>
+            </div>
+            <div class="tc-mode-switch" role="tablist" aria-label="Modo de consola">
+              <button type="button" class="tc-mode-btn active" id="mode-btn-tecnito" onclick="tcSwitchConsoleMode('tecnito')">🤖 Tecnito</button>
+              <button type="button" class="tc-mode-btn" id="mode-btn-term" onclick="tcSwitchConsoleMode('term')">&gt;_ Term</button>
+            </div>
+          </div>
+
+          <!-- MODO A: CHAT DIRECTO CON TECNITO -->
+          <div id="tc-console-tecnito" class="tc-tecnito-box" style="padding:14px">
+            <div class="tc-tecnito-bubble">
+              <strong style="color:var(--sky)">🤖 Tecnito:</strong> ¡Hola! Soy la voz de TecnoCore Academia. Pregúntame cualquier duda de <strong>Linux, Bash, Subnetting o SQL</strong> o pídeme que te recomiende un curso.
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="tc-term-chip" onclick="window.openTecnito && window.openTecnito('¿Qué cursos tenéis en TecnoCore?')">¿Qué cursos tenéis?</button>
+              <button type="button" class="tc-term-chip" onclick="window.openTecnito && window.openTecnito('Explícame chmod 755')">chmod 755</button>
+              <button type="button" class="tc-term-chip" onclick="window.openTecnito && window.openTecnito('¿Cómo calculo subredes IPv4?')">Subredes IPv4</button>
+            </div>
+            <form class="tc-tecnito-input-wrap" onsubmit="event.preventDefault(); tcAskHeroTecnito();">
+              <input type="text" id="tc-hero-tecnito-in" placeholder="Pregunta algo a Tecnito..." autocomplete="off" aria-label="Preguntar a Tecnito">
+              <button type="submit" class="btn btn-primary" style="padding:8px 14px;font-size:12.5px;border-radius:10px">Preguntar →</button>
+            </form>
+          </div>
+
+          <!-- MODO B: TERMINAL INTERACTIVA BASH -->
+          <div id="tc-console-term" style="display:none;flex-direction:column;justify-content:space-between;flex:1">
+            <div class="tc-term-output" id="tc-hero-term-out">
+              <div><span style="color:var(--sky)">$</span> ./tecnocore-lms --status</div>
+              <div style="color:#4ade80">[OK] Campus Virtual Moodle: ACTIVO</div>
+              <div style="color:var(--sky)">[OK] Cursos Linux, Bash &amp; FP: DISPONIBLES</div>
+              <div style="color:var(--gold-light)">[OK] Diplomas Oficiales Verificables</div>
+              <div style="color:var(--muted);margin-top:4px">Escribe <code style="color:#4ade80">help</code> o pulsa un comando:</div>
+            </div>
+            <div>
               <div class="tc-term-input-row">
                 <span style="color:var(--sky);font-weight:800">$</span>
                 <input type="text" id="tc-hero-term-in" class="tc-term-input" placeholder="Escribe: help, ls, cursos, whoami..." autocomplete="off" aria-label="Terminal interactiva">
@@ -142,190 +211,100 @@
               </div>
             </div>
           </div>
-
-          <!-- SLIDE 2: HISTORIA REAL DEL DOCENTE -->
-          <div class="tc-slide">
-            <div>
-              <div class="pill gold"><span class="dot"></span> HISTORIA REAL DEL DOCENTE</div>
-              <h1 style="font-size:clamp(26px,5vw,42px)">De llorar viendo un tema de <span class="grad">29 páginas en SMR</span> a Matrícula de Honor en ASIR</h1>
-              <p class="lead">
-                Una historia real de constancia y método propio para que ningún alumno se quede atrás.
-              </p>
-              <div class="btn-row">
-                <a href="#historia-metodo" class="btn btn-gold">Conoce mi método ↓</a>
-              </div>
-            </div>
-            <div class="tc-tilt" style="background:rgba(12,26,52,0.85);border:1.5px solid rgba(234,179,8,0.45);border-radius:18px;padding:24px;text-align:center">
-              <div style="font:900 44px var(--mono);color:var(--gold-light);line-height:1" data-count="9,467">9,467</div>
-              <div style="font-size:13px;font-weight:800;color:#fff;margin-top:6px">MEDIA FINAL EN ASIR · MATRÍCULA DE HONOR</div>
-              <p style="font-size:13px;color:var(--muted);margin-top:10px">10 en el proyecto CloudMeet · 1ª Matrícula de Honor en 25 años en el instituto.</p>
-            </div>
-          </div>
-
-          <!-- SLIDE 3: LANZAMIENTO AMAZON KINDLE -->
-          <div class="tc-slide">
-            <div>
-              <div class="pill gold"><span class="dot"></span> LANZAMIENTO AMAZON KINDLE</div>
-              <h1 style="font-size:clamp(26px,5vw,42px)">Nuevo Libro: <span class="grad">Manual de Supervivencia Digital 2026</span></h1>
-              <p class="lead">
-                Tu guía visual para dominar el ordenador, evitar estafas, usar Passkeys, Certificado Digital e IA por solo <strong style="color:var(--gold-light)">4,99 €</strong>.
-              </p>
-              <div class="btn-row">
-                <a href="https://www.amazon.es/dp/B0HNN3W7JZ" target="_blank" rel="noopener" class="btn btn-gold">Ver en Amazon 📚</a>
-                <a href="#libro-supervivencia" class="btn btn-ghost">Ver contenido del libro</a>
-              </div>
-            </div>
-            <div class="tc-book-cover tc-tilt" style="max-width:250px;margin:0 auto">
-              <div style="font:800 10px var(--mono);color:var(--gold-light);letter-spacing:1.2px;margin-bottom:8px">EDICIÓN KINDLE 2026</div>
-              <div style="font-size:38px;margin-bottom:8px">📘</div>
-              <div style="font:900 17px var(--sans);color:#fff;line-height:1.2;margin-bottom:10px">Manual de Supervivencia Digital 2026</div>
-              <div class="tc-book-price">4,99 €</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="tc-carousel-dots" id="hero-dots">
-          <button class="tc-dot active" data-slide="0" aria-label="Slide 1"></button>
-          <button class="tc-dot" data-slide="1" aria-label="Slide 2"></button>
-          <button class="tc-dot" data-slide="2" aria-label="Slide 3"></button>
         </div>
       </div>
 
-      <!-- TRUST BAR DE VALOR -->
+      <!-- TRUST BAR DE VALOR COMPACTA -->
       <div class="tc-trust-bar">
         <div class="tc-trust-item">
           <div class="tc-trust-icon">🐧</div>
           <div>
             <div class="tc-trust-title">100% Práctico</div>
-            <div class="tc-trust-sub">Terminal real, scripts y laboratorio</div>
+            <div class="tc-trust-sub">Terminal real, scripts y lab</div>
           </div>
         </div>
         <div class="tc-trust-item">
           <div class="tc-trust-icon">🎓</div>
           <div>
-            <div class="tc-trust-title">Especialistas SMR &amp; ASIR</div>
-            <div class="tc-trust-sub">Sistemas, Redes, SQL, Python y Bash</div>
+            <div class="tc-trust-title">SMR &amp; ASIR</div>
+            <div class="tc-trust-sub">Sistemas, Redes, SQL y Bash</div>
           </div>
         </div>
         <div class="tc-trust-item">
           <div class="tc-trust-icon">🛡️</div>
           <div>
-            <div class="tc-trust-title">Diplomas Verificables</div>
-            <div class="tc-trust-sub">Código único y descarga en PDF</div>
+            <div class="tc-trust-title">Diplomas QR</div>
+            <div class="tc-trust-sub">Código único verificable</div>
           </div>
         </div>
         <div class="tc-trust-item">
           <div class="tc-trust-icon">🧑‍🏫</div>
           <div>
-            <div class="tc-trust-title">Corrección Personal</div>
-            <div class="tc-trust-sub">Feedback línea a línea del docente</div>
+            <div class="tc-trust-title">Corrección Real</div>
+            <div class="tc-trust-sub">Feedback del docente</div>
           </div>
         </div>
       </div>
     </section>
 
     <!-- =================================================================== -->
-    <!-- 2. FORMACIÓN Y HERRAMIENTAS GRATIS                                  -->
+    <!-- 2. HUB CENTRAL CON PESTAÑAS (CERO SCROLL INNECESARIO)               -->
     <!-- =================================================================== -->
-    <section class="section" id="formacion" style="padding-top:26px">
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:18px">
+    <section class="section" id="tecnocore-hub" style="padding-top:16px">
+      <div class="tc-hub-header">
         <div>
-          <div class="pill"><span class="dot"></span> FORMACIÓN Y RECURSOS</div>
-          <h2>Aprende con <span class="grad">Cursos y Herramientas</span></h2>
-          <p style="color:var(--muted);font-size:14.5px">Cursos con boletines, exámenes y diploma verificable, más recursos gratuitos abiertos 24/7.</p>
+          <div class="pill"><span class="dot"></span> EXPLORA TECNOCORE EN 1 CLIC</div>
+          <h2 style="margin-bottom:0">Todo lo que necesitas, <span class="grad">organizado por pestañas</span></h2>
         </div>
-        <a href="cursos.html" class="btn btn-ghost" style="font-size:13.5px;padding:8px 16px">Ver catálogo completo →</a>
+        <div class="tc-hub-tabs" role="tablist" aria-label="Secciones principales">
+          <button type="button" class="tc-hub-tab active" data-hub-tab="cursos" onclick="tcSwitchHubTab('cursos')">📚 Cursos</button>
+          <button type="button" class="tc-hub-tab" data-hub-tab="lab" onclick="tcSwitchHubTab('lab')">🧪 Lab &amp; Fichas PDF</button>
+          <button type="button" class="tc-hub-tab" data-hub-tab="redes" onclick="tcSwitchHubTab('redes')">🔥 Ahora en Redes</button>
+          <button type="button" class="tc-hub-tab" data-hub-tab="servicios" onclick="tcSwitchHubTab('servicios')">👨‍🏫 Clases &amp; Libro</button>
+        </div>
       </div>
 
-      <div id="cursos-destacados-grid" class="grid-3 tc-mobile-snap">
-        <div class="tc-skeleton"></div>
-        <div class="tc-skeleton"></div>
-        <div class="tc-skeleton"></div>
+      <!-- TAB 1: CURSOS DESTACADOS -->
+      <div class="tc-hub-panel active" id="hub-panel-cursos">
+        <div id="cursos-destacados-grid" class="grid-3 tc-mobile-snap">
+          <div class="tc-skeleton"></div>
+          <div class="tc-skeleton"></div>
+          <div class="tc-skeleton"></div>
+        </div>
+        <div style="text-align:right;margin-top:14px">
+          <a href="cursos.html" class="btn btn-ghost" style="font-size:13.5px;padding:9px 18px">Ver catálogo completo →</a>
+        </div>
       </div>
 
-      <!-- Strip unificado: Laboratorio + Fichas PDF + TECNITO -->
-      <div class="grid-3 tc-mobile-snap" style="margin-top:22px;gap:16px;align-items:stretch">
-        <div class="card tc-tilt" style="display:flex;flex-direction:column;justify-content:space-between;border-color:rgba(56,189,248,0.38)">
-          <div>
-            <div class="pill"><span class="dot"></span> 100% GRATIS SIN REGISTRO</div>
-            <h3 style="font-size:19px;margin-bottom:8px">🧪 Laboratorio <span class="grad">Interactivo</span></h3>
-            <p style="font-size:13.5px;color:var(--muted);line-height:1.6;margin-bottom:14px">
-              Calculadora visual de Subnetting IPv4, simulador <code>chmod</code>, Playground SQL, generador Bash y Test SMR/ASIR.
-            </p>
-          </div>
-          <a href="laboratorio.html" class="btn btn-primary" style="width:100%">Abrir Laboratorio →</a>
-        </div>
-
-        <div class="card tc-tilt" style="display:flex;flex-direction:column;justify-content:space-between;border-color:rgba(34,197,94,0.38)">
-          <div>
-            <div class="pill" style="border-color:rgba(34,197,94,0.4);color:#4ade80"><span class="dot" style="background:#22c55e"></span> DESCARGA EN PDF</div>
-            <h3 style="font-size:19px;margin-bottom:8px">📄 Fichas de Estudio <span class="grad">PDF</span></h3>
-            <p style="font-size:13.5px;color:var(--muted);line-height:1.6;margin-bottom:14px">
-              Chuletas visuales y fichas gratuitas de Linux, Bash, Redes y SQL listas para repasar antes de tus exámenes.
-            </p>
-          </div>
-          <a href="guias.html" class="btn btn-ghost" style="width:100%">Ver Fichas Gratis →</a>
-        </div>
-
-        <div class="card tc-tilt" style="display:flex;flex-direction:column;justify-content:space-between;border-color:var(--border-hi);background:linear-gradient(135deg,rgba(7,19,41,0.92),rgba(12,34,71,0.72))">
-          <div>
-            <div class="pill"><span class="tc-pulse-dot"></span> TUTOR IA · VOZ DE TECNOCORE</div>
-            <h3 style="font-size:19px;margin-bottom:8px">🤖 Habla con <span class="grad">TECNITO</span></h3>
-            <p style="font-size:13.5px;color:var(--muted);line-height:1.6;margin-bottom:12px">
-              Resuelve al instante dudas de Linux, Bash, Subnetting o SQL y deja que Tecnito te guíe al curso ideal.
-            </p>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
-              <button type="button" class="tc-term-chip" onclick="window.openTecnito && window.openTecnito('Explícame chmod 755')">chmod 755</button>
-              <button type="button" class="tc-term-chip" onclick="window.openTecnito && window.openTecnito('¿Cómo calculo subredes IPv4?')">Subnetting</button>
+      <!-- TAB 2: LABORATORIO + FICHAS PDF GRATIS -->
+      <div class="tc-hub-panel" id="hub-panel-lab">
+        <div class="grid-2" style="gap:18px;align-items:stretch">
+          <div class="card tc-tilt" style="display:flex;flex-direction:column;justify-content:space-between;border-color:rgba(56,189,248,0.4)">
+            <div>
+              <div class="pill"><span class="dot"></span> 100% GRATIS SIN REGISTRO</div>
+              <h3 style="font-size:21px;margin-bottom:8px">🧪 Laboratorio <span class="grad">Interactivo</span></h3>
+              <p style="font-size:13.5px;color:var(--muted);line-height:1.65;margin-bottom:14px">
+                Calculadora visual de Subnetting IPv4, simulador <code>chmod</code>, Playground SQL en el navegador, generador Bash y Test SMR/ASIR.
+              </p>
             </div>
+            <a href="laboratorio.html" class="btn btn-primary" style="width:100%">Abrir Laboratorio Gratis →</a>
           </div>
-          <button type="button" class="btn btn-primary" style="width:100%" onclick="window.openTecnito && window.openTecnito()">💬 Chatear con TECNITO →</button>
-        </div>
-      </div>
-    </section>
 
-    <!-- =================================================================== -->
-    <!-- 3. SERVICIOS Y COMUNIDAD (CLASES + LIBRO + AHORA EN TECNOCORE)      -->
-    <!-- =================================================================== -->
-    <section class="section" id="servicios-comunidad">
-      <div id="libro-supervivencia" class="grid-2" style="gap:18px;align-items:stretch">
-        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;border-color:rgba(56,189,248,0.35)">
-          <div>
-            <div class="pill"><span class="dot"></span> REFUERZO A MEDIDA</div>
-            <h3 style="font-size:21px;margin-bottom:8px">¿Atascado con <span class="grad">SMR o ASIR</span>?</h3>
-            <p style="font-size:13.5px;color:var(--muted);line-height:1.65;margin-bottom:14px">
-              Clases particulares individuales o en grupos reducidos (online o presencial) para superar Linux, Bash, Redes, SQL o Windows Server.
-            </p>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
-              <span class="badge" style="background:#0b2144;color:#7dd3fc">🐧 Linux &amp; Bash</span>
-              <span class="badge" style="background:#0b2144;color:#7dd3fc">🌐 Redes y Subnetting</span>
-              <span class="badge" style="background:#0b2144;color:#7dd3fc">🗄️ SQL</span>
+          <div class="card tc-tilt" style="display:flex;flex-direction:column;justify-content:space-between;border-color:rgba(34,197,94,0.4)">
+            <div>
+              <div class="pill" style="border-color:rgba(34,197,94,0.4);color:#4ade80"><span class="dot" style="background:#22c55e"></span> DESCARGA EN PDF</div>
+              <h3 style="font-size:21px;margin-bottom:8px">📄 Fichas Gratuitas <span class="grad">de Estudio</span></h3>
+              <p style="font-size:13.5px;color:var(--muted);line-height:1.65;margin-bottom:14px">
+                Chuletas visuales y fichas en PDF explicando conceptos básicos de Linux, Bash, Redes y SQL para repasar antes de tus exámenes.
+              </p>
             </div>
+            <a href="guias.html" class="btn btn-ghost" style="width:100%">Ver Fichas en PDF →</a>
           </div>
-          <a href="clases-particulares.html" class="btn btn-primary" style="width:100%">Solicitar Clase o Presupuesto →</a>
-        </div>
-
-        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;border-color:rgba(234,179,8,0.45)">
-          <div>
-            <div class="pill gold"><span class="dot"></span> LIBRO EN AMAZON KINDLE · 4,99 €</div>
-            <h3 style="font-size:21px;margin-bottom:8px">Manual de <span class="grad">Supervivencia Digital 2026</span></h3>
-            <p style="font-size:13.5px;color:var(--muted);line-height:1.65;margin-bottom:14px">
-              La guía visual y directa de Carlos José Prieto Delgado para detectar estafas con IA, usar Passkeys, configurar Certificado Digital / Cl@ve y dominar tu ordenador.
-            </p>
-          </div>
-          <a href="https://www.amazon.es/dp/B0HNN3W7JZ" target="_blank" rel="noopener" class="btn btn-gold" style="width:100%">Comprar en Amazon Kindle (4,99 €) 📚</a>
         </div>
       </div>
 
-      <div id="redes-sociales" style="margin-top:28px">
-        <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:10px">
-          <div>
-            <div class="pill gold"><span class="tc-pulse-dot"></span> AHORA EN TECNOCORE · VÍDEOS DIARIOS</div>
-            <h2 style="margin-bottom:4px">Sigue el día a día en <span class="grad">Redes Sociales</span></h2>
-          </div>
-          <a href="ahora-en-tecnocore.html" class="btn btn-ghost" style="font-size:13.5px;padding:8px 16px">🔥 Ver últimas publicaciones →</a>
-        </div>
-
+      <!-- TAB 3: AHORA EN TECNOCORE (REDES SOCIALES) -->
+      <div class="tc-hub-panel" id="hub-panel-redes">
         <div class="tc-social-grid tc-mobile-snap">
           <a href="https://www.youtube.com/@tecnocore_academia" target="_blank" rel="noopener noreferrer" class="tc-social-card yt">
             <div class="tc-social-icon-box yt">
@@ -358,83 +337,110 @@
             </div>
           </a>
         </div>
+        <div style="text-align:right;margin-top:14px">
+          <a href="ahora-en-tecnocore.html" class="btn btn-primary" style="font-size:13.5px;padding:9px 18px">🔥 Ver todas las publicaciones →</a>
+        </div>
+      </div>
+
+      <!-- TAB 4: CLASES PARTICULARES + LIBRO AMAZON -->
+      <div class="tc-hub-panel" id="hub-panel-servicios">
+        <div class="grid-2" style="gap:18px;align-items:stretch">
+          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;border-color:rgba(56,189,248,0.35)">
+            <div>
+              <div class="pill"><span class="dot"></span> REFUERZO A MEDIDA</div>
+              <h3 style="font-size:21px;margin-bottom:8px">¿Atascado con <span class="grad">SMR o ASIR</span>?</h3>
+              <p style="font-size:13.5px;color:var(--muted);line-height:1.65;margin-bottom:14px">
+                Clases particulares individuales o en grupos reducidos (online o presencial) para superar Linux, Bash, Redes, SQL o Windows Server.
+              </p>
+            </div>
+            <a href="clases-particulares.html" class="btn btn-primary" style="width:100%">Solicitar Clase o Presupuesto →</a>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;border-color:rgba(234,179,8,0.45)">
+            <div>
+              <div class="pill gold"><span class="dot"></span> LIBRO EN AMAZON KINDLE · 4,99 €</div>
+              <h3 style="font-size:21px;margin-bottom:8px">Manual de <span class="grad">Supervivencia Digital 2026</span></h3>
+              <p style="font-size:13.5px;color:var(--muted);line-height:1.65;margin-bottom:14px">
+                La guía visual y directa de Carlos José Prieto Delgado para detectar estafas con IA, usar Passkeys, Certificado Digital / Cl@ve y dominar tu ordenador.
+              </p>
+            </div>
+            <a href="https://www.amazon.es/dp/B0HNN3W7JZ" target="_blank" rel="noopener" class="btn btn-gold" style="width:100%">Comprar en Amazon Kindle (4,99 €) 📚</a>
+          </div>
+        </div>
       </div>
     </section>
 
     <!-- =================================================================== -->
-    <!-- 4. TU DOCENTE Y RESULTADOS REALES                                    -->
+    <!-- 3. BENTO INFERIOR: DOCENTE + RESULTADOS + FAQ COMPACTO              -->
     <!-- =================================================================== -->
-    <section class="section" id="sobre-mi">
-      <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:20px;padding:26px;border-color:rgba(234,179,8,0.35);margin-bottom:24px">
-        <div style="flex:1;min-width:260px">
-          <div class="pill gold"><span class="dot"></span> TU DOCENTE · CARLOS JOSÉ PRIETO DELGADO</div>
-          <h2 style="font-size:clamp(20px,3.2vw,28px);margin-bottom:8px">De llorar en SMR a <span class="grad">9,467 y Matrícula de Honor en ASIR</span></h2>
-          <p style="font-size:14px;color:var(--muted);line-height:1.65;margin:0">
-            Primera Matrícula de Honor en 25 años en mi instituto, 9 dieces y experiencia real en Linux, redes y desarrollo Full-Stack. Si algo no se entiende, el problema no eres tú: es cómo te lo explican.
-          </p>
+    <section class="section" id="sobre-mi" style="padding-top:10px">
+      <div class="tc-bento-footer-grid">
+        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;padding:24px;border-color:rgba(234,179,8,0.35)">
+          <div>
+            <div class="pill gold"><span class="dot"></span> TU DOCENTE · CARLOS JOSÉ PRIETO DELGADO</div>
+            <h2 style="font-size:clamp(20px,2.8vw,25px);margin-bottom:8px">De llorar en SMR a <span class="grad">9,467 y Matrícula de Honor en ASIR</span></h2>
+            <p style="font-size:13.5px;color:var(--muted);line-height:1.6;margin-bottom:16px">
+              Primera Matrícula de Honor en 25 años en mi instituto, 9 dieces y experiencia real en Linux, redes y desarrollo Full-Stack. Si algo no se entiende, el problema no eres tú: es cómo te lo explican.
+            </p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <a href="sobre-mi.html" class="btn btn-ghost">Leer mi historia →</a>
+            <a href="registro.html" class="btn btn-primary">Crear Cuenta Gratis 🚀</a>
+          </div>
         </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap">
-          <a href="sobre-mi.html" class="btn btn-ghost">Leer mi historia →</a>
-          <a href="registro.html" class="btn btn-primary">Crear Cuenta Gratis 🚀</a>
+
+        <div class="tc-accordion" style="margin:0">
+          <div class="tc-accordion-item open">
+            <button type="button" class="tc-accordion-header">
+              <span>¿Cómo funciona el acceso al campus al registrarme?</span>
+              <span class="tc-acc-icon">▶</span>
+            </button>
+            <div class="tc-accordion-body">
+              <div class="tc-accordion-body-inner">
+                Al crear tu cuenta, el administrador aprueba tu solicitud para garantizar un entorno seguro y ya podrás entrar al campus virtual.
+              </div>
+            </div>
+          </div>
+          <div class="tc-accordion-item">
+            <button type="button" class="tc-accordion-header">
+              <span>¿Los cursos incluyen certificado oficial?</span>
+              <span class="tc-acc-icon">▶</span>
+            </button>
+            <div class="tc-accordion-body">
+              <div class="tc-accordion-body-inner">
+                Sí. Al superar el temario y las evaluaciones, el profesor emite tu diploma oficial descargable/imprimible con código único verificable.
+              </div>
+            </div>
+          </div>
+          <div class="tc-accordion-item">
+            <button type="button" class="tc-accordion-header">
+              <span>¿Cómo son las entregas y correcciones?</span>
+              <span class="tc-acc-icon">▶</span>
+            </button>
+            <div class="tc-accordion-body">
+              <div class="tc-accordion-body-inner">
+                Subes tu archivo o código en cada tema y el profesor lo revisa personalmente con nota y feedback detallado.
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="tc-testimonials tc-mobile-snap">
+      <div class="tc-testimonials tc-mobile-snap" style="margin-top:20px">
         <div class="tc-testimonial">
-          <div class="tc-testimonial-text">"Tenía Sistemas Operativos en Red atravesado en 2º SMR y en 4 clases particulares con Carlos entendí lo que no había entendido en todo el trimestre. Aprobé con un 8."</div>
+          <div class="tc-testimonial-text">"Tenía Sistemas Operativos en Red atravesado en 2º SMR y en 4 clases particulares con Carlos aprobé con un 8."</div>
           <div class="tc-testimonial-author">Alejandro M.</div>
           <div class="tc-testimonial-role">Alumno 2º SMR · Cádiz</div>
         </div>
         <div class="tc-testimonial">
-          <div class="tc-testimonial-text">"Los esquemas y boletines de Bash son oro puro. Nada de paja ni teoría aburrida: vas directo a la terminal y aprendes practicando desde el minuto uno."</div>
+          <div class="tc-testimonial-text">"Los esquemas y boletines de Bash son oro puro. Nada de paja ni teoría aburrida: vas directo a la terminal."</div>
           <div class="tc-testimonial-author">Lucía G.</div>
           <div class="tc-testimonial-role">Alumna 1º ASIR · Sevilla</div>
         </div>
         <div class="tc-testimonial">
-          <div class="tc-testimonial-text">"El Manual de Supervivencia Digital me sirvió hasta para configurar las Passkeys y el Certificado Digital de toda mi familia sin volverme loco."</div>
+          <div class="tc-testimonial-text">"El Manual de Supervivencia Digital me sirvió para configurar Passkeys y el Certificado Digital de toda mi familia."</div>
           <div class="tc-testimonial-author">Javier R.</div>
           <div class="tc-testimonial-role">Lector &amp; Autodidacta</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- PREGUNTAS FRECUENTES (ACCORDION INTERACTIVO) -->
-    <section class="section">
-      <div class="pill"><span class="dot"></span> FAQ</div>
-      <h2>Preguntas Frecuentes</h2>
-      <div class="tc-accordion">
-        <div class="tc-accordion-item open">
-          <button type="button" class="tc-accordion-header">
-            <span>¿Cómo funciona el acceso al campus una vez me registro?</span>
-            <span class="tc-acc-icon">▶</span>
-          </button>
-          <div class="tc-accordion-body">
-            <div class="tc-accordion-body-inner">
-              Al crear tu cuenta en la web, el administrador revisa tu solicitud y la aprueba para garantizar un entorno seguro. En cuanto tu cuenta esté aprobada, podrás entrar al campus virtual.
-            </div>
-          </div>
-        </div>
-        <div class="tc-accordion-item">
-          <button type="button" class="tc-accordion-header">
-            <span>¿Los cursos incluyen certificado oficial?</span>
-            <span class="tc-acc-icon">▶</span>
-          </button>
-          <div class="tc-accordion-body">
-            <div class="tc-accordion-body-inner">
-              Sí. Al completar las lecciones y aprobar las evaluaciones con la nota mínima requerida, el profesor emite tu diploma oficial en HTML descargable/imprimible con código único verificable.
-            </div>
-          </div>
-        </div>
-        <div class="tc-accordion-item">
-          <button type="button" class="tc-accordion-header">
-            <span>¿Cómo son las entregas y correcciones?</span>
-            <span class="tc-acc-icon">▶</span>
-          </button>
-          <div class="tc-accordion-body">
-            <div class="tc-accordion-body-inner">
-              En cada tema práctico puedes subir tu archivo o pegar tu código. El profesor lo revisa personalmente, asigna tu nota y te deja feedback detallado.
-            </div>
-          </div>
         </div>
       </div>
     </section>
@@ -444,31 +450,46 @@
   <script src="assets/js/api.js"></script>
   <script src="assets/js/layout.js"></script>
   <script>
-    // Carrusel Hero Automático (5s + flechas + puntos)
-    (function initHeroCarousel() {
-      const track = document.getElementById("hero-track");
-      const dots = document.querySelectorAll("#hero-dots .tc-dot");
-      const total = dots.length;
-      let idx = 0;
-      let timer = null;
+    // Hub Central con Pestañas
+    window.tcSwitchHubTab = function (tabId) {
+      document.querySelectorAll(".tc-hub-tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.hubTab === tabId);
+      });
+      document.querySelectorAll(".tc-hub-panel").forEach(panel => {
+        panel.classList.toggle("active", panel.id === `hub-panel-${tabId}`);
+      });
+    };
 
-      function goTo(newIdx) {
-        idx = (newIdx + total) % total;
-        track.style.transform = `translateX(-${idx * 100}%)`;
-        dots.forEach((d, i) => d.classList.toggle("active", i === idx));
+    window.tcJumpHub = function (tabId) {
+      window.tcSwitchHubTab(tabId);
+      document.getElementById("tecnocore-hub")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
+    // Consola Dual del Hero (TECNITO <-> Terminal)
+    window.tcSwitchConsoleMode = function (mode) {
+      const isTecnito = mode === "tecnito";
+      const boxTec = document.getElementById("tc-console-tecnito");
+      const boxTerm = document.getElementById("tc-console-term");
+      const btnTec = document.getElementById("mode-btn-tecnito");
+      const btnTerm = document.getElementById("mode-btn-term");
+      const title = document.getElementById("tc-console-title");
+      if (boxTec) boxTec.style.display = isTecnito ? "flex" : "none";
+      if (boxTerm) boxTerm.style.display = isTecnito ? "none" : "flex";
+      btnTec?.classList.toggle("active", isTecnito);
+      btnTerm?.classList.toggle("active", !isTecnito);
+      if (title) title.textContent = isTecnito ? "TECNITO · Voz de TecnoCore" : "carlos@tecnocore:~ (Terminal)";
+    };
+
+    window.tcAskHeroTecnito = function () {
+      const inp = document.getElementById("tc-hero-tecnito-in");
+      const q = (inp?.value || "").trim();
+      if (!q) {
+        window.openTecnito && window.openTecnito();
+        return;
       }
-
-      function startAuto() {
-        clearInterval(timer);
-        timer = setInterval(() => goTo(idx + 1), 5000);
-      }
-
-      document.getElementById("hero-prev").addEventListener("click", () => { goTo(idx - 1); startAuto(); });
-      document.getElementById("hero-next").addEventListener("click", () => { goTo(idx + 1); startAuto(); });
-      dots.forEach(d => d.addEventListener("click", () => { goTo(parseInt(d.dataset.slide, 10)); startAuto(); }));
-
-      startAuto();
-    })();
+      if (inp) inp.value = "";
+      window.openTecnito && window.openTecnito(q);
+    };
 
     // Carga dinámica de Cursos Destacados
     document.addEventListener("DOMContentLoaded", async () => {

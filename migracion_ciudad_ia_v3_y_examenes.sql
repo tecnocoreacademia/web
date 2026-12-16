@@ -129,8 +129,9 @@ DO $$
 DECLARE
   t TEXT;
   seq_name TEXT;
+  col_name TEXT;
 BEGIN
-  RAISE NOTICE '[1/5] Exámenes autocorregibles, columnas de usuarios/leads y tablas de dudas/campañas verificadas.';
+  RAISE NOTICE '[1/5] Exámenes autocorregibles, columnas de usuarios/leads_web y tablas de dudas/campañas verificadas.';
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint WHERE conname = 'ia_agentes_slug_key'
@@ -141,14 +142,22 @@ BEGIN
     RAISE NOTICE '[2/5] Restricción UNIQUE(slug) ya existía en ia_agentes (sin cambios).';
   END IF;
 
-  -- Si la tabla venía de v1, codigo puede tener NOT NULL: lo relajamos y evitamos colisiones en id > 9
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'ia_agentes' AND column_name = 'codigo' AND is_nullable = 'NO'
-  ) THEN
-    ALTER TABLE public.ia_agentes ALTER COLUMN codigo DROP NOT NULL;
-    RAISE NOTICE '[2/5] Columna legacy ia_agentes.codigo hecha nullable para compatibilidad.';
-  END IF;
+  -- Relajar NOT NULL de columnas legacy en ia_agentes
+  FOREACH col_name IN ARRAY ARRAY['codigo', 'rol_titulo', 'distrito', 'edificio', 'tarea_actual']
+  LOOP
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'ia_agentes' AND column_name = col_name AND is_nullable = 'NO'
+    ) THEN
+      EXECUTE format('ALTER TABLE public.ia_agentes ALTER COLUMN %I DROP NOT NULL', col_name);
+      RAISE NOTICE '[2/5] Columna legacy ia_agentes.% hecha nullable.', col_name;
+    END IF;
+  END LOOP;
+
+  -- Actualizar CHECK de estado en ia_agentes para admitir valores v1 y v2
+  ALTER TABLE public.ia_agentes DROP CONSTRAINT IF EXISTS ia_agentes_estado_check;
+  ALTER TABLE public.ia_agentes ADD CONSTRAINT ia_agentes_estado_check
+    CHECK (estado IN ('activo', 'en_junta', 'trabajando', 'esperando_ok', 'reposo', 'en_reunion', 'investigando', 'ejecutando', 'descansando'));
 
   UPDATE public.ia_agentes
      SET slug = NULL,
@@ -176,25 +185,34 @@ BEGIN
   END LOOP;
 END $$;
 
-INSERT INTO public.ia_agentes (id, slug, codigo, nombre, apodo, departamento, estado, bocadillo_actual)
+INSERT INTO public.ia_agentes (
+  id, slug, codigo, nombre, rol_titulo, apodo, distrito, edificio, departamento,
+  estado, tarea_actual, bocadillo, bocadillo_actual, avatar_color
+)
 VALUES
-  (1, 'rodolfo',  'rodolfo',  'Rodolfo',     'El Spielberg del Terminal', 'Vídeos & Reels MP4',         'reposo', 'Listo para renderizar MP4 virales de SMR/ASIR.'),
-  (2, 'paco',     'paco',     'Paco',        'Sudo Quiz',                 'Cursos & Exámenes',          'reposo', 'Diseñando cursos útiles y tests autocorregibles.'),
-  (3, 'keka',     'keka',     'Keka',        'La Rata del SEO',           'SEO, Guías & GEO',           'reposo', 'Buscando keywords de examen para posicionar en Google.'),
-  (4, 'carmela',  'carmela',  'Carmela',     'La Cierra-Leads',           'Captación & Comunidades',    'reposo', 'Preparando guiones para conseguir los primeros alumnos.'),
-  (5, 'pili',     'pili',     'Pili',        'La Promo con Gracia',       'Email Marketing',            'reposo', 'Maquetando campaña hacia el 1 de febrero de 2027.'),
-  (6, 'lolo',     'lolo',     'Lolo',        'El Rescata-Vagos',          'Retención & Retos',          'reposo', 'Diseñando duelos 1vs1 y rachas semanales.'),
-  (7, 'rufi',     'rufi',     'Rufi',        'La Policía del HTML',       'QA & Conversión Web',        'reposo', 'Vigilando fugas de conversión y enlaces rotos.'),
-  (8, 'evaristo', 'evaristo', 'Evaristo',    'El Boli Rojo',              'QA Docente & Corrección',    'reposo', 'Auditando preguntas de test y prácticas al detalle.'),
-  (9, 'facundo',  'facundo',  'Don Facundo', 'El Facturero',              'Precios, Costes 0€ & PDFs',  'reposo', 'Cuidando el presupuesto 0 € y el marcador a 100 alumnos.')
+  (1, 'rodolfo',  'rodolfo',  'Rodolfo',     'Director de Vídeos & Reels MP4',  'El Spielberg del Terminal', 1, 'Estudio Multimedia',  'Vídeos & Reels MP4',         'reposo', 'Listo para renderizar MP4 virales de SMR/ASIR.',       'Listo para renderizar MP4.',       'Listo para renderizar MP4 virales de SMR/ASIR.',       '#06b6d4'),
+  (2, 'paco',     'paco',     'Paco',        'Arquitecto de Cursos & Tests',    'Sudo Quiz',                 2, 'Facultad Curricular', 'Cursos & Exámenes',          'reposo', 'Diseñando cursos útiles y tests autocorregibles.',      'Diseñando cursos y tests.',        'Diseñando cursos útiles y tests autocorregibles.',      '#10b981'),
+  (3, 'keka',     'keka',     'Keka',        'Especialista SEO, Guías & GEO',   'La Rata del SEO',           3, 'Torre de Posicionamiento', 'SEO, Guías & GEO',      'reposo', 'Buscando keywords de examen para posicionar en Google.', 'Buscando keywords FP.',           'Buscando keywords de examen para posicionar en Google.', '#f59e0b'),
+  (4, 'carmela',  'carmela',  'Carmela',     'Directora de Captación & Leads',  'La Cierra-Leads',           4, 'Agencia Comercial',   'Captación & Comunidades',    'reposo', 'Preparando guiones para conseguir los primeros alumnos.','Pescando primeros alumnos.',       'Preparando guiones para conseguir los primeros alumnos.', '#ec4899'),
+  (5, 'pili',     'pili',     'Pili',        'Directora de Email Marketing',    'La Promo con Gracia',       4, 'Central de Campañas', 'Email Marketing',            'reposo', 'Maquetando campaña hacia el 1 de febrero de 2027.',     'Maquetando campaña 2027.',         'Maquetando campaña hacia el 1 de febrero de 2027.',     '#8b5cf6'),
+  (6, 'lolo',     'lolo',     'Lolo',        'Gestor de Retención & Retos',     'El Rescata-Vagos',          2, 'Club de Alumnos',     'Retención & Retos',          'reposo', 'Diseñando duelos 1vs1 y rachas semanales.',            'Diseñando duelos y rachas.',       'Diseñando duelos 1vs1 y rachas semanales.',            '#3b82f6'),
+  (7, 'rufi',     'rufi',     'Rufi',        'Auditora QA & Conversión Web',    'La Policía del HTML',       3, 'Torre de Ingeniería', 'QA & Conversión Web',        'reposo', 'Vigilando fugas de conversión y enlaces rotos.',        'Auditando web y CTAs.',            'Vigilando fugas de conversión y enlaces rotos.',        '#ef4444'),
+  (8, 'evaristo', 'evaristo', 'Evaristo',    'Pre-Corrector & QA Docente',      'El Boli Rojo',              2, 'Sala de Evaluación',  'QA Docente & Corrección',    'reposo', 'Auditando preguntas de test y prácticas al detalle.',   'Auditando tests y prácticas.',     'Auditando preguntas de test y prácticas al detalle.',   '#f97316'),
+  (9, 'facundo',  'facundo',  'Don Facundo', 'Director Financiero & Storage',   'El Facturero',              5, 'Ayuntamiento & Cuentas', 'Precios, Costes 0€ & PDFs','reposo', 'Cuidando el presupuesto 0 € y el marcador a 100 alumnos.','Vigilando presupuesto 0 €.',      'Cuidando el presupuesto 0 € y el marcador a 100 alumnos.','#14b8a6')
 ON CONFLICT (id) DO UPDATE SET
   slug = EXCLUDED.slug,
   codigo = EXCLUDED.codigo,
   nombre = EXCLUDED.nombre,
+  rol_titulo = EXCLUDED.rol_titulo,
   apodo = EXCLUDED.apodo,
+  distrito = EXCLUDED.distrito,
+  edificio = EXCLUDED.edificio,
   departamento = EXCLUDED.departamento,
   estado = EXCLUDED.estado,
-  bocadillo_actual = EXCLUDED.bocadillo_actual;
+  tarea_actual = EXCLUDED.tarea_actual,
+  bocadillo = EXCLUDED.bocadillo,
+  bocadillo_actual = EXCLUDED.bocadillo_actual,
+  avatar_color = EXCLUDED.avatar_color;
 
 DO $$
 DECLARE
@@ -280,6 +298,39 @@ CREATE TABLE IF NOT EXISTS public.ia_facturas (
     pdf_url TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.ia_facturas ADD COLUMN IF NOT EXISTS importe NUMERIC(8,2) DEFAULT 0;
+ALTER TABLE public.ia_facturas ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+-- Compatibilidad con restricciones NOT NULL / CHECK heredadas de Ciudad IA v1
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='ia_reuniones' AND column_name='titulo' AND is_nullable='NO') THEN
+    ALTER TABLE public.ia_reuniones ALTER COLUMN titulo DROP NOT NULL;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='ia_propuestas' AND column_name='tipo' AND is_nullable='NO') THEN
+    ALTER TABLE public.ia_propuestas ALTER COLUMN tipo DROP NOT NULL;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='ia_propuestas' AND column_name='resumen_ejecutivo' AND is_nullable='NO') THEN
+    ALTER TABLE public.ia_propuestas ALTER COLUMN resumen_ejecutivo DROP NOT NULL;
+  END IF;
+
+  ALTER TABLE public.ia_propuestas DROP CONSTRAINT IF EXISTS ia_propuestas_tipo_check;
+  ALTER TABLE public.ia_propuestas DROP CONSTRAINT IF EXISTS ia_propuestas_estado_check;
+
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='ia_facturas' AND column_name='cliente_nombre' AND is_nullable='NO') THEN
+    ALTER TABLE public.ia_facturas ALTER COLUMN cliente_nombre DROP NOT NULL;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='ia_facturas' AND column_name='cliente_email' AND is_nullable='NO') THEN
+    ALTER TABLE public.ia_facturas ALTER COLUMN cliente_email DROP NOT NULL;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='ia_facturas' AND column_name='concepto' AND is_nullable='NO') THEN
+    ALTER TABLE public.ia_facturas ALTER COLUMN concepto DROP NOT NULL;
+  END IF;
+
+  RAISE NOTICE '[4b/5] Compatibilidad v1->v2 aplicada en ia_reuniones, ia_propuestas e ia_facturas.';
+END $$;
 
 -- ----------------------------------------------------------------------------
 -- 5. RLS ESTRICTO (SOLO SERVICE ROLE DESDE BACKEND / EDGE FUNCTIONS)

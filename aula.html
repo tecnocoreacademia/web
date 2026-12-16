@@ -118,9 +118,10 @@
             <div id="lec-extra-list" style="display:grid;gap:8px"></div>
           </div>
 
-          <!-- MÓDULO DE ACTIVIDAD / BOLETÍN PRÁCTICO -->
+          <!-- MÓDULO DE EXAMEN O PROYECTO FINAL -->
           </div>
           <div id="aula-ws-practica" class="aula-ws-panel" style="display:none">
+          <div class="card" id="modulo-examen-auto" style="display:none;border-color:rgba(16,185,129,0.5);margin-bottom:18px"></div>
           <div class="card" id="modulo-actividad" style="display:none;border-color:var(--accent-border);margin-bottom:18px">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
               <h3 style="font-size:18px;color:var(--text)">🛠️ Actividad y Boletín Práctico</h3>
@@ -560,6 +561,7 @@
 
       // Examen / Proyecto final
       const modEx = document.getElementById("modulo-examen");
+      cargarExamenAutocorregible(lec);
       if (["examen_bloque", "proyecto_final"].includes(lec.tipo_item)) {
         modEx.style.display = "block";
         document.getElementById("examen-tipo-header").textContent = lec.tipo_item === "proyecto_final" ? "🏆 Entrega del Proyecto Final" : "📝 Examen de Bloque";
@@ -571,6 +573,128 @@
       // Notas privadas
       const txtNotas = document.getElementById("notas-privadas");
       txtNotas.value = prog?.notas_personales_alumno || "";
+    }
+
+    async function cargarExamenAutocorregible(lec) {
+      const box = document.getElementById("modulo-examen-auto");
+      if (!box) return;
+      box.style.display = "none";
+      box.innerHTML = "";
+      try {
+        const cfg = window.TC_CONFIG || {};
+        const token = localStorage.getItem("tc_jwt_token") || "";
+        const res = await fetch(`${cfg.FUNCTIONS_URL}/api/examenes/tomar?leccion_id=${lec.id}`, {
+          headers: { "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "", "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`, "x-user-token": token }
+        });
+        const data = await res.json();
+        if (!res.ok || !data.config || data.config.modo === "manual" || !(data.preguntas || []).length) return;
+
+        box.style.display = "block";
+        window.switchAulaWs && window.switchAulaWs("practica");
+        const c = data.config;
+        const qs = data.preguntas;
+        const ints = data.intentos || [];
+        let timerId = null;
+        let secElapsed = 0;
+
+        const renderIntro = () => {
+          const best = ints.length ? Math.max(...ints.map(i => Number(i.nota_sobre_10 || 0))) : null;
+          box.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+              <h3 style="margin:0;color:#34d399">✅ Test Autocorregible</h3>
+              <span class="badge badge-publicado">${qs.length} preguntas · Nota mín: ${c.nota_minima}</span>
+            </div>
+            <p style="font-size:13.5px;color:var(--muted);margin-bottom:12px">
+              ${c.tiempo_limite_min ? `⏱️ Tiempo límite: ${c.tiempo_limite_min} min · ` : "Sin límite de tiempo · "}
+              Intentos: ${ints.length}${c.max_intentos > 0 ? ` / ${c.max_intentos}` : " (ilimitados)"}
+              ${best !== null ? ` · Mejor nota: <strong style="color:var(--sky)">${best}/10</strong>` : ""}
+            </p>
+            <button type="button" class="btn btn-primary" id="btn-start-auto-exam">🚀 Comenzar Test Ahora →</button>
+          `;
+          document.getElementById("btn-start-auto-exam").onclick = renderQuiz;
+        };
+
+        const renderQuiz = () => {
+          secElapsed = 0;
+          const totalSec = c.tiempo_limite_min ? c.tiempo_limite_min * 60 : null;
+          box.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border)">
+              <strong style="color:#34d399">Test en curso (${qs.length} preguntas)</strong>
+              <span id="auto-ex-timer" style="font:800 13px var(--mono);color:var(--sky)">⏱️ 00:00</span>
+            </div>
+            <div id="auto-ex-qs" style="display:grid;gap:14px">
+              ${qs.map((q, idx) => `
+                <div style="background:var(--bg-2);border:1px solid var(--border);border-radius:14px;padding:14px">
+                  <div style="font-weight:700;font-size:14px;margin-bottom:8px">${idx + 1}. ${q.enunciado} <span style="font:600 11px var(--mono);color:var(--muted)">(${q.puntos} pt)</span></div>
+                  ${q.codigo_opcional ? `<pre style="background:#050912;padding:10px;border-radius:10px;font:12.5px var(--mono);color:#7dd3fc;margin-bottom:10px;overflow-x:auto">${q.codigo_opcional}</pre>` : ""}
+                  ${(q.tipo === "opcion_unica" || q.tipo === "verdadero_falso") ? (q.opciones_json || []).map((op, oi) => `
+                    <label style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13.5px">
+                      <input type="radio" name="autoq-${q.id}" value="${oi}"> <span>${op}</span>
+                    </label>
+                  `).join("") : q.tipo === "opcion_multiple" ? (q.opciones_json || []).map((op, oi) => `
+                    <label style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13.5px">
+                      <input type="checkbox" name="autoq-${q.id}" value="${oi}"> <span>${op}</span>
+                    </label>
+                  `).join("") : `<input type="text" class="tc-input" id="autoq-txt-${q.id}" placeholder="Escribe tu respuesta exacta..." style="font-family:var(--mono)">`}
+                </div>
+              `).join("")}
+            </div>
+            <button type="button" class="btn btn-gold" id="btn-submit-auto-exam" style="width:100%;margin-top:16px">Corregir y Entregar Test →</button>
+          `;
+          clearInterval(timerId);
+          timerId = setInterval(() => {
+            secElapsed++;
+            const disp = totalSec ? Math.max(0, totalSec - secElapsed) : secElapsed;
+            const mm = String(Math.floor(disp / 60)).padStart(2, "0"), ss = String(disp % 60).padStart(2, "0");
+            const tEl = document.getElementById("auto-ex-timer");
+            if (tEl) tEl.textContent = `⏱️ ${mm}:${ss}`;
+            if (totalSec && disp <= 0) { clearInterval(timerId); submitQuiz(); }
+          }, 1000);
+          document.getElementById("btn-submit-auto-exam").onclick = submitQuiz;
+        };
+
+        const submitQuiz = async () => {
+          clearInterval(timerId);
+          const respuestas = {};
+          qs.forEach(q => {
+            if (q.tipo === "opcion_unica" || q.tipo === "verdadero_falso") {
+              const sel = document.querySelector(`input[name="autoq-${q.id}"]:checked`);
+              if (sel) respuestas[String(q.id)] = parseInt(sel.value, 10);
+            } else if (q.tipo === "opcion_multiple") {
+              const ch = Array.from(document.querySelectorAll(`input[name="autoq-${q.id}"]:checked`)).map(x => parseInt(x.value, 10));
+              respuestas[String(q.id)] = ch;
+            } else {
+              respuestas[String(q.id)] = document.getElementById(`autoq-txt-${q.id}`)?.value || "";
+            }
+          });
+          const sRes = await fetch(`${cfg.FUNCTIONS_URL}/api/examenes/entregar`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "", "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`, "x-user-token": token },
+            body: JSON.stringify({ leccion_id: lec.id, respuestas, duracion_seg: secElapsed })
+          });
+          const out = await sRes.json();
+          if (!sRes.ok || out.error) { window.tcToast && window.tcToast(out.error || "Error al entregar", "error"); return; }
+          if (out.aprobado && window.tcConfetti) window.tcConfetti();
+          box.innerHTML = `
+            <div style="text-align:center;padding:10px 0 18px">
+              <div style="font:900 42px var(--mono);color:${out.aprobado ? '#4ade80' : '#f87171'}">${out.nota_sobre_10} / 10</div>
+              <div style="font-weight:800;font-size:16px;margin-bottom:6px">${out.aprobado ? "🎉 ¡Test Aprobado!" : "⚠️ No alcanzado el mínimo, ¡reinténtalo!"}</div>
+              <div style="font-size:13px;color:var(--muted)">Puntos: ${out.puntuacion_obtenida} / ${out.puntuacion_maxima} · Intento #${out.numero_intento}</div>
+            </div>
+            <div style="display:grid;gap:8px;margin-bottom:14px">
+              ${(out.detalle || []).map((d, i) => `
+                <div style="background:var(--bg-2);border:1px solid ${d.correcta ? 'rgba(16,185,129,0.45)' : 'rgba(239,68,68,0.45)'};border-radius:10px;padding:10px 12px;font-size:13px">
+                  <div><strong>${d.correcta ? "✅" : "❌"} ${i + 1}. ${d.enunciado}</strong></div>
+                  ${d.explicacion ? `<div style="color:var(--muted);margin-top:4px">💡 ${d.explicacion}</div>` : ""}
+                </div>
+              `).join("")}
+            </div>
+            <button type="button" class="btn btn-ghost" onclick="cargarExamenAutocorregible(leccionActivaGlobal)">🔄 Volver a intentar</button>
+          `;
+        };
+
+        renderIntro();
+      } catch (_) {}
     }
 
     async function cargarHistorialEntregas(leccionId) {

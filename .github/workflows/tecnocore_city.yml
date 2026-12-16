@@ -1,7 +1,24 @@
 name: TecnoCore City · 20 Agentes IA
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "Modo de ejecución de la Junta de 9 Agentes"
+        required: false
+        default: "junta_completa"
+        type: choice
+        options:
+          - junta_completa
+          - solo_rodolfo_video
+          - solo_paco_curso
+          - solo_keka_seo
+          - solo_carmela_captacion
+          - solo_pili_emails
+          - solo_evaristo_qa
+          - solo_rufi_web
+          - solo_facundo_cuentas
+          - ejecutar_aprobadas
   schedule:
     # Ejecuta cada 3 horas (ajusta si prefieres otro ritmo para no gastar cuota)
     - cron: "0 */3 * * *"
@@ -140,6 +157,9 @@ jobs:
           TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          N8N_EMAIL_WEBHOOK_URL: ${{ secrets.N8N_EMAIL_WEBHOOK_URL }}
+          MAX_EMAILS_DIA: ${{ vars.MAX_EMAILS_DIA || '40' }}
+          CITY_MODE: ${{ github.event.inputs.modo || 'junta_completa' }}
         run: python scripts/tecnocore_city_brain.py
 
       - name: Publicar resumen de ejecución en GitHub Actions

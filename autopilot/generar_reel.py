@@ -1504,6 +1504,9 @@ def _publicar_meta_reels(plan: dict, url_publica_mp4: str, plataformas: list[str
 
 
 def publicar_en_redes(plan: dict, ruta_mp4: Path):
+    if os.environ.get("AUTOPILOT_NO_PUBLISH") == "1":
+        print("⏸️ Modo preview (AUTOPILOT_NO_PUBLISH=1): vídeo guardado sin publicar en redes.")
+        return
     plataformas = _plataformas_activas()
     print(f"📲 Plataformas solicitadas: {', '.join(plataformas) or 'ninguna'}")
     if not plataformas:

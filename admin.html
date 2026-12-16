@@ -143,6 +143,7 @@
             <input type="text" id="filtro-temario-buscar" class="tc-input" placeholder="Buscar tema o bloque..." style="min-width:200px;min-height:38px;font-size:13px" oninput="renderAdminLecciones()">
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-ghost" style="padding:7px 14px;font-size:13px" onclick="window.TCMoodleBuilder.aplicarPlantillaBloque('admin-moodle-builder', parseInt(document.getElementById('sel-curso-temario').value), 'estandar')">⚡ Plantilla Bloque</button>
             <button type="button" class="btn btn-ghost" style="padding:7px 14px;font-size:13px" onclick="window.TCMoodleBuilder.crearBloque('admin-moodle-builder', parseInt(document.getElementById('sel-curso-temario').value))">+ Nuevo Bloque</button>
             <button type="button" class="btn btn-primary" style="padding:7px 14px;font-size:13px" onclick="abrirModalLeccion()">+ Añadir Lección / Actividad</button>
           </div>

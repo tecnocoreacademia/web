@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TecnoCore City · Estudio Vivo de 20 Agentes IA</title>
+  <title>TecnoCore City 2.0 · Centro de Mando de 9 Agentes IA</title>
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="assets/js/api.js"></script>
@@ -27,2676 +27,306 @@
   </script>
   <style>
     :root {
-      --bg-cream: #FBF9F5;
-      --bg-card: #FFFFFF;
-      --bg-sand: #F3EFE6;
-      --ink: #141824;
-      --ink-soft: #475569;
-      --border: #E6DFD3;
-      --blue: #2563EB;
-      --emerald: #059669;
-      --amber: #D97706;
-      --purple: #7C3AED;
-      --rose: #E11D48;
-      --cyan: #0891B2;
+      --bg: #090d16; --bg2: #0f172a; --card: #131c31; --border: rgba(148,163,184,0.16);
+      --sky: #06b6d4; --emerald: #10b981; --gold: #eab308; --red: #ef4444; --purple: #a855f7;
+      --text: #f8fafc; --muted: #94a3b8;
+      --display: 'Poppins', sans-serif; --sans: 'Plus Jakarta Sans', sans-serif; --mono: 'JetBrains Mono', monospace;
     }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--sans); background: var(--bg); color: var(--text); min-height: 100vh; }
+    h1, h2, h3 { font-family: var(--display); letter-spacing: -0.02em; }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: var(--sans); cursor: pointer; }
 
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: 'Poppins', system-ui, sans-serif;
-      background: var(--bg-cream);
-      color: var(--ink);
-      overflow-x: hidden;
-    }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-
-    /* Barra superior */
     .topbar {
-      background: rgba(255,255,255,0.96);
-      backdrop-filter: blur(10px);
-      border-bottom: 2px solid var(--border);
-      padding: 12px 22px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      position: sticky;
-      top: 0;
-      z-index: 60;
+      position: sticky; top: 0; z-index: 50; background: rgba(9,13,22,0.92); backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border); padding: 12px 22px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .brand img {
-      width: 42px;
-      height: 42px;
-      object-fit: contain;
-      border-radius: 12px;
-      border: 1.5px solid var(--border);
-      padding: 3px;
-      background: #fff;
-    }
-    .brand h1 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-    }
-    .brand span {
-      font-size: 11px;
-      color: var(--blue);
-      font-weight: 700;
-    }
-    .top-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .status-pill {
-      padding: 6px 11px;
-      border-radius: 11px;
-      font-size: 11px;
-      font-weight: 800;
-      border: 1.5px solid var(--border);
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .status-ok { background: #ECFDF5; color: var(--emerald); border-color: #A7F3D0; }
-    .status-warn { background: #FFFBEB; color: var(--amber); border-color: #FDE68A; }
-    .status-live { background: #EFF6FF; color: var(--blue); border-color: #BFDBFE; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 42px; height: 42px; border-radius: 12px; border: 1.5px solid var(--sky); object-fit: cover; }
+    .btn { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; border-radius: 12px; font-weight: 700; font-size: 13px; border: 1px solid var(--border); background: var(--card); color: var(--text); transition: .18s; }
+    .btn:hover { border-color: var(--sky); }
+    .btn-sky { background: linear-gradient(135deg, #06b6d4, #0284c7); border: 0; color: #fff; }
+    .btn-ok { background: linear-gradient(135deg, #10b981, #059669); border: 0; color: #fff; }
+    .btn-gold { background: linear-gradient(135deg, #eab308, #d97706); border: 0; color: #090d16; }
+    .btn-red { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.45); color: #fca5a5; }
 
-    .btn {
-      border: none;
-      border-radius: 11px;
-      padding: 8px 13px;
-      font-family: inherit;
-      font-weight: 700;
-      font-size: 12px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
-      text-decoration: none;
+    .wrap { max-width: 1360px; margin: 0 auto; padding: 20px 18px 70px; }
+    .war-bar {
+      background: linear-gradient(135deg, rgba(6,182,212,0.12), rgba(19,28,49,0.95));
+      border: 1px solid rgba(6,182,212,0.35); border-radius: 20px; padding: 18px 22px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 20px;
     }
-    .btn:hover { transform: translateY(-1px); }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
-    .btn-primary { background: var(--blue); color: #fff; box-shadow: 0 6px 16px rgba(37,99,235,0.24); }
-    .btn-dark { background: var(--ink); color: #fff; }
-    .btn-light { background: var(--bg-sand); color: var(--ink); border: 1.5px solid var(--border); }
-    .btn-emerald { background: var(--emerald); color: #fff; }
-    .btn-amber { background: var(--amber); color: #fff; }
-    .btn-rose { background: #FFF1F2; color: var(--rose); border: 1.5px solid #FECDD3; }
+    .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 22px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; }
+    .kpi-lbl { font: 700 10.5px var(--mono); color: var(--muted); text-transform: uppercase; }
+    .kpi-val { font: 900 24px var(--mono); margin-top: 4px; color: var(--sky); }
 
-    /* Barra de configuración BD + GitHub + Gemini Chat */
-    .config-banner {
-      background: #141824;
-      color: #fff;
-      padding: 14px 22px;
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      border-bottom: 2.5px solid #38BDF8;
+    /* MAPA DE LOS 9 DISTRITOS */
+    .districts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-bottom: 26px; }
+    .agent-card {
+      background: var(--card); border: 1.5px solid var(--border); border-radius: 18px; padding: 16px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 10px; cursor: pointer; transition: .2s;
     }
-    .config-fields {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    .config-banner input {
-      background: #1E293B;
-      border: 1.5px solid #475569;
-      color: #fff;
-      padding: 8px 11px;
-      border-radius: 10px;
-      width: 225px;
-      max-width: 100%;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11.5px;
-    }
+    .agent-card:hover, .agent-card.active { border-color: var(--sky); transform: translateY(-2px); box-shadow: 0 12px 28px rgba(6,182,212,0.16); }
+    .agent-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .agent-ava { width: 42px; height: 42px; border-radius: 12px; background: rgba(6,182,212,0.14); border: 1px solid rgba(6,182,212,0.4); display: grid; place-items: center; font-size: 20px; flex-shrink: 0; }
+    .state-pill { font: 700 10.5px var(--mono); padding: 3px 9px; border-radius: 99px; background: rgba(16,185,129,0.14); color: #34d399; }
+    .state-pill.esperando_ok { background: rgba(234,179,8,0.16); color: #fde047; }
+    .state-pill.en_junta { background: rgba(168,85,247,0.18); color: #d8b4fe; }
+    .bubble { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: 12.5px; color: #cbd5e1; line-height: 1.5; }
 
-    /* Layout principal */
-    .workspace {
-      display: grid;
-      grid-template-columns: 1fr 480px;
-      gap: 18px;
-      padding: 16px 22px 32px;
-      max-width: 1920px;
-      margin: 0 auto;
-    }
-    @media (max-width: 1280px) {
-      .workspace { grid-template-columns: 1fr; }
-    }
-
-    /* KPIs superiores */
-    .kpis {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    @media (max-width: 900px) {
-      .kpis { grid-template-columns: repeat(2, 1fr); }
-    }
-    .kpi-card {
-      background: var(--bg-card);
-      border: 1.8px solid var(--border);
-      border-radius: 15px;
-      padding: 10px 13px;
-    }
-    .kpi-label { font-size: 10px; font-weight: 800; color: var(--ink-soft); }
-    .kpi-val { font-size: 20px; font-weight: 800; margin-top: 2px; }
-    .kpi-sub { font-size: 11px; color: var(--ink-soft); margin-top: 1px; }
-
-    /* =========================================================================
-       VISOR GIGANTE DE LA CIUDAD (PAN + ZOOM + MUNDO 2400x1520)
-       ========================================================================= */
-    .city-viewport {
-      position: relative;
-      height: 740px;
-      border-radius: 24px;
-      border: 2.5px solid var(--border);
-      background: #E9E4D8;
-      overflow: hidden;
-      box-shadow: 0 18px 40px rgba(20,24,36,0.08);
-      cursor: grab;
-      user-select: none;
-    }
-    .city-viewport:active { cursor: grabbing; }
-
-    .city-world {
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: 2400px;
-      height: 1520px;
-      transform-origin: 0 0;
-      background: radial-gradient(circle at 1200px 760px, #FFFDF8 0%, #F5F0E4 55%, #EAE3D2 100%);
-    }
-
-    .world-grid {
-      position: absolute;
-      inset: 0;
-      background-image:
-        linear-gradient(to right, rgba(20,24,36,0.045) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(20,24,36,0.045) 1px, transparent 1px);
-      background-size: 48px 48px;
-      pointer-events: none;
-    }
-
-    .avenue-h {
-      position: absolute;
-      left: 120px;
-      right: 120px;
-      height: 58px;
-      background: #DFD8C8;
-      border-top: 3px dashed #CBD5E1;
-      border-bottom: 3px dashed #CBD5E1;
-      border-radius: 28px;
-      pointer-events: none;
-    }
-    .avenue-v {
-      position: absolute;
-      top: 110px;
-      bottom: 110px;
-      width: 58px;
-      background: #DFD8C8;
-      border-left: 3px dashed #CBD5E1;
-      border-right: 3px dashed #CBD5E1;
-      border-radius: 28px;
-      pointer-events: none;
-    }
-
-    .zone-building {
-      position: absolute;
-      background: rgba(255, 255, 255, 0.96);
-      border: 2.5px solid var(--border);
-      border-radius: 24px;
-      padding: 16px 20px;
-      box-shadow: 0 14px 30px rgba(20,24,36,0.07);
-      pointer-events: none;
-    }
-    .zone-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 6px;
-    }
-    .zone-badge {
-      font-size: 10px;
-      font-weight: 800;
-      padding: 3px 9px;
-      border-radius: 999px;
-    }
-    .zone-building h3 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 800;
-    }
-    .zone-building p {
-      margin: 3px 0 0;
-      font-size: 12px;
-      color: var(--ink-soft);
-    }
-
-    .desk-unit {
-      position: absolute;
-      width: 112px;
-      height: 54px;
-      background: linear-gradient(180deg, #F8FAFC 0%, #E2E8F0 100%);
-      border: 2px solid #94A3B8;
-      border-radius: 12px;
-      box-shadow: 0 4px 10px rgba(15,23,42,0.08);
-      pointer-events: none;
-      z-index: 4;
-    }
-    .desk-monitor {
-      position: absolute;
-      top: 8px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 38px;
-      height: 16px;
-      background: #0F172A;
-      border: 2px solid #38BDF8;
-      border-radius: 4px;
-      box-shadow: 0 0 10px rgba(56,189,248,0.45);
-    }
-    .desk-keyboard {
-      position: absolute;
-      bottom: 8px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 32px;
-      height: 8px;
-      background: #CBD5E1;
-      border-radius: 3px;
-    }
-
-    .chair-spot {
-      position: absolute;
-      width: 28px;
-      height: 28px;
-      transform: translate(-50%, -50%);
-      background: #CBD5E1;
-      border: 2px solid #64748B;
-      border-radius: 9px;
-      z-index: 3;
-      pointer-events: none;
-      transition: background 0.25s ease, border-color 0.25s ease;
-    }
-    .chair-spot.occupied {
-      background: #DBEAFE;
-      border-color: var(--blue);
-    }
-
-    .conference-table {
-      position: absolute;
-      left: 985px;
-      top: 695px;
-      width: 430px;
-      height: 155px;
-      background: linear-gradient(135deg, #1E293B 0%, #0F172A 100%);
-      border: 3px solid #38BDF8;
-      border-radius: 75px;
-      box-shadow: 0 16px 36px rgba(14,165,233,0.22);
-      z-index: 6;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 12px 28px;
-      text-align: center;
-      color: #fff;
-      pointer-events: none;
-    }
-    .conference-table .topic-pill {
-      background: rgba(56,189,248,0.18);
-      color: #7DD3FC;
-      border: 1px solid rgba(56,189,248,0.4);
-      font-size: 10px;
-      font-weight: 800;
-      padding: 3px 10px;
-      border-radius: 999px;
-      margin-bottom: 5px;
-    }
-    .conference-table .live-topic {
-      font-size: 13px;
-      font-weight: 800;
-      color: #F8FAFC;
-      line-height: 1.25;
-    }
-    .conference-table .live-sub {
-      font-size: 11px;
-      color: #94A3B8;
-      margin-top: 3px;
-    }
-
-    .park-tree {
-      position: absolute;
-      width: 46px;
-      height: 46px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 35% 35%, #34D399, #059669);
-      border: 3px solid #047857;
-      box-shadow: 0 8px 16px rgba(5,150,105,0.22);
-      z-index: 5;
-      pointer-events: none;
-    }
-    .cafe-counter {
-      position: absolute;
-      left: 995px;
-      top: 1205px;
-      width: 240px;
-      height: 54px;
-      background: linear-gradient(180deg, #78350F, #451A03);
-      border: 2.5px solid #D97706;
-      border-radius: 14px;
-      color: #FEF3C7;
-      font-size: 11.5px;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      z-index: 5;
-      pointer-events: none;
-    }
-
-    /* Agentes */
-    .agent-actor {
-      position: absolute;
-      width: 56px;
-      height: 72px;
-      transform: translate(-50%, -50%);
-      z-index: 20;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      will-change: left, top;
-    }
-    .agent-actor:hover { z-index: 45; }
-    .agent-actor.selected-chat .pawn-svg {
-      filter: drop-shadow(0 0 8px rgba(37, 99, 235, 0.85));
-      transform: scale(1.08);
-    }
-
-    .speech-bubble {
-      position: absolute;
-      bottom: 72px;
-      background: #FFFFFF;
-      color: var(--ink);
-      border: 1.8px solid var(--ink);
-      border-radius: 12px;
-      padding: 5px 10px;
-      font-size: 10.5px;
-      font-weight: 700;
-      line-height: 1.25;
-      width: max-content;
-      max-width: 220px;
-      white-space: normal;
-      text-align: center;
-      box-shadow: 0 8px 18px rgba(15,23,42,0.16);
-      pointer-events: none;
-      z-index: 35;
-      animation: popBubble 0.22s ease-out;
-    }
-    .speech-bubble::after {
-      content: "";
-      position: absolute;
-      bottom: -6px;
-      left: 50%;
-      transform: translateX(-50%) rotate(45deg);
-      width: 9px;
-      height: 9px;
-      background: #FFFFFF;
-      border-right: 1.8px solid var(--ink);
-      border-bottom: 1.8px solid var(--ink);
-    }
-    .speech-bubble.meeting-bubble {
-      background: #0F172A;
-      color: #F8FAFC;
-      border-color: #38BDF8;
-    }
-    .speech-bubble.meeting-bubble::after {
-      background: #0F172A;
-      border-right-color: #38BDF8;
-      border-bottom-color: #38BDF8;
-    }
-    .speech-bubble.chat-bubble {
-      background: #EFF6FF;
-      color: #1E3A8A;
-      border-color: var(--blue);
-    }
-    .speech-bubble.chat-bubble::after {
-      background: #EFF6FF;
-      border-right-color: var(--blue);
-      border-bottom-color: var(--blue);
-    }
-
-    @keyframes popBubble {
-      0% { transform: scale(0.82) translateY(4px); opacity: 0; }
-      100% { transform: scale(1) translateY(0); opacity: 1; }
-    }
-
-    .agent-name-tag {
-      background: rgba(20,24,36,0.92);
-      color: #fff;
-      font-size: 9.5px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 7px;
-      margin-top: -3px;
-      white-space: nowrap;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .agent-role-mini {
-      font-size: 8.5px;
-      color: #475569;
-      background: rgba(255,255,255,0.9);
-      padding: 0 5px;
-      border-radius: 5px;
-      margin-top: 1px;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-
-    .pawn-svg { transition: transform 0.2s ease; }
-    .is-walking .pawn-svg { animation: walkStep 0.36s infinite alternate ease-in-out; }
-    .is-seated .pawn-svg { transform: translateY(4px) scaleY(0.93); }
-    .is-seated .leg-left, .is-seated .leg-right { opacity: 0.35; }
-    @keyframes walkStep {
-      0% { transform: translateY(0px) rotate(-3deg); }
-      100% { transform: translateY(-4px) rotate(3deg); }
-    }
-
-    .float-particle {
-      position: absolute;
-      pointer-events: none;
-      font-size: 11px;
-      font-weight: 800;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: #ECFDF5;
-      color: #047857;
-      border: 1.5px solid #6EE7B7;
-      box-shadow: 0 6px 14px rgba(5,150,105,0.2);
-      z-index: 50;
-      white-space: nowrap;
-      animation: floatUpFade 2.6s forwards ease-out;
-    }
-    .float-particle.code-spark {
-      background: rgba(15,23,42,0.88);
-      color: #38BDF8;
-      border-color: #0284C7;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10px;
-      padding: 2px 6px;
-      animation-duration: 1.5s;
-    }
-    @keyframes floatUpFade {
-      0% { transform: translate(-50%, 0px) scale(0.9); opacity: 0; }
-      15% { opacity: 1; transform: translate(-50%, -8px) scale(1); }
-      100% { transform: translate(-50%, -46px) scale(0.96); opacity: 0; }
-    }
-
-    .camera-hud {
-      position: absolute;
-      left: 14px;
-      bottom: 14px;
-      z-index: 48;
-      display: flex;
-      gap: 6px;
-      background: rgba(255,255,255,0.94);
-      backdrop-filter: blur(8px);
-      border: 1.8px solid var(--border);
-      padding: 6px;
-      border-radius: 14px;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.1);
-    }
-    .hud-btn {
-      border: 1.5px solid var(--border);
-      background: #fff;
-      color: var(--ink);
-      border-radius: 9px;
-      padding: 5px 10px;
-      font-size: 11.5px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .hud-btn:hover { background: var(--bg-sand); }
-
-    .minimap-box {
-      position: absolute;
-      right: 14px;
-      bottom: 14px;
-      width: 192px;
-      height: 122px;
-      background: rgba(20,24,36,0.92);
-      border: 2px solid #38BDF8;
-      border-radius: 14px;
-      z-index: 48;
-      overflow: hidden;
-      cursor: pointer;
-      box-shadow: 0 10px 24px rgba(0,0,0,0.25);
-    }
-    .minimap-viewport-rect {
-      position: absolute;
-      border: 1.5px solid #FACC15;
-      background: rgba(250,204,21,0.12);
-      pointer-events: none;
-    }
-    .minimap-dot {
-      position: absolute;
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      transform: translate(-50%, -50%);
-      pointer-events: none;
-    }
-
-    .creations-bar {
-      margin-top: 12px;
-      background: var(--bg-card);
-      border: 1.8px solid var(--border);
-      border-radius: 16px;
-      padding: 10px 14px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      overflow-x: auto;
-    }
-    .creation-chip {
-      flex-shrink: 0;
-      background: #F8FAFC;
-      border: 1.5px solid #CBD5E1;
-      border-radius: 11px;
-      padding: 6px 11px;
-      font-size: 11.5px;
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      text-decoration: none;
-      color: var(--ink);
-    }
-
-    /* Panel lateral derecho */
-    .sidebar { display: flex; flex-direction: column; gap: 16px; }
-    .panel-box {
-      background: var(--bg-card);
-      border: 2px solid var(--border);
-      border-radius: 22px;
-      padding: 16px;
-      height: 920px;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-    .tabs {
-      display: flex;
-      gap: 4px;
-      margin-bottom: 12px;
-      background: var(--bg-sand);
-      padding: 5px;
-      border-radius: 14px;
-      flex-shrink: 0;
-    }
-    .tab-btn {
-      flex: 1;
-      border: none;
-      background: transparent;
-      padding: 8px 4px;
-      border-radius: 10px;
-      font-weight: 700;
-      font-size: 10.5px;
-      cursor: pointer;
-      color: var(--ink-soft);
-      white-space: nowrap;
-    }
-    .tab-btn.active {
-      background: #FFFFFF;
-      color: var(--ink);
-      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
-    }
-
-    .tab-scroll-body {
-      flex: 1;
-      overflow-y: auto;
-      padding-right: 2px;
-    }
-
-    /* =========================================================================
-       ESTILOS DEL CHAT DIRECTO CON LOS AGENTES
-       ========================================================================= */
-    .chat-shell {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      overflow: hidden;
-    }
-    .chat-target-bar {
-      background: var(--bg-cream);
-      border: 1.8px solid var(--border);
-      border-radius: 15px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
-      flex-shrink: 0;
-    }
-    .chat-target-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-    .chat-select {
-      flex: 1;
-      padding: 8px 10px;
-      border-radius: 10px;
-      border: 1.5px solid var(--border);
-      background: #fff;
-      font-family: inherit;
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--ink);
-    }
-    .chat-agent-meta {
-      margin-top: 7px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 11px;
-      color: var(--ink-soft);
-      gap: 8px;
-    }
-    .chat-quick-prompts {
-      display: flex;
-      gap: 5px;
-      overflow-x: auto;
-      padding-bottom: 8px;
-      margin-bottom: 6px;
-      flex-shrink: 0;
-    }
-    .quick-chip {
-      flex-shrink: 0;
-      background: #EFF6FF;
-      color: var(--blue);
-      border: 1.2px solid #BFDBFE;
-      border-radius: 999px;
-      padding: 4px 10px;
-      font-size: 10.5px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .quick-chip:hover { background: #DBEAFE; }
-
-    .chat-messages {
-      flex: 1;
-      overflow-y: auto;
-      background: var(--bg-cream);
-      border: 1.5px solid var(--border);
-      border-radius: 16px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .msg-row {
-      display: flex;
-      flex-direction: column;
-      max-width: 88%;
-    }
-    .msg-row.user {
-      align-self: flex-end;
-      align-items: flex-end;
-    }
-    .msg-row.agent {
-      align-self: flex-start;
-      align-items: flex-start;
-    }
-    .msg-sender {
-      font-size: 10px;
-      font-weight: 800;
-      margin-bottom: 3px;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      color: var(--ink-soft);
-    }
-    .msg-bubble {
-      padding: 10px 13px;
-      border-radius: 15px;
-      font-size: 12.5px;
-      line-height: 1.48;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-    .msg-row.user .msg-bubble {
-      background: var(--ink);
-      color: #fff;
-      border-bottom-right-radius: 4px;
-    }
-    .msg-row.agent .msg-bubble {
-      background: #FFFFFF;
-      color: var(--ink);
-      border: 1.6px solid var(--border);
-      border-bottom-left-radius: 4px;
-      box-shadow: 0 4px 12px rgba(20,24,36,0.04);
-    }
-    .msg-actions {
-      margin-top: 5px;
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .chat-composer {
-      margin-top: 10px;
-      display: flex;
-      gap: 8px;
-      align-items: flex-end;
-      flex-shrink: 0;
-    }
-    .chat-composer textarea {
-      flex: 1;
-      resize: none;
-      height: 54px;
-      border-radius: 13px;
-      border: 1.8px solid var(--border);
-      padding: 10px 12px;
-      font-family: inherit;
-      font-size: 12.5px;
-      background: #fff;
-      color: var(--ink);
-    }
-    .chat-composer textarea:focus {
-      outline: none;
-      border-color: var(--blue);
-    }
-
-    .filter-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
-    }
-    .filter-pills {
-      display: flex;
-      gap: 5px;
-      flex-wrap: wrap;
-    }
-    .pill-filter {
-      border: 1.5px solid var(--border);
-      background: #fff;
-      color: var(--ink-soft);
-      border-radius: 999px;
-      padding: 4px 9px;
-      font-size: 10.5px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .pill-filter.active {
-      background: var(--ink);
-      color: #fff;
-      border-color: var(--ink);
-    }
-
-    .proposal-card {
-      border: 1.8px solid var(--border);
-      border-radius: 16px;
-      padding: 13px;
-      margin-bottom: 11px;
-      background: var(--bg-cream);
-    }
-    .proposal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 6px;
-      flex-wrap: wrap;
-    }
-    .badge-type {
-      font-size: 10px;
-      font-weight: 800;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: #EFF6FF;
-      color: var(--blue);
-    }
-    .price-pill {
-      font-size: 11px;
-      font-weight: 800;
-      color: var(--emerald);
-      background: #ECFDF5;
-      padding: 3px 9px;
-      border-radius: 999px;
-    }
-    .btn-icon-delete {
-      border: 1.5px solid #FECDD3;
-      background: #FFF1F2;
-      color: var(--rose);
-      border-radius: 8px;
-      padding: 2px 7px;
-      font-size: 11px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .btn-icon-delete:hover {
-      background: var(--rose);
-      color: #fff;
-    }
-    .proposal-card h4 { margin: 4px 0 6px; font-size: 14px; line-height: 1.3; }
-    .proposal-card p { margin: 0 0 10px; font-size: 12px; color: var(--ink-soft); line-height: 1.45; }
-    .proposal-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-
-    .roster-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
-      gap: 9px;
-      margin-top: 12px;
-    }
-    .roster-item {
-      background: var(--bg-card);
-      border: 1.5px solid var(--border);
-      border-radius: 13px;
-      padding: 9px 11px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      cursor: pointer;
-      transition: border-color 0.15s ease, transform 0.15s ease;
-    }
-    .roster-item:hover { border-color: var(--blue); transform: translateY(-1px); }
-    .dot-status { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(20,24,36,0.55);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      z-index: 120;
-    }
-    .modal-card {
-      background: #fff;
-      border: 2px solid var(--border);
-      border-radius: 22px;
-      max-width: 480px;
-      width: 100%;
-      padding: 22px;
-      box-shadow: 0 24px 48px rgba(0,0,0,0.22);
-    }
-    .modal-card input, .modal-card select {
-      width: 100%;
-      padding: 9px 12px;
-      border: 1.5px solid var(--border);
-      border-radius: 10px;
-      font-family: inherit;
-      font-size: 13px;
-      margin-top: 4px;
-      margin-bottom: 12px;
-    }
+    /* LAYOUT INFERIOR: SALA DE JUNTAS + BANDEJA */
+    .main-split { display: grid; grid-template-columns: 0.92fr 1.08fr; gap: 20px; align-items: start; }
+    @media (max-width: 1020px) { .main-split { grid-template-columns: 1fr; } }
+    .panel-box { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 20px; }
+    .chat-msg { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 11px 14px; margin-bottom: 10px; font-size: 13px; }
+    .tag { font: 800 10px var(--mono); padding: 2px 7px; border-radius: 6px; text-transform: uppercase; background: rgba(6,182,212,0.16); color: var(--sky); }
+    .prop-card { background: var(--bg2); border: 1.5px solid var(--border); border-radius: 18px; padding: 18px; margin-bottom: 16px; }
+    .prop-preview { margin: 12px 0; background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .tc-input { width: 100%; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; color: var(--text); font-family: var(--sans); font-size: 13.5px; outline: none; }
+    .tc-input:focus { border-color: var(--sky); }
   </style>
 </head>
 <body>
-
   <header class="topbar">
     <div class="brand">
-      <img src="scripts/logo.png" onerror="this.style.display='none'" alt="Logo TecnoCore">
+      <img src="logo.png" alt="Logo TecnoCore">
       <div>
-        <span class="mono">CENTRO DE MANDO REAL · CHAT DIRECTO + CÓDIGO + SUPABASE</span>
-        <h1>🏙️ TecnoCore City — 20 Agentes Autónomos</h1>
+        <h1>TecnoCore City 2.0</h1>
+        <span style="font:700 11px var(--mono);color:var(--sky)">JUNTA AUTÓNOMA DE 9 AGENTES IA</span>
       </div>
     </div>
-    <div class="top-actions">
-      <span id="conn-badge" class="status-pill status-warn mono">⏳ Conectando BD...</span>
-      <span id="gh-badge" class="status-pill status-warn mono">🔑 Sin GitHub Key</span>
-      <span id="ai-badge" class="status-pill status-warn mono">💬 Chat sin API Key</span>
-      <button class="btn btn-light" onclick="toggleBannerConfig()">⚙️ Config APIs</button>
-      <button class="btn btn-primary" id="btn-reunion" onclick="convocarReunionRealIA()">⚡ Convocar Reunión Real</button>
-      <button class="btn btn-light" onclick="cargarTodoDesdeSupabase()">🔄 Sincronizar</button>
-      <a href="admin.html" class="btn btn-dark">← Panel Admin</a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn btn-sky" onclick="convocarJuntaAhora()">🏛️ Convocar Junta ahora</button>
+      <a href="admin.html" class="btn">← Volver al Admin</a>
     </div>
   </header>
 
-  <div class="config-banner" id="config-banner">
-    <div style="font-size:12px;">
-      <strong>🔑 Conexión Total:</strong> Configura tu <code>SUPABASE_URL</code>, <code>usuario/repo</code>, <code>GitHub Token</code> y tu <code>GEMINI_API_KEY</code> (para chatear al instante con los 20 agentes):
-    </div>
-    <div class="config-fields">
-      <input type="text" id="input-supabase-url" placeholder="https://xxxxxxxx.supabase.co" />
-      <input type="text" id="input-gh-repo" placeholder="tecnocoreacademia/web" />
-      <input type="password" id="input-gh-token" placeholder="GitHub Token (ghp_...)" />
-      <input type="password" id="input-gemini-key" placeholder="Gemini API Key (AIza...)" />
-      <button class="btn btn-emerald" onclick="guardarConfiguracionManual()">Guardar y Conectar</button>
-    </div>
-  </div>
-
-  <main class="workspace">
-    <div>
-      <div class="kpis">
-        <div class="kpi-card">
-          <div class="kpi-label mono">AGENTES VIVOS</div>
-          <div class="kpi-val" id="kpi-agentes">20 / 20</div>
-          <div class="kpi-sub" id="kpi-sentados">0 sentados trabajando</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label mono">EN REUNIÓN</div>
-          <div class="kpi-val" id="kpi-reunion" style="color:var(--blue);">0</div>
-          <div class="kpi-sub">Debate real con código + BD</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label mono">PENDIENTES DE OK</div>
-          <div class="kpi-val" id="kpi-pendientes" style="color:var(--amber);">0</div>
-          <div class="kpi-sub">Máx. 3 para no agobiar</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label mono">EJECUTADOS REALES</div>
-          <div class="kpi-val" id="kpi-creaciones" style="color:var(--emerald);">0</div>
-          <div class="kpi-sub">PRs, cursos y campañas</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label mono">PULSO ACADEMIA</div>
-          <div class="kpi-val" id="kpi-cursos" style="color:var(--purple);">—</div>
-          <div class="kpi-sub" id="kpi-leads">Cargando web...</div>
-        </div>
+  <main class="wrap">
+    <!-- CABECERA DE GUERRA -->
+    <section class="war-bar">
+      <div>
+        <div id="war-mode-pill" style="font:800 12px var(--mono);color:var(--gold);margin-bottom:4px">🚀 MODO CAPTACIÓN · 0 ALUMNOS</div>
+        <h2 style="font-size:20px;margin-bottom:4px">Objetivo: Primeros Alumnos antes del 1 de Febrero de 2027</h2>
+        <p style="font-size:13px;color:var(--muted)">Los 9 agentes debaten con datos reales de Supabase y producen entregables listos. Nada se publica sin tu clic.</p>
       </div>
-
-      <!-- VISOR DEL MAPA GIGANTE (2400x1520) -->
-      <div class="city-viewport" id="city-viewport">
-        <div class="city-world" id="city-world">
-          <div class="world-grid"></div>
-
-          <div class="avenue-h" style="top: 525px;"></div>
-          <div class="avenue-h" style="top: 995px;"></div>
-          <div class="avenue-v" style="left: 825px;"></div>
-          <div class="avenue-v" style="left: 1525px;"></div>
-
-          <div class="zone-building" style="left:80px; top:70px; width:690px; height:420px; border-top:6px solid var(--blue);">
-            <div class="zone-header">
-              <div>
-                <span class="zone-badge mono" style="background:#EFF6FF;color:var(--blue);">DISTRITO 01 · AG 01-04</span>
-                <h3>📈 Torre Estrategia & Código</h3>
-              </div>
-              <span class="mono" style="font-size:11px;color:var(--ink-soft);">Conversión y mejoras web</span>
-            </div>
-            <p>Analiza el código real del repositorio y propone mejoras de UI, copy y embudos.</p>
-          </div>
-
-          <div class="zone-building" style="left:900px; top:70px; width:600px; height:420px; border-top:6px solid var(--rose);">
-            <div class="zone-header">
-              <div>
-                <span class="zone-badge mono" style="background:#FFF1F2;color:var(--rose);">DISTRITO 05 · AG 17-20</span>
-                <h3>🏛️ Ayuntamiento y Finanzas</h3>
-              </div>
-              <span class="mono" style="font-size:11px;color:var(--ink-soft);">Control y calidad</span>
-            </div>
-            <p>Facturas PDF oficiales, auditoría QA de Pull Requests y dirección ejecutiva.</p>
-          </div>
-
-          <div class="zone-building" style="left:1630px; top:70px; width:690px; height:420px; border-top:6px solid var(--emerald);">
-            <div class="zone-header">
-              <div>
-                <span class="zone-badge mono" style="background:#ECFDF5;color:var(--emerald);">DISTRITO 02 · AG 05-08</span>
-                <h3>🎬 Estudio Profe Carlos</h3>
-              </div>
-              <span class="mono" style="font-size:11px;color:var(--ink-soft);">Fábrica de cursos</span>
-            </div>
-            <p>Crea cursos reales en Supabase y genera sus temarios y vídeos 1080p completos.</p>
-          </div>
-
-          <div class="zone-building" style="left:900px; top:595px; width:600px; height:365px; border:3px solid #38BDF8; background:rgba(248,250,252,0.97);">
-            <div class="zone-header">
-              <div>
-                <span class="zone-badge mono" style="background:#0EA5E9;color:#fff;">SALA DE JUNTAS CENTRAL · 10 ASIENTOS</span>
-                <h3>🤝 Gran Sala de Reuniones IA</h3>
-              </div>
-              <span class="mono" style="font-size:11px;color:var(--blue);font-weight:800;" id="badge-reunion-estado">● LISTA</span>
-            </div>
-            <p>Habla con ellos en el chat o pulsa «Aprobar» para que ejecuten en GitHub Actions al instante.</p>
-          </div>
-
-          <div class="conference-table">
-            <span class="topic-pill mono" id="table-meeting-badge">CEREBRO CONECTADO</span>
-            <div class="live-topic" id="reunion-activa-texto">Esperando orden o ciclo automático</div>
-            <div class="live-sub" id="reunion-sub-texto">Haz clic en cualquier agente para chatear o darle una orden</div>
-          </div>
-
-          <div class="zone-building" style="left:80px; top:595px; width:690px; height:365px; border-top:6px solid #10B981; background:rgba(236,253,245,0.72);">
-            <span class="zone-badge mono" style="background:#D1FAE5;color:#065F46;">ZONA VERDE OESTE</span>
-            <h3>🌳 Parque de Ideas & Paseo</h3>
-            <p>Charlas informales entre sprints mientras revisan el repositorio.</p>
-          </div>
-
-          <div class="zone-building" style="left:1630px; top:595px; width:690px; height:365px; border-top:6px solid #0891B2; background:rgba(240,249,255,0.78);">
-            <span class="zone-badge mono" style="background:#E0F2FE;color:#075985;">LABORATORIO TÉCNICO</span>
-            <h3>🖥️ Sala de Servidores & Git</h3>
-            <p>Despliegue de ramas <code>ia/*</code>, Pull Requests y entregables en Markdown/HTML.</p>
-          </div>
-
-          <div class="zone-building" style="left:80px; top:1070px; width:690px; height:380px; border-top:6px solid var(--amber);">
-            <div class="zone-header">
-              <div>
-                <span class="zone-badge mono" style="background:#FFFBEB;color:var(--amber);">DISTRITO 03 · AG 09-12</span>
-                <h3>📣 Plaza Marketing & Redes</h3>
-              </div>
-              <span class="mono" style="font-size:11px;color:var(--ink-soft);">Shorts, Reels & SEO</span>
-            </div>
-            <p>Redacta guiones palabra por palabra listos para grabar y los sube al repositorio.</p>
-          </div>
-
-          <div class="zone-building" style="left:900px; top:1070px; width:600px; height:380px; border-top:6px solid #B45309; background:rgba(255,251,235,0.85);">
-            <span class="zone-badge mono" style="background:#FEF3C7;color:#92400E;">PUNTO DE ENCUENTRO</span>
-            <h3>☕ Cafetería TecnoCore</h3>
-            <p>Mini-reuniones espontáneas mientras esperan revisión de tus Pull Requests.</p>
-          </div>
-          <div class="cafe-counter">☕ BARRA DE CAFÉ & SNACKS · REUNIONES RÁPIDAS</div>
-
-          <div class="zone-building" style="left:1630px; top:1070px; width:690px; height:380px; border-top:6px solid var(--purple);">
-            <div class="zone-header">
-              <div>
-                <span class="zone-badge mono" style="background:#F5F3FF;color:var(--purple);">DISTRITO 04 · AG 13-16</span>
-                <h3>🎓 Campus Alumnos & Tutoría</h3>
-              </div>
-              <span class="mono" style="font-size:11px;color:var(--ink-soft);">Soporte 24/7</span>
-            </div>
-            <p>Tutoría IA instantánea, gestión de leads_web y mentoría de proyectos FP.</p>
-          </div>
-
-          <div class="park-tree" style="left:140px; top:730px;"></div>
-          <div class="park-tree" style="left:650px; top:840px;"></div>
-          <div class="park-tree" style="left:1700px; top:840px;"></div>
-          <div class="park-tree" style="left:2210px; top:730px;"></div>
-
-          <div id="furniture-layer"></div>
-          <div id="agents-layer"></div>
-          <div id="particles-layer"></div>
-        </div>
-
-        <div class="camera-hud">
-          <button class="hud-btn" onclick="centrarEnJuntas()">🤝 Ver Reunión</button>
-          <button class="hud-btn" onclick="ajustarZoom(0.15)">➕ Zoom</button>
-          <button class="hud-btn" onclick="ajustarZoom(-0.15)">➖ Zoom</button>
-          <button class="hud-btn" onclick="resetCamara()">🗺️ Vista General</button>
-        </div>
-
-        <div class="minimap-box" id="minimap-box" title="Clic para mover la cámara">
-          <div id="minimap-dots"></div>
-          <div class="minimap-viewport-rect" id="minimap-rect"></div>
-        </div>
+      <div style="text-align:right">
+        <div style="font:900 28px var(--mono);color:var(--emerald)" id="dias-apertura">--</div>
+        <div style="font:700 11px var(--mono);color:var(--muted)">DÍAS PARA APERTURA</div>
       </div>
+    </section>
 
-      <!-- Barra de entregables y PRs reales creados -->
-      <div class="creations-bar" id="creations-bar">
-        <span class="mono" style="font-size:11px;font-weight:800;color:var(--emerald);white-space:nowrap;">📦 CREADO REAL EN REPO/BD:</span>
-        <div id="creations-chips" style="display:flex;gap:8px;"></div>
-      </div>
+    <!-- KPIs -->
+    <section class="kpi-row">
+      <div class="kpi"><div class="kpi-lbl">Pendientes de tu OK</div><div class="kpi-val" id="kpi-pend">0</div></div>
+      <div class="kpi"><div class="kpi-lbl">Vídeos MP4 listos</div><div class="kpi-val" id="kpi-vid">0</div></div>
+      <div class="kpi"><div class="kpi-lbl">Cursos / Tests prop.</div><div class="kpi-val" id="kpi-cur">0</div></div>
+      <div class="kpi"><div class="kpi-lbl">Visitas Web (7d)</div><div class="kpi-val" id="kpi-vis">0</div></div>
+      <div class="kpi"><div class="kpi-lbl">Usuarios / Alumnos</div><div class="kpi-val" id="kpi-usr">0</div></div>
+      <div class="kpi"><div class="kpi-lbl">Cupo Email Hoy</div><div class="kpi-val" id="kpi-mail">0 / 40</div></div>
+    </section>
 
-      <div class="roster-grid" id="roster-grid"></div>
-    </div>
+    <!-- MAPA DE LOS 9 DISTRITOS -->
+    <h2 style="font-size:18px;margin-bottom:12px">🏙️ Mapa de los 9 Distritos <small style="font-size:12px;color:var(--muted);font-weight:500">(clica un agente para filtrar sus propuestas)</small></h2>
+    <section class="districts-grid" id="districts-grid"></section>
 
-    <!-- COLUMNA DERECHA: CHAT DIRECTO + BANDEJA EJECUTIVA + ACTAS + FACTURAS -->
-    <aside class="sidebar">
+    <!-- SALA DE JUNTAS + BANDEJA TÚ MANDAS -->
+    <section class="main-split">
+      <!-- SALA DE JUNTAS + BUZÓN DEL JEFE -->
       <div class="panel-box">
-        <div class="tabs">
-          <button class="tab-btn active" id="tab-chat" onclick="cambiarTab('chat')">💬 Chat</button>
-          <button class="tab-btn" id="tab-propuestas" onclick="cambiarTab('propuestas')">📋 Propuestas</button>
-          <button class="tab-btn" id="tab-creaciones" onclick="cambiarTab('creaciones')">🚀 Entregables</button>
-          <button class="tab-btn" id="tab-reuniones" onclick="cambiarTab('reuniones')">🤝 Actas</button>
-          <button class="tab-btn" id="tab-facturas" onclick="cambiarTab('facturas')">🧾 Facturas</button>
-        </div>
-
-        <!-- VISTA 1: CHAT DIRECTO CON LOS 20 AGENTES -->
-        <div id="vista-chat" class="chat-shell">
-          <div class="chat-target-bar">
-            <div class="chat-target-row">
-              <select id="chat-target-select" class="chat-select" onchange="seleccionarDestinatarioChat(this.value)"></select>
-              <button class="btn btn-light" style="padding:7px 9px;" onclick="abrirModalDesdeChat()" title="Editar estado u orden del agente">⚙️</button>
-              <button class="btn btn-rose" style="padding:7px 9px;" onclick="limpiarHistorialChatActual()" title="Limpiar conversación actual">🧹</button>
-            </div>
-            <div class="chat-agent-meta" id="chat-agent-header">
-              <span>🏛️ Hablando con toda la ciudad (Alcalde coordina al equipo)</span>
-            </div>
-          </div>
-
-          <div class="chat-quick-prompts">
-            <button class="quick-chip" onclick="usarPromptRapido('Propón un nuevo curso práctico de Linux, Bash o MySQL con 6 temas que aún no tengamos.')">🎬 Idea curso</button>
-            <button class="quick-chip" onclick="usarPromptRapido('¿Qué mejora visual o de conversión recomiendas hacer ahora mismo en index.html?')">💻 Mejora web</button>
-            <button class="quick-chip" onclick="usarPromptRapido('Dame un guion de 45 segundos para TikTok/Reels con un truco real de terminal o SQL.')">📣 Guion corto</button>
-            <button class="quick-chip" onclick="usarPromptRapido('¿Cómo vais con los leads nuevos y los proyectos pendientes de hoy?')">📊 Estado hoy</button>
-          </div>
-
-          <div class="chat-messages" id="chat-messages"></div>
-
-          <div class="chat-composer">
-            <textarea id="chat-input" placeholder="Escribe directamente a este agente o a toda la ciudad... (Enter para enviar)" onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); enviarMensajeChat(); }"></textarea>
-            <button class="btn btn-primary" id="btn-send-chat" style="height:54px;padding:0 16px;" onclick="enviarMensajeChat()">Enviar ➤</button>
-          </div>
-        </div>
-
-        <!-- RESTO DE VISTAS -->
-        <div id="vista-propuestas" class="tab-scroll-body" style="display:none;"></div>
-        <div id="vista-creaciones" class="tab-scroll-body" style="display:none;"></div>
-        <div id="vista-reuniones" class="tab-scroll-body" style="display:none;"></div>
-        <div id="vista-facturas" class="tab-scroll-body" style="display:none;"></div>
+        <h2 style="font-size:18px;margin-bottom:12px">🏛️ Sala de Juntas en Vivo</h2>
+        <form onsubmit="event.preventDefault(); enviarTemaBuzon();" style="display:flex;gap:8px;margin-bottom:16px">
+          <input id="buzon-tema-in" class="tc-input" placeholder="Tirar tema a la próxima Junta (ej. Plan 10 alumnos gratis)...">
+          <button type="submit" class="btn btn-gold" style="white-space:nowrap">Enviar →</button>
+        </form>
+        <div id="junta-hilo"><div style="color:var(--muted);font-size:13px">Cargando última acta de la Junta...</div></div>
       </div>
-    </aside>
+
+      <!-- BANDEJA CENTRAL TÚ MANDAS -->
+      <div class="panel-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+          <h2 style="font-size:18px">📥 Bandeja «Tú Mandas»</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn" style="padding:5px 10px;font-size:11.5px" onclick="filtroAgente='';renderPropuestas()">Todos</button>
+            <select id="filtro-estado-prop" class="tc-input" style="width:auto;padding:6px 10px;font-size:12px" onchange="renderPropuestas()">
+              <option value="pendiente">Pendientes de OK</option>
+              <option value="aprobada">Aprobadas</option>
+              <option value="ejecutada">Ejecutadas</option>
+              <option value="rechazada">Rechazadas</option>
+              <option value="">Todas</option>
+            </select>
+          </div>
+        </div>
+        <div id="bandeja-propuestas"><div style="color:var(--muted);font-size:13px">Cargando propuestas...</div></div>
+      </div>
+    </section>
   </main>
 
-  <!-- MODAL PARA INSPECCIONAR Y DAR ÓRDENES A UN AGENTE -->
-  <div class="modal-backdrop" id="agent-modal" onclick="if(event.target===this) cerrarModalAgente()">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span class="badge-type mono" id="modal-ag-codigo">AG-01</span>
-        <button class="btn btn-light" style="padding:4px 10px;" onclick="cerrarModalAgente()">✕</button>
-      </div>
-      <h3 id="modal-ag-nombre" style="margin:0 0 4px;">Elena · Radar de Tendencias</h3>
-      <p id="modal-ag-edificio" style="margin:0 0 14px;font-size:12.5px;color:var(--ink-soft);">Torre Estrategia</p>
+  <script>
+    const cfg = window.TC_CONFIG || {};
+    const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_PUBLISHABLE_KEY);
+    const ICONS = { rodolfo: "🎬", paco: "📚", keka: "🔍", carmela: "🎯", pili: "📧", lolo: "🔥", rufi: "🛡️", evaristo: "🖍️", facundo: "🧾" };
+    let agentesCache = [], propuestasCache = [], filtroAgente = "";
 
-      <label style="font-size:12px;font-weight:700;">Estado actual</label>
-      <select id="modal-ag-estado">
-        <option value="trabajando">🟢 Trabajando en su escritorio</option>
-        <option value="investigando">🟠 Investigando oportunidades</option>
-        <option value="en_reunion">🔵 En la Sala Central de Reuniones</option>
-        <option value="ejecutando">🟣 Ejecutando proyecto aprobado</option>
-      </select>
-
-      <label style="font-size:12px;font-weight:700;">Orden / Tarea asignada</label>
-      <input type="text" id="modal-ag-tarea" placeholder="Ej: Preparar nuevo curso de Bash..." />
-
-      <label style="font-size:12px;font-weight:700;">Bocadillo en el mapa</label>
-      <input type="text" id="modal-ag-bocadillo" maxlength="120" placeholder="Ej: ¡Preparando temario nuevo!" />
-
-      <div style="display:flex;gap:8px;justify-content:space-between;margin-top:8px;flex-wrap:wrap;">
-        <button class="btn btn-primary" onclick="irAChatDesdeModal()">💬 Abrir Chat Directo</button>
-        <div style="display:flex;gap:8px;">
-          <button class="btn btn-light" onclick="cerrarModalAgente()">Cancelar</button>
-          <button class="btn btn-emerald" onclick="guardarOrdenAgente()">💾 Guardar Estado</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-<script>
-  // ==========================================================================
-  // 1. CONEXIÓN SUPABASE + GITHUB API + GEMINI CHAT DIRECTO
-  // ==========================================================================
-  const SUPABASE_URL_DEFAULT = (window.TC_CONFIG && window.TC_CONFIG.SUPABASE_URL) || "https://kzqnrfyuzcnqqjnsqtes.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = (window.TC_CONFIG && window.TC_CONFIG.SUPABASE_PUBLISHABLE_KEY) || "sb_publishable_Bu0THNHhyqM834euvk8W4w_iMTz4FGP";
-
-  let sb = null;
-  let canalRealtime = null;
-  let pollEjecucionTimer = null;
-
-  function limpiarUrlSupabase(raw) {
-    const match = String(raw || "").match(/https:\/\/[a-z0-9-]+\.supabase\.co/i);
-    return match ? match[0].toLowerCase() : "";
-  }
-
-  function obtenerSupabaseUrl() {
-    const desdeCodigo = limpiarUrlSupabase(SUPABASE_URL_DEFAULT);
-    if (desdeCodigo && !desdeCodigo.includes("tu-proyecto")) return desdeCodigo;
-    const desdeStorage = limpiarUrlSupabase(localStorage.getItem("tecnocore_supabase_url"));
-    if (desdeStorage) localStorage.setItem("tecnocore_supabase_url", desdeStorage);
-    return desdeStorage;
-  }
-
-  function obtenerConfigGitHub() {
-    const repoRaw = (localStorage.getItem("tecnocore_gh_repo") || "")
-      .trim()
-      .replace(/^https?:\/\/github\.com\//i, "")
-      .replace(/\.git$/i, "")
-      .replace(/^\/|\/$/g, "");
-    const token = (localStorage.getItem("tecnocore_gh_token") || "").trim();
-    return { repo: repoRaw, token };
-  }
-
-  function obtenerGeminiKey() {
-    return (localStorage.getItem("tecnocore_gemini_key") || "").trim();
-  }
-
-  function toggleBannerConfig(forzarAbrir = null) {
-    const banner = document.getElementById("config-banner");
-    const visible = banner.style.display === "flex";
-    const mostrar = forzarAbrir !== null ? forzarAbrir : !visible;
-    banner.style.display = mostrar ? "flex" : "none";
-    if (mostrar) {
-      const { repo, token } = obtenerConfigGitHub();
-      document.getElementById("input-supabase-url").value = obtenerSupabaseUrl();
-      document.getElementById("input-gh-repo").value = repo;
-      document.getElementById("input-gh-token").value = token;
-      document.getElementById("input-gemini-key").value = obtenerGeminiKey();
-    }
-  }
-
-  function actualizarBadgesEstado() {
-    const ghBadge = document.getElementById("gh-badge");
-    const { repo, token } = obtenerConfigGitHub();
-    if (repo && token) {
-      ghBadge.className = "status-pill status-ok mono";
-      ghBadge.textContent = `🐙 ${repo}`;
-    } else {
-      ghBadge.className = "status-pill status-warn mono";
-      ghBadge.textContent = "🔑 Falta GitHub Key";
+    function updateCountdown() {
+      const diff = Math.max(0, Math.ceil((new Date("2027-02-01T00:00:00") - new Date()) / 86400000));
+      document.getElementById("dias-apertura").textContent = diff;
     }
 
-    const aiBadge = document.getElementById("ai-badge");
-    if (obtenerGeminiKey()) {
-      aiBadge.className = "status-pill status-ok mono";
-      aiBadge.textContent = "💬 Chat IA Vivo";
-    } else {
-      aiBadge.className = "status-pill status-warn mono";
-      aiBadge.textContent = "💬 Chat sin Key";
-    }
-  }
+    async function cargarCiudad() {
+      updateCountdown();
+      const [agRes, prRes, reRes, visRes, usrRes, matRes] = await Promise.all([
+        sb.from("ia_agentes").select("*").order("id"),
+        sb.from("ia_propuestas").select("*").order("created_at", { ascending: false }).limit(60),
+        sb.from("ia_reuniones").select("*").order("created_at", { ascending: false }).limit(5),
+        sb.from("visitas_web").select("id", { count: "exact", head: true }),
+        sb.from("usuarios").select("id", { count: "exact", head: true }),
+        sb.from("matriculas").select("id", { count: "exact", head: true }).eq("estado_matricula", "activa"),
+      ]);
 
-  function inicializarConexiones() {
-    const url = obtenerSupabaseUrl();
-    const { repo, token } = obtenerConfigGitHub();
-    const gemKey = obtenerGeminiKey();
-    const badge = document.getElementById("conn-badge");
+      agentesCache = agRes.data || [];
+      propuestasCache = prRes.data || [];
+      const alumnos = matRes.count || 0;
+      document.getElementById("war-mode-pill").textContent = alumnos < 5 ? `🚀 MODO CAPTACIÓN · ${alumnos} ALUMNOS` : `📈 MODO CRECIMIENTO · ${alumnos} ALUMNOS`;
+      document.getElementById("kpi-pend").textContent = propuestasCache.filter(p => p.estado === "pendiente").length;
+      document.getElementById("kpi-vid").textContent = propuestasCache.filter(p => (p.payload_json?.video_preview_url || p.datos_json?.video_preview_url)).length;
+      document.getElementById("kpi-cur").textContent = propuestasCache.filter(p => p.agente_slug === "paco" || p.tipo_accion === "nuevo_curso").length;
+      document.getElementById("kpi-vis").textContent = visRes.count || 0;
+      document.getElementById("kpi-usr").textContent = `${usrRes.count || 0} / ${alumnos}`;
 
-    actualizarBadgesEstado();
-
-    if (url && window.supabase) {
-      sb = window.supabase.createClient(url, SUPABASE_PUBLISHABLE_KEY);
-      badge.className = "status-pill status-ok mono";
-      badge.textContent = "🟢 SUPABASE VIVO";
-      suscribirRealtime();
-    } else {
-      sb = null;
-      badge.className = "status-pill status-warn mono";
-      badge.textContent = "🟠 FALTA URL BD";
+      renderAgentes();
+      renderJuntas(reRes.data || []);
+      renderPropuestas();
     }
 
-    if (!url || !repo || !token || !gemKey) {
-      toggleBannerConfig(true);
-    } else {
-      toggleBannerConfig(false);
-    }
-  }
-
-  function guardarConfiguracionManual() {
-    const urlInput = document.getElementById("input-supabase-url").value.trim();
-    const repoInput = document.getElementById("input-gh-repo").value.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/^\/|\/$/g, "");
-    const tokenInput = document.getElementById("input-gh-token").value.trim();
-    const gemInput = document.getElementById("input-gemini-key").value.trim();
-
-    if (urlInput) {
-      const limpia = limpiarUrlSupabase(urlInput);
-      if (!limpia) {
-        alert("URL Supabase inválida. Formato esperado: https://abcdefghijk.supabase.co");
-        return;
-      }
-      localStorage.setItem("tecnocore_supabase_url", limpia);
-    }
-    if (repoInput) localStorage.setItem("tecnocore_gh_repo", repoInput);
-    if (tokenInput) localStorage.setItem("tecnocore_gh_token", tokenInput);
-    if (gemInput) localStorage.setItem("tecnocore_gemini_key", gemInput);
-
-    inicializarConexiones();
-    cargarTodoDesdeSupabase();
-  }
-
-  async function dispararWorkflowGitHub(motivo = "Orden desde TecnoCore City") {
-    const { repo, token } = obtenerConfigGitHub();
-    if (!repo || !token) {
-      toggleBannerConfig(true);
-      alert("Pon arriba tu usuario/repositorio y tu GitHub Key (ghp_...) para que los agentes ejecuten en GitHub al instante.");
-      return false;
-    }
-
-    const ghBadge = document.getElementById("gh-badge");
-    try {
-      ghBadge.className = "status-pill status-live mono";
-      ghBadge.textContent = "⏳ Conectando Actions...";
-
-      const wfRes = await fetch(`https://api.github.com/repos/${repo}/actions/workflows`, {
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Accept": "application/vnd.github+json"
-        }
-      });
-      if (!wfRes.ok) {
-        const err = await wfRes.json().catch(() => ({}));
-        throw new Error(err.message || `Error GitHub ${wfRes.status}`);
-      }
-      const wfData = await wfRes.json();
-      const workflows = wfData.workflows || [];
-      const target = workflows.find(w => /tecnocore_city/i.test(w.path) || /tecnocore city/i.test(w.name)) || workflows[0];
-      if (!target) {
-        throw new Error("No se encontró ningún workflow en .github/workflows/ del repositorio.");
-      }
-
-      const dispRes = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${target.id}/dispatches`, {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Accept": "application/vnd.github+json",
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ ref: "main" })
-      });
-
-      if (!dispRes.ok && dispRes.status !== 204) {
-        const err = await dispRes.json().catch(() => ({}));
-        throw new Error(err.message || `No se pudo lanzar workflow (${dispRes.status})`);
-      }
-
-      ghBadge.className = "status-pill status-live mono";
-      ghBadge.textContent = "🚀 IA Ejecutando en GitHub...";
-      document.getElementById("table-meeting-badge").textContent = "🚀 WORKFLOW ACTIVO";
-      document.getElementById("reunion-activa-texto").textContent = motivo;
-      document.getElementById("reunion-sub-texto").textContent = "El cerebro Python + Gemini está ejecutando en GitHub Actions (~45-90s)...";
-
-      iniciarSondeoPostEjecucion();
-      return true;
-    } catch (err) {
-      actualizarBadgesEstado();
-      alert(`Error disparando GitHub Actions: ${err.message}\n\nRevisa que tu GitHub Token tenga permisos 'repo' y 'workflow'.`);
-      return false;
-    }
-  }
-
-  function iniciarSondeoPostEjecucion() {
-    if (pollEjecucionTimer) clearInterval(pollEjecucionTimer);
-    let intentos = 0;
-    pollEjecucionTimer = setInterval(async () => {
-      intentos++;
-      await cargarTodoDesdeSupabase();
-      const hayAprobadasPendientes = propuestasState.some(p => p.estado === "aprobada");
-      if (!hayAprobadasPendientes && intentos >= 4) {
-        clearInterval(pollEjecucionTimer);
-        pollEjecucionTimer = null;
-        actualizarBadgesEstado();
-        document.getElementById("table-meeting-badge").textContent = "✅ COMPLETADO";
-        document.getElementById("reunion-sub-texto").textContent = "Sincronizado con GitHub y Supabase";
-      }
-      if (intentos >= 20) {
-        clearInterval(pollEjecucionTimer);
-        pollEjecucionTimer = null;
-        actualizarBadgesEstado();
-      }
-    }, 9000);
-  }
-
-  async function fusionarPullRequest(prNumber, propId) {
-    const { repo, token } = obtenerConfigGitHub();
-    if (!repo || !token) {
-      toggleBannerConfig(true);
-      alert("Necesitas tener tu GitHub Key configurada arriba para fusionar el Pull Request.");
-      return;
-    }
-    if (!confirm(`¿Fusionar el Pull Request #${prNumber} directamente a la rama main de tu web?`)) return;
-
-    try {
-      const res = await fetch(`https://api.github.com/repos/${repo}/pulls/${prNumber}/merge`, {
-        method: "PUT",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Accept": "application/vnd.github+json",
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ merge_method: "squash" })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.message || `Error HTTP ${res.status}`);
-      }
-
-      if (sb && propId) {
-        const prop = propuestasState.find(p => p.id === propId);
-        const nuevosDatos = { ...(prop?.datos_json || {}), pr_merged: true };
-        await sb.from("ia_propuestas").update({ datos_json: nuevosDatos }).eq("id", propId);
-      }
-
-      alert(`🚀 ¡Pull Request #${prNumber} fusionado en main! Tu web se actualizará en unos segundos.`);
-      await cargarTodoDesdeSupabase();
-    } catch (err) {
-      alert(`No se pudo fusionar el PR #${prNumber}: ${err.message}`);
-    }
-  }
-
-  // ==========================================================================
-  // 2. MUNDO GIGANTE (2400x1520), ESCRITORIOS Y SILLAS FÍSICAS
-  // ==========================================================================
-  const WORLD_W = 2400;
-  const WORLD_H = 1520;
-
-  const ESCRITORIOS_DISTRITO = {
-    1: [ {x: 210, y: 245}, {x: 430, y: 245}, {x: 210, y: 390}, {x: 430, y: 390} ],
-    5: [ {x: 1030, y: 245}, {x: 1260, y: 245}, {x: 1030, y: 390}, {x: 1260, y: 390} ],
-    2: [ {x: 1770, y: 245}, {x: 2010, y: 245}, {x: 1770, y: 390}, {x: 2010, y: 390} ],
-    3: [ {x: 210, y: 1235}, {x: 430, y: 1235}, {x: 210, y: 1375}, {x: 430, y: 1375} ],
-    4: [ {x: 1770, y: 1235}, {x: 2010, y: 1235}, {x: 1770, y: 1375}, {x: 2010, y: 1375} ]
-  };
-
-  const SILLAS_REUNION = [
-    { id: "jr-1", x: 1025, y: 672, ocupadaPor: null },
-    { id: "jr-2", x: 1112, y: 665, ocupadaPor: null },
-    { id: "jr-3", x: 1200, y: 662, ocupadaPor: null },
-    { id: "jr-4", x: 1288, y: 665, ocupadaPor: null },
-    { id: "jr-5", x: 1375, y: 672, ocupadaPor: null },
-    { id: "jr-6", x: 1025, y: 874, ocupadaPor: null },
-    { id: "jr-7", x: 1112, y: 880, ocupadaPor: null },
-    { id: "jr-8", x: 1200, y: 882, ocupadaPor: null },
-    { id: "jr-9", x: 1288, y: 880, ocupadaPor: null },
-    { id: "jr-10", x: 1375, y: 874, ocupadaPor: null }
-  ];
-
-  const SILLAS_CAFE = [
-    { id: "cf-1", x: 965, y: 1320, ocupadaPor: null },
-    { id: "cf-2", x: 1045, y: 1320, ocupadaPor: null },
-    { id: "cf-3", x: 1155, y: 1320, ocupadaPor: null },
-    { id: "cf-4", x: 1235, y: 1320, ocupadaPor: null },
-    { id: "cf-5", x: 1345, y: 1320, ocupadaPor: null },
-    { id: "cf-6", x: 1425, y: 1320, ocupadaPor: null }
-  ];
-
-  const PUNTOS_PASEO = [
-    { x: 340, y: 760 }, { x: 520, y: 810 }, { x: 240, y: 860 },
-    { x: 1840, y: 760 }, { x: 2080, y: 810 }, { x: 1960, y: 870 },
-    { x: 855, y: 555 }, { x: 1555, y: 555 }, { x: 855, y: 1025 }, { x: 1555, y: 1025 }
-  ];
-
-  function dibujarMobiliario() {
-    const fl = document.getElementById("furniture-layer");
-    let html = "";
-
-    Object.values(ESCRITORIOS_DISTRITO).forEach(lista => {
-      lista.forEach(desk => {
-        html += `
-          <div class="desk-unit" style="left:${desk.x - 56}px; top:${desk.y - 27}px;">
-            <div class="desk-monitor"></div>
-            <div class="desk-keyboard"></div>
+    function renderAgentes() {
+      document.getElementById("districts-grid").innerHTML = agentesCache.map(a => {
+        const slug = a.slug || "paco";
+        const count = propuestasCache.filter(p => p.agente_slug === slug && p.estado === "pendiente").length;
+        return `<div class="agent-card ${filtroAgente === slug ? 'active' : ''}" onclick="filtroAgente=(filtroAgente==='${slug}'?'':'${slug}');renderAgentes();renderPropuestas()">
+          <div class="agent-head">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div class="agent-ava">${ICONS[slug] || "🤖"}</div>
+              <div>
+                <div style="font-weight:800;font-size:14.5px">${a.nombre}</div>
+                <div style="font-size:11px;color:var(--sky)">${a.apodo || a.departamento || ""}</div>
+              </div>
+            </div>
+            <span class="state-pill ${a.estado || ''}">${a.estado || "activo"} ${count ? `(${count})` : ""}</span>
           </div>
-          <div class="chair-spot" id="desk-chair-${desk.x}-${desk.y}" style="left:${desk.x}px; top:${desk.y + 38}px;"></div>
-        `;
-      });
-    });
-
-    SILLAS_REUNION.forEach(s => {
-      html += `<div class="chair-spot" id="chair-${s.id}" style="left:${s.x}px; top:${s.y}px;"></div>`;
-    });
-
-    [1005, 1195, 1385].forEach(mx => {
-      html += `<div style="position:absolute;left:${mx - 24}px;top:1296px;width:48px;height:48px;border-radius:50%;background:#FEF3C7;border:2px solid #D97706;z-index:4;pointer-events:none;"></div>`;
-    });
-    SILLAS_CAFE.forEach(s => {
-      html += `<div class="chair-spot" id="chair-${s.id}" style="left:${s.x}px; top:${s.y}px;"></div>`;
-    });
-
-    fl.innerHTML = html;
-  }
-
-  // ==========================================================================
-  // 3. CÁMARA INTERACTIVA (DRAG + ZOOM + MINIMAPA)
-  // ==========================================================================
-  const cam = { x: -240, y: -120, scale: 0.72, dragging: false, startX: 0, startY: 0 };
-
-  function aplicarTransformCamara() {
-    const vp = document.getElementById("city-viewport");
-    const world = document.getElementById("city-world");
-    if (!vp || !world) return;
-
-    const minX = Math.min(0, vp.clientWidth - WORLD_W * cam.scale);
-    const minY = Math.min(0, vp.clientHeight - WORLD_H * cam.scale);
-    cam.x = Math.max(minX, Math.min(0, cam.x));
-    cam.y = Math.max(minY, Math.min(0, cam.y));
-
-    world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`;
-    actualizarMinimapa();
-  }
-
-  function centrarCamaraEn(wx, wy, zoomDeseado = null) {
-    const vp = document.getElementById("city-viewport");
-    if (!vp) return;
-    if (zoomDeseado) cam.scale = zoomDeseado;
-    cam.x = vp.clientWidth / 2 - wx * cam.scale;
-    cam.y = vp.clientHeight / 2 - wy * cam.scale;
-    aplicarTransformCamara();
-  }
-
-  function centrarEnJuntas() { centrarCamaraEn(1200, 775, 0.92); }
-
-  function resetCamara() {
-    const vp = document.getElementById("city-viewport");
-    const fitScale = vp ? Math.max(0.55, Math.min(0.8, vp.clientWidth / WORLD_W)) : 0.65;
-    centrarCamaraEn(1200, 760, fitScale);
-  }
-
-  function ajustarZoom(delta) {
-    const vp = document.getElementById("city-viewport");
-    const centerWX = (vp.clientWidth / 2 - cam.x) / cam.scale;
-    const centerWY = (vp.clientHeight / 2 - cam.y) / cam.scale;
-    cam.scale = Math.max(0.5, Math.min(1.45, cam.scale + delta));
-    centrarCamaraEn(centerWX, centerWY);
-  }
-
-  function inicializarControlesCamara() {
-    const vp = document.getElementById("city-viewport");
-    vp.addEventListener("mousedown", (e) => {
-      if (e.target.closest(".agent-actor") || e.target.closest(".camera-hud") || e.target.closest(".minimap-box")) return;
-      cam.dragging = true;
-      cam.startX = e.clientX - cam.x;
-      cam.startY = e.clientY - cam.y;
-    });
-    window.addEventListener("mousemove", (e) => {
-      if (!cam.dragging) return;
-      cam.x = e.clientX - cam.startX;
-      cam.y = e.clientY - cam.startY;
-      aplicarTransformCamara();
-    });
-    window.addEventListener("mouseup", () => { cam.dragging = false; });
-
-    vp.addEventListener("wheel", (e) => {
-      e.preventDefault();
-      ajustarZoom(e.deltaY < 0 ? 0.08 : -0.08);
-    }, { passive: false });
-
-    document.getElementById("minimap-box").addEventListener("click", (e) => {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const relX = (e.clientX - rect.left) / rect.width;
-      const relY = (e.clientY - rect.top) / rect.height;
-      centrarCamaraEn(relX * WORLD_W, relY * WORLD_H);
-    });
-  }
-
-  function actualizarMinimapa() {
-    const vp = document.getElementById("city-viewport");
-    const mm = document.getElementById("minimap-box");
-    const rectEl = document.getElementById("minimap-rect");
-    if (!vp || !mm || !rectEl) return;
-
-    const scaleX = mm.clientWidth / WORLD_W;
-    const scaleY = mm.clientHeight / WORLD_H;
-    rectEl.style.left = `${(-cam.x / cam.scale) * scaleX}px`;
-    rectEl.style.top = `${(-cam.y / cam.scale) * scaleY}px`;
-    rectEl.style.width = `${(vp.clientWidth / cam.scale) * scaleX}px`;
-    rectEl.style.height = `${(vp.clientHeight / cam.scale) * scaleY}px`;
-  }
-
-  // ==========================================================================
-  // 4. PLANTILLA DE 20 AGENTES + FÍSICA DE MOVIMIENTO REAL
-  // ==========================================================================
-  const AGENTES_DEFAULT = [
-    { id: 1,  codigo: 'AG-01', nombre: 'Elena',   rol_titulo: 'Radar de Tendencias',          distrito: 1, edificio: 'Torre Estrategia',     estado: 'investigando', tarea_actual: 'Analizando demanda FP Informática', bocadillo: '¡Bash y Linux suben muchísimo!', avatar_color: '#2563EB' },
-    { id: 2,  codigo: 'AG-02', nombre: 'Marcos',  rol_titulo: 'Arquitecto de Servicios',      distrito: 1, edificio: 'Torre Estrategia',     estado: 'trabajando',   tarea_actual: 'Diseñando Pack Rescate FP',      bocadillo: 'Preparando pack intensivo...',   avatar_color: '#2563EB' },
-    { id: 3,  codigo: 'AG-03', nombre: 'Sofía',   rol_titulo: 'Analista de Conversión & Web', distrito: 1, edificio: 'Torre Estrategia',     estado: 'trabajando',   tarea_actual: 'Optimizando código web',         bocadillo: 'Revisando HTML de la portada',   avatar_color: '#2563EB' },
-    { id: 4,  codigo: 'AG-04', nombre: 'Hugo',    rol_titulo: 'Cazador B2B y Pymes',          distrito: 1, edificio: 'Torre Estrategia',     estado: 'investigando', tarea_actual: 'Dossier formación empresas',     bocadillo: 'Contactando pymes locales',      avatar_color: '#2563EB' },
-    { id: 5,  codigo: 'AG-05', nombre: 'Valeria', rol_titulo: 'Diseñadora Curricular',        distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Estructurando temarios reales',  bocadillo: 'Bloques progresivos listos',     avatar_color: '#059669' },
-    { id: 6,  codigo: 'AG-06', nombre: 'Lucas',   rol_titulo: 'Guionista Didáctico',          distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Analogías visuales de sistemas', bocadillo: 'Ejemplo súper visual listo',     avatar_color: '#059669' },
-    { id: 7,  codigo: 'AG-07', nombre: 'Mateo',   rol_titulo: 'Productor Audiovisual 2D',     distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Renderizando escenas 2D',        bocadillo: 'Animando pizarra digital',       avatar_color: '#059669' },
-    { id: 8,  codigo: 'AG-08', nombre: 'Clara',   rol_titulo: 'Maquetadora Editorial',        distrito: 2, edificio: 'Estudio Profe Carlos', estado: 'trabajando',   tarea_actual: 'Boletín de retos con soluciones',bocadillo: 'Maquetando PDF con colores',     avatar_color: '#059669' },
-    { id: 9,  codigo: 'AG-09', nombre: 'Nerea',   rol_titulo: 'Guionista Viral Reels/TikTok', distrito: 3, edificio: 'Plaza Marketing',      estado: 'investigando', tarea_actual: 'Clips cortos 45s para TikTok/IG',bocadillo: 'Gancho en 3 segundos listo',     avatar_color: '#D97706' },
-    { id: 10, codigo: 'AG-10', nombre: 'Diego',   rol_titulo: 'Copywriter Social',            distrito: 3, edificio: 'Plaza Marketing',      estado: 'trabajando',   tarea_actual: 'Carrusel comandos Linux',        bocadillo: 'Publicación programada',         avatar_color: '#D97706' },
-    { id: 11, codigo: 'AG-11', nombre: 'Paula',   rol_titulo: 'Especialista SEO',             distrito: 3, edificio: 'Plaza Marketing',      estado: 'trabajando',   tarea_actual: 'Guía errores permisos chmod',   bocadillo: 'Subiendo tráfico orgánico',      avatar_color: '#D97706' },
-    { id: 12, codigo: 'AG-12', nombre: 'Álvaro',  rol_titulo: 'Director de Campañas',         distrito: 3, edificio: 'Plaza Marketing',      estado: 'trabajando',   tarea_actual: 'Secuencia email leads_web',      bocadillo: 'Embudo de bienvenida activo',    avatar_color: '#D97706' },
-    { id: 13, codigo: 'AG-13', nombre: 'Iris',    rol_titulo: 'Tutora IA 24/7',               distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Resolviendo dudas en aula',      bocadillo: 'Ayudando con scripts Bash',      avatar_color: '#7C3AED' },
-    { id: 14, codigo: 'AG-14', nombre: 'Dani',    rol_titulo: 'Coord. Particulares',          distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Clasificando leads_web',         bocadillo: 'Revisando horarios tutoría',     avatar_color: '#7C3AED' },
-    { id: 15, codigo: 'AG-15', nombre: 'Sara',    rol_titulo: 'Coach Anti-Abandono',          distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Revisando progreso alumnos',     bocadillo: 'Racha diaria al 94%',            avatar_color: '#7C3AED' },
-    { id: 16, codigo: 'AG-16', nombre: 'Leo',     rol_titulo: 'Mentor Proyectos Finales',     distrito: 4, edificio: 'Campus Alumnos',       estado: 'trabajando',   tarea_actual: 'Mentoría TFC y despliegues',    bocadillo: 'Revisando arquitectura TFC',     avatar_color: '#7C3AED' },
-    { id: 17, codigo: 'AG-17', nombre: 'Carmen',  rol_titulo: 'Contable y Facturación PDF',   distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Facturas PDF matrículas',        bocadillo: 'Contabilidad al día',            avatar_color: '#E11D48' },
-    { id: 18, codigo: 'AG-18', nombre: 'Jorge',   rol_titulo: 'Auditor QA & Pull Requests',   distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Validando código antes de PR',   bocadillo: '0 errores HTML detectados',      avatar_color: '#E11D48' },
-    { id: 19, codigo: 'AG-19', nombre: 'Martina', rol_titulo: 'Gestora de Diplomas',          distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Verificando notas finales',      bocadillo: 'Diplomas listos para firma',     avatar_color: '#E11D48' },
-    { id: 20, codigo: 'AG-20', nombre: 'Alcalde', rol_titulo: 'Director Operaciones IA',      distrito: 5, edificio: 'Ayuntamiento',         estado: 'trabajando',   tarea_actual: 'Coordinando TecnoCore City',     bocadillo: '¡Listos para crear de verdad!',  avatar_color: '#141824' }
-  ];
-
-  const runtimeAgentes = new Map();
-  let agentesState = [];
-  let propuestasState = [];
-  let reunionesState = [];
-  let facturasState = [];
-  let cursosState = [];
-  let leadsState = [];
-  let filtroPropuestas = "pendiente";
-  let agenteEditandoId = null;
-
-  // ==========================================================================
-  // 5. CHAT DIRECTO CON LOS AGENTES (SALA GENERAL O 1 A 1)
-  // ==========================================================================
-  let chatTargetActual = "all"; // "all" o String(agente.id)
-  let chatHistoriales = JSON.parse(localStorage.getItem("tecnocore_city_chats_v1") || "{}");
-
-  function guardarChatsLocal() {
-    try {
-      localStorage.setItem("tecnocore_city_chats_v1", JSON.stringify(chatHistoriales));
-    } catch (e) {
-      console.warn("No se pudo persistir chat en localStorage:", e);
-    }
-  }
-
-  function poblarSelectorChat() {
-    const sel = document.getElementById("chat-target-select");
-    if (!sel) return;
-    const valorPrevio = chatTargetActual;
-    let opts = `<option value="all">🏛️ Sala General · Toda TecnoCore City (20 Agentes)</option>`;
-    agentesState.forEach(ag => {
-      opts += `<option value="${ag.id}">👤 ${escapeHtml(ag.codigo)} · ${escapeHtml(ag.nombre)} (${escapeHtml(ag.rol_titulo)})</option>`;
-    });
-    sel.innerHTML = opts;
-    sel.value = valorPrevio;
-  }
-
-  function seleccionarDestinatarioChat(targetVal, centrarMapa = true) {
-    chatTargetActual = String(targetVal || "all");
-    const sel = document.getElementById("chat-target-select");
-    if (sel) sel.value = chatTargetActual;
-
-    document.querySelectorAll(".agent-actor").forEach(el => el.classList.remove("selected-chat"));
-
-    const headerMeta = document.getElementById("chat-agent-header");
-    if (chatTargetActual === "all") {
-      headerMeta.innerHTML = `<span>🏛️ Canal abierto con los 20 agentes · El Alcalde coordina al especialista ideal</span>`;
-    } else {
-      const ag = agentesState.find(a => String(a.id) === chatTargetActual);
-      if (ag) {
-        headerMeta.innerHTML = `
-          <span>📍 <strong>${escapeHtml(ag.edificio)}</strong> · Tarea: ${escapeHtml(ag.tarea_actual)}</span>
-          <span class="mono" style="color:${ag.avatar_color};font-weight:800;">● ${escapeHtml(ag.estado.toUpperCase())}</span>
-        `;
-        const actorEl = document.getElementById(`actor-${ag.id}`);
-        if (actorEl) actorEl.classList.add("selected-chat");
-        const rt = runtimeAgentes.get(ag.id);
-        if (rt && centrarMapa) centrarCamaraEn(rt.x, rt.y, Math.max(cam.scale, 0.92));
-      }
+          <div class="bubble">${a.bocadillo_actual || a.bocadillo || "Listo para trabajar."}</div>
+        </div>`;
+      }).join("");
     }
 
-    renderizarMensajesChat();
-  }
-
-  function abrirChatConAgente(agentId) {
-    cambiarTab("chat");
-    seleccionarDestinatarioChat(String(agentId), true);
-    const input = document.getElementById("chat-input");
-    if (input) input.focus();
-  }
-
-  function usarPromptRapido(texto) {
-    const input = document.getElementById("chat-input");
-    if (!input) return;
-    input.value = texto;
-    input.focus();
-  }
-
-  function limpiarHistorialChatActual() {
-    if (!confirm("¿Vaciar los mensajes de esta conversación?")) return;
-    delete chatHistoriales[chatTargetActual];
-    guardarChatsLocal();
-    renderizarMensajesChat();
-  }
-
-  function renderizarMensajesChat() {
-    const box = document.getElementById("chat-messages");
-    if (!box) return;
-    const msgs = chatHistoriales[chatTargetActual] || [];
-
-    if (!msgs.length) {
-      const ag = chatTargetActual === "all" ? null : agentesState.find(a => String(a.id) === chatTargetActual);
-      const saludo = ag
-        ? `¡Hola Carlos! Soy <strong>${escapeHtml(ag.nombre)}</strong> (${escapeHtml(ag.rol_titulo)}). Ahora mismo estoy con: <em>${escapeHtml(ag.tarea_actual)}</em>. ¿Qué necesitas que preparemos?`
-        : `¡Bienvenido a la <strong>Sala General de TecnoCore City</strong>, Carlos! Escribe aquí lo que quieras planificar, revisar o crear y te responderemos al instante.`;
+    function renderJuntas(reuniones) {
+      const box = document.getElementById("junta-hilo");
+      if (!reuniones.length) { box.innerHTML = `<div style="color:var(--muted);font-size:13px">Aún no hay actas registradas. Pulsa <strong>Convocar Junta ahora</strong>.</div>`; return; }
+      const r = reuniones[0];
       box.innerHTML = `
-        <div class="msg-row agent">
-          <div class="msg-sender">🤖 ${ag ? escapeHtml(ag.nombre) : "Alcalde & Equipo TecnoCore"}</div>
-          <div class="msg-bubble">${saludo}</div>
-        </div>`;
-      return;
-    }
-
-    box.innerHTML = msgs.map((m, idx) => {
-      if (m.role === "user") {
-        return `
-          <div class="msg-row user">
-            <div class="msg-sender">👨‍🏫 Carlos (Tú) · ${escapeHtml(m.hora || "")}</div>
-            <div class="msg-bubble">${escapeHtml(m.text)}</div>
-          </div>`;
-      }
-      const color = m.color || "#2563EB";
-      const botonProp = m.propuestaSugerida
-        ? `<div class="msg-actions">
-             <button class="btn btn-emerald" style="padding:5px 10px;font-size:11px;" onclick="crearPropuestaDesdeChat(${idx})">
-               📋 Convertir en Propuesta (${escapeHtml(etiquetaTipo(m.propuestaSugerida.tipo))})
-             </button>
-           </div>`
-        : "";
-      return `
-        <div class="msg-row agent">
-          <div class="msg-sender" style="color:${color};">🤖 ${escapeHtml(m.sender || "Agente IA")} · ${escapeHtml(m.hora || "")}</div>
-          <div class="msg-bubble">${escapeHtml(m.text)}</div>
-          ${botonProp}
-        </div>`;
-    }).join("");
-
-    box.scrollTop = box.scrollHeight;
-  }
-
-  async function llamarGeminiBrowserChat(promptUsuario, agenteObj) {
-    const apiKey = obtenerGeminiKey();
-    if (!apiKey) return null;
-
-    const contextoCursos = cursosState.slice(0, 12).map(c => `${c.titulo} (${c.estado})`).join(", ") || "Ninguno aún";
-    const contextoProps = propuestasState.slice(0, 8).map(p => `[${p.estado}] ${p.titulo}`).join(" | ") || "Bandeja limpia";
-    const contextoLeads = leadsState.slice(0, 6).map(l => `${l.tipo_solicitud || "consulta"}: ${l.asignatura_o_tema || ""}`).join(" | ") || "Sin leads recientes";
-
-    const identidad = agenteObj
-      ? `Eres ${agenteObj.nombre} (${agenteObj.codigo}), ${agenteObj.rol_titulo} en el edificio ${agenteObj.edificio} de TecnoCore City. Tu tarea actual es: "${agenteObj.tarea_actual}".`
-      : `Eres el Alcalde de TecnoCore City (AG-20) coordinando a los 20 agentes IA de TecnoCore Academia (academia online de Carlos José Prieto Delgado sobre Linux, Bash, MySQL, PHP, Python, JavaScript y Sistemas Operativos para FP SMR/ASIR).`;
-
-    const systemPrompt = `${identidad}
-Hablas directamente con Carlos (el fundador, tono cercano, informal, español de España, directo y práctico, sin rollos innecesarios).
-Contexto real actual de TecnoCore Academia:
-- Cursos en Supabase: ${contextoCursos}
-- Propuestas recientes: ${contextoProps}
-- Leads recientes: ${contextoLeads}
-
-Si Carlos pide una idea, mejora web, curso, campaña o servicio que pueda ejecutarse en TecnoCore City, además de responderle de forma natural y concreta, rellena el campo "propuesta_accionable" con una propuesta lista para guardar en la bandeja. Si es solo charla o consulta, pon "propuesta_accionable": null.
-
-Devuelve EXCLUSIVAMENTE un JSON válido:
-{
-  "respuesta": "Tu respuesta directa, cercana y útil para Carlos",
-  "bocadillo_mapa": "Frase muy corta de máximo 55 caracteres para mostrar encima de tu personaje en el mapa",
-  "propuesta_accionable": {
-    "tipo": "nuevo_curso | mejora_web | campana_redes | nuevo_servicio | pack_b2b",
-    "titulo": "Título concreto",
-    "resumen_ejecutivo": "Qué se hará exactamente y por qué",
-    "precio_sugerido": 0
-  }
-}`;
-
-    const modelos = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-2.0-flash"];
-    for (const modelo of modelos) {
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ role: "user", parts: [{ text: `${systemPrompt}\n\nMensaje de Carlos: ${promptUsuario}` }] }],
-              generationConfig: {
-                temperature: 0.65,
-                responseMimeType: "application/json"
-              }
-            })
-          }
-        );
-        if (!res.ok) continue;
-        const data = await res.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        const limpio = rawText.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
-        return JSON.parse(limpio);
-      } catch (e) {
-        console.warn(`Fallo modelo chat ${modelo}:`, e);
-      }
-    }
-    return null;
-  }
-
-  async function enviarMensajeChat() {
-    const input = document.getElementById("chat-input");
-    const btn = document.getElementById("btn-send-chat");
-    const texto = (input?.value || "").trim();
-    if (!texto) return;
-
-    const hora = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
-    if (!chatHistoriales[chatTargetActual]) chatHistoriales[chatTargetActual] = [];
-    chatHistoriales[chatTargetActual].push({ role: "user", text: texto, hora });
-    input.value = "";
-    guardarChatsLocal();
-    renderizarMensajesChat();
-
-    const ag = chatTargetActual === "all"
-      ? agentesState.find(a => a.id === 20) || agentesState[0]
-      : agentesState.find(a => String(a.id) === chatTargetActual);
-
-    // Animar bocadillo en el mapa
-    if (ag) {
-      const rt = runtimeAgentes.get(ag.id);
-      ag.bocadillo = "💬 Leyendo mensaje de Carlos...";
-      if (rt) {
-        rt.bubbleTimer = 360;
-        rt.esChatBubble = true;
-      }
-    }
-
-    if (btn) btn.disabled = true;
-
-    const respuestaIA = await llamarGeminiBrowserChat(texto, chatTargetActual === "all" ? null : ag);
-
-    if (respuestaIA && respuestaIA.respuesta) {
-      const propSug = respuestaIA.propuesta_accionable && respuestaIA.propuesta_accionable.titulo
-        ? respuestaIA.propuesta_accionable
-        : null;
-
-      chatHistoriales[chatTargetActual].push({
-        role: "agent",
-        sender: ag ? `${ag.nombre} (${ag.codigo})` : "Alcalde (AG-20)",
-        color: ag?.avatar_color || "#2563EB",
-        text: respuestaIA.respuesta,
-        hora: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }),
-        propuestaSugerida: propSug
-      });
-
-      if (ag) {
-        const boc = (respuestaIA.bocadillo_mapa || respuestaIA.respuesta.slice(0, 52) + "…").slice(0, 80);
-        ag.bocadillo = `💬 ${boc}`;
-        const rt = runtimeAgentes.get(ag.id);
-        if (rt) {
-          rt.bubbleTimer = 420;
-          rt.esChatBubble = true;
-        }
-        if (sb) {
-          sb.from("ia_agentes").update({
-            bocadillo: ag.bocadillo,
-            fecha_actualizacion: new Date().toISOString()
-          }).eq("id", ag.id).then(() => {});
-        }
-      }
-    } else {
-      // Fallback si aún no ha puesto GEMINI_API_KEY en el navegador
-      if (ag && sb) {
-        await sb.from("ia_agentes").update({
-          tarea_actual: texto.slice(0, 90),
-          bocadillo: `📩 Orden recibida: ${texto.slice(0, 42)}`,
-          fecha_actualizacion: new Date().toISOString()
-        }).eq("id", ag.id);
-      }
-      chatHistoriales[chatTargetActual].push({
-        role: "agent",
-        sender: ag ? `${ag.nombre} (${ag.codigo})` : "Sistema TecnoCore",
-        color: ag?.avatar_color || "#D97706",
-        text: obtenerGeminiKey()
-          ? "⚠️ No pude conectar con Gemini ahora mismo, pero he dejado tu orden guardada en la tarea del agente."
-          : "📩 Orden registrada en el agente. Si quieres que te respondamos conversando en tiempo real aquí mismo, pega tu GEMINI_API_KEY en ⚙️ Config APIs arriba.",
-        hora: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })
-      });
-    }
-
-    guardarChatsLocal();
-    renderizarMensajesChat();
-    if (btn) btn.disabled = false;
-  }
-
-  async function crearPropuestaDesdeChat(msgIndex) {
-    const msg = (chatHistoriales[chatTargetActual] || [])[msgIndex];
-    if (!msg || !msg.propuestaSugerida) return;
-    if (!sb) {
-      alert("Conecta primero tu SUPABASE_URL arriba para guardar propuestas.");
-      toggleBannerConfig(true);
-      return;
-    }
-
-    const p = msg.propuestaSugerida;
-    const tiposValidos = ["mejora_web", "nuevo_curso", "campana_redes", "nuevo_servicio", "pack_b2b"];
-    const tipoLimpio = tiposValidos.includes(p.tipo) ? p.tipo : "nuevo_servicio";
-    const autorId = chatTargetActual === "all" ? 20 : Number(chatTargetActual) || 20;
-
-    const { error } = await sb.from("ia_propuestas").insert({
-      tipo: tipoLimpio,
-      titulo: String(p.titulo || "Propuesta desde Chat").slice(0, 195),
-      resumen_ejecutivo: String(p.resumen_ejecutivo || msg.text).slice(0, 1200),
-      precio_sugerido: Math.max(0, Number(p.precio_sugerido) || 0),
-      agente_autor_id: autorId,
-      datos_json: { origen: "chat_directo" },
-      estado: "pendiente"
-    });
-
-    if (error) {
-      alert("Error guardando propuesta en Supabase: " + error.message);
-      return;
-    }
-
-    await cargarTodoDesdeSupabase();
-    cambiarTab("propuestas");
-    setFiltroPropuestas("pendiente");
-  }
-
-  function abrirModalDesdeChat() {
-    const id = chatTargetActual === "all" ? 20 : Number(chatTargetActual);
-    seleccionarYEditarAgente(id);
-  }
-
-  function irAChatDesdeModal() {
-    const id = agenteEditandoId || 20;
-    cerrarModalAgente();
-    abrirChatConAgente(id);
-  }
-
-  // ==========================================================================
-  // 6. RUNTIME Y ANIMACIÓN DE LOS 20 AGENTES
-  // ==========================================================================
-  function asegurarRuntimeAgentes() {
-    agentesState.forEach(ag => {
-      if (!runtimeAgentes.has(ag.id)) {
-        const slot = (ag.id - 1) % 4;
-        const desk = ESCRITORIOS_DISTRITO[ag.distrito][slot];
-        runtimeAgentes.set(ag.id, {
-          x: desk.x,
-          y: desk.y + 38,
-          targetX: desk.x,
-          targetY: desk.y + 38,
-          deskX: desk.x,
-          deskY: desk.y + 38,
-          modo: "escritorio",
-          sentado: true,
-          sillaObj: null,
-          esReunionBubble: false,
-          esChatBubble: false,
-          bubbleTimer: 220
-        });
-      }
-    });
-  }
-
-  function liberarSillaAgente(rt) {
-    if (rt && rt.sillaObj) {
-      rt.sillaObj.ocupadaPor = null;
-      const el = document.getElementById(`chair-${rt.sillaObj.id}`);
-      if (el) el.classList.remove("occupied");
-      rt.sillaObj = null;
-    }
-  }
-
-  function enviarAEscritorio(ag) {
-    const rt = runtimeAgentes.get(ag.id);
-    if (!rt) return;
-    liberarSillaAgente(rt);
-    rt.modo = "escritorio";
-    rt.targetX = rt.deskX;
-    rt.targetY = rt.deskY;
-    rt.esReunionBubble = false;
-  }
-
-  function lanzarParticula(x, y, texto, esCodigo = false) {
-    const layer = document.getElementById("particles-layer");
-    if (!layer) return;
-    const el = document.createElement("div");
-    el.className = "float-particle" + (esCodigo ? " code-spark" : "");
-    el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
-    el.textContent = texto;
-    layer.appendChild(el);
-    setTimeout(() => el.remove(), 2550);
-  }
-
-  function moverAgentesASalaCentral(ids, fraseBocadillo = "Analizando código y datos reales...") {
-    SILLAS_REUNION.forEach(s => {
-      s.ocupadaPor = null;
-      const el = document.getElementById(`chair-${s.id}`);
-      if (el) el.classList.remove("occupied");
-    });
-
-    ids.forEach((id, idx) => {
-      const ag = agentesState.find(a => a.id === id);
-      const rt = runtimeAgentes.get(id);
-      if (!ag || !rt) return;
-      liberarSillaAgente(rt);
-      const silla = SILLAS_REUNION[idx % SILLAS_REUNION.length];
-      silla.ocupadaPor = id;
-      const chairEl = document.getElementById(`chair-${silla.id}`);
-      if (chairEl) chairEl.classList.add("occupied");
-
-      rt.sillaObj = silla;
-      rt.modo = "yendo_reunion";
-      rt.targetX = silla.x;
-      rt.targetY = silla.y;
-      rt.esReunionBubble = true;
-      rt.esChatBubble = false;
-      rt.bubbleTimer = 420;
-      ag.bocadillo = fraseBocadillo;
-    });
-    centrarEnJuntas();
-  }
-
-  async function convocarReunionRealIA() {
-    const pendientes = propuestasState.filter(p => p.estado === "pendiente").length;
-    if (pendientes >= 3) {
-      alert("Ya tienes 3 propuestas pendientes en bandeja. Aprueba, descarta o borra alguna antes de pedir más para no agobiarte.");
-      return;
-    }
-
-    const btn = document.getElementById("btn-reunion");
-    if (btn) btn.disabled = true;
-
-    moverAgentesASalaCentral([1, 3, 5, 9, 18, 20], "🧠 Leyendo código real y BD para proponer...");
-    await dispararWorkflowGitHub("Comité Ejecutivo leyendo código real y Supabase...");
-
-    setTimeout(() => {
-      if (btn) btn.disabled = false;
-    }, 6000);
-  }
-
-  function svgPersonita(color) {
-    return `
-      <svg viewBox="0 0 44 54" width="42" height="48" class="pawn-svg">
-        <ellipse cx="22" cy="50" rx="13" ry="3.5" fill="rgba(20,24,36,0.2)"/>
-        <rect class="leg-left" x="15" y="34" width="5" height="13" rx="2.5" fill="#1E293B"/>
-        <rect class="leg-right" x="24" y="34" width="5" height="13" rx="2.5" fill="#1E293B"/>
-        <rect x="12" y="19" width="20" height="17" rx="6" fill="${color}"/>
-        <circle cx="22" cy="11" r="8" fill="#F4C29F"/>
-        <path d="M14 10 C14 3, 30 3, 30 10 C27 7, 17 7, 14 10 Z" fill="#1E1B18"/>
-        <circle cx="19" cy="11" r="1.4" fill="#141824"/>
-        <circle cx="25" cy="11" r="1.4" fill="#141824"/>
-      </svg>`;
-  }
-
-  function crearElementosDOMAgentes() {
-    const layer = document.getElementById("agents-layer");
-    const mmDots = document.getElementById("minimap-dots");
-    layer.innerHTML = agentesState.map(ag => `
-      <div class="agent-actor is-seated"
-           id="actor-${ag.id}"
-           onclick="abrirChatConAgente(${ag.id})"
-           title="Clic para chatear directamente con ${escapeHtml(ag.nombre)}">
-        <div class="speech-bubble" id="bubble-${ag.id}" style="display:none;"></div>
-        ${svgPersonita(ag.avatar_color)}
-        <span class="agent-name-tag mono">${escapeHtml(ag.nombre)}</span>
-        <span class="agent-role-mini" id="pose-${ag.id}">💻</span>
-      </div>
-    `).join("");
-
-    mmDots.innerHTML = agentesState.map(ag => `
-      <div class="minimap-dot" id="mmdot-${ag.id}" style="background:${ag.avatar_color};"></div>
-    `).join("");
-  }
-
-  let frameCounter = 0;
-
-  function tickSimulacion() {
-    frameCounter++;
-    let enReunionAhora = 0;
-    let sentadosAhora = 0;
-
-    agentesState.forEach(ag => {
-      const rt = runtimeAgentes.get(ag.id);
-      const el = document.getElementById(`actor-${ag.id}`);
-      const bubbleEl = document.getElementById(`bubble-${ag.id}`);
-      const poseEl = document.getElementById(`pose-${ag.id}`);
-      const mmDot = document.getElementById(`mmdot-${ag.id}`);
-      if (!rt || !el) return;
-
-      if (ag.estado === "en_reunion" && rt.modo !== "yendo_reunion" && rt.modo !== "sentado_reunion") {
-        const libre = SILLAS_REUNION.find(s => !s.ocupadaPor);
-        if (libre) {
-          liberarSillaAgente(rt);
-          libre.ocupadaPor = ag.id;
-          rt.sillaObj = libre;
-          rt.modo = "yendo_reunion";
-          rt.targetX = libre.x;
-          rt.targetY = libre.y;
-        }
-      } else if (ag.estado !== "en_reunion" && (rt.modo === "yendo_reunion" || rt.modo === "sentado_reunion") && rt.bubbleTimer <= 0) {
-        enviarAEscritorio(ag);
-      }
-
-      const dx = rt.targetX - rt.x;
-      const dy = rt.targetY - rt.y;
-      const dist = Math.hypot(dx, dy);
-
-      if (dist > 2.2) {
-        const speed = rt.modo === "yendo_reunion" ? 3.2 : 2.1;
-        rt.x += (dx / dist) * speed;
-        rt.y += (dy / dist) * speed;
-        rt.sentado = false;
-        el.classList.add("is-walking");
-        el.classList.remove("is-seated");
-        if (poseEl) poseEl.textContent = "🚶";
-      } else {
-        rt.x = rt.targetX;
-        rt.y = rt.targetY;
-        el.classList.remove("is-walking");
-
-        if (rt.modo === "yendo_reunion") {
-          rt.modo = "sentado_reunion";
-        }
-
-        if (rt.modo === "escritorio" || rt.modo === "sentado_reunion" || rt.modo === "cafe") {
-          rt.sentado = true;
-          el.classList.add("is-seated");
-          sentadosAhora++;
-          if (poseEl) {
-            poseEl.textContent = ag.estado === "ejecutando" ? "🔨" : (rt.modo === "sentado_reunion" ? "🗣️" : (rt.modo === "cafe" ? "☕" : "💻"));
-          }
-        } else {
-          rt.sentado = false;
-          el.classList.remove("is-seated");
-          if (poseEl) poseEl.textContent = "💡";
-        }
-      }
-
-      if (rt.modo === "yendo_reunion" || rt.modo === "sentado_reunion" || ag.estado === "en_reunion") {
-        enReunionAhora++;
-      }
-
-      if (rt.sentado && rt.modo === "escritorio" && frameCounter % 110 === (ag.id * 5) % 110) {
-        const sparks = ["{ }", "git", "SQL", "PR", "HTML", "PDF"];
-        lanzarParticula(rt.x + (Math.random() * 24 - 12), rt.y - 38, sparks[ag.id % sparks.length], true);
-      }
-
-      if (rt.modo === "escritorio" && rt.sentado && Math.random() < 0.00045) {
-        const punto = PUNTOS_PASEO[Math.floor(Math.random() * PUNTOS_PASEO.length)];
-        rt.modo = "paseando";
-        rt.targetX = punto.x;
-        rt.targetY = punto.y;
-        setTimeout(() => {
-          if (rt.modo === "paseando") enviarAEscritorio(ag);
-        }, 6500);
-      }
-
-      if (rt.bubbleTimer > 0) rt.bubbleTimer--;
-      if (ag.bocadillo && rt.bubbleTimer > 0) {
-        bubbleEl.style.display = "block";
-        bubbleEl.textContent = ag.bocadillo;
-        bubbleEl.classList.toggle("meeting-bubble", Boolean(rt.esReunionBubble));
-        bubbleEl.classList.toggle("chat-bubble", Boolean(rt.esChatBubble));
-      } else {
-        bubbleEl.style.display = "none";
-      }
-
-      el.style.left = `${rt.x}px`;
-      el.style.top = `${rt.y}px`;
-
-      if (mmDot) {
-        mmDot.style.left = `${(rt.x / WORLD_W) * 192}px`;
-        mmDot.style.top = `${(rt.y / WORLD_H) * 122}px`;
-      }
-    });
-
-    if (frameCounter % 20 === 0) {
-      document.getElementById("kpi-reunion").textContent = enReunionAhora;
-      document.getElementById("kpi-sentados").textContent = `${sentadosAhora} sentados activos`;
-    }
-
-    requestAnimationFrame(tickSimulacion);
-  }
-
-  // ==========================================================================
-  // 7. GESTIÓN DE PROPUESTAS, PANELES Y MODAL
-  // ==========================================================================
-  async function eliminarPropuesta(id) {
-    if (!sb) {
-      propuestasState = propuestasState.filter(p => p.id !== id);
-      renderizarPropuestas();
-      renderizarRoster();
-      return;
-    }
-
-    const { error } = await sb.from("ia_propuestas").delete().eq("id", id);
-    if (error) {
-      alert("No se pudo borrar de Supabase: " + error.message);
-      return;
-    }
-
-    propuestasState = propuestasState.filter(p => p.id !== id);
-    renderizarPropuestas();
-    renderizarTabCreaciones();
-    renderizarBarraCreacionesReales();
-    renderizarRoster();
-  }
-
-  async function vaciarPropuestasPorFiltro() {
-    let idsABorrar = [];
-    let textoConfirm = "";
-
-    if (filtroPropuestas === "pendiente") {
-      idsABorrar = propuestasState.filter(p => p.estado === "pendiente").map(p => p.id);
-      textoConfirm = `¿Eliminar TODAS las propuestas pendientes (${idsABorrar.length}) de la base de datos?`;
-    } else if (filtroPropuestas === "descartada") {
-      idsABorrar = propuestasState.filter(p => p.estado === "descartada").map(p => p.id);
-      textoConfirm = `¿Eliminar TODAS las propuestas descartadas (${idsABorrar.length}) de la base de datos?`;
-    } else {
-      idsABorrar = propuestasState.filter(p => p.estado === "aprobada" || p.estado === "ejecutada").map(p => p.id);
-      textoConfirm = `¿Limpiar el historial de propuestas aprobadas/creadas (${idsABorrar.length})?`;
-    }
-
-    if (!idsABorrar.length) return;
-    if (!confirm(textoConfirm)) return;
-
-    if (sb) {
-      const { error } = await sb.from("ia_propuestas").delete().in("id", idsABorrar);
-      if (error) {
-        alert("Error vaciando propuestas: " + error.message);
-        return;
-      }
-    }
-
-    propuestasState = propuestasState.filter(p => !idsABorrar.includes(p.id));
-    renderizarPropuestas();
-    renderizarTabCreaciones();
-    renderizarBarraCreacionesReales();
-    renderizarRoster();
-  }
-
-  function escapeHtml(str) {
-    return String(str ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
-  function renderizarRoster() {
-    const roster = document.getElementById("roster-grid");
-    if (!roster) return;
-    roster.innerHTML = agentesState.map((ag) => {
-      const colorDot = ag.estado === "en_reunion" ? "#0EA5E9"
-        : (ag.estado === "investigando" ? "#D97706"
-        : (ag.estado === "ejecutando" ? "#7C3AED" : "#10B981"));
-      return `
-        <div class="roster-item" onclick="abrirChatConAgente(${ag.id})">
-          <div style="display:flex;align-items:center;gap:9px;min-width:0;">
-            <span class="dot-status" style="background:${colorDot};"></span>
-            <div style="min-width:0;">
-              <div style="font-size:12px;font-weight:800;">${escapeHtml(ag.codigo)} · ${escapeHtml(ag.nombre)}</div>
-              <div style="font-size:10.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(ag.tarea_actual)}</div>
-            </div>
-          </div>
-          <button class="btn btn-light" style="padding:4px 7px;font-size:10px;" onclick="event.stopPropagation(); seleccionarYEditarAgente(${ag.id})" title="Configurar estado">⚙️</button>
-        </div>`;
-    }).join("");
-
-    const pendientes = propuestasState.filter(p => p.estado === "pendiente").length;
-    const ejecutadas = propuestasState.filter(p => p.estado === "ejecutada").length;
-    document.getElementById("kpi-pendientes").textContent = pendientes;
-    document.getElementById("kpi-creaciones").textContent = ejecutadas;
-  }
-
-  function renderizarBarraCreacionesReales() {
-    const chips = document.getElementById("creations-chips");
-    if (!chips) return;
-    const reales = propuestasState.filter(p => p.estado === "ejecutada" || p.estado === "aprobada");
-    if (!reales.length) {
-      chips.innerHTML = `<span style="font-size:12px;color:var(--ink-soft);">Aún no has aprobado ninguna propuesta. Cuando apruebes una, aparecerá aquí su Pull Request o archivo real.</span>`;
-      return;
-    }
-    chips.innerHTML = reales.slice(0, 8).map(p => {
-      const d = p.datos_json || {};
-      const link = d.pr_url || d.entregable_url || "#";
-      const icono = p.estado === "aprobada" ? "⏳ Creando..." : (d.pr_url ? "🔀 PR GitHub" : "📄 Entregable");
-      return `
-        <a class="creation-chip" href="${escapeHtml(link)}" ${link !== "#" ? 'target="_blank"' : ""}>
-          <strong style="color:var(--emerald);">${icono}</strong>
-          <span>${escapeHtml(p.titulo.slice(0, 42))}</span>
-        </a>`;
-    }).join("");
-  }
-
-  function setFiltroPropuestas(nuevoFiltro) {
-    filtroPropuestas = nuevoFiltro;
-    renderizarPropuestas();
-  }
-
-  function etiquetaTipo(tipo) {
-    if (tipo === "mejora_web") return "💻 CÓDIGO WEB (PR)";
-    if (tipo === "nuevo_curso") return "🎬 NUEVO CURSO";
-    if (tipo === "campana_redes") return "📣 CAMPAÑA REDES";
-    if (tipo === "pack_b2b") return "🏢 PACK B2B";
-    return "🛠️ NUEVO SERVICIO";
-  }
-
-  function renderizarPropuestas() {
-    const cont = document.getElementById("vista-propuestas");
-    const filtradas = propuestasState.filter(p => {
-      if (filtroPropuestas === "pendiente") return p.estado === "pendiente";
-      if (filtroPropuestas === "aprobada") return p.estado === "aprobada" || p.estado === "ejecutada";
-      if (filtroPropuestas === "descartada") return p.estado === "descartada";
-      return true;
-    });
-
-    const barraFiltros = `
-      <div class="filter-bar">
-        <div class="filter-pills">
-          <button class="pill-filter ${filtroPropuestas === 'pendiente' ? 'active' : ''}" onclick="setFiltroPropuestas('pendiente')">
-            Pendientes (${propuestasState.filter(p => p.estado === 'pendiente').length})
-          </button>
-          <button class="pill-filter ${filtroPropuestas === 'aprobada' ? 'active' : ''}" onclick="setFiltroPropuestas('aprobada')">
-            Creadas (${propuestasState.filter(p => p.estado === 'aprobada' || p.estado === 'ejecutada').length})
-          </button>
-          <button class="pill-filter ${filtroPropuestas === 'descartada' ? 'active' : ''}" onclick="setFiltroPropuestas('descartada')">
-            Descartadas (${propuestasState.filter(p => p.estado === 'descartada').length})
-          </button>
+        <div style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border)">
+          <div style="font:800 11px var(--mono);color:var(--sky)">${(r.modo_academia || "captacion_cero").toUpperCase()} · ${new Date(r.created_at || r.fecha).toLocaleString("es-ES")}</div>
+          <h3 style="font-size:16px;margin:4px 0">${r.titulo || "Junta de Dirección"}</h3>
+          <p style="font-size:13px;color:var(--muted)">${r.resumen_ejecutivo || ""}</p>
         </div>
-        ${filtradas.length > 0 ? `<button class="btn-icon-delete" onclick="vaciarPropuestasPorFiltro()" title="Borrar todas las propuestas de esta pestaña">🧹 Vaciar (${filtradas.length})</button>` : ""}
-      </div>`;
-
-    if (!filtradas.length) {
-      cont.innerHTML = barraFiltros + `<p style="font-size:12.5px;color:var(--ink-soft);">Bandeja limpia. Habla con ellos en el <b>💬 Chat</b> o pulsa <b>⚡ Convocar Reunión Real</b> arriba.</p>`;
-      return;
+        ${(r.mensajes_json || []).map(m => `
+          <div class="chat-msg">
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+              <strong>${ICONS[m.agente_slug] || "🤖"} ${m.agente_slug} ${m.responde_a ? `<span style="color:var(--muted);font-weight:500">→ @${m.responde_a}</span>` : ""}</strong>
+              <span class="tag">${m.etiqueta || "debate"}</span>
+            </div>
+            <div style="color:#cbd5e1;line-height:1.5">${m.texto}</div>
+          </div>
+        `).join("")}
+      `;
     }
 
-    cont.innerHTML = barraFiltros + filtradas.map((p) => {
-      const esPendiente = p.estado === "pendiente";
-      const d = p.datos_json || {};
-      let bloqueEstado = "";
-
-      if (p.estado === "aprobada") {
-        bloqueEstado = `<span class="price-pill" style="background:#EFF6FF;color:#2563EB;">⏳ Ejecutándose en GitHub Actions...</span>`;
-      } else if (p.estado === "ejecutada") {
-        const botonesResultado = [];
-        if (d.pr_url) {
-          botonesResultado.push(`<a href="${escapeHtml(d.pr_url)}" target="_blank" class="btn btn-dark" style="padding:5px 10px;font-size:11px;">🔀 Ver PR #${d.pr_number || ""}</a>`);
-          if (d.pr_number && !d.pr_merged) {
-            botonesResultado.push(`<button class="btn btn-emerald" style="padding:5px 10px;font-size:11px;" onclick="fusionarPullRequest(${d.pr_number}, ${p.id})">🚀 Fusionar a Web</button>`);
-          } else if (d.pr_merged) {
-            botonesResultado.push(`<span class="price-pill">✅ Fusionado en main</span>`);
-          }
-        }
-        if (d.entregable_url) {
-          botonesResultado.push(`<a href="${escapeHtml(d.entregable_url)}" target="_blank" class="btn btn-primary" style="padding:5px 10px;font-size:11px;">📄 Ver Entregable</a>`);
-        }
-        bloqueEstado = `
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            <span class="price-pill">✅ EJECUTADO DE VERDAD</span>
-            ${botonesResultado.length ? `<div class="proposal-actions">${botonesResultado.join("")}</div>` : ""}
-          </div>`;
-      } else if (p.estado === "cambios_solicitados") {
-        bloqueEstado = `<span class="badge-type" style="background:#FFFBEB;color:#D97706;">✏️ CAMBIOS SOLICITADOS</span>`;
-      } else if (p.estado === "descartada") {
-        bloqueEstado = `<span class="badge-type" style="background:#FFF1F2;color:#E11D48;">🗑️ DESCARTADA</span>`;
+    function renderPreview(p) {
+      const d = p.payload_json || p.datos_json || {};
+      if (d.video_preview_url) {
+        return `<div class="prop-preview"><video controls preload="metadata" src="${d.video_preview_url}" style="width:100%;max-height:360px;border-radius:10px;background:#000"></video><div style="font-size:12.5px;color:var(--muted);margin-top:8px">${d.copy_redes || ""}</div></div>`;
       }
-
-      return `
-        <div class="proposal-card">
-          <div class="proposal-header">
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span class="badge-type mono">${etiquetaTipo(p.tipo)}</span>
-              ${Number(p.precio_sugerido) > 0 ? `<span class="price-pill mono">${Number(p.precio_sugerido).toFixed(2)} €</span>` : `<span class="badge-type" style="background:#ECFDF5;color:#059669;">GRATIS / WEB</span>`}
-            </div>
-            <button class="btn-icon-delete" onclick="eliminarPropuesta(${p.id})" title="Borrar esta propuesta">✕</button>
-          </div>
-          <h4>${escapeHtml(p.titulo)}</h4>
-          <p>${escapeHtml(p.resumen_ejecutivo)}</p>
-          ${d.archivos_objetivo ? `<p class="mono" style="font-size:11px;color:var(--blue);">📁 Archivos: ${escapeHtml(Array.isArray(d.archivos_objetivo) ? d.archivos_objetivo.join(", ") : d.archivos_objetivo)}</p>` : ""}
-          ${p.feedback_admin ? `<p style="font-size:11.5px;color:var(--amber);"><strong>Tu nota:</strong> ${escapeHtml(p.feedback_admin)}</p>` : ""}
-          ${esPendiente ? `
-            <div class="proposal-actions">
-              <button class="btn btn-emerald" onclick="resolverPropuesta(${p.id}, 'aprobada')">✅ Aprobar y Crear</button>
-              <button class="btn btn-amber" onclick="pedirCambiosPropuesta(${p.id})">✏️ Cambios</button>
-              <button class="btn btn-rose" onclick="eliminarPropuesta(${p.id})">🗑️ Borrar</button>
-            </div>
-          ` : bloqueEstado}
+      if (d.curso_propuesto_json) {
+        const c = d.curso_propuesto_json;
+        const ex = d.examen_json || c.examen_json || {};
+        return `<div class="prop-preview">
+          <div style="font-weight:700;color:var(--sky);margin-bottom:4px">📚 ${c.titulo || ""} (${c.precio ? c.precio + " €" : "GRATIS"})</div>
+          <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">${c.por_que_se_busca || ""}</div>
+          ${(ex.preguntas || []).slice(0, 2).map((q, i) => `<div style="font-size:12px;padding:6px 8px;background:var(--bg2);border-radius:8px;margin-top:4px">✅ P${i + 1}: ${q.enunciado}</div>`).join("")}
         </div>`;
-    }).join("");
-  }
-
-  function renderizarTabCreaciones() {
-    const cont = document.getElementById("vista-creaciones");
-    if (!cont) return;
-    const ejecutadas = propuestasState.filter(p => p.estado === "ejecutada" || p.estado === "aprobada");
-    if (!ejecutadas.length) {
-      cont.innerHTML = `<p style="font-size:12.5px;color:var(--ink-soft);">Aquí aparecerán todos los Pull Requests reales, cursos creados y campañas subidas a tu repositorio.</p>`;
-      return;
+      }
+      if (d.email_html) {
+        return `<div class="prop-preview"><div style="font-size:12.5px;margin-bottom:6px"><strong>Asunto A:</strong> ${d.asunto_a || ""} | <strong>B:</strong> ${d.asunto_b || ""}</div><iframe sandbox="" srcdoc="${String(d.email_html).replace(/"/g, "&quot;")}" style="width:100%;height:220px;border:1px solid var(--border);border-radius:10px;background:#fff"></iframe></div>`;
+      }
+      if (d.whatsapp_url || d.guion_captacion) {
+        return `<div class="prop-preview"><p style="font-size:12.5px;color:#cbd5e1;margin-bottom:8px">${d.guion_captacion || d.mensaje_whatsapp || ""}</p>${d.whatsapp_url ? `<a href="${d.whatsapp_url}" target="_blank" class="btn btn-ok" style="padding:6px 12px;font-size:12px">📲 Abrir WhatsApp</a>` : ""}</div>`;
+      }
+      if (d.pdf_url) {
+        return `<div class="prop-preview"><div style="font-size:13px;margin-bottom:8px">${d.plan_tarifas || ""} · ${d.marcador_100 || ""}</div><a href="${d.pdf_url}" target="_blank" class="btn btn-gold" style="padding:6px 12px;font-size:12px">📄 Ver Factura Modelo PDF</a></div>`;
+      }
+      if (d.auditoria_qa) {
+        return `<div class="prop-preview">${(d.auditoria_qa || []).map(x => `<div style="font-size:12.5px;margin-bottom:4px">${x}</div>`).join("")}</div>`;
+      }
+      return `<div class="prop-preview"><pre style="font:11.5px var(--mono);color:var(--muted);white-space:pre-wrap;max-height:160px;overflow:auto">${JSON.stringify(d, null, 2)}</pre></div>`;
     }
-    cont.innerHTML = ejecutadas.map(p => {
-      const d = p.datos_json || {};
-      return `
-        <div class="proposal-card">
-          <div class="proposal-header">
-            <div style="display:flex;align-items:center;gap:6px;">
-              <span class="badge-type mono">${etiquetaTipo(p.tipo)}</span>
-              <span class="price-pill">${p.estado === "ejecutada" ? "✅ CREADO" : "⏳ EN PROCESO"}</span>
+
+    function renderPropuestas() {
+      const est = document.getElementById("filtro-estado-prop").value;
+      const lista = propuestasCache.filter(p => (!filtroAgente || p.agente_slug === filtroAgente) && (!est || p.estado === est));
+      const box = document.getElementById("bandeja-propuestas");
+      if (!lista.length) { box.innerHTML = `<div style="padding:26px;text-align:center;color:var(--muted)">No hay propuestas con este filtro.</div>`; return; }
+      box.innerHTML = lista.map(p => `
+        <article class="prop-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="tag">${ICONS[p.agente_slug] || "🤖"} ${p.agente_slug || "agente"} ${p.origen_agente ? `← ${p.origen_agente}` : ""}</span>
+            <span style="font:700 11px var(--mono);color:var(--muted)">${p.estado.toUpperCase()}</span>
+          </div>
+          <h3 style="font-size:16px;margin:8px 0 4px">${p.titulo}</h3>
+          <p style="font-size:13px;color:var(--muted)">${p.por_que_sirve || p.resumen || ""}</p>
+          ${renderPreview(p)}
+          ${p.estado === "pendiente" ? `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+              <button type="button" class="btn btn-ok" onclick="decidirPropuesta(${p.id}, 'aprobada')">✅ Aceptar y ejecutar</button>
+              <button type="button" class="btn btn-gold" onclick="pedirCambios(${p.id})">✏️ Pedir cambios</button>
+              <button type="button" class="btn btn-red" onclick="rechazarPropuesta(${p.id})">🗑️ Rechazar</button>
             </div>
-            <button class="btn-icon-delete" onclick="eliminarPropuesta(${p.id})" title="Quitar de la lista">✕</button>
-          </div>
-          <h4>${escapeHtml(p.titulo)}</h4>
-          <p>${escapeHtml(p.resumen_ejecutivo)}</p>
-          <div class="proposal-actions">
-            ${d.pr_url ? `<a href="${escapeHtml(d.pr_url)}" target="_blank" class="btn btn-dark" style="padding:5px 10px;font-size:11px;">🔀 Ver PR #${d.pr_number || ""}</a>` : ""}
-            ${(d.pr_number && !d.pr_merged) ? `<button class="btn btn-emerald" style="padding:5px 10px;font-size:11px;" onclick="fusionarPullRequest(${d.pr_number}, ${p.id})">🚀 Fusionar a Web</button>` : ""}
-            ${d.entregable_url ? `<a href="${escapeHtml(d.entregable_url)}" target="_blank" class="btn btn-primary" style="padding:5px 10px;font-size:11px;">📄 Abrir Archivo en GitHub</a>` : ""}
-          </div>
-        </div>`;
-    }).join("");
-  }
-
-  function renderizarReuniones() {
-    const cont = document.getElementById("vista-reuniones");
-    if (!reunionesState.length) {
-      cont.innerHTML = `<p style="font-size:12.5px;color:var(--ink-soft);">Las actas reales de las reuniones aparecerán aquí tras cada sesión.</p>`;
-      return;
-    }
-    cont.innerHTML = reunionesState.map((r) => `
-      <div class="proposal-card">
-        <div class="proposal-header">
-          <span class="badge-type mono">${r.estado === 'activa' ? '🔵 EN CURSO' : '✅ FINALIZADA'}</span>
-          <span style="font-size:11px;color:var(--ink-soft);">${new Date(r.fecha_inicio).toLocaleString('es-ES')}</span>
-        </div>
-        <h4>${escapeHtml(r.titulo)}</h4>
-        <p>${escapeHtml(r.acta_resumen || 'Comité activo en TecnoCore City.')}</p>
-      </div>
-    `).join("");
-  }
-
-  function renderizarFacturas() {
-    const cont = document.getElementById("vista-facturas");
-    if (!facturasState.length) {
-      cont.innerHTML = `<p style="font-size:12.5px;color:var(--ink-soft);">Sin facturas todavía. Cuando haya una matrícula activa, Carmen (AG-17) generará su PDF aquí.</p>`;
-      return;
-    }
-    cont.innerHTML = facturasState.map((f) => `
-      <div class="proposal-card">
-        <div class="proposal-header">
-          <span class="badge-type mono">${escapeHtml(f.numero_factura)}</span>
-          <span class="price-pill mono">${Number(f.total).toFixed(2)} €</span>
-        </div>
-        <h4>${escapeHtml(f.cliente_nombre)}</h4>
-        <p>${escapeHtml(f.concepto)}</p>
-        ${f.pdf_url ? `<a href="${escapeHtml(f.pdf_url)}" target="_blank" class="btn btn-dark" style="padding:6px 12px;font-size:12px;">🧾 Descargar Factura PDF</a>` : ""}
-      </div>
-    `).join("");
-  }
-
-  function cambiarTab(tab) {
-    ["chat", "propuestas", "creaciones", "reuniones", "facturas"].forEach(t => {
-      document.getElementById(`tab-${t}`).classList.toggle("active", tab === t);
-      const vista = document.getElementById(`vista-${t}`);
-      if (vista) vista.style.display = tab === t ? (t === "chat" ? "flex" : "block") : "none";
-    });
-  }
-
-  function seleccionarYEditarAgente(id) {
-    const ag = agentesState.find(a => a.id === id);
-    const rt = runtimeAgentes.get(id);
-    if (!ag) return;
-
-    if (rt) centrarCamaraEn(rt.x, rt.y, Math.max(cam.scale, 0.95));
-
-    agenteEditandoId = id;
-    document.getElementById("modal-ag-codigo").textContent = ag.codigo;
-    document.getElementById("modal-ag-nombre").textContent = `${ag.nombre} · ${ag.rol_titulo}`;
-    document.getElementById("modal-ag-edificio").textContent = `Distrito 0${ag.distrito} · ${ag.edificio}`;
-    document.getElementById("modal-ag-estado").value = ag.estado;
-    document.getElementById("modal-ag-tarea").value = ag.tarea_actual || "";
-    document.getElementById("modal-ag-bocadillo").value = ag.bocadillo || "";
-    document.getElementById("agent-modal").style.display = "flex";
-  }
-
-  function cerrarModalAgente() {
-    document.getElementById("agent-modal").style.display = "none";
-    agenteEditandoId = null;
-  }
-
-  async function guardarOrdenAgente() {
-    if (!agenteEditandoId) return;
-    const cambios = {
-      estado: document.getElementById("modal-ag-estado").value,
-      tarea_actual: document.getElementById("modal-ag-tarea").value.trim() || "Trabajando en TecnoCore",
-      bocadillo: document.getElementById("modal-ag-bocadillo").value.trim() || null,
-      fecha_actualizacion: new Date().toISOString()
-    };
-
-    const ag = agentesState.find(a => a.id === agenteEditandoId);
-    const rt = runtimeAgentes.get(agenteEditandoId);
-    if (ag && rt) {
-      Object.assign(ag, cambios);
-      rt.bubbleTimer = 260;
-      if (cambios.estado !== "en_reunion") enviarAEscritorio(ag);
+          ` : ""}
+        </article>
+      `).join("");
     }
 
-    if (sb) {
-      const { error } = await sb.from("ia_agentes").update(cambios).eq("id", agenteEditandoId);
-      if (error) {
-        alert("Error al guardar orden en Supabase: " + error.message);
-        return;
-      }
-      await cargarTodoDesdeSupabase();
-    } else {
-      renderizarRoster();
+    async function decidirPropuesta(id, estado) {
+      await sb.from("ia_propuestas").update({ estado }).eq("id", id);
+      cargarCiudad();
     }
-    cerrarModalAgente();
-  }
-
-  async function resolverPropuesta(id, nuevoEstado, feedback = null) {
-    if (!sb) {
-      alert("Conecta primero tu SUPABASE_URL arriba para guardar y ejecutar la propuesta.");
-      toggleBannerConfig(true);
-      return;
+    async function pedirCambios(id) {
+      const fb = prompt("¿Qué cambios quieres pedir al agente?");
+      if (!fb) return;
+      await sb.from("ia_propuestas").update({ estado: "cambios_pedidos", feedback_admin: fb }).eq("id", id);
+      cargarCiudad();
     }
-
-    const { error } = await sb.from("ia_propuestas").update({
-      estado: nuevoEstado,
-      feedback_admin: feedback,
-      fecha_resolucion: new Date().toISOString()
-    }).eq("id", id);
-
-    if (error) {
-      alert("Error guardando decisión en Supabase: " + error.message);
-      return;
+    async function rechazarPropuesta(id) {
+      const p = propuestasCache.find(x => x.id === id);
+      const path = p?.payload_json?.video_storage_path || p?.datos_json?.video_storage_path;
+      if (path) { try { await sb.storage.from("entregas").remove([path]); } catch (_) {} }
+      await sb.from("ia_propuestas").update({ estado: "rechazada" }).eq("id", id);
+      cargarCiudad();
     }
-
-    await cargarTodoDesdeSupabase();
-
-    if (nuevoEstado === "aprobada" || nuevoEstado === "cambios_solicitados") {
-      const prop = propuestasState.find(p => p.id === id);
-      moverAgentesASalaCentral([3, 5, 9, 18, 20], `🔨 Ejecutando #${id}...`);
-      await dispararWorkflowGitHub(`Ejecutando propuesta #${id}: ${prop?.titulo || ""}`);
+    async function enviarTemaBuzon() {
+      const inp = document.getElementById("buzon-tema-in");
+      if (!inp.value.trim()) return;
+      await sb.from("ia_buzon_junta").insert({ tema: inp.value.trim(), estado: "pendiente" });
+      inp.value = "";
+      alert("✅ Tema enviado al buzón de la próxima Junta.");
     }
-  }
-
-  function pedirCambiosPropuesta(id) {
-    const nota = prompt("¿Qué ajustes exactos quieres que hagan los agentes en esta propuesta?");
-    if (nota !== null && nota.trim() !== "") {
-      resolverPropuesta(id, "cambios_solicitados", nota.trim());
-    }
-  }
-
-  async function cargarTodoDesdeSupabase() {
-    if (!sb) {
-      if (!agentesState.length) {
-        agentesState = [...AGENTES_DEFAULT];
-        asegurarRuntimeAgentes();
-        crearElementosDOMAgentes();
-        poblarSelectorChat();
-        seleccionarDestinatarioChat("all", false);
-      }
-      renderizarRoster();
-      renderizarPropuestas();
-      renderizarTabCreaciones();
-      renderizarReuniones();
-      renderizarFacturas();
-      renderizarBarraCreacionesReales();
-      return;
+    async function convocarJuntaAhora() {
+      const t = prompt("Tema opcional para la Junta (o deja en blanco para análisis automático):");
+      if (t && t.trim()) await sb.from("ia_buzon_junta").insert({ tema: t.trim(), estado: "pendiente" });
+      window.open("https://github.com/tecnocoreacademia/web/actions/workflows/tecnocore_city.yml", "_blank");
     }
 
-    const [resAg, resProp, resReu, resFact, resCursos, resLeads] = await Promise.all([
-      sb.from("ia_agentes").select("*").order("id", { ascending: true }),
-      sb.from("ia_propuestas").select("*").order("fecha_creacion", { ascending: false }).limit(60),
-      sb.from("ia_reuniones").select("*").order("fecha_inicio", { ascending: false }).limit(25),
-      sb.from("ia_facturas").select("*").order("fecha_emision", { ascending: false }).limit(30),
-      sb.from("cursos").select("id, titulo, estado"),
-      sb.from("leads_web").select("id, tipo_solicitud, asignatura_o_tema, estado_seguimiento")
-    ]);
-
-    if (resAg.error) {
-      console.error("Error leyendo Supabase:", resAg.error);
-      document.getElementById("conn-badge").className = "status-pill status-warn mono";
-      document.getElementById("conn-badge").textContent = "⚠️ REVISA URL BD";
-      toggleBannerConfig(true);
-      return;
-    }
-
-    const primeraCarga = agentesState.length === 0;
-    const nuevosAgentes = (resAg.data && resAg.data.length) ? resAg.data : [...AGENTES_DEFAULT];
-
-    if (primeraCarga) {
-      agentesState = nuevosAgentes;
-      asegurarRuntimeAgentes();
-      crearElementosDOMAgentes();
-      poblarSelectorChat();
-      seleccionarDestinatarioChat("all", false);
-    } else {
-      nuevosAgentes.forEach(nuevo => {
-        const actual = agentesState.find(a => a.id === nuevo.id);
-        if (actual) {
-          Object.assign(actual, nuevo);
-          const rt = runtimeAgentes.get(actual.id);
-          if (rt && nuevo.bocadillo) rt.bubbleTimer = 260;
-        }
-      });
-    }
-
-    propuestasState = resProp.data || [];
-    reunionesState = resReu.data || [];
-    facturasState = resFact.data || [];
-    cursosState = resCursos.data || [];
-    leadsState = resLeads.data || [];
-
-    if (reunionesState.length > 0) {
-      document.getElementById("reunion-activa-texto").textContent = reunionesState[0].titulo;
-      if (reunionesState[0].acta_resumen) {
-        document.getElementById("reunion-sub-texto").textContent = reunionesState[0].acta_resumen;
-      }
-    }
-
-    const totalCursos = cursosState.length;
-    const leadsNuevos = leadsState.filter(l => l.estado_seguimiento === "nuevo").length;
-    document.getElementById("kpi-cursos").textContent = `${totalCursos} cursos`;
-    document.getElementById("kpi-leads").textContent = `${leadsNuevos} leads nuevos`;
-
-    renderizarRoster();
-    renderizarPropuestas();
-    renderizarTabCreaciones();
-    renderizarReuniones();
-    renderizarFacturas();
-    renderizarBarraCreacionesReales();
-  }
-
-  function suscribirRealtime() {
-    if (!sb || canalRealtime) return;
-    canalRealtime = sb.channel("tecnocore-city-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "ia_agentes" }, cargarTodoDesdeSupabase)
-      .on("postgres_changes", { event: "*", schema: "public", table: "ia_propuestas" }, cargarTodoDesdeSupabase)
-      .on("postgres_changes", { event: "*", schema: "public", table: "ia_reuniones" }, cargarTodoDesdeSupabase)
-      .on("postgres_changes", { event: "*", schema: "public", table: "ia_facturas" }, cargarTodoDesdeSupabase)
-      .subscribe();
-  }
-
-  // Arranque
-  dibujarMobiliario();
-  inicializarControlesCamara();
-  inicializarConexiones();
-  cargarTodoDesdeSupabase().then(() => {
-    resetCamara();
-    requestAnimationFrame(tickSimulacion);
-  });
-</script>
+    cargarCiudad();
+  </script>
 </body>
 </html>

@@ -605,7 +605,7 @@ Genera JSON estricto con 1 reunión realista multi-turno donde:
     acta = llamar_gemini_json(prompt_junta, temperature=0.72)
 
     reunion_res = sb.table("ia_reuniones").insert({
-        "edificio": "Junta Autónoma de Dirección",
+        "edificio_sede": "Junta Autónoma de Dirección",
         "titulo": acta.get("titulo") or "Junta Estratégica TecnoCore 2.0",
         "modo_academia": snap["modo_academia"],
         "tema_principal": tema_admin or acta.get("tema_principal") or "Plan Captación 0 → Primeros Alumnos",
@@ -688,8 +688,8 @@ def ejecutar_propuestas_aprobadas(sb: Any) -> None:
                             "titulo": str(lec.get("titulo") or f"Tema {idx}"),
                             "slug": slugify(lec.get("titulo") or f"tema-{idx}") + f"-{idx}",
                             "tipo_item": lec.get("tipo_item") or "leccion",
-                            "resumen": lec.get("resumen") or "",
-                            "contenido_teorico": lec.get("contenido_teorico") or "",
+                            "resumen_corto": str(lec.get("resumen") or "")[:250],
+                            "contenido_teoria": lec.get("contenido_teorico") or "",
                             "duracion_minutos": int(lec.get("duracion_minutos") or 10),
                             "es_gratis_preview": bool(lec.get("es_gratis_preview", True)),
                             "estado": "publicado",

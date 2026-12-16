@@ -118,6 +118,7 @@ CREATE TABLE IF NOT EXISTS public.ia_agentes (
 );
 
 ALTER TABLE public.ia_agentes ADD COLUMN IF NOT EXISTS slug VARCHAR(40);
+ALTER TABLE public.ia_agentes ADD COLUMN IF NOT EXISTS codigo VARCHAR(40);
 ALTER TABLE public.ia_agentes ADD COLUMN IF NOT EXISTS apodo VARCHAR(100);
 ALTER TABLE public.ia_agentes ADD COLUMN IF NOT EXISTS departamento VARCHAR(80);
 ALTER TABLE public.ia_agentes ADD COLUMN IF NOT EXISTS bocadillo_actual TEXT;
@@ -129,11 +130,34 @@ DECLARE
   t TEXT;
   seq_name TEXT;
 BEGIN
+  RAISE NOTICE '[1/5] Exámenes autocorregibles, columnas de usuarios/leads y tablas de dudas/campañas verificadas.';
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint WHERE conname = 'ia_agentes_slug_key'
   ) THEN
     ALTER TABLE public.ia_agentes ADD CONSTRAINT ia_agentes_slug_key UNIQUE (slug);
+    RAISE NOTICE '[2/5] Restricción UNIQUE(slug) añadida a ia_agentes.';
+  ELSE
+    RAISE NOTICE '[2/5] Restricción UNIQUE(slug) ya existía en ia_agentes (sin cambios).';
   END IF;
+
+  -- Si la tabla venía de v1, codigo puede tener NOT NULL: lo relajamos y evitamos colisiones en id > 9
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'ia_agentes' AND column_name = 'codigo' AND is_nullable = 'NO'
+  ) THEN
+    ALTER TABLE public.ia_agentes ALTER COLUMN codigo DROP NOT NULL;
+    RAISE NOTICE '[2/5] Columna legacy ia_agentes.codigo hecha nullable para compatibilidad.';
+  END IF;
+
+  UPDATE public.ia_agentes
+     SET slug = NULL,
+         codigo = CASE
+           WHEN codigo IN ('rodolfo','paco','keka','carmela','pili','lolo','rufi','evaristo','facundo')
+           THEN 'legacy_' || id::text
+           ELSE codigo
+         END
+   WHERE id > 9;
 
   FOREACH t IN ARRAY ARRAY['ia_agentes', 'ia_reuniones', 'ia_propuestas', 'ia_facturas']
   LOOP
@@ -145,23 +169,27 @@ BEGIN
       EXECUTE format('CREATE SEQUENCE IF NOT EXISTS public.%I', seq_name);
       EXECUTE format('ALTER TABLE public.%I ALTER COLUMN id SET DEFAULT nextval(''public.%I'')', t, seq_name);
       EXECUTE format('SELECT setval(''public.%I'', COALESCE((SELECT MAX(id) FROM public.%I), 0) + 1, false)', seq_name, t);
+      RAISE NOTICE '[3/5] Secuencia % creada y vinculada a %.id.', seq_name, t;
+    ELSE
+      RAISE NOTICE '[3/5] %.id ya tenía DEFAULT/SERIAL (sin cambios).', t;
     END IF;
   END LOOP;
 END $$;
 
-INSERT INTO public.ia_agentes (id, slug, nombre, apodo, departamento, estado, bocadillo_actual)
+INSERT INTO public.ia_agentes (id, slug, codigo, nombre, apodo, departamento, estado, bocadillo_actual)
 VALUES
-  (1, 'rodolfo',  'Rodolfo',     'El Spielberg del Terminal', 'Vídeos & Reels MP4',         'reposo', 'Listo para renderizar MP4 virales de SMR/ASIR.'),
-  (2, 'paco',     'Paco',        'Sudo Quiz',                 'Cursos & Exámenes',          'reposo', 'Diseñando cursos útiles y tests autocorregibles.'),
-  (3, 'keka',     'Keka',        'La Rata del SEO',           'SEO, Guías & GEO',           'reposo', 'Buscando keywords de examen para posicionar en Google.'),
-  (4, 'carmela',  'Carmela',     'La Cierra-Leads',           'Captación & Comunidades',    'reposo', 'Preparando guiones para conseguir los primeros alumnos.'),
-  (5, 'pili',     'Pili',        'La Promo con Gracia',       'Email Marketing',            'reposo', 'Maquetando campaña hacia el 1 de febrero de 2027.'),
-  (6, 'lolo',     'Lolo',        'El Rescata-Vagos',          'Retención & Retos',          'reposo', 'Diseñando duelos 1vs1 y rachas semanales.'),
-  (7, 'rufi',     'Rufi',        'La Policía del HTML',       'QA & Conversión Web',        'reposo', 'Vigilando fugas de conversión y enlaces rotos.'),
-  (8, 'evaristo', 'Evaristo',    'El Boli Rojo',              'QA Docente & Corrección',    'reposo', 'Auditando preguntas de test y prácticas al detalle.'),
-  (9, 'facundo',  'Don Facundo', 'El Facturero',              'Precios, Costes 0€ & PDFs',  'reposo', 'Cuidando el presupuesto 0 € y el marcador a 100 alumnos.')
+  (1, 'rodolfo',  'rodolfo',  'Rodolfo',     'El Spielberg del Terminal', 'Vídeos & Reels MP4',         'reposo', 'Listo para renderizar MP4 virales de SMR/ASIR.'),
+  (2, 'paco',     'paco',     'Paco',        'Sudo Quiz',                 'Cursos & Exámenes',          'reposo', 'Diseñando cursos útiles y tests autocorregibles.'),
+  (3, 'keka',     'keka',     'Keka',        'La Rata del SEO',           'SEO, Guías & GEO',           'reposo', 'Buscando keywords de examen para posicionar en Google.'),
+  (4, 'carmela',  'carmela',  'Carmela',     'La Cierra-Leads',           'Captación & Comunidades',    'reposo', 'Preparando guiones para conseguir los primeros alumnos.'),
+  (5, 'pili',     'pili',     'Pili',        'La Promo con Gracia',       'Email Marketing',            'reposo', 'Maquetando campaña hacia el 1 de febrero de 2027.'),
+  (6, 'lolo',     'lolo',     'Lolo',        'El Rescata-Vagos',          'Retención & Retos',          'reposo', 'Diseñando duelos 1vs1 y rachas semanales.'),
+  (7, 'rufi',     'rufi',     'Rufi',        'La Policía del HTML',       'QA & Conversión Web',        'reposo', 'Vigilando fugas de conversión y enlaces rotos.'),
+  (8, 'evaristo', 'evaristo', 'Evaristo',    'El Boli Rojo',              'QA Docente & Corrección',    'reposo', 'Auditando preguntas de test y prácticas al detalle.'),
+  (9, 'facundo',  'facundo',  'Don Facundo', 'El Facturero',              'Precios, Costes 0€ & PDFs',  'reposo', 'Cuidando el presupuesto 0 € y el marcador a 100 alumnos.')
 ON CONFLICT (id) DO UPDATE SET
   slug = EXCLUDED.slug,
+  codigo = EXCLUDED.codigo,
   nombre = EXCLUDED.nombre,
   apodo = EXCLUDED.apodo,
   departamento = EXCLUDED.departamento,
@@ -169,10 +197,14 @@ ON CONFLICT (id) DO UPDATE SET
   bocadillo_actual = EXCLUDED.bocadillo_actual;
 
 DO $$
+DECLARE
+  borrados INTEGER := 0;
 BEGIN
   DELETE FROM public.ia_agentes WHERE slug IS NULL;
+  GET DIAGNOSTICS borrados = ROW_COUNT;
+  RAISE NOTICE '[4/5] 9 agentes v2 cargados/actualizados. Agentes legacy eliminados: %.', borrados;
 EXCEPTION WHEN foreign_key_violation THEN
-  NULL;
+  RAISE NOTICE '[4/5] 9 agentes v2 cargados/actualizados. No se borraron agentes legacy porque tienen referencias históricas (no afecta).';
 END $$;
 
 CREATE TABLE IF NOT EXISTS public.ia_reuniones (
@@ -262,3 +294,21 @@ ALTER TABLE public.ia_reuniones ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ia_buzon_junta ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ia_propuestas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ia_facturas ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+  RAISE NOTICE '[5/5] RLS habilitado en todas las tablas de exámenes y Ciudad IA 2.0. ¡Migración finalizada!';
+END $$;
+
+-- ----------------------------------------------------------------------------
+-- 6. RESUMEN VISUAL EN PANTALLA (TABLA DE RESULTADOS EN SUPABASE)
+-- ----------------------------------------------------------------------------
+SELECT
+  id,
+  slug,
+  nombre,
+  apodo,
+  departamento,
+  estado
+FROM public.ia_agentes
+ORDER BY id;

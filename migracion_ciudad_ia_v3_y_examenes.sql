@@ -125,29 +125,55 @@ ALTER TABLE public.ia_agentes ADD COLUMN IF NOT EXISTS ultima_ejecucion TIMESTAM
 ALTER TABLE public.ia_agentes ADD COLUMN IF NOT EXISTS stats_json JSONB DEFAULT '{}'::jsonb;
 
 DO $$
+DECLARE
+  t TEXT;
+  seq_name TEXT;
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint WHERE conname = 'ia_agentes_slug_key'
   ) THEN
     ALTER TABLE public.ia_agentes ADD CONSTRAINT ia_agentes_slug_key UNIQUE (slug);
   END IF;
+
+  FOREACH t IN ARRAY ARRAY['ia_agentes', 'ia_reuniones', 'ia_propuestas', 'ia_facturas']
+  LOOP
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = t AND column_name = 'id' AND column_default IS NULL
+    ) THEN
+      seq_name := t || '_id_seq';
+      EXECUTE format('CREATE SEQUENCE IF NOT EXISTS public.%I', seq_name);
+      EXECUTE format('ALTER TABLE public.%I ALTER COLUMN id SET DEFAULT nextval(''public.%I'')', t, seq_name);
+      EXECUTE format('SELECT setval(''public.%I'', COALESCE((SELECT MAX(id) FROM public.%I), 0) + 1, false)', seq_name, t);
+    END IF;
+  END LOOP;
 END $$;
 
-INSERT INTO public.ia_agentes (slug, nombre, apodo, departamento, estado, bocadillo_actual)
+INSERT INTO public.ia_agentes (id, slug, nombre, apodo, departamento, estado, bocadillo_actual)
 VALUES
-  ('rodolfo',  'Rodolfo',     'El Spielberg del Terminal', 'Vídeos & Reels MP4',         'reposo', 'Listo para renderizar MP4 virales de SMR/ASIR.'),
-  ('paco',     'Paco',        'Sudo Quiz',                 'Cursos & Exámenes',          'reposo', 'Diseñando cursos útiles y tests autocorregibles.'),
-  ('keka',     'Keka',        'La Rata del SEO',           'SEO, Guías & GEO',           'reposo', 'Buscando keywords de examen para posicionar en Google.'),
-  ('carmela',  'Carmela',     'La Cierra-Leads',           'Captación & Comunidades',    'reposo', 'Preparando guiones para conseguir los primeros alumnos.'),
-  ('pili',     'Pili',        'La Promo con Gracia',       'Email Marketing',            'reposo', 'Maquetando campaña hacia el 1 de febrero de 2027.'),
-  ('lolo',     'Lolo',        'El Rescata-Vagos',          'Retención & Retos',          'reposo', 'Diseñando duelos 1vs1 y rachas semanales.'),
-  ('rufi',     'Rufi',        'La Policía del HTML',       'QA & Conversión Web',        'reposo', 'Vigilando fugas de conversión y enlaces rotos.'),
-  ('evaristo', 'Evaristo',    'El Boli Rojo',              'QA Docente & Corrección',    'reposo', 'Auditando preguntas de test y prácticas al detalle.'),
-  ('facundo',  'Don Facundo', 'El Facturero',              'Precios, Costes 0€ & PDFs',  'reposo', 'Cuidando el presupuesto 0 € y el marcador a 100 alumnos.')
-ON CONFLICT (slug) DO UPDATE SET
+  (1, 'rodolfo',  'Rodolfo',     'El Spielberg del Terminal', 'Vídeos & Reels MP4',         'reposo', 'Listo para renderizar MP4 virales de SMR/ASIR.'),
+  (2, 'paco',     'Paco',        'Sudo Quiz',                 'Cursos & Exámenes',          'reposo', 'Diseñando cursos útiles y tests autocorregibles.'),
+  (3, 'keka',     'Keka',        'La Rata del SEO',           'SEO, Guías & GEO',           'reposo', 'Buscando keywords de examen para posicionar en Google.'),
+  (4, 'carmela',  'Carmela',     'La Cierra-Leads',           'Captación & Comunidades',    'reposo', 'Preparando guiones para conseguir los primeros alumnos.'),
+  (5, 'pili',     'Pili',        'La Promo con Gracia',       'Email Marketing',            'reposo', 'Maquetando campaña hacia el 1 de febrero de 2027.'),
+  (6, 'lolo',     'Lolo',        'El Rescata-Vagos',          'Retención & Retos',          'reposo', 'Diseñando duelos 1vs1 y rachas semanales.'),
+  (7, 'rufi',     'Rufi',        'La Policía del HTML',       'QA & Conversión Web',        'reposo', 'Vigilando fugas de conversión y enlaces rotos.'),
+  (8, 'evaristo', 'Evaristo',    'El Boli Rojo',              'QA Docente & Corrección',    'reposo', 'Auditando preguntas de test y prácticas al detalle.'),
+  (9, 'facundo',  'Don Facundo', 'El Facturero',              'Precios, Costes 0€ & PDFs',  'reposo', 'Cuidando el presupuesto 0 € y el marcador a 100 alumnos.')
+ON CONFLICT (id) DO UPDATE SET
+  slug = EXCLUDED.slug,
   nombre = EXCLUDED.nombre,
   apodo = EXCLUDED.apodo,
-  departamento = EXCLUDED.departamento;
+  departamento = EXCLUDED.departamento,
+  estado = EXCLUDED.estado,
+  bocadillo_actual = EXCLUDED.bocadillo_actual;
+
+DO $$
+BEGIN
+  DELETE FROM public.ia_agentes WHERE slug IS NULL;
+EXCEPTION WHEN foreign_key_violation THEN
+  NULL;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.ia_reuniones (
     id SERIAL PRIMARY KEY,

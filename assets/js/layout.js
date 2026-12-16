@@ -547,29 +547,29 @@ document.addEventListener("DOMContentLoaded", async () => {
       tModal.className = "modal-bg";
       tModal.id = "tc-tutor-modal";
       tModal.innerHTML = `
-        <div class="modal-card" style="max-width:500px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-            <div style="display:flex;align-items:center;gap:8px">
-              <span style="font-size:22px">🤖</span>
+        <div class="modal-card" style="max-width:820px;width:95vw;height:min(85vh,740px);display:flex;flex-direction:column;padding:20px 22px;border-radius:22px">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--border)">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:42px;height:42px;border-radius:12px;background:rgba(6,182,212,0.16);border:1.5px solid var(--sky);display:grid;place-items:center;font-size:22px">🤖</div>
               <div>
-                <div style="font:800 14px var(--sans);color:var(--text)">TECNITO · Voz de TecnoCore</div>
-                <div style="font:700 10.5px var(--mono);color:#4ade80;display:flex;align-items:center;gap:5px"><span class="tc-pulse-dot"></span> EN LÍNEA 24/7</div>
+                <div style="font:800 16px var(--display, var(--sans));color:var(--text)">TECNITO · Asistente Oficial de TecnoCore</div>
+                <div style="font:700 11px var(--mono);color:#4ade80;display:flex;align-items:center;gap:6px"><span class="tc-pulse-dot"></span> EN LÍNEA 24/7 · CONECTADO A TU CONTEXTO</div>
               </div>
             </div>
             <button type="button" class="drawer-close" aria-label="Cerrar" onclick="document.getElementById('tc-tutor-modal').classList.remove('open')">✕</button>
           </div>
-          <div id="tc-tutor-chat" style="max-height:290px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:var(--bg-2);border:1px solid var(--border);margin-bottom:10px;font-size:13.5px;line-height:1.55">
-            <div style="align-self:flex-start;max-width:88%;background:var(--surface);border:1px solid var(--border);padding:10px 13px;border-radius:14px 14px 14px 4px;color:var(--text)">
-              <div style="font:800 10px var(--mono);color:var(--sky);margin-bottom:3px">TECNITO</div>
+          <div id="tc-tutor-chat" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:16px;background:var(--bg-2);border:1px solid var(--border);margin-bottom:12px;font-size:14.5px;line-height:1.65">
+            <div style="align-self:flex-start;max-width:82%;background:var(--surface);border:1px solid var(--border);padding:12px 16px;border-radius:16px 16px 16px 4px;color:var(--text)">
+              <div style="font:800 10.5px var(--mono);color:var(--sky);margin-bottom:4px">TECNITO</div>
               ¡Hola! Soy <strong>Tecnito</strong>, el asistente de TecnoCore Academia. Aquí te ayudamos a dominar Linux, Bash, Redes, SQL, Python y a aprobar SMR/ASIR sin rodeos. ¿En qué te echo una mano hoy?
             </div>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+          <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px">
             ${activeChips.map(c => `<button type="button" class="tc-term-chip" onclick="window.askTecnito('${c.replace(/'/g, "\\'")}')">${c}</button>`).join("")}
           </div>
-          <form id="tc-tutor-form" style="display:flex;gap:8px">
-            <input type="text" id="tc-tutor-in" class="tc-input" placeholder="Escríbele a Tecnito..." required style="flex:1">
-            <button type="submit" class="btn btn-primary" style="padding:8px 16px">Enviar →</button>
+          <form id="tc-tutor-form" style="display:flex;gap:10px;align-items:center">
+            <input type="text" id="tc-tutor-in" class="tc-input" placeholder="Pregúntale cualquier duda a Tecnito..." required style="flex:1;min-height:46px;font-size:14.5px">
+            <button type="submit" class="btn btn-primary" style="padding:11px 22px;min-height:46px">Enviar →</button>
           </form>
         </div>
       `;

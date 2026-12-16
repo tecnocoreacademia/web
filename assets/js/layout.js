@@ -597,6 +597,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         try {
           const cfg = window.TC_CONFIG || {};
           const ctxTitle = document.getElementById("lec-titulo")?.textContent || document.title || "";
+          const ctxBody = (document.getElementById("lec-contenido-teoria")?.textContent || "").trim().slice(0, 450);
           const r = await fetch(`${cfg.FUNCTIONS_URL}/api/tutor-ia`, {
             method: "POST",
             headers: {
@@ -609,6 +610,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               contexto: {
                 pagina: currentPage,
                 titulo: ctxTitle.slice(0, 140),
+                contenido: ctxBody,
                 url: location.pathname.split("/").pop() || "index.html"
               }
             })

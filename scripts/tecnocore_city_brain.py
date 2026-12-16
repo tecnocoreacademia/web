@@ -274,8 +274,8 @@ def diagnosticar_academia(sb: Any) -> Dict[str, Any]:
 
     alumnos_activos = safe_count(sb, "matriculas", [("estado_matricula", "activa")])
     usuarios_total = safe_count(sb, "usuarios")
-    leads_pendientes = safe_count(sb, "leads_web", [("estado", "nuevo")])
-    entregas_pendientes = safe_count(sb, "entregas_ejercicios", [("estado_entrega", "pendiente_revision")])
+    leads_pendientes = safe_count(sb, "leads_web", [("estado_seguimiento", "nuevo")])
+    entregas_pendientes = safe_count(sb, "entregas_ejercicios", [("estado_entrega", "entregado")])
     examenes_mixtos = safe_count(sb, "examenes_intentos", [("estado", "pendiente_manual")])
     cursos_publicados = safe_count(sb, "cursos", [("estado", "publicado")])
     cursos_borrador = safe_count(sb, "cursos", [("estado", "borrador")])
@@ -534,7 +534,7 @@ def celebrar_junta_directiva(sb: Any, snap: Dict[str, Any], uri_logo: str, solo_
     tema_admin = ""
     buzon_id = None
     try:
-        bz = sb.table("ia_buzon_junta").select("*").eq("estado", "pendiente").order("created_at", ascending=True).limit(1).execute()
+        bz = sb.table("ia_buzon_junta").select("*").eq("estado", "pendiente").order("created_at", desc=False).limit(1).execute()
         if bz.data:
             buzon_id = bz.data[0]["id"]
             tema_admin = bz.data[0]["tema"]
@@ -656,7 +656,7 @@ Genera JSON estricto con 1 reunión realista multi-turno donde:
 # EJECUCIÓN DE PROPUESTAS SOLO TRAS CLIC EXPLÍCITO DEL ADMIN (estado="aprobada")
 # ==============================================================================
 def ejecutar_propuestas_aprobadas(sb: Any) -> None:
-    res = sb.table("ia_propuestas").select("*").eq("estado", "aprobada").order("created_at", ascending=True).execute()
+    res = sb.table("ia_propuestas").select("*").eq("estado", "aprobada").order("created_at", desc=False).execute()
     for prop in (res.data or []):
         slug = prop.get("agente_slug") or "paco"
         payload = prop.get("payload_json") or prop.get("datos_json") or {}

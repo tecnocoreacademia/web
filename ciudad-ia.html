@@ -177,7 +177,7 @@
     async function cargarCiudad() {
       updateCountdown();
       const [agRes, prRes, reRes, visRes, usrRes, matRes] = await Promise.all([
-        sb.from("ia_agentes").select("*").order("id"),
+        sb.from("ia_agentes").select("*").not("slug", "is", null).order("id"),
         sb.from("ia_propuestas").select("*").order("created_at", { ascending: false }).limit(60),
         sb.from("ia_reuniones").select("*").order("created_at", { ascending: false }).limit(5),
         sb.from("visitas_web").select("id", { count: "exact", head: true }),

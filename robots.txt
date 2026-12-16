@@ -2,6 +2,9 @@ User-agent: *
 Allow: /
 Disallow: /admin.html
 Disallow: /profesor.html
+Disallow: /campus.html
+Disallow: /aula.html
+Disallow: /perfil.html
 Disallow: /ciudad-ia.html
 Disallow: /cargando.html
 Disallow: /mantenimiento.html

@@ -24,6 +24,9 @@
       </div>
     </div>
 
+    <!-- HERO CARD: CONTINÚA DONDE LO DEJASTE + ACCESOS RÁPIDOS -->
+    <div id="campus-resume-hero" style="display:none;margin-bottom:16px"></div>
+
     <!-- RESUMEN RÁPIDO DEL ALUMNO (KPIs) -->
     <div id="campus-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px"></div>
 
@@ -146,6 +149,28 @@
 
         document.getElementById("count-activos").textContent = activas.length;
         document.getElementById("count-completados").textContent = completadas.length;
+
+        const firstActive = activas.find(m => m.estado_matricula === "activa");
+        const resumeBox = document.getElementById("campus-resume-hero");
+        if (firstActive && resumeBox) {
+          const fc = firstActive.curso || {};
+          const fSlug = (() => { try { return localStorage.getItem(`tc_last_lesson_${fc.slug}`); } catch (_) { return null; } })();
+          const fUrl = fSlug ? `aula.html?curso=${fc.slug}&leccion=${encodeURIComponent(fSlug)}` : `aula.html?curso=${fc.slug}`;
+          resumeBox.style.display = "block";
+          resumeBox.innerHTML = `
+            <div class="card" style="border-color:var(--border-hi);background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(19,28,49,0.94));display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px">
+              <div>
+                <div class="pill" style="margin-bottom:6px"><span class="tc-pulse-dot"></span> CONTINÚA DONDE LO DEJASTE</div>
+                <h2 style="font-size:19px;margin-bottom:4px">${fc.titulo || "Tu curso en progreso"} (${Math.round(parseFloat(firstActive.porcentaje_progreso || 0))}%)</h2>
+                <p style="font-size:13px;color:var(--muted);margin:0">Retoma tu última lección al instante o repasa con Flashcards y tu Baúl de Errores.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <a href="estudio.html" class="btn btn-ghost" style="font-size:12.5px">🃏 Flashcards &amp; Baúl</a>
+                <a href="${fUrl}" class="btn btn-primary" style="font-size:13px">▶ Reanudar Lección →</a>
+              </div>
+            </div>
+          `;
+        }
 
         // Render KPIs de resumen arriba
         const progMedio = activas.length > 0

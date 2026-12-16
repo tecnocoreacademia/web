@@ -163,6 +163,7 @@ window.TCMoodleBuilder = (() => {
                         </div>
                       </div>
                       <div class="tc-moodle-item-actions">
+                        <a href="aula.html?curso=${encodeURIComponent(callbacks?.cursoSlug || l.curso_slug || '')}&leccion=${encodeURIComponent(l.slug || l.id)}" target="_blank" class="tc-mini-btn" title="Previsualizar en el Aula" style="${(callbacks?.cursoSlug || l.curso_slug) ? '' : 'display:none'}">🏫 Aula</a>
                         <button type="button" class="tc-mini-btn" onclick="window.TCMoodleBuilder.toggleProp(${l.id}, 'estado', '${isPub ? "oculto" : "publicado"}')" title="Mostrar u ocultar a los alumnos">
                           ${isPub ? "👁️ Visible" : "🙈 Oculto"}
                         </button>

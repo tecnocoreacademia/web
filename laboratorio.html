@@ -28,16 +28,32 @@
   }
   </script>
   <style>
-    .lab-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 22px; }
+    .lab-ide { display: grid; grid-template-columns: 270px 1fr; gap: 18px; align-items: start; margin-top: 18px; }
+    .lab-sidebar { position: sticky; top: 82px; background: var(--surface); border: 1.5px solid var(--border); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+    .lab-cat { font: 800 10.5px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; padding: 8px 8px 2px; }
     .lab-tab {
-      padding: 10px 16px; border-radius: 12px; border: 1.5px solid var(--border);
-      background: var(--surface); color: var(--muted); font: 700 13px var(--sans);
-      cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; gap: 7px;
+      width: 100%; padding: 9px 12px; border-radius: 11px; border: 1px solid transparent;
+      background: transparent; color: var(--muted); font: 600 13px var(--sans); text-align: left;
+      cursor: pointer; transition: 0.16s; display: flex; align-items: center; gap: 8px;
     }
-    .lab-tab:hover { border-color: var(--border-hi); color: var(--text); }
-    .lab-tab.active { background: var(--sky-dark); border-color: var(--sky); color: #fff; }
-    .lab-panel { display: none; animation: tcFadeIn 0.25s ease; }
+    .lab-tab:hover { background: rgba(6, 182, 212, 0.08); color: var(--text); }
+    .lab-tab.active { background: rgba(6, 182, 212, 0.16); border-color: var(--border-hi); color: var(--text); font-weight: 700; }
+    .lab-mobile-pick { display: none; width: 100%; margin: 14px 0; }
+    .lab-workspace { min-width: 0; }
+    .lab-panel { display: none; animation: tcFadeIn 0.22s ease; }
     .lab-panel.active { display: block; }
+    .lab-ws-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+    @media (max-width: 900px) {
+      .lab-ide { grid-template-columns: 1fr; }
+      .lab-sidebar { display: none; }
+      .lab-mobile-pick { display: block; }
+    }
+    @media print {
+      .topbar, .tc-announce-bar, .lab-sidebar, .lab-mobile-pick, #tc-mobile-tabbar, #tc-tutor-fab, .btn, .tc-breadcrumb { display: none !important; }
+      body { padding-top: 0 !important; background: #fff !important; color: #000 !important; }
+      .lab-ide { display: block !important; }
+      .card, .sub-box { border: 1px solid #ccc !important; background: #fff !important; color: #000 !important; box-shadow: none !important; }
+    }
     .sub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 14px; }
     .sub-box { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
     .sub-lbl { font: 800 10.5px var(--mono); color: var(--muted); text-transform: uppercase; }
@@ -74,19 +90,45 @@
       </div>
     </div>
 
-    <div class="lab-tabs tc-mobile-snap" id="lab-tabs">
-      <button type="button" class="lab-tab active" data-tab="subnet" onclick="switchLab('subnet')">🌐 Subnetting</button>
-      <button type="button" class="lab-tab" data-tab="vlsm" onclick="switchLab('vlsm')">🔀 VLSM Paso a Paso</button>
-      <button type="button" class="lab-tab" data-tab="chmod" onclick="switchLab('chmod')">🔐 chmod</button>
-      <button type="button" class="lab-tab" data-tab="explain" onclick="switchLab('explain')">🔍 Explicador Comandos</button>
-      <button type="button" class="lab-tab" data-tab="cron" onclick="switchLab('cron')">⏰ Cron &amp; Firewall</button>
-      <button type="button" class="lab-tab" data-tab="conv" onclick="switchLab('conv')">🔢 Bin/Hex &amp; Puertos</button>
-      <button type="button" class="lab-tab" data-tab="sql" onclick="switchLab('sql')">🗄️ Playground SQL</button>
-      <button type="button" class="lab-tab" data-tab="json" onclick="switchLab('json')">🧩 JSON &amp; Gen SQL</button>
-      <button type="button" class="lab-tab" data-tab="bash" onclick="switchLab('bash')">⚙️ Generador Bash</button>
-      <button type="button" class="lab-tab" data-tab="sec" onclick="switchLab('sec')">🛡️ Claves, Hash &amp; SEO</button>
-      <button type="button" class="lab-tab" data-tab="test" onclick="switchLab('test')">📝 Test SMR/ASIR</button>
-    </div>
+    <select id="lab-mobile-select" class="tc-select lab-mobile-pick" onchange="switchLab(this.value)" aria-label="Seleccionar herramienta del laboratorio">
+      <option value="subnet">🌐 Redes · Calculadora Subnetting</option>
+      <option value="vlsm">🔀 Redes · VLSM Paso a Paso</option>
+      <option value="conv">🔢 Redes · Bin/Hex &amp; Puertos</option>
+      <option value="chmod">🔐 Sistemas · Simulador chmod</option>
+      <option value="explain">🔍 Sistemas · Explicador Comandos</option>
+      <option value="cron">⏰ Sistemas · Cron &amp; Firewall</option>
+      <option value="bash">⚙️ Sistemas · Generador Bash</option>
+      <option value="sql">🗄️ Datos · Playground SQL</option>
+      <option value="json">🧩 Datos · JSON &amp; Gen SQL</option>
+      <option value="sec">🛡️ Seguridad · Claves, Hash &amp; SEO</option>
+      <option value="test">📝 Examen · Test SMR/ASIR</option>
+    </select>
+
+    <div class="lab-ide">
+      <aside class="lab-sidebar" id="lab-tabs" aria-label="Herramientas del Laboratorio">
+        <input type="text" class="tc-input" placeholder="Buscar herramienta..." style="min-height:36px;font-size:12.5px;margin-bottom:4px" oninput="filterLabSidebar(this.value)">
+        <div class="lab-cat">Redes</div>
+        <button type="button" class="lab-tab active" data-tab="subnet" onclick="switchLab('subnet')">🌐 Subnetting IPv4</button>
+        <button type="button" class="lab-tab" data-tab="vlsm" onclick="switchLab('vlsm')">🔀 VLSM Paso a Paso</button>
+        <button type="button" class="lab-tab" data-tab="conv" onclick="switchLab('conv')">🔢 Bin/Hex &amp; Puertos</button>
+        <div class="lab-cat">Sistemas &amp; Linux</div>
+        <button type="button" class="lab-tab" data-tab="chmod" onclick="switchLab('chmod')">🔐 Simulador chmod</button>
+        <button type="button" class="lab-tab" data-tab="explain" onclick="switchLab('explain')">🔍 Explicador Comandos</button>
+        <button type="button" class="lab-tab" data-tab="cron" onclick="switchLab('cron')">⏰ Cron &amp; Firewall</button>
+        <button type="button" class="lab-tab" data-tab="bash" onclick="switchLab('bash')">⚙️ Generador Bash</button>
+        <div class="lab-cat">Desarrollo &amp; Datos</div>
+        <button type="button" class="lab-tab" data-tab="sql" onclick="switchLab('sql')">🗄️ Playground SQL</button>
+        <button type="button" class="lab-tab" data-tab="json" onclick="switchLab('json')">🧩 JSON &amp; Gen SQL</button>
+        <div class="lab-cat">Seguridad &amp; Examen</div>
+        <button type="button" class="lab-tab" data-tab="sec" onclick="switchLab('sec')">🛡️ Claves, Hash &amp; SEO</button>
+        <button type="button" class="lab-tab" data-tab="test" onclick="switchLab('test')">📝 Test SMR/ASIR</button>
+      </aside>
+
+      <div class="lab-workspace">
+        <div class="card" style="padding:12px 16px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <span id="lab-ctx-tip" style="font-size:13px;color:var(--muted)">💡 Ideal para prácticas de SMR/ASIR.</span>
+          <button type="button" class="btn btn-ghost" style="padding:6px 13px;min-height:auto;font-size:12.5px" onclick="askTecnitoLab()">🤖 Explicar con Tecnito</button>
+        </div>
 
     <!-- 1. CALCULADORA SUBNETTING -->
     <section id="lab-subnet" class="lab-panel active card">
@@ -318,15 +360,49 @@
         </div>
       </div>
     </section>
+      </div>
+    </div>
   </main>
 
   <script src="js/config.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/layout.js"></script>
   <script>
+    const LAB_TIPS = {
+      subnet: "💡 Examen SMR/ASIR: calcula máscara, red, broadcast y rango útil sin errores.",
+      vlsm: "💡 Redes locales: ordena siempre de mayor a menor demanda de hosts antes de asignar.",
+      chmod: "💡 Linux: r=4, w=2, x=1. Claves SSH privadas siempre en 600.",
+      explain: "💡 Desglosa comandos largos antes de ejecutarlos en tu servidor.",
+      cron: "💡 Automatización: programa copias de seguridad con Crontab y protege puertos con UFW.",
+      conv: "💡 Repasa binario/hexadecimal y puertos estándar que caen en Servicios en Red.",
+      sql: "💡 Base de Datos: prueba SELECT, JOIN y WHERE en directo sin instalar MySQL.",
+      json: "💡 Formatea configuraciones JSON y genera consultas SQL limpias.",
+      bash: "💡 Genera la plantilla base de tus scripts Bash con validación incluida.",
+      sec: "💡 Comprueba la fortaleza de contraseñas, calcula SHA-256 y crea metas SEO.",
+      test: "💡 Mide tu nivel real antes del examen con corrección inmediata."
+    };
+    let activeLabTab = "subnet";
     function switchLab(tab) {
+      activeLabTab = tab;
       document.querySelectorAll(".lab-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
       document.querySelectorAll(".lab-panel").forEach(p => p.classList.toggle("active", p.id === `lab-${tab}`));
+      const sel = document.getElementById("lab-mobile-select");
+      if (sel) sel.value = tab;
+      const tip = document.getElementById("lab-ctx-tip");
+      if (tip) tip.textContent = LAB_TIPS[tab] || LAB_TIPS.subnet;
+    }
+    function filterLabSidebar(q) {
+      const s = (q || "").trim().toLowerCase();
+      document.querySelectorAll(".lab-tab").forEach(b => {
+        b.style.display = !s || b.textContent.toLowerCase().includes(s) ? "flex" : "none";
+      });
+    }
+    function askTecnitoLab() {
+      const extra = activeLabTab === "subnet" ? `IP ${document.getElementById("sub-ip")?.value}/${document.getElementById("sub-cidr")?.value}`
+                  : activeLabTab === "vlsm" ? `Red ${document.getElementById("vlsm-net")?.value} hosts ${document.getElementById("vlsm-hosts")?.value}`
+                  : activeLabTab === "explain" ? `Comando ${document.getElementById("exp-cmd")?.value}`
+                  : `herramienta ${activeLabTab}`;
+      window.openTecnito && window.openTecnito(`Estoy usando el Laboratorio de TecnoCore (${extra}). ¿Me explicas cómo funciona paso a paso para mi examen?`);
     }
     function copyText(txt) {
       navigator.clipboard?.writeText(txt).then(() => window.tcToast && window.tcToast("Copiado al portapapeles ✓", "success"));

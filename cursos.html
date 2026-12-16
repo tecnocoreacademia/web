@@ -146,6 +146,25 @@
             ? window.tcRenderCourseCard(c, yaMatriculado)
             : `<div class="card"><h3>${c.titulo}</h3><a href="curso-detalle.html?slug=${c.slug}" class="btn btn-primary">Ver Temario →</a></div>`;
         }).join('');
+
+        // JSON-LD ItemList dinámico para SEO
+        let ld = document.getElementById("cursos-itemlist-ld");
+        if (!ld) {
+          ld = document.createElement("script");
+          ld.type = "application/ld+json";
+          ld.id = "cursos-itemlist-ld";
+          document.head.appendChild(ld);
+        }
+        ld.textContent = JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "ItemList",
+          "itemListElement": cursos.slice(0, 12).map((c, idx) => ({
+            "@type": "ListItem",
+            "position": idx + 1,
+            "name": c.titulo,
+            "url": `https://tecnocoreacademia.github.io/web/curso-detalle.html?slug=${c.slug}`
+          }))
+        });
       } catch (err) {
         console.error("Error al cargar cursos:", err);
         grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--red)">Error al conectar con la base de datos de cursos.</div>`;

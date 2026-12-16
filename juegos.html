@@ -13,6 +13,17 @@
   <meta property="og:image" content="https://tecnocoreacademia.github.io/web/logo.png">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="assets/tecnocore.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "TecnoCore Quests · Juegos para Aprender Programación",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Web",
+    "url": "https://tecnocoreacademia.github.io/web/juegos.html",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+  }
+  </script>
   <style>
     .games-hero{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:22px;background:linear-gradient(145deg,rgba(12,26,52,0.92),rgba(7,19,41,0.88));border:1.5px solid var(--border-hi);border-radius:24px;padding:28px;margin-bottom:26px}
     body.light .games-hero{background:linear-gradient(145deg,#ffffff,#f1f5f9)}
@@ -35,7 +46,7 @@
           <img src="logo.png" alt="Logo TecnoCore Academia">
           <div class="pill" style="margin:0"><span class="tc-pulse-dot"></span> TECNOCORE QUESTS · MODO VIDEOJUEGO</div>
         </div>
-        <h1 style="font-size:clamp(26px,4.5vw,42px);margin-bottom:8px">Aprende código jugando <span class="grad">estilo Duolingo</span> 🎮</h1>
+        <h1 style="font-size:clamp(26px,4.5vw,42px);margin-bottom:8px">Aprende código jugando <span class="grad">estilo TecnoCore</span> 🎮</h1>
         <p style="color:var(--muted);font-size:15px;max-width:650px;margin:0">
           <strong>Tecnito</strong> te enseña paso a paso antes de cada reto. Juega gratis los <strong>niveles 1 al 5</strong> en todos los lenguajes y desbloquea del <strong>6 al Jefe Final</strong> entrando gratis al Campus.
         </p>
@@ -48,6 +59,15 @@
 
     <section>
       <div id="games-grid" class="grid-3" style="gap:18px"></div>
+    </section>
+
+    <section class="card" style="margin-top:24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;border-color:rgba(234,179,8,0.45)">
+      <div>
+        <div class="pill gold" style="margin-bottom:6px"><span class="dot"></span> DESBLOQUEA NIVELES 6 AL 10 Y JEFE FINAL</div>
+        <h2 style="font-size:20px;margin-bottom:4px">¿Ya superaste los 5 niveles gratuitos?</h2>
+        <p style="font-size:13.5px;color:var(--muted);margin:0">Crea tu cuenta gratuita en el Campus TecnoCore para desbloquear todos los niveles avanzados y guardar tu progreso.</p>
+      </div>
+      <a href="registro.html?redirect=juegos.html" class="btn btn-gold">Registrarme Gratis en el Campus →</a>
     </section>
   </main>
 

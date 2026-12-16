@@ -70,7 +70,7 @@
 
         <div>
           <h2>📓 Mi Baúl de Apuntes y Errores</h2>
-          <p style="font-size:13px;color:var(--muted);margin-bottom:10px">Guarda comandos que siempre olvidas o errores que ya resolviste (se guarda en tu navegador).</p>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:10px">Guarda comandos que siempre olvidas o errores que ya resolviste (<span id="vault-sync-status">guardado local</span>).</p>
           <textarea id="vault-txt" class="tc-textarea" style="min-height:220px;font-family:var(--mono);font-size:13px" placeholder="Ej: chmod 600 ~/.ssh/id_rsa&#10;SELECT ... WHERE ..."></textarea>
           <button type="button" class="btn btn-primary" style="margin-top:10px;width:100%" onclick="saveVault()">💾 Guardar Apuntes</button>
         </div>
@@ -164,16 +164,38 @@
     function pausePomo() { clearInterval(pomoTimer); pomoTimer = null; }
     function resetPomo(min) { pausePomo(); pomoSec = min * 60; paintPomo(); }
 
-    let todos = JSON.parse(localStorage.getItem("tc_todos") || '["Practicar Subnetting /26","Hacer 2 niveles en Juegos"]');
+    let vaultKey = "tc_vault";
+    let todosKey = "tc_todos";
+    let todos = JSON.parse(localStorage.getItem(todosKey) || '["Practicar Subnetting /26","Hacer 2 niveles en Juegos"]');
     function renderTodos() {
-      document.getElementById("todo-list").innerHTML = todos.map((t, i) => `<div style="display:flex;justify-content:space-between;background:var(--bg-2);padding:7px 12px;border-radius:10px;font-size:13px"><span>• ${t}</span><button type="button" style="background:0;border:0;color:var(--red);cursor:pointer" onclick="todos.splice(${i},1);localStorage.setItem('tc_todos',JSON.stringify(todos));renderTodos()">✕</button></div>`).join("");
+      document.getElementById("todo-list").innerHTML = todos.map((t, i) => `<div style="display:flex;justify-content:space-between;background:var(--bg-2);padding:7px 12px;border-radius:10px;font-size:13px"><span>• ${t}</span><button type="button" style="background:0;border:0;color:var(--red);cursor:pointer" onclick="todos.splice(${i},1);localStorage.setItem(todosKey,JSON.stringify(todos));renderTodos()">✕</button></div>`).join("");
     }
     function addTodo() {
       const inp = document.getElementById("todo-in"); if (!inp.value.trim()) return;
-      todos.push(inp.value.trim()); inp.value = ""; localStorage.setItem("tc_todos", JSON.stringify(todos)); renderTodos();
+      todos.push(inp.value.trim()); inp.value = ""; localStorage.setItem(todosKey, JSON.stringify(todos)); renderTodos();
     }
-    document.getElementById("vault-txt").value = localStorage.getItem("tc_vault") || "";
-    function saveVault() { localStorage.setItem("tc_vault", document.getElementById("vault-txt").value); window.tcToast && window.tcToast("Apuntes guardados ✓", "success"); }
+    document.getElementById("vault-txt").value = localStorage.getItem(vaultKey) || "";
+    function saveVault() {
+      const val = document.getElementById("vault-txt").value;
+      localStorage.setItem(vaultKey, val);
+      localStorage.setItem("tc_vault", val);
+      window.tcToast && window.tcToast("Apuntes guardados ✓", "success");
+    }
+    (async function syncStudySession() {
+      try {
+        const res = await window.TC_API?.auth?.me();
+        if (res?.usuario?.id) {
+          vaultKey = `tc_vault_u${res.usuario.id}`;
+          todosKey = `tc_todos_u${res.usuario.id}`;
+          const savedV = localStorage.getItem(vaultKey);
+          if (savedV !== null) document.getElementById("vault-txt").value = savedV;
+          const savedT = localStorage.getItem(todosKey);
+          if (savedT) { todos = JSON.parse(savedT); renderTodos(); }
+          const st = document.getElementById("vault-sync-status");
+          if (st) st.innerHTML = `<strong style="color:#4ade80">sincronizado con @${res.usuario.usuario}</strong>`;
+        }
+      } catch (_) {}
+    })();
 
     // 2. FLASHCARDS & NOTA FP
     const CARDS = [

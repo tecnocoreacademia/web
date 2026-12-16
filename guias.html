@@ -3,33 +3,154 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Guías Técnicas SEO · Linux, Bash, Python, Redes y SQL · TecnoCore Academia</title>
-  <meta name="description" content="Guías técnicas prácticas y gratuitas sobre Linux, Bash, Python, MySQL y Redes para estudiantes de SMR y ASIR en TecnoCore Academia.">
-  <meta name="robots" content="index, follow">
+  <title>Guías Técnicas SEO y Chuletas PDF · Linux, Bash, Redes, SQL | TecnoCore</title>
+  <meta name="description" content="Biblioteca técnica gratuita para SMR y ASIR: chuletas maestras de chmod, tabla CIDR IPv4, comandos Linux, sintaxis SQL, scripts Bash y fichas PDF descargables.">
+  <meta name="keywords" content="chuleta chmod linux, tabla subnetting ipv4 cidr, comandos linux examen smr asir, sintaxis sql mysql, apuntes bash scripting pdf, TecnoCore Academia">
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
   <link rel="canonical" href="https://tecnocoreacademia.github.io/web/guias.html">
+  <meta property="og:title" content="Biblioteca Técnica y Chuletas PDF · TecnoCore Academia">
+  <meta property="og:description" content="Guías HTML indexables y fichas PDF gratis sobre Linux, Bash, Subnetting IPv4, SQL y Python.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tecnocoreacademia.github.io/web/guias.html">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/logo.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="assets/tecnocore.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "name": "Biblioteca Técnica y Fichas PDF de TecnoCore Academia",
+        "url": "https://tecnocoreacademia.github.io/web/guias.html",
+        "description": "Guías técnicas prácticas y chuletas gratuitas de Linux, Bash, Subnetting IPv4, SQL y Python para FP SMR y ASIR."
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "¿Cómo se calculan los permisos numéricos en Linux con chmod?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Cada grupo (propietario, grupo y otros) suma lectura (r=4), escritura (w=2) y ejecución (x=1). Así 755 equivale a rwxr-xr-x." }
+          },
+          {
+            "@type": "Question",
+            "name": "¿Cuántos hosts útiles tiene una subred /26?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Una máscara /26 deja 6 bits para hosts: 2^6 - 2 = 62 hosts útiles (máscara 255.255.255.192)." }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body data-page="guias">
   <main class="wrap" style="padding-top:20px;padding-bottom:60px">
     <nav class="tc-breadcrumb" aria-label="Ruta de navegación">
-      <a href="index.html">Inicio</a><span class="sep"></span><span>Guías Técnicas</span>
+      <a href="index.html">Inicio</a><span class="sep"></span><span>Biblioteca Técnica y Guías</span>
     </nav>
 
-    <div class="pill"><span class="dot"></span> FICHAS GRATUITAS DE ESTUDIO (PDF)</div>
-    <h1>Fichas de Estudio <span class="grad">TecnoCore</span></h1>
-    <p class="lead">Fichas visuales y chuletas gratuitas en PDF explicando contenidos básicos y clave de Linux, Bash, Python, MySQL y Redes para alumnos de SMR, ASIR y principiantes.</p>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px">
+      <div>
+        <div class="pill"><span class="dot"></span> BIBLIOTECA TÉCNICA &amp; FICHAS PDF GRATIS</div>
+        <h1>Guías Maestras y <span class="grad">Fichas de Estudio</span></h1>
+        <p class="lead">Chuletas visuales, tablas de examen y fichas descargables de Linux, Bash, Redes IPv4, SQL y Python para aprobar SMR y ASIR sin rodeos.</p>
+      </div>
+      <button type="button" class="btn btn-ghost" style="font-size:13px" onclick="window.print()">🖨️ Imprimir Chuletas en PDF</button>
+    </div>
 
-    <div class="card" style="margin-bottom:20px;padding:14px 18px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
-      <input type="text" id="guias-buscar" class="tc-input" placeholder="Buscar guía (ej. MySQL, Python, Cortafuegos...)" style="flex:1;min-width:220px" oninput="renderGuias()">
-      <select id="guias-cat" class="tc-select" style="width:180px" onchange="renderGuias()">
-        <option value="">Todas las áreas</option>
-        <option value="Python">Python</option>
-        <option value="Redes y Linux">Redes y Linux</option>
-        <option value="SQL / BBDD">SQL / BBDD</option>
+    <div class="card" style="margin:18px 0 22px;padding:14px 18px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <input type="text" id="guias-buscar" class="tc-input" placeholder="Buscar guía o chuleta (ej. chmod, /26, MySQL, Bash, Python...)" style="flex:1;min-width:220px" oninput="filtrarTodoGuias()">
+      <select id="guias-cat" class="tc-select" style="width:220px" onchange="filtrarTodoGuias()">
+        <option value="">Todas las categorías</option>
+        <option value="Linux & Bash">Linux &amp; Bash</option>
+        <option value="Redes & Subnetting">Redes &amp; Subnetting</option>
+        <option value="SQL / BBDD">Bases de Datos SQL</option>
+        <option value="Python">Programación Python/Web</option>
+        <option value="Seguridad & Sistemas">Seguridad &amp; Sistemas</option>
       </select>
     </div>
 
+    <!-- CHULETAS MAESTRAS HTML SEMÁNTICAS (INDEXABLES POR GOOGLE) -->
+    <section id="guias-html-maestras" style="display:grid;gap:20px;margin-bottom:32px">
+      <article class="card guia-master" data-cat="Linux & Bash" data-keys="chmod permisos octal 755 644 600 linux rwx">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <span class="badge badge-publicado">🐧 LINUX &amp; BASH</span>
+          <a href="laboratorio.html#chmod" style="font:700 12.5px var(--sans);color:var(--sky)">Probar en Simulador chmod →</a>
+        </div>
+        <h2 style="font-size:21px;margin-bottom:8px">Chuleta Maestra de Permisos Linux (<code>chmod</code>)</h2>
+        <p style="font-size:14px;color:var(--muted);margin-bottom:12px">
+          <strong>Analogía rápida:</strong> Piensa en tres llaves de una casa: el <strong>Dueño (u)</strong>, su <strong>Familia/Grupo (g)</strong> y los <strong>Invitados/Otros (o)</strong>. Cada llave suma tres poderes: Leer (<code>r=4</code>), Escribir (<code>w=2</code>) y Ejecutar (<code>x=1</code>).
+        </p>
+        <div class="tc-table-scroll">
+          <table class="tc-table">
+            <thead><tr><th>Octal</th><th>Simbólico</th><th>Uso típico en examen / servidor</th></tr></thead>
+            <tbody>
+              <tr><td><code>755</code></td><td><code>rwxr-xr-x</code></td><td>Scripts Bash ejecutables y carpetas públicas</td></tr>
+              <tr><td><code>644</code></td><td><code>rw-r--r--</code></td><td>Archivos web HTML/CSS o documentos de lectura</td></tr>
+              <tr><td><code>600</code></td><td><code>rw-------</code></td><td>Claves privadas SSH (<code>~/.ssh/id_rsa</code>) y secretos</td></tr>
+              <tr><td><code>700</code></td><td><code>rwx------</code></td><td>Carpetas privadas solo del propietario</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="tc-code-wrap"><button type="button" class="tc-copy-btn" onclick="copyGuia(this)">Copiar</button><code>chmod 755 backup.sh &amp;&amp; ./backup.sh</code></div>
+      </article>
+
+      <article class="card guia-master" data-cat="Redes & Subnetting" data-keys="subnetting cidr ipv4 mascara hosts broadcast vlsm /24 /25 /26 /27 /28 /29 /30">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <span class="badge badge-publicado">🌐 REDES &amp; SUBNETTING</span>
+          <a href="laboratorio.html#vlsm" style="font:700 12.5px var(--sans);color:var(--sky)">Abrir Calculadora VLSM →</a>
+        </div>
+        <h2 style="font-size:21px;margin-bottom:8px">Tabla Rápida de Subnetting IPv4 y CIDR (/24 a /30)</h2>
+        <p style="font-size:14px;color:var(--muted);margin-bottom:12px">
+          Fórmula de oro para examen: <strong>Hosts útiles = 2^(32 - CIDR) - 2</strong> (restamos 1 de dirección de red y 1 de broadcast).
+        </p>
+        <div class="tc-table-scroll">
+          <table class="tc-table">
+            <thead><tr><th>CIDR</th><th>Máscara Decimal</th><th>Salto</th><th>IPs Totales</th><th>Hosts Útiles</th></tr></thead>
+            <tbody>
+              <tr><td><code>/24</code></td><td>255.255.255.0</td><td>256</td><td>256</td><td><strong>254</strong></td></tr>
+              <tr><td><code>/25</code></td><td>255.255.255.128</td><td>128</td><td>128</td><td><strong>126</strong></td></tr>
+              <tr><td><code>/26</code></td><td>255.255.255.192</td><td>64</td><td>64</td><td><strong>62</strong></td></tr>
+              <tr><td><code>/27</code></td><td>255.255.255.224</td><td>32</td><td>32</td><td><strong>30</strong></td></tr>
+              <tr><td><code>/28</code></td><td>255.255.255.240</td><td>16</td><td>16</td><td><strong>14</strong></td></tr>
+              <tr><td><code>/30</code></td><td>255.255.255.252</td><td>4</td><td>4</td><td><strong>2</strong> (enlaces punto a punto)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="card guia-master" data-cat="Linux & Bash" data-keys="comandos linux bash grep ss find tar systemctl journalctl scripting">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <span class="badge badge-publicado">💻 LINUX &amp; BASH</span>
+          <a href="juego.html?lang=bash" style="font:700 12.5px var(--sans);color:var(--sky)">Jugar Bash Quest →</a>
+        </div>
+        <h2 style="font-size:21px;margin-bottom:8px">Comandos Esenciales Linux y Estructuras Bash</h2>
+        <p style="font-size:14px;color:var(--muted);margin-bottom:10px">Los comandos que más caen en prácticas de SMR y ASIR junto con la estructura base de un script con condicional y bucle.</p>
+        <div class="tc-code-wrap"><button type="button" class="tc-copy-btn" onclick="copyGuia(this)">Copiar</button><pre>#!/usr/bin/env bash
+ss -tulnp | grep :80            # Ver puertos en escucha
+find /var/log -name "*.log"     # Buscar ficheros de log
+if [ $EUID -ne 0 ]; then echo "Ejecuta con sudo"; fi</pre></div>
+      </article>
+
+      <article class="card guia-master" data-cat="SQL / BBDD" data-keys="sql mysql select where order by group by inner join insert update delete">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <span class="badge badge-publicado">🗄️ BASES DE DATOS SQL</span>
+          <a href="laboratorio.html#sql" style="font:700 12.5px var(--sans);color:var(--sky)">Probar en Playground SQL →</a>
+        </div>
+        <h2 style="font-size:21px;margin-bottom:8px">Sintaxis Clave de SQL / MySQL en 1 Minuto</h2>
+        <p style="font-size:14px;color:var(--muted);margin-bottom:10px">Orden lógico de escritura en consultas reales y regla de oro para no borrar tablas por accidente.</p>
+        <div class="tc-code-wrap"><button type="button" class="tc-copy-btn" onclick="copyGuia(this)">Copiar</button><pre>SELECT a.nombre, c.titulo
+FROM matriculas m
+INNER JOIN alumnos a ON m.usuario_id = a.id
+INNER JOIN cursos c ON m.curso_id = c.id
+WHERE m.porcentaje_progreso >= 50
+ORDER BY a.nombre ASC;</pre></div>
+      </article>
+    </section>
+
+    <h2 style="font-size:22px;margin-bottom:14px">📥 Fichas Descargables en PDF</h2>
     <div id="guias-grid" class="grid-2">
       <div class="tc-skeleton"></div>
       <div class="tc-skeleton"></div>
@@ -41,21 +162,40 @@
   <script src="assets/js/layout.js"></script>
   <script>
     let guiasCache = [];
+    function copyGuia(btn) {
+      const txt = btn.parentElement.querySelector("code, pre")?.textContent || "";
+      navigator.clipboard?.writeText(txt).then(() => {
+        btn.textContent = "Copiado ✓";
+        setTimeout(() => btn.textContent = "Copiar", 1600);
+      });
+    }
+    function filtrarTodoGuias() {
+      const q = (document.getElementById("guias-buscar").value || "").trim().toLowerCase();
+      const cat = document.getElementById("guias-cat").value;
+      document.querySelectorAll(".guia-master").forEach(art => {
+        const aCat = art.dataset.cat || "";
+        const keys = (art.dataset.keys || "") + " " + art.textContent;
+        const okCat = !cat || aCat === cat;
+        const okQ = !q || keys.toLowerCase().includes(q);
+        art.style.display = (okCat && okQ) ? "block" : "none";
+      });
+      renderGuias();
+    }
     function renderGuias() {
       const q = (document.getElementById("guias-buscar").value || "").trim().toLowerCase();
       const cat = document.getElementById("guias-cat").value;
       const lista = guiasCache.filter(g => {
-        if (cat && g.categoria !== cat) return false;
+        if (cat && !(g.categoria || "").toLowerCase().includes(cat.split(" ")[0].toLowerCase())) return false;
         if (q && !(g.titulo + " " + (g.resumen || "") + " " + (g.categoria || "")).toLowerCase().includes(q)) return false;
         return true;
       });
       const grid = document.getElementById("guias-grid");
       if (lista.length === 0) {
         grid.innerHTML = `
-          <div class="card" style="grid-column:1/-1;text-align:center;padding:36px">
-            <div style="font-size:38px;margin-bottom:8px">📄</div>
-            <h3 style="margin-bottom:6px">${guiasCache.length === 0 ? "Nuevas Fichas Gratuitas en camino" : "No se encontraron fichas con ese filtro"}</h3>
-            <p style="color:var(--muted);margin-bottom:16px">Muy pronto aparecerán aquí fichas gratuitas en PDF explicando conceptos básicos de Linux, Bash, Redes y SQL. Mientras tanto, practica en el Laboratorio.</p>
+          <div class="card" style="grid-column:1/-1;text-align:center;padding:30px">
+            <div style="font-size:34px;margin-bottom:8px">📄</div>
+            <h3 style="margin-bottom:6px">${guiasCache.length === 0 ? "Nuevas Fichas PDF en camino" : "No se encontraron fichas PDF con ese filtro"}</h3>
+            <p style="color:var(--muted);margin-bottom:14px">Puedes usar ya las chuletas interactivas de arriba o practicar en el Laboratorio.</p>
             <a href="laboratorio.html" class="btn btn-primary">Ir al Laboratorio Gratis →</a>
           </div>`;
         return;
@@ -81,7 +221,7 @@
         guiasCache = await res.json();
         renderGuias();
       } catch (e) {
-        document.getElementById("guias-grid").innerHTML = `<div class="card" style="grid-column:1/-1;color:var(--muted)">No se pudieron cargar las guías.</div>`;
+        document.getElementById("guias-grid").innerHTML = `<div class="card" style="grid-column:1/-1;color:var(--muted)">No se pudieron cargar las guías PDF.</div>`;
       }
     });
   </script>

@@ -1,0 +1,20 @@
+# TecnoCore Academia (https://tecnocoreacademia.github.io/web/)
+
+> Plataforma educativa y Campus Virtual especializado en Linux, Bash Scripting, Redes e IPv4/VLSM, SQL/MySQL, Python y refuerzo oficial para FP SMR y ASIR en español. Fundada por Carlos José Prieto Delgado (Técnico Superior ASIR con Matrícula de Honor, media 9,467).
+
+## Secciones Principales
+- [Inicio](https://tecnocoreacademia.github.io/web/): Presentación, rutas guiadas y buscador directo con TECNITO IA.
+- [Catálogo de Cursos](https://tecnocoreacademia.github.io/web/cursos.html): Cursos prácticos por bloques con boletines corregidos, exámenes y diploma oficial verificable.
+- [Laboratorio Interactivo Gratis](https://tecnocoreacademia.github.io/web/laboratorio.html): 11 herramientas gratuitas sin registro (Calculadora Subnetting IPv4, VLSM Paso a Paso, Simulador chmod, Explicador de Comandos Linux, Crontab, Firewall UFW, Conversor Binario/Hex, Puertos TCP/UDP, Playground SQL, Validador JSON, Analizador de Contraseñas/SHA-256, Generador SEO y Test SMR/ASIR).
+- [Juegos por Niveles estilo Duolingo](https://tecnocoreacademia.github.io/web/juegos.html): Videojuegos educativos gratuitos (niveles 1–5 abiertos, 6–10 con registro gratuito en el Campus) para Python, Bash, SQL, HTML5, CSS3, JavaScript, PHP 8 y PowerShell.
+- [PyCore Quest (Python Cero Gratis)](https://tecnocoreacademia.github.io/web/python-desde-cero.html): Curso cero gamificado de Python 3 ejecutado en navegador.
+- [Biblioteca Técnica y Guías PDF](https://tecnocoreacademia.github.io/web/guias.html): Chuletas maestras de chmod, tabla CIDR /24–/30, comandos Linux/Bash, SQL y fichas descargables en PDF.
+- [Centro de Estudio y Duelos](https://tecnocoreacademia.github.io/web/estudio.html): Pomodoro 25/5, Flashcards SMR/ASIR, Calculadora de Nota Media FP, Baúl de Apuntes, Misiones de Servidor Caído, Corrector de Errores con Tecnito y Duelos 1vs1.
+- [Clases Particulares SMR y ASIR](https://tecnocoreacademia.github.io/web/clases-particulares.html): Tutorías personalizadas 1 a 1 o en grupos reducidos (online y presencial).
+- [Sobre Carlos Prieto](https://tecnocoreacademia.github.io/web/sobre-mi.html): Trayectoria académica, experiencia Full-Stack y sistemas.
+- [Verificador Oficial de Diplomas](https://tecnocoreacademia.github.io/web/verificar-diploma.html): Validación pública por código único.
+
+## Contacto y Redes
+- Email: tecnocoreacademia@gmail.com
+- YouTube / TikTok / Instagram: @tecnocore_academia
+- Libro: Manual de Supervivencia Digital 2026 (Amazon Kindle)

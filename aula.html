@@ -61,17 +61,29 @@
                 <span id="lec-tipo-badge" class="badge badge-publicado">LECCIÓN</span>
                 <span id="lec-codigo" style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:6px"></span>
               </div>
-              <button id="btn-completar-tema" class="btn btn-primary" style="font-size:12.5px;padding:6px 14px;min-height:auto">
-                ✓ Marcar como completada
-              </button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn btn-ghost" style="font-size:12.5px;padding:6px 12px;min-height:auto" onclick="window.openTecnito && window.openTecnito('Estoy en el aula viendo la lección: ' + (document.getElementById('lec-titulo')?.textContent || '') + '. ¿Me ayudas a entenderlo o resolver una duda?')">
+                  🤖 Ayuda de Tecnito
+                </button>
+                <button id="btn-completar-tema" class="btn btn-primary" style="font-size:12.5px;padding:6px 14px;min-height:auto">
+                  ✓ Marcar como completada
+                </button>
+              </div>
             </div>
             <h1 id="lec-titulo" style="font-size:clamp(20px,4vw,28px);margin-bottom:6px">Título de la lección</h1>
             <p id="lec-resumen" style="font-size:14px;color:var(--muted);margin-bottom:12px"></p>
-            <div style="display:flex;gap:14px;align-items:center;font-size:12px;color:var(--muted);font-family:var(--mono)">
+            <div style="display:flex;gap:14px;align-items:center;font-size:12px;color:var(--muted);font-family:var(--mono);margin-bottom:12px">
               <span>⏱️ Duración estimada: <strong id="lec-duracion" style="color:var(--text)">0</strong> min</span>
               <span id="lec-estado-completado" style="color:var(--green);font-weight:700;display:none">✓ Completada</span>
             </div>
+            <div class="tc-tabs-bar" id="aula-ws-tabs" style="margin:0;padding-top:10px;border-top:1px solid var(--border)">
+              <button type="button" class="tc-tab-btn active" data-ws="teoria" onclick="switchAulaWs('teoria')">📖 Teoría y Vídeo</button>
+              <button type="button" class="tc-tab-btn" data-ws="apuntes" onclick="switchAulaWs('apuntes')">📄 Apuntes y PDF</button>
+              <button type="button" class="tc-tab-btn" data-ws="practica" onclick="switchAulaWs('practica')">🛠️ Práctica / Examen</button>
+            </div>
           </div>
+
+          <div id="aula-ws-teoria" class="aula-ws-panel">
 
           <!-- REPRODUCTOR DE VÍDEO (SI TIENE VIDEO_URL) -->
           <div id="lec-video-box" style="display:none;margin-bottom:18px;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:var(--surface)">
@@ -83,6 +95,8 @@
           </div>
 
           <!-- DOCUMENTOS Y APUNTES DEL PROFESOR -->
+          </div>
+          <div id="aula-ws-apuntes" class="aula-ws-panel" style="display:none">
           <div id="lec-docs-box" style="display:none;margin-bottom:18px;display:flex;gap:10px;flex-wrap:wrap">
             <a id="btn-descarga-apuntes" href="#" target="_blank" class="btn btn-ghost" style="font-size:12.5px;padding:8px 14px;display:none">
               📄 Descargar Apuntes PDF
@@ -105,6 +119,8 @@
           </div>
 
           <!-- MÓDULO DE ACTIVIDAD / BOLETÍN PRÁCTICO -->
+          </div>
+          <div id="aula-ws-practica" class="aula-ws-panel" style="display:none">
           <div class="card" id="modulo-actividad" style="display:none;border-color:var(--accent-border);margin-bottom:18px">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
               <h3 style="font-size:18px;color:var(--text)">🛠️ Actividad y Boletín Práctico</h3>
@@ -187,6 +203,7 @@
               <div id="examen-resultado-box" style="font-size:13px"></div>
             </div>
           </div>
+          </div>
 
           <!-- CUADERNO DE NOTAS PERSONALES DEL ALUMNO (PERSISTENTE) -->
           <div class="card" style="background:var(--bg-2);border:1px dashed var(--border-hi)">
@@ -222,6 +239,11 @@
     let leccionActivaGlobal = null;
     let saveTimeout = null;
     const aulaCollapsed = {};
+
+    window.switchAulaWs = function (ws) {
+      document.querySelectorAll("#aula-ws-tabs .tc-tab-btn").forEach(b => b.classList.toggle("active", b.dataset.ws === ws));
+      document.querySelectorAll(".aula-ws-panel").forEach(p => { p.style.display = p.id === `aula-ws-${ws}` ? "block" : "none"; });
+    };
 
     function actualizarProgresoHeader() {
       const total = leccionesList.length;
@@ -487,6 +509,11 @@
 
       // Recursos Extra
       const extraBox = document.getElementById("lec-extra-box");
+      if (["practica_guiada", "examen_bloque", "proyecto_final"].includes(lec.tipo_item)) {
+        window.switchAulaWs && window.switchAulaWs("practica");
+      } else {
+        window.switchAulaWs && window.switchAulaWs("teoria");
+      }
       const extraList = document.getElementById("lec-extra-list");
       if (lec.recursos_extra && lec.recursos_extra.length > 0) {
         extraBox.style.display = "block";

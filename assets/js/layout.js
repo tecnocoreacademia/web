@@ -465,8 +465,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       }, 950);
     }
 
-    // Bottom Tab Bar móvil estilo YouTube / Instagram (iconos SVG limpios)
-    const tabPages = ["inicio", "cursos", "laboratorio", "guias", "ahora", "clases", "sobre-mi", "verificar", "campus", "aula", "perfil", "404", "legal"];
+    // Bottom Tab Bar móvil estilo app nativa (Inicio, Cursos, Juegos, Lab, Campus)
+    const tabPages = ["inicio", "cursos", "laboratorio", "juegos", "estudio", "guias", "ahora", "clases", "sobre-mi", "verificar", "campus", "aula", "perfil", "404", "legal"];
     if (tabPages.includes(currentPage) && !document.getElementById("tc-mobile-tabbar")) {
       const campusHref = sessionUser
         ? (sessionUser.rol === "admin" ? "admin.html" : sessionUser.rol === "profesor" ? "profesor.html" : "campus.html")
@@ -483,26 +483,26 @@ document.addEventListener("DOMContentLoaded", async () => {
           <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>
           <span>Cursos</span>
         </a>
-        <a href="ahora-en-tecnocore.html" class="tc-mtab ${currentPage === "ahora" ? "active" : ""}" aria-label="Ahora en TecnoCore">
+        <a href="juegos.html" class="tc-mtab ${currentPage === "juegos" ? "active" : ""}" aria-label="Juegos TecnoCore">
           <span class="tc-mtab-center-icon">
             <svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
           </span>
-          <span>Ahora</span>
+          <span>Juegos</span>
+        </a>
+        <a href="laboratorio.html" class="tc-mtab ${currentPage === "laboratorio" ? "active" : ""}">
+          <svg viewBox="0 0 24 24"><path d="M9 3h6v5l4 8a3 3 0 0 1-2.7 4.3H7.7A3 3 0 0 1 5 16l4-8V3z"/></svg>
+          <span>Lab</span>
         </a>
         <a href="${campusHref}" class="tc-mtab ${["campus", "aula", "perfil"].includes(currentPage) ? "active" : ""}">
           <svg viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
           <span>Campus</span>
         </a>
-        <button type="button" class="tc-mtab" onclick="if(window.openDrawer)window.openDrawer();else if(window.openPlatformSidebar)window.openPlatformSidebar();">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
-          <span>Menú</span>
-        </button>
       `;
       document.body.appendChild(bar);
     }
 
-    // Bot oficial TECNITO (Chat visible 24/7 en voz de TecnoCore)
-    const tutorPages = ["inicio", "cursos", "laboratorio", "guias", "ahora", "clases", "sobre-mi", "campus", "aula"];
+    // Bot oficial TECNITO Contextual (Chat visible 24/7 en voz de TecnoCore)
+    const tutorPages = ["inicio", "cursos", "laboratorio", "juegos", "estudio", "guias", "ahora", "clases", "sobre-mi", "campus", "aula"];
     if (tutorPages.includes(currentPage) && !document.getElementById("tc-tutor-fab")) {
       const fab = document.createElement("button");
       fab.id = "tc-tutor-fab";
@@ -514,6 +514,34 @@ document.addEventListener("DOMContentLoaded", async () => {
         ? "position:fixed;left:12px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:900;padding:9px 14px;border-radius:99px;border:1.5px solid var(--sky);background:linear-gradient(135deg,#071329,#0c2247);color:#f8fafc;font:600 12px var(--sans);cursor:pointer;box-shadow:0 8px 24px rgba(2,132,199,0.42);display:inline-flex;align-items:center;gap:7px;"
         : "position:fixed;left:20px;bottom:22px;z-index:900;padding:11px 18px;border-radius:99px;border:1.5px solid var(--sky);background:linear-gradient(135deg,#071329,#0c2247);color:#f8fafc;font:600 13px var(--sans);cursor:pointer;box-shadow:0 10px 28px rgba(2,132,199,0.45);display:inline-flex;align-items:center;gap:8px;";
       document.body.appendChild(fab);
+
+      const chipPresets = {
+        laboratorio: [
+          "Explícame el Subnetting paso a paso",
+          "¿Cómo funciona chmod 755?",
+          "¿Qué es una regla UFW segura?"
+        ],
+        guias: [
+          "¿Qué comandos Linux caen en examen?",
+          "Diferencia entre WHERE y HAVING en SQL",
+          "¿Cómo hacer un script Bash básico?"
+        ],
+        aula: [
+          "Explícame esta lección de forma sencilla",
+          "Dame un ejemplo práctico paso a paso",
+          "¿Qué suele caer en el examen de este tema?"
+        ],
+        estudio: [
+          "¿Cómo calculo mi nota media de FP?",
+          "Consejos para aprobar Redes en ASIR",
+          "Explícame este error de consola"
+        ]
+      };
+      const activeChips = chipPresets[currentPage] || [
+        "¿Qué cursos tenéis en TecnoCore?",
+        "Explícame chmod 755",
+        "¿Cómo calculo subredes IPv4?"
+      ];
 
       const tModal = document.createElement("div");
       tModal.className = "modal-bg";
@@ -537,10 +565,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             </div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
-            <button type="button" class="tc-term-chip" onclick="window.askTecnito('¿Qué cursos tenéis en TecnoCore?')">¿Qué cursos tenéis?</button>
-            <button type="button" class="tc-term-chip" onclick="window.askTecnito('Explícame chmod 755')">chmod 755</button>
-            <button type="button" class="tc-term-chip" onclick="window.askTecnito('¿Cómo calculo subredes IPv4?')">Subnetting</button>
-            <button type="button" class="tc-term-chip" onclick="window.askTecnito('Quiero clases particulares')">Clases particulares</button>
+            ${activeChips.map(c => `<button type="button" class="tc-term-chip" onclick="window.askTecnito('${c.replace(/'/g, "\\'")}')">${c}</button>`).join("")}
           </div>
           <form id="tc-tutor-form" style="display:flex;gap:8px">
             <input type="text" id="tc-tutor-in" class="tc-input" placeholder="Escríbele a Tecnito..." required style="flex:1">
@@ -553,7 +578,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const localTecnitoFallback = (prompt) => {
         const p = prompt.toLowerCase();
         if (p.includes("permission denied")) return "Ese error (**Permission denied**) ocurre porque el script no tiene permiso de ejecución o requiere `sudo`. Ejecuta `chmod +x tu_script.sh` y vuelve a lanzarlo con `./tu_script.sh`.";
-        if (p.includes("syntaxerror") || p.includes("indentationerror")) return "Tienes un fallo de sintaxis o sangría: revisa que no falten **dos puntos (`:`)**, **paréntesis/comillas sin cerrar** o **4 espacios** tras un `if`/`for`/`def`.";
+        if (p.includes("syntaxerror") || p.includes("indentationerror")) return "Tienes un fallo de sintaxis o sangría: revisa que no falten **dos puntos (`:`)**, **paréntesis/comillas sin cerrar** o los **4 espacios** tras un `if`/`for`/`def`.";
         if (p.includes("command not found")) return "El comando no está instalado o está mal escrito. En Debian/Ubuntu prueba `sudo apt update && sudo apt install <paquete>` o revisa si te falta `./` delante de un script local.";
         if (p.includes("chmod") || p.includes("permis")) return "`chmod` suma **r=4, w=2, x=1**. Por ejemplo `chmod 755 archivo` da rwx al dueño y r-x al resto. Pruébalo en `laboratorio.html#chmod`.";
         if (p.includes("subnet") || p.includes("cidr") || p.includes("vlsm") || p.includes("ip")) return "Para calcular hosts útiles en IPv4 usa **2^(32 - CIDR) - 2**. Puedes resolverlo paso a paso en `laboratorio.html#vlsm`.";
@@ -571,6 +596,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         let reply = "";
         try {
           const cfg = window.TC_CONFIG || {};
+          const ctxTitle = document.getElementById("lec-titulo")?.textContent || document.title || "";
           const r = await fetch(`${cfg.FUNCTIONS_URL}/api/tutor-ia`, {
             method: "POST",
             headers: {
@@ -578,7 +604,14 @@ document.addEventListener("DOMContentLoaded", async () => {
               "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
               "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`
             },
-            body: JSON.stringify({ pregunta: q })
+            body: JSON.stringify({
+              pregunta: q,
+              contexto: {
+                pagina: currentPage,
+                titulo: ctxTitle.slice(0, 140),
+                url: location.pathname.split("/").pop() || "index.html"
+              }
+            })
           });
           const d = await r.json().catch(() => ({}));
           if (r.ok && d.respuesta) reply = d.respuesta;
@@ -936,30 +969,40 @@ document.addEventListener("DOMContentLoaded", async () => {
         <nav class="tc-nav-desktop" style="display:none">
           <a href="index.html" class="${currentPage === 'inicio' ? 'active' : ''}">Inicio</a>
           <div class="tc-nav-dropdown">
-            <a href="cursos.html" class="${currentPage === 'cursos' ? 'active' : ''}">Cursos y Libro ▾</a>
+            <a href="cursos.html" class="${currentPage === 'cursos' ? 'active' : ''}">Cursos ▾</a>
             <div class="tc-megamenu">
               <a href="cursos.html?q=Linux" class="tc-mega-item"><span>🐧</span><div>Linux y Terminal<span class="tc-mega-sub">Desde cero a administración</span></div></a>
               <a href="cursos.html?q=Bash" class="tc-mega-item"><span>💻</span><div>Bash Scripting<span class="tc-mega-sub">Automatización y scripts reales</span></div></a>
               <a href="cursos.html?q=Redes" class="tc-mega-item"><span>🌐</span><div>Redes y Seguridad<span class="tc-mega-sub">Subnetting, DNS, UFW e iptables</span></div></a>
               <a href="cursos.html?q=SQL" class="tc-mega-item"><span>🗄️</span><div>Bases de Datos SQL<span class="tc-mega-sub">MySQL, consultas y modelado</span></div></a>
-              <a href="laboratorio.html" class="tc-mega-item"><span>🧪</span><div>Laboratorio Interactivo<span class="tc-mega-sub">Subnetting, VLSM, Cron, UFW, chmod y SQL</span></div></a>
               <a href="estudio.html" class="tc-mega-item"><span>⏱️</span><div>Centro de Estudio &amp; Duelos<span class="tc-mega-sub">Pomodoro, Flashcards, Misiones y Duelos</span></div></a>
-              <a href="juegos.html" class="tc-mega-item"><span>🎮</span><div>Juegos por Niveles<span class="tc-mega-sub">Python, PHP, HTML, CSS, JS, SQL y Bash</span></div></a>
-              <a href="guias.html" class="tc-mega-item"><span>📖</span><div>Guías Técnicas SEO<span class="tc-mega-sub">Tutoriales prácticos de SMR/ASIR</span></div></a>
+              <a href="guias.html" class="tc-mega-item"><span>📖</span><div>Guías Técnicas SEO<span class="tc-mega-sub">Chuletas y tutoriales de SMR/ASIR</span></div></a>
+              <a href="ahora-en-tecnocore.html" class="tc-mega-item"><span>🔥</span><div>Ahora en TecnoCore<span class="tc-mega-sub">YouTube, TikTok e Instagram</span></div></a>
+              <a href="sobre-mi.html" class="tc-mega-item"><span>⭐</span><div>Sobre Mí (9,467 ASIR)<span class="tc-mega-sub">Historia y metodología de Carlos</span></div></a>
               <a href="https://www.amazon.es/dp/B0HNN3W7JZ" target="_blank" rel="noopener" class="tc-mega-item"><span>📘</span><div>Supervivencia Digital 2026<span class="tc-mega-sub">Libro en Amazon Kindle (4,99 €)</span></div></a>
             </div>
           </div>
-          <a href="juegos.html" class="${currentPage === 'juegos' ? 'active' : ''}">🎮 Juegos</a>
-          <a href="ahora-en-tecnocore.html" class="${currentPage === 'ahora' ? 'active' : ''}">Ahora en TecnoCore</a>
+          <a href="juegos.html" class="${currentPage === 'juegos' ? 'active' : ''}">Juegos</a>
+          <a href="laboratorio.html" class="${currentPage === 'laboratorio' ? 'active' : ''}">Laboratorio</a>
           <a href="clases-particulares.html" class="${currentPage === 'clases' ? 'active' : ''}">Clases Particulares</a>
-          <a href="sobre-mi.html" class="${currentPage === 'sobre-mi' ? 'active' : ''}">Sobre Mí</a>
         </nav>
 
-        <div id="topbar-auth-cluster">
-          ${authButtonHTML}
+        <div style="display:flex;align-items:center;gap:8px">
+          <button type="button" class="drawer-close" data-tc-theme-toggle onclick="toggleTcTheme()" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema" style="width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--surface)">☀️</button>
+          <div id="topbar-auth-cluster">
+            ${authButtonHTML}
+          </div>
         </div>
       </div>
     </header>
+
+    ${!sessionStorage.getItem("tc_announce_2027_closed") && !["aula", "admin", "profesor"].includes(currentPage) ? `
+      <div class="tc-announce-bar" id="tc-announce-bar">
+        <span>✨ <strong>Nuevo Campus TecnoCore 2.0</strong> · Apertura Oficial en <strong>Febrero de 2027</strong> — Usa gratis desde hoy nuestro</span>
+        <a href="laboratorio.html">Laboratorio, Juegos y Fichas de Estudio →</a>
+        <button type="button" class="tc-announce-close" aria-label="Cerrar aviso" onclick="sessionStorage.setItem('tc_announce_2027_closed','1');document.getElementById('tc-announce-bar')?.remove()">✕</button>
+      </div>
+    ` : ""}
 
     <div class="drawer-backdrop" id="drawer-backdrop"></div>
     <aside class="drawer" id="left-drawer" aria-label="Menú principal">

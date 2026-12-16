@@ -128,57 +128,87 @@
     <section class="tc-spotlight-hero">
       <div class="tc-hero-logo-wrap">
         <div class="tc-hero-logo-glow"></div>
-        <img src="logo.png" alt="TecnoCore Academia" class="tc-hero-logo">
+        <img src="logo.png" alt="Logo TecnoCore Academia" class="tc-hero-logo" width="92" height="92" fetchpriority="high">
       </div>
 
-      <div class="pill" style="margin-bottom:14px"><span class="tc-pulse-dot"></span> TECNOCORE ACADEMIA · SMR &amp; ASIR</div>
+      <div class="pill gold" style="margin-bottom:14px"><span class="tc-pulse-dot"></span> NUEVO CAMPUS FEBRERO 2027 · HERRAMIENTAS Y ACCESO ABIERTOS HOY</div>
 
       <div class="tc-type-wrap">
         <h1 class="tc-type-h1"><span id="tc-typewriter-text" class="grad">¿Qué toca hoy?</span><span class="tc-caret"></span></h1>
       </div>
 
       <p class="tc-spotlight-sub">
-        Pregunta directamente a <strong>TECNITO</strong> o entra en un clic a tu campus, cursos, laboratorio y herramientas gratuitas.
+        La plataforma práctica para estudiantes de <strong>SMR, ASIR y autodidactas</strong>. Pregunta a <strong>TECNITO</strong> o elige tu ruta de aprendizaje al instante.
       </p>
 
       <!-- BUSCADOR DIRECTO CON TECNITO -->
       <form class="tc-tecnito-search" onsubmit="event.preventDefault(); tcAskHeroTecnito();">
         <span style="font-size:20px" aria-hidden="true">🤖</span>
-        <input type="text" id="tc-hero-tecnito-in" placeholder="Pregunta a TECNITO: chmod 755, subredes IPv4, cursos..." autocomplete="off" aria-label="Buscar o preguntar a TECNITO">
+        <input type="text" id="tc-hero-tecnito-in" placeholder="Pregunta a TECNITO: chmod 755, subredes VLSM, SQL, cursos..." autocomplete="off" aria-label="Buscar o preguntar a TECNITO">
         <button type="submit" class="btn btn-primary" style="border-radius:980px;padding:10px 20px;font-size:13.5px;min-height:auto">
           Preguntar <span class="hide-xs">a TECNITO</span> →
         </button>
       </form>
 
-      <!-- PÍLDORAS CON TODOS LOS ELEMENTOS Y HERRAMIENTAS DE LA WEB -->
-      <div class="tc-pill-cloud" aria-label="Accesos directos a toda la web">
-        <a href="campus.html" class="tc-tool-pill primary">🎓 Campus Virtual</a>
-        <a href="juegos.html" class="tc-tool-pill" style="border-color:rgba(168,85,247,0.5);color:#d8b4fe">🎮 Juegos por Niveles</a>
-        <a href="python-desde-cero.html" class="tc-tool-pill" style="border-color:rgba(34,197,94,0.5);color:#4ade80">🐍 Python Cero Gratis</a>
-        <a href="cursos.html" class="tc-tool-pill">📚 Cursos</a>
-        <button type="button" class="tc-tool-pill" onclick="window.openTecnito && window.openTecnito()">🤖 Chat con TECNITO</button>
-        <a href="laboratorio.html" class="tc-tool-pill">🧪 Laboratorio Completo</a>
-        <a href="laboratorio.html#vlsm" class="tc-tool-pill">🔀 VLSM Paso a Paso</a>
-        <a href="laboratorio.html#explain" class="tc-tool-pill">🔍 Explicador Comandos</a>
-        <a href="laboratorio.html#cron" class="tc-tool-pill">⏰ Cron &amp; Firewall</a>
-        <a href="estudio.html" class="tc-tool-pill">⏱️ Estudio, Duelos &amp; Misiones</a>
-        <a href="laboratorio.html#subnetting" class="tc-tool-pill">🌐 Calculadora Subnetting</a>
-        <a href="laboratorio.html#chmod" class="tc-tool-pill">🔐 Simulador chmod</a>
-        <a href="laboratorio.html#sql" class="tc-tool-pill">🗄️ Playground SQL</a>
-        <a href="laboratorio.html#bash" class="tc-tool-pill">💻 Generador Bash</a>
-        <a href="laboratorio.html#test" class="tc-tool-pill">📝 Test SMR / ASIR</a>
-        <a href="guias.html" class="tc-tool-pill">📄 Fichas PDF Gratis</a>
-        <a href="ahora-en-tecnocore.html" class="tc-tool-pill">🔥 Ahora en TecnoCore</a>
-        <a href="clases-particulares.html" class="tc-tool-pill">👨‍🏫 Clases Particulares</a>
-        <a href="verificar-diploma.html" class="tc-tool-pill">🛡️ Verificar Diploma</a>
-        <a href="sobre-mi.html" class="tc-tool-pill gold">⭐ Sobre Carlos (9,467)</a>
-        <a href="https://www.amazon.es/dp/B0HNN3W7JZ" target="_blank" rel="noopener" class="tc-tool-pill gold">📘 Libro Amazon (4,99 €)</a>
+      <!-- 3 TARJETAS DE RUTA GUIADA -->
+      <div class="grid-3 tc-mobile-snap" style="width:100%;max-width:1040px;margin:6px auto 26px;gap:16px;text-align:left">
+        <a href="cursos.html" class="card tc-tilt" style="display:flex;flex-direction:column;justify-content:space-between;border-color:rgba(6,182,212,0.4)">
+          <div>
+            <div class="pill" style="margin-bottom:10px"><span class="dot"></span> RUTA 01 · DESDE CERO</div>
+            <h2 style="font-size:18px;margin-bottom:6px">Aprende paso a paso</h2>
+            <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Cursos estructurados por bloques y <strong>8 videojuegos estilo Duolingo</strong> (Python, Bash, SQL, PHP, JS).</p>
+          </div>
+          <span style="font:700 13px var(--sans);color:var(--sky)">Explorar Cursos y Juegos →</span>
+        </a>
+
+        <a href="laboratorio.html" class="card tc-tilt" style="display:flex;flex-direction:column;justify-content:space-between;border-color:rgba(16,185,129,0.42)">
+          <div>
+            <div class="pill" style="margin-bottom:10px;border-color:rgba(16,185,129,0.4);color:#34d399"><span class="dot" style="background:#10b981"></span> RUTA 02 · PRÁCTICA Y EXAMEN</div>
+            <h2 style="font-size:18px;margin-bottom:6px">Resuelve tu práctica hoy</h2>
+            <p style="font-size:13px;color:var(--muted);margin-bottom:12px"><strong>11 Herramientas Técnicas</strong> (VLSM, Subnetting, chmod, Cron, SQL) y biblioteca de <strong>Fichas PDF</strong>.</p>
+          </div>
+          <span style="font:700 13px var(--sans);color:#34d399">Abrir Laboratorio y Guías →</span>
+        </a>
+
+        <a href="clases-particulares.html" class="card tc-tilt" style="display:flex;flex-direction:column;justify-content:space-between;border-color:rgba(234,179,8,0.45)">
+          <div>
+            <div class="pill gold" style="margin-bottom:10px"><span class="dot"></span> RUTA 03 · 1 A 1 CON CARLOS</div>
+            <h2 style="font-size:18px;margin-bottom:6px">Clases Particulares SMR/ASIR</h2>
+            <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Refuerzo personalizado online o presencial para superar exámenes, scripts o proyectos TFG.</p>
+          </div>
+          <span style="font:700 13px var(--sans);color:var(--gold-light)">Solicitar Tutoría →</span>
+        </a>
       </div>
 
-      <a href="#cursos-scroll" class="tc-scroll-cue">
-        <span>Desliza para descubrir las secciones</span>
+      <a href="#diferencial-tecnocore" class="tc-scroll-cue">
+        <span>Descubre el método TecnoCore</span>
         <span style="font-size:16px">↓</span>
       </a>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 1B. POR QUÉ TECNOCORE ES DIFERENTE                                  -->
+    <!-- =================================================================== -->
+    <section class="section tc-reveal" id="diferencial-tecnocore" style="padding-top:16px">
+      <div class="pill"><span class="dot"></span> METODOLOGÍA TECNOCORE 2.0</div>
+      <h2>Por qué TecnoCore <span class="grad">es diferente</span></h2>
+      <div class="grid-3 tc-mobile-snap" style="margin-top:16px;gap:16px">
+        <div class="card">
+          <div style="font-size:26px;margin-bottom:8px">🎯</div>
+          <h3 style="font-size:17px;margin-bottom:6px">Método Visual Sin Paja</h3>
+          <p style="font-size:13.5px;color:var(--muted);margin:0">Traducimos temarios densos de 30 páginas en esquemas claros, analogías reales y chuletas listas para repasar.</p>
+        </div>
+        <div class="card">
+          <div style="font-size:26px;margin-bottom:8px">💻</div>
+          <h3 style="font-size:17px;margin-bottom:6px">Práctica Real en Navegador</h3>
+          <p style="font-size:13.5px;color:var(--muted);margin:0">Ejecuta Python y SQL, calcula tablas VLSM, simula permisos <code>chmod</code> o juega 8 quests sin instalar máquinas virtuales.</p>
+        </div>
+        <div class="card">
+          <div style="font-size:26px;margin-bottom:8px">🛡️</div>
+          <h3 style="font-size:17px;margin-bottom:6px">Corrección y Diploma QR</h3>
+          <p style="font-size:13.5px;color:var(--muted);margin:0">Entregas revisadas línea a línea por el docente y certificado oficial imprimible con código único verificable.</p>
+        </div>
+      </div>
     </section>
 
     <!-- =================================================================== -->
@@ -195,9 +225,24 @@
       </div>
 
       <div id="cursos-destacados-grid" class="grid-3 tc-mobile-snap">
-        <div class="tc-skeleton"></div>
-        <div class="tc-skeleton"></div>
-        <div class="tc-skeleton"></div>
+        <div class="card">
+          <div class="pill">🐧 LINUX Y BASH</div>
+          <h3>Administración Linux y Scripting</h3>
+          <p style="font-size:13.5px;color:var(--muted)">Domina permisos, procesos, redes, cron y automatización profesional paso a paso.</p>
+          <a href="cursos.html?q=Linux" class="btn btn-primary" style="width:100%">Ver Temario →</a>
+        </div>
+        <div class="card">
+          <div class="pill">🌐 REDES SMR / ASIR</div>
+          <h3>Subnetting, VLSM y Servicios</h3>
+          <p style="font-size:13.5px;color:var(--muted)">Domina direccionamiento IPv4, DNS, DHCP, routing y cortafuegos UFW sin atascos.</p>
+          <a href="cursos.html?q=Redes" class="btn btn-primary" style="width:100%">Ver Temario →</a>
+        </div>
+        <div class="card">
+          <div class="pill">🗄️ SQL Y PYTHON</div>
+          <h3>Bases de Datos y Programación</h3>
+          <p style="font-size:13.5px;color:var(--muted)">Consultas MySQL reales, modelado ER y scripts en Python desde cero.</p>
+          <a href="cursos.html?q=SQL" class="btn btn-primary" style="width:100%">Ver Temario →</a>
+        </div>
       </div>
     </section>
 

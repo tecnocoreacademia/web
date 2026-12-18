@@ -164,10 +164,25 @@
   </main>
 
   <script>
-    const cfg = window.TC_CONFIG || {};
-    const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_PUBLISHABLE_KEY);
     const ICONS = { rodolfo: "🎬", paco: "📚", keka: "🔍", carmela: "🎯", pili: "📧", lolo: "🔥", rufi: "🛡️", evaristo: "🖍️", facundo: "🧾" };
     let agentesCache = [], propuestasCache = [], filtroAgente = "";
+
+    function showToast(msg, isError = false) {
+      let el = document.getElementById("ciudad-toast");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "ciudad-toast";
+        el.style.cssText = "position:fixed;bottom:20px;right:20px;z-index:999;max-width:440px;padding:14px 18px;border-radius:14px;font:600 13.5px var(--sans);box-shadow:0 16px 36px rgba(0,0,0,0.45);transition:.2s";
+        document.body.appendChild(el);
+      }
+      el.style.background = isError ? "#7f1d1d" : "#064e3b";
+      el.style.border = `1px solid ${isError ? "#ef4444" : "#10b981"}`;
+      el.style.color = "#f8fafc";
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = "none"; }, 6500);
+    }
 
     function updateCountdown() {
       const diff = Math.max(0, Math.ceil((new Date("2027-02-01T00:00:00") - new Date()) / 86400000));
@@ -176,28 +191,26 @@
 
     async function cargarCiudad() {
       updateCountdown();
-      const [agRes, prRes, reRes, visRes, usrRes, matRes] = await Promise.all([
-        sb.from("ia_agentes").select("*").not("slug", "is", null).order("id"),
-        sb.from("ia_propuestas").select("*").order("created_at", { ascending: false }).limit(60),
-        sb.from("ia_reuniones").select("*").order("created_at", { ascending: false }).limit(5),
-        sb.from("visitas_web").select("id", { count: "exact", head: true }),
-        sb.from("usuarios").select("id", { count: "exact", head: true }),
-        sb.from("matriculas").select("id", { count: "exact", head: true }).eq("estado_matricula", "activa"),
-      ]);
+      try {
+        const res = await window.TC_API.ciudad.resumen();
+        agentesCache = res.agentes || [];
+        propuestasCache = res.propuestas || [];
+        const stats = res.stats || {};
+        const alumnos = stats.alumnos_activos || 0;
+        document.getElementById("war-mode-pill").textContent = alumnos < 5 ? `🚀 MODO CAPTACIÓN · ${alumnos} ALUMNOS` : `📈 MODO CRECIMIENTO · ${alumnos} ALUMNOS`;
+        document.getElementById("kpi-pend").textContent = propuestasCache.filter(p => p.estado === "pendiente").length;
+        document.getElementById("kpi-vid").textContent = propuestasCache.filter(p => (p.payload_json?.video_preview_url || p.datos_json?.video_preview_url)).length;
+        document.getElementById("kpi-cur").textContent = propuestasCache.filter(p => p.agente_slug === "paco" || p.tipo_accion === "nuevo_curso").length;
+        document.getElementById("kpi-vis").textContent = stats.visitas_7d || 0;
+        document.getElementById("kpi-usr").textContent = `${stats.usuarios_total || 0} / ${alumnos}`;
+        document.getElementById("kpi-mail").textContent = `${stats.emails_hoy || 0} / 40`;
 
-      agentesCache = agRes.data || [];
-      propuestasCache = prRes.data || [];
-      const alumnos = matRes.count || 0;
-      document.getElementById("war-mode-pill").textContent = alumnos < 5 ? `🚀 MODO CAPTACIÓN · ${alumnos} ALUMNOS` : `📈 MODO CRECIMIENTO · ${alumnos} ALUMNOS`;
-      document.getElementById("kpi-pend").textContent = propuestasCache.filter(p => p.estado === "pendiente").length;
-      document.getElementById("kpi-vid").textContent = propuestasCache.filter(p => (p.payload_json?.video_preview_url || p.datos_json?.video_preview_url)).length;
-      document.getElementById("kpi-cur").textContent = propuestasCache.filter(p => p.agente_slug === "paco" || p.tipo_accion === "nuevo_curso").length;
-      document.getElementById("kpi-vis").textContent = visRes.count || 0;
-      document.getElementById("kpi-usr").textContent = `${usrRes.count || 0} / ${alumnos}`;
-
-      renderAgentes();
-      renderJuntas(reRes.data || []);
-      renderPropuestas();
+        renderAgentes();
+        renderJuntas(res.reuniones || [], res.buzon || []);
+        renderPropuestas();
+      } catch (err) {
+        showToast("❌ Error cargando Ciudad IA: " + (err.message || err), true);
+      }
     }
 
     function renderAgentes() {
@@ -220,15 +233,24 @@
       }).join("");
     }
 
-    function renderJuntas(reuniones) {
+    function renderJuntas(reuniones, buzon = []) {
       const box = document.getElementById("junta-hilo");
-      if (!reuniones.length) { box.innerHTML = `<div style="color:var(--muted);font-size:13px">Aún no hay actas registradas. Pulsa <strong>Convocar Junta ahora</strong>.</div>`; return; }
+      const buzonHtml = buzon.length
+        ? `<div style="margin-bottom:14px;padding:10px 12px;border-radius:12px;background:rgba(234,179,8,0.1);border:1px solid rgba(234,179,8,0.35);font-size:12.5px">
+             <strong style="color:var(--gold)">📬 En cola para la próxima Junta (${buzon.length}):</strong>
+             ${buzon.map(b => `<div style="margin-top:4px;color:#fde68a">• ${b.tema}</div>`).join("")}
+           </div>`
+        : "";
+      if (!reuniones.length) {
+        box.innerHTML = buzonHtml + `<div style="color:var(--muted);font-size:13px">Aún no hay actas registradas. Pulsa <strong>Convocar Junta ahora</strong>.</div>`;
+        return;
+      }
       const r = reuniones[0];
-      box.innerHTML = `
+      box.innerHTML = buzonHtml + `
         <div style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border)">
-          <div style="font:800 11px var(--mono);color:var(--sky)">${(r.modo_academia || "captacion_cero").toUpperCase()} · ${new Date(r.created_at || r.fecha).toLocaleString("es-ES")}</div>
+          <div style="font:800 11px var(--mono);color:var(--sky)">${(r.modo_academia || "captacion_cero").toUpperCase()} · ${new Date(r.created_at || r.fecha || r.fecha_inicio).toLocaleString("es-ES")}</div>
           <h3 style="font-size:16px;margin:4px 0">${r.titulo || "Junta de Dirección"}</h3>
-          <p style="font-size:13px;color:var(--muted)">${r.resumen_ejecutivo || ""}</p>
+          <p style="font-size:13px;color:var(--muted)">${r.resumen_ejecutivo || r.acta_resumen || ""}</p>
         </div>
         ${(r.mensajes_json || []).map(m => `
           <div class="chat-msg">
@@ -244,31 +266,37 @@
 
     function renderPreview(p) {
       const d = p.payload_json || p.datos_json || {};
+      const resBanner = d.resultado_ejecucion
+        ? `<div style="margin-bottom:10px;padding:8px 12px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);color:#6ee7b7;font-size:12.5px">✅ ${d.resultado_ejecucion}</div>`
+        : "";
+
       if (d.video_preview_url) {
-        return `<div class="prop-preview"><video controls preload="metadata" src="${d.video_preview_url}" style="width:100%;max-height:360px;border-radius:10px;background:#000"></video><div style="font-size:12.5px;color:var(--muted);margin-top:8px">${d.copy_redes || ""}</div></div>`;
+        return `<div class="prop-preview">${resBanner}<video controls preload="metadata" src="${d.video_preview_url}" style="width:100%;max-height:360px;border-radius:10px;background:#000"></video><div style="font-size:12.5px;color:var(--muted);margin:8px 0">${d.copy_redes || ""}</div><a href="${d.video_preview_url}" target="_blank" download class="btn" style="padding:6px 12px;font-size:12px">⬇️ Descargar MP4</a></div>`;
       }
       if (d.curso_propuesto_json) {
         const c = d.curso_propuesto_json;
         const ex = d.examen_json || c.examen_json || {};
         return `<div class="prop-preview">
+          ${resBanner}
           <div style="font-weight:700;color:var(--sky);margin-bottom:4px">📚 ${c.titulo || ""} (${c.precio ? c.precio + " €" : "GRATIS"})</div>
           <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">${c.por_que_se_busca || ""}</div>
-          ${(ex.preguntas || []).slice(0, 2).map((q, i) => `<div style="font-size:12px;padding:6px 8px;background:var(--bg2);border-radius:8px;margin-top:4px">✅ P${i + 1}: ${q.enunciado}</div>`).join("")}
+          ${(ex.preguntas || []).slice(0, 3).map((q, i) => `<div style="font-size:12px;padding:6px 8px;background:var(--bg2);border-radius:8px;margin-top:4px">✅ P${i + 1}: ${q.enunciado}</div>`).join("")}
+          ${d.curso_creado_id ? `<div style="margin-top:10px"><a href="admin.html" class="btn btn-sky" style="padding:6px 12px;font-size:12px">🏫 Abrir Curso #${d.curso_creado_id} en Admin</a></div>` : ""}
         </div>`;
       }
       if (d.email_html) {
-        return `<div class="prop-preview"><div style="font-size:12.5px;margin-bottom:6px"><strong>Asunto A:</strong> ${d.asunto_a || ""} | <strong>B:</strong> ${d.asunto_b || ""}</div><iframe sandbox="" srcdoc="${String(d.email_html).replace(/"/g, "&quot;")}" style="width:100%;height:220px;border:1px solid var(--border);border-radius:10px;background:#fff"></iframe></div>`;
+        return `<div class="prop-preview">${resBanner}<div style="font-size:12.5px;margin-bottom:6px"><strong>Asunto A:</strong> ${d.asunto_a || ""} | <strong>B:</strong> ${d.asunto_b || ""}</div><iframe sandbox="" srcdoc="${String(d.email_html).replace(/"/g, "&quot;")}" style="width:100%;height:220px;border:1px solid var(--border);border-radius:10px;background:#fff"></iframe><div style="margin-top:8px"><button type="button" class="btn" style="padding:6px 12px;font-size:12px" onclick="enviarPruebaEmail(${p.id}, this)">📧 Enviarme prueba</button></div></div>`;
       }
       if (d.whatsapp_url || d.guion_captacion) {
-        return `<div class="prop-preview"><p style="font-size:12.5px;color:#cbd5e1;margin-bottom:8px">${d.guion_captacion || d.mensaje_whatsapp || ""}</p>${d.whatsapp_url ? `<a href="${d.whatsapp_url}" target="_blank" class="btn btn-ok" style="padding:6px 12px;font-size:12px">📲 Abrir WhatsApp</a>` : ""}</div>`;
+        return `<div class="prop-preview">${resBanner}<p style="font-size:12.5px;color:#cbd5e1;margin-bottom:8px">${d.guion_captacion || d.mensaje_whatsapp || ""}</p>${d.whatsapp_url ? `<a href="${d.whatsapp_url}" target="_blank" class="btn btn-ok" style="padding:6px 12px;font-size:12px">📲 Abrir WhatsApp</a>` : ""}</div>`;
       }
       if (d.pdf_url) {
-        return `<div class="prop-preview"><div style="font-size:13px;margin-bottom:8px">${d.plan_tarifas || ""} · ${d.marcador_100 || ""}</div><a href="${d.pdf_url}" target="_blank" class="btn btn-gold" style="padding:6px 12px;font-size:12px">📄 Ver Factura Modelo PDF</a></div>`;
+        return `<div class="prop-preview">${resBanner}<div style="font-size:13px;margin-bottom:8px">${d.plan_tarifas || ""} · ${d.marcador_100 || ""}</div><a href="${d.pdf_url}" target="_blank" class="btn btn-gold" style="padding:6px 12px;font-size:12px">📄 Ver Factura Modelo PDF</a></div>`;
       }
       if (d.auditoria_qa) {
-        return `<div class="prop-preview">${(d.auditoria_qa || []).map(x => `<div style="font-size:12.5px;margin-bottom:4px">${x}</div>`).join("")}</div>`;
+        return `<div class="prop-preview">${resBanner}${(d.auditoria_qa || []).map(x => `<div style="font-size:12.5px;margin-bottom:4px">${x}</div>`).join("")}</div>`;
       }
-      return `<div class="prop-preview"><pre style="font:11.5px var(--mono);color:var(--muted);white-space:pre-wrap;max-height:160px;overflow:auto">${JSON.stringify(d, null, 2)}</pre></div>`;
+      return `<div class="prop-preview">${resBanner}<pre style="font:11.5px var(--mono);color:var(--muted);white-space:pre-wrap;max-height:160px;overflow:auto">${JSON.stringify(d, null, 2)}</pre></div>`;
     }
 
     function renderPropuestas() {
@@ -280,49 +308,98 @@
         <article class="prop-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
             <span class="tag">${ICONS[p.agente_slug] || "🤖"} ${p.agente_slug || "agente"} ${p.origen_agente ? `← ${p.origen_agente}` : ""}</span>
-            <span style="font:700 11px var(--mono);color:var(--muted)">${p.estado.toUpperCase()}</span>
+            <span style="font:700 11px var(--mono);color:var(--muted)">${(p.estado || "pendiente").toUpperCase()}</span>
           </div>
           <h3 style="font-size:16px;margin:8px 0 4px">${p.titulo}</h3>
           <p style="font-size:13px;color:var(--muted)">${p.por_que_sirve || p.resumen || ""}</p>
           ${renderPreview(p)}
-          ${p.estado === "pendiente" ? `
+          ${(p.estado === "pendiente" || p.estado === "aprobada") ? `
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-              <button type="button" class="btn btn-ok" onclick="decidirPropuesta(${p.id}, 'aprobada')">✅ Aceptar y ejecutar</button>
-              <button type="button" class="btn btn-gold" onclick="pedirCambios(${p.id})">✏️ Pedir cambios</button>
-              <button type="button" class="btn btn-red" onclick="rechazarPropuesta(${p.id})">🗑️ Rechazar</button>
+              <button type="button" class="btn btn-ok" onclick="decidirPropuesta(${p.id}, 'aprobar', this)">✅ Aceptar y ejecutar</button>
+              <button type="button" class="btn btn-gold" onclick="pedirCambios(${p.id}, this)">✏️ Pedir cambios</button>
+              <button type="button" class="btn btn-red" onclick="rechazarPropuesta(${p.id}, this)">🗑️ Rechazar</button>
             </div>
           ` : ""}
         </article>
       `).join("");
     }
 
-    async function decidirPropuesta(id, estado) {
-      await sb.from("ia_propuestas").update({ estado }).eq("id", id);
-      cargarCiudad();
+    async function decidirPropuesta(id, accion, btn) {
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ Ejecutando..."; }
+      try {
+        const res = await window.TC_API.ciudad.decidir(id, accion);
+        showToast("✅ " + (res.mensaje || "Propuesta ejecutada."));
+        await cargarCiudad();
+      } catch (err) {
+        showToast("❌ " + (err.message || "Error al ejecutar la propuesta"), true);
+        if (btn) { btn.disabled = false; btn.textContent = "✅ Aceptar y ejecutar"; }
+      }
     }
-    async function pedirCambios(id) {
+
+    async function pedirCambios(id, btn) {
       const fb = prompt("¿Qué cambios quieres pedir al agente?");
-      if (!fb) return;
-      await sb.from("ia_propuestas").update({ estado: "cambios_pedidos", feedback_admin: fb }).eq("id", id);
-      cargarCiudad();
+      if (!fb || !fb.trim()) return;
+      if (btn) btn.disabled = true;
+      try {
+        const res = await window.TC_API.ciudad.decidir(id, "pedir_cambios", fb.trim());
+        showToast("✏️ " + (res.mensaje || "Cambios enviados al agente."));
+        await cargarCiudad();
+      } catch (err) {
+        showToast("❌ " + (err.message || "No se pudieron guardar los cambios"), true);
+        if (btn) btn.disabled = false;
+      }
     }
-    async function rechazarPropuesta(id) {
-      const p = propuestasCache.find(x => x.id === id);
-      const path = p?.payload_json?.video_storage_path || p?.datos_json?.video_storage_path;
-      if (path) { try { await sb.storage.from("entregas").remove([path]); } catch (_) {} }
-      await sb.from("ia_propuestas").update({ estado: "rechazada" }).eq("id", id);
-      cargarCiudad();
+
+    async function rechazarPropuesta(id, btn) {
+      if (!confirm("¿Seguro que quieres rechazar esta propuesta?")) return;
+      if (btn) btn.disabled = true;
+      try {
+        const res = await window.TC_API.ciudad.decidir(id, "rechazar");
+        showToast("🗑️ " + (res.mensaje || "Propuesta rechazada."));
+        await cargarCiudad();
+      } catch (err) {
+        showToast("❌ " + (err.message || "No se pudo rechazar"), true);
+        if (btn) btn.disabled = false;
+      }
     }
+
+    async function enviarPruebaEmail(id, btn) {
+      if (btn) { btn.disabled = true; btn.textContent = "Enviando..."; }
+      try {
+        const res = await window.TC_API.ciudad.testEmail(id);
+        showToast("📧 " + (res.mensaje || "Prueba enviada."));
+      } catch (err) {
+        showToast("❌ " + (err.message || "Error enviando prueba"), true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "📧 Enviarme prueba"; }
+      }
+    }
+
     async function enviarTemaBuzon() {
       const inp = document.getElementById("buzon-tema-in");
       if (!inp.value.trim()) return;
-      await sb.from("ia_buzon_junta").insert({ tema: inp.value.trim(), estado: "pendiente" });
-      inp.value = "";
-      alert("✅ Tema enviado al buzón de la próxima Junta.");
+      try {
+        await window.TC_API.ciudad.enviarBuzon(inp.value.trim());
+        inp.value = "";
+        showToast("✅ Tema enviado al buzón de la próxima Junta.");
+        await cargarCiudad();
+      } catch (err) {
+        showToast("❌ " + (err.message || "No se pudo guardar el tema"), true);
+      }
     }
+
     async function convocarJuntaAhora() {
       const t = prompt("Tema opcional para la Junta (o deja en blanco para análisis automático):");
-      if (t && t.trim()) await sb.from("ia_buzon_junta").insert({ tema: t.trim(), estado: "pendiente" });
+      if (t === null) return;
+      try {
+        if (t.trim()) {
+          await window.TC_API.ciudad.enviarBuzon(t.trim());
+          showToast("✅ Tema guardado en cola. Abriendo GitHub Actions para lanzar la Junta...");
+          await cargarCiudad();
+        }
+      } catch (err) {
+        showToast("❌ " + (err.message || "Error guardando tema"), true);
+      }
       window.open("https://github.com/tecnocoreacademia/web/actions/workflows/tecnocore_city.yml", "_blank");
     }
 

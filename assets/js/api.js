@@ -302,6 +302,30 @@ const TC_API = (() => {
           body: JSON.stringify(body)
         });
       }
+    },
+
+    ciudad: {
+      async resumen() {
+        return await request("ciudad-ia", { method: "GET" });
+      },
+      async enviarBuzon(tema) {
+        return await request("ciudad-ia/buzon", {
+          method: "POST",
+          body: JSON.stringify({ tema })
+        });
+      },
+      async decidir(id, accion, feedback = "") {
+        return await request("ciudad-ia/decidir", {
+          method: "POST",
+          body: JSON.stringify({ id, accion, feedback })
+        });
+      },
+      async testEmail(id) {
+        return await request("ciudad-ia/test-email", {
+          method: "POST",
+          body: JSON.stringify({ id })
+        });
+      }
     }
   };
 })();

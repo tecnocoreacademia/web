@@ -380,34 +380,88 @@ Devuelve JSON estricto para autopilot/generar_reel.py:
     plan = llamar_gemini_json(prompt, temperature=0.75)
     video_preview_url = ""
     video_storage_path = ""
+    video_error = ""
     reel_script = REPO_ROOT / "autopilot" / "generar_reel.py"
     if reel_script.exists():
-        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tf:
-            json.dump(plan, tf, ensure_ascii=False)
-            plan_path = tf.name
-        env = os.environ.copy()
-        env["AUTOPILOT_NO_PUBLISH"] = "1"
-        env["PLATAFORMAS"] = ""
-        try:
-            proc = subprocess.run([sys.executable, str(reel_script), plan_path], env=env, cwd=str(REPO_ROOT), check=False)
-            mp4_local = REPO_ROOT / "autopilot" / "salida_reels" / "reel_tecnocore.mp4"
-            if proc.returncode == 0 and mp4_local.exists():
-                fname = f"previews_videos/rodolfo_{slugify(plan.get('tema_elegido','reel'))}_{int(time.time())}.mp4"
-                sb.storage.from_("entregas").upload(fname, mp4_local.read_bytes(), {"content-type": "video/mp4", "upsert": "true"})
-                video_preview_url = sb.storage.from_("entregas").get_public_url(fname)
-                video_storage_path = fname
-                log.info(f"🎬 Rodolfo subió preview MP4 real: {fname}")
-        except Exception as e:
-            log.warning(f"⚠️ Error renderizando/subiendo MP4 de Rodolfo: {e}")
-        finally:
-            try:
-                os.unlink(plan_path)
-            except Exception:
-                pass
+        video_preview_url, video_storage_path, video_error = _renderizar_y_subir_reel(sb, plan, reel_script)
+    else:
+        video_error = "No se encontró autopilot/generar_reel.py"
 
     return {
         "video_preview_url": video_preview_url,
         "video_storage_path": video_storage_path,
+        "video_error": video_error,
+        "copy_redes": plan.get("copy_publicacion", ""),
+        "plan_video": plan,
+        "destino_sugerido": "YouTube Shorts / TikTok / Instagram",
+    }
+
+
+def _renderizar_y_subir_reel(sb: Any, plan: Dict[str, Any], reel_script: Path) -> Tuple[str, str, str]:
+    video_preview_url = ""
+    video_storage_path = ""
+    video_error = ""
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tf:
+        json.dump(plan, tf, ensure_ascii=False)
+        plan_path = tf.name
+    env = os.environ.copy()
+    env["AUTOPILOT_NO_PUBLISH"] = "1"
+    env["PLATAFORMAS"] = ""
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(reel_script), plan_path],
+            env=env,
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=900,
+            check=False,
+        )
+        mp4_local = REPO_ROOT / "autopilot" / "salida_reels" / "reel_tecnocore.mp4"
+        if proc.returncode == 0 and mp4_local.exists():
+            fname = f"previews_videos/rodolfo_{slugify(plan.get('tema_elegido','reel'))}_{int(time.time())}.mp4"
+            sb.storage.from_("entregas").upload(fname, mp4_local.read_bytes(), {"content-type": "video/mp4", "upsert": "true"})
+            video_preview_url = sb.storage.from_("entregas").get_public_url(fname)
+            video_storage_path = fname
+            log.info(f"🎬 Rodolfo subió preview MP4 real: {fname}")
+        else:
+            tail = ((proc.stderr or "") + "\n" + (proc.stdout or "")).strip()[-600:]
+            video_error = f"generar_reel.py exit={proc.returncode}: {tail}"
+            log.warning(f"⚠️ Fallo renderizando MP4 de Rodolfo: {video_error}")
+    except Exception as e:
+        video_error = str(e)
+        log.warning(f"⚠️ Error renderizando/subiendo MP4 de Rodolfo: {e}")
+    finally:
+        try:
+            os.unlink(plan_path)
+        except Exception:
+            pass
+    return video_preview_url, video_storage_path, video_error
+
+
+def renderizar_videos_pendientes_rodolfo(sb: Any) -> None:
+    """Si alguna propuesta de Rodolfo se guardó con plan_video pero sin MP4, la renderiza y sube ahora."""
+    reel_script = REPO_ROOT / "autopilot" / "generar_reel.py"
+    if not reel_script.exists():
+        return
+    res = sb.table("ia_propuestas").select("*").eq("agente_slug", "rodolfo").order("created_at", desc=True).limit(5).execute()
+    for prop in (res.data or []):
+        if prop.get("estado") == "rechazada":
+            continue
+        payload = prop.get("payload_json") or prop.get("datos_json") or {}
+        if payload.get("video_preview_url") or not payload.get("plan_video"):
+            continue
+        log.info(f"🎬 Reintentando renderizar MP4 pendiente para propuesta #{prop['id']}...")
+        url, path, err = _renderizar_y_subir_reel(sb, payload["plan_video"], reel_script)
+        payload["video_preview_url"] = url
+        payload["video_storage_path"] = path
+        payload["video_error"] = err
+        if url:
+            payload["resultado_ejecucion"] = "Vídeo MP4 de Rodolfo renderizado y listo para descargar."
+        sb.table("ia_propuestas").update({"datos_json": payload, "payload_json": payload}).eq("id", prop["id"]).execute()
+        if url:
+            actualizar_agente(sb, "rodolfo", "esperando_ok", f"🎬 MP4 listo: {prop['titulo'][:60]}")
+        break
         "plan_video": plan,
         "copy_redes": plan.get("copy_publicacion") or plan.get("tema_elegido"),
         "destino_sugerido": "YouTube Shorts / TikTok / Instagram",
@@ -928,6 +982,7 @@ def main() -> None:
 
     ejecutar_propuestas_aprobadas(sb, uri_logo)
     compilar_cursos_pendientes_pdfs(sb, uri_logo)
+    renderizar_videos_pendientes_rodolfo(sb)
 
     mapa_solo = {
         "solo_rodolfo_video": "rodolfo",

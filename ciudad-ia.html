@@ -577,6 +577,9 @@
       if (d.video_preview_url) {
         return `<div class="prop-preview">${resBanner}<video controls preload="metadata" src="${d.video_preview_url}" style="width:100%;max-height:360px;border-radius:10px;background:#000"></video><div style="font-size:12.5px;color:var(--muted);margin:8px 0">${d.copy_redes || ""}</div><a href="${d.video_preview_url}" target="_blank" download class="btn" style="padding:6px 12px;font-size:12px">⬇️ Descargar MP4</a></div>`;
       }
+      if (d.plan_video && !d.video_preview_url) {
+        return `<div class="prop-preview">${resBanner}<div style="padding:8px 10px;border-radius:10px;background:rgba(234,179,8,0.12);border:1px solid rgba(234,179,8,0.35);color:#fde047;font-size:12px;margin-bottom:8px">⏳ El guion está listo, pero el archivo MP4 aún no se terminó de renderizar/subir.${d.video_error ? `<div style="margin-top:4px;color:#fca5a5;font-family:var(--mono);font-size:11px">${esc(d.video_error).slice(0, 260)}</div>` : ""}</div><div style="font-size:12.5px;color:#cbd5e1;margin-bottom:8px"><strong>Guion:</strong> ${esc(d.plan_video.guion_locucion || "")}</div><a href="https://github.com/tecnocoreacademia/web/actions/workflows/tecnocore_city.yml" target="_blank" class="btn btn-sky" style="padding:6px 12px;font-size:12px">🎬 Renderizar MP4 en GitHub Actions →</a></div>`;
+      }
       if (d.curso_propuesto_json) {
         const c = d.curso_propuesto_json;
         const ex = d.examen_json || c.examen_json || {};

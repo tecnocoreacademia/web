@@ -419,11 +419,27 @@ def _renderizar_y_subir_reel(sb: Any, plan: Dict[str, Any], reel_script: Path) -
         )
         mp4_local = REPO_ROOT / "autopilot" / "salida_reels" / "reel_tecnocore.mp4"
         if proc.returncode == 0 and mp4_local.exists():
+            mp4_bytes = mp4_local.read_bytes()
             fname = f"previews_videos/rodolfo_{slugify(plan.get('tema_elegido','reel'))}_{int(time.time())}.mp4"
-            sb.storage.from_("entregas").upload(fname, mp4_local.read_bytes(), {"content-type": "video/mp4", "upsert": "true"})
-            video_preview_url = sb.storage.from_("entregas").get_public_url(fname)
-            video_storage_path = fname
-            log.info(f"🎬 Rodolfo subió preview MP4 real: {fname}")
+            # Crear bucket público videos-ia si no existe (entregas suele restringir video/mp4)
+            try:
+                sb.storage.create_bucket("videos-ia", options={"public": True, "allowed_mime_types": ["video/mp4", "video/webm"]})
+            except Exception:
+                pass
+            uploaded = False
+            last_err = ""
+            for bucket in ("videos-ia", "entregas"):
+                try:
+                    sb.storage.from_(bucket).upload(fname, mp4_bytes, {"content-type": "video/mp4", "upsert": "true"})
+                    video_preview_url = sb.storage.from_(bucket).get_public_url(fname)
+                    video_storage_path = f"{bucket}/{fname}"
+                    uploaded = True
+                    log.info(f"🎬 Rodolfo subió preview MP4 real en bucket '{bucket}': {fname}")
+                    break
+                except Exception as up_e:
+                    last_err = str(up_e)
+            if not uploaded:
+                video_error = f"Error subiendo MP4: {last_err}"
         else:
             tail = ((proc.stderr or "") + "\n" + (proc.stdout or "")).strip()[-600:]
             video_error = f"generar_reel.py exit={proc.returncode}: {tail}"

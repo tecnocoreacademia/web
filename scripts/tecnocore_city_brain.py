@@ -462,10 +462,6 @@ def renderizar_videos_pendientes_rodolfo(sb: Any) -> None:
         if url:
             actualizar_agente(sb, "rodolfo", "esperando_ok", f"🎬 MP4 listo: {prop['titulo'][:60]}")
         break
-        "plan_video": plan,
-        "copy_redes": plan.get("copy_publicacion") or plan.get("tema_elegido"),
-        "destino_sugerido": "YouTube Shorts / TikTok / Instagram",
-    }
 
 
 def producir_curso_paco(snap: Dict[str, Any], foco: str) -> Dict[str, Any]:

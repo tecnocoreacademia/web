@@ -51,40 +51,156 @@
     .btn-gold { background: linear-gradient(135deg, #eab308, #d97706); border: 0; color: #090d16; }
     .btn-red { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.45); color: #fca5a5; }
 
-    .wrap { max-width: 1360px; margin: 0 auto; padding: 20px 18px 70px; }
+    .wrap { max-width: 1420px; margin: 0 auto; padding: 18px 18px 70px; }
     .war-bar {
       background: linear-gradient(135deg, rgba(6,182,212,0.12), rgba(19,28,49,0.95));
-      border: 1px solid rgba(6,182,212,0.35); border-radius: 20px; padding: 18px 22px;
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 20px;
+      border: 1px solid rgba(6,182,212,0.35); border-radius: 20px; padding: 16px 22px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 16px;
     }
-    .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 22px; }
-    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; }
-    .kpi-lbl { font: 700 10.5px var(--mono); color: var(--muted); text-transform: uppercase; }
-    .kpi-val { font: 900 24px var(--mono); margin-top: 4px; color: var(--sky); }
+    .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin-bottom: 18px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+    .kpi-lbl { font: 700 10px var(--mono); color: var(--muted); text-transform: uppercase; }
+    .kpi-val { font: 900 22px var(--mono); margin-top: 3px; color: var(--sky); }
 
-    /* MAPA DE LOS 9 DISTRITOS */
-    .districts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-bottom: 26px; }
-    .agent-card {
-      background: var(--card); border: 1.5px solid var(--border); border-radius: 18px; padding: 16px;
-      display: flex; flex-direction: column; justify-content: space-between; gap: 10px; cursor: pointer; transition: .2s;
+    /* TABS DE VISTA */
+    .view-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+    .vtab { padding: 9px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--muted); font: 700 13px var(--sans); transition: .18s; }
+    .vtab.active { background: linear-gradient(135deg, rgba(6,182,212,0.22), rgba(16,185,129,0.14)); border-color: var(--sky); color: #fff; }
+
+    /* MAPA DE LA CIUDAD CON PERSONITAS */
+    .city-stage {
+      background: radial-gradient(circle at 50% 15%, #162447 0%, #090e1a 72%);
+      border: 1.5px solid rgba(6,182,212,0.32); border-radius: 22px; padding: 18px; margin-bottom: 20px;
+      position: relative; overflow: hidden;
     }
-    .agent-card:hover, .agent-card.active { border-color: var(--sky); transform: translateY(-2px); box-shadow: 0 12px 28px rgba(6,182,212,0.16); }
-    .agent-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .agent-ava { width: 42px; height: 42px; border-radius: 12px; background: rgba(6,182,212,0.14); border: 1px solid rgba(6,182,212,0.4); display: grid; place-items: center; font-size: 20px; flex-shrink: 0; }
-    .state-pill { font: 700 10.5px var(--mono); padding: 3px 9px; border-radius: 99px; background: rgba(16,185,129,0.14); color: #34d399; }
-    .state-pill.esperando_ok { background: rgba(234,179,8,0.16); color: #fde047; }
-    .state-pill.en_junta { background: rgba(168,85,247,0.18); color: #d8b4fe; }
-    .bubble { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: 12.5px; color: #cbd5e1; line-height: 1.5; }
+    .city-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .city-map {
+      position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+      padding: 12px; border-radius: 18px;
+      background-image:
+        linear-gradient(rgba(6,182,212,0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(6,182,212,0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+      border: 1px dashed rgba(148,163,184,0.18);
+    }
+    @media (max-width: 1024px) { .city-map { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 640px) { .city-map { grid-template-columns: 1fr; } }
 
-    /* LAYOUT INFERIOR: SALA DE JUNTAS + BANDEJA */
-    .main-split { display: grid; grid-template-columns: 0.92fr 1.08fr; gap: 20px; align-items: start; }
-    @media (max-width: 1020px) { .main-split { grid-template-columns: 1fr; } }
-    .panel-box { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 20px; }
-    .chat-msg { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 11px 14px; margin-bottom: 10px; font-size: 13px; }
-    .tag { font: 800 10px var(--mono); padding: 2px 7px; border-radius: 6px; text-transform: uppercase; background: rgba(6,182,212,0.16); color: var(--sky); }
-    .prop-card { background: var(--bg2); border: 1.5px solid var(--border); border-radius: 18px; padding: 18px; margin-bottom: 16px; }
-    .prop-preview { margin: 12px 0; background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
-    .tc-input { width: 100%; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; color: var(--text); font-family: var(--sans); font-size: 13.5px; outline: none; }
+    .district-bldg {
+      background: rgba(15,23,42,0.88); border: 1px solid rgba(148,163,184,0.2); border-radius: 16px;
+      padding: 12px 12px 14px; position: relative; backdrop-filter: blur(8px);
+    }
+    .district-bldg.ayuntamiento { border-color: rgba(234,179,8,0.4); background: linear-gradient(180deg, rgba(234,179,8,0.08), rgba(15,23,42,0.92)); }
+    .bldg-sign {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      font: 800 11px var(--mono); text-transform: uppercase; letter-spacing: .04em; color: var(--sky);
+      padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid rgba(148,163,184,0.14);
+    }
+    .citizens-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+
+    .citizen {
+      background: rgba(19,28,49,0.92); border: 1.5px solid rgba(148,163,184,0.18); border-radius: 14px;
+      padding: 10px; cursor: pointer; transition: .2s; position: relative; display: flex; flex-direction: column; gap: 8px;
+    }
+    .citizen:hover, .citizen.active { border-color: var(--sky); transform: translateY(-3px); box-shadow: 0 10px 24px rgba(6,182,212,0.2); }
+    .citizen.active { background: rgba(6,182,212,0.12); }
+    .citizen-top { display: flex; align-items: center; gap: 10px; }
+    .person-svg-wrap { position: relative; width: 48px; height: 52px; flex-shrink: 0; display: grid; place-items: center; }
+    .person-svg-wrap.trabajando svg { animation: bobWork 1.4s ease-in-out infinite; }
+    .person-svg-wrap.en_junta svg { animation: bobTalk 1s ease-in-out infinite; }
+    .person-svg-wrap.esperando_ok svg { animation: waveHand 1.6s ease-in-out infinite; }
+    @keyframes bobWork { 0%,100%{ transform: translateY(0); } 50%{ transform: translateY(-3px); } }
+    @keyframes bobTalk { 0%,100%{ transform: scale(1); } 50%{ transform: scale(1.06); } }
+    @keyframes waveHand { 0%,100%{ transform: rotate(0deg); } 25%{ transform: rotate(-4deg); } 75%{ transform: rotate(4deg); } }
+
+    .pend-dot {
+      position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px;
+      border-radius: 99px; background: var(--gold); color: #090d16; font: 900 11px var(--mono);
+      display: grid; place-items: center; border: 2px solid #0f172a;
+    }
+    .state-pill { font: 700 9.5px var(--mono); padding: 2px 7px; border-radius: 99px; background: rgba(16,185,129,0.15); color: #34d399; display: inline-block; }
+    .state-pill.esperando_ok { background: rgba(234,179,8,0.18); color: #fde047; }
+    .state-pill.en_junta { background: rgba(168,85,247,0.2); color: #d8b4fe; }
+    .state-pill.trabajando { background: rgba(6,182,212,0.2); color: #67e8f9; }
+    .state-pill.reposo { background: rgba(148,163,184,0.16); color: #cbd5e1; }
+
+    .speech-bubble {
+      position: relative; background: #0b1322; border: 1px solid rgba(148,163,184,0.2); border-radius: 10px;
+      padding: 8px 10px; font-size: 11.8px; color: #e2e8f0; line-height: 1.42;
+    }
+    .speech-bubble::before {
+      content: ""; position: absolute; top: -6px; left: 18px; width: 10px; height: 10px;
+      background: #0b1322; border-left: 1px solid rgba(148,163,184,0.2); border-top: 1px solid rgba(148,163,184,0.2);
+      transform: rotate(45deg);
+    }
+
+    /* LAYOUT INFERIOR: CHAT WHATSAPP + BANDEJA */
+    .main-split { display: grid; grid-template-columns: 0.96fr 1.04fr; gap: 20px; align-items: start; }
+    .main-split.single { grid-template-columns: 1fr; }
+    @media (max-width: 1040px) { .main-split { grid-template-columns: 1fr; } }
+    .panel-box { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 18px; }
+
+    /* ESTILO CHAT DE WHATSAPP */
+    .wa-phone {
+      border-radius: 18px; overflow: hidden; border: 1px solid rgba(148,163,184,0.22);
+      background: #0b141a; display: flex; flex-direction: column; max-height: 760px;
+    }
+    .wa-head {
+      background: #202c33; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .wa-group-ava {
+      width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #00a884, #06b6d4);
+      display: grid; place-items: center; font-size: 19px; flex-shrink: 0;
+    }
+    .wa-body {
+      padding: 14px; overflow-y: auto; flex: 1; min-height: 360px; max-height: 560px;
+      background-color: #0b141a;
+      background-image: radial-gradient(rgba(255,255,255,0.04) 1px, transparent 1px);
+      background-size: 20px 20px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .wa-date-pill {
+      align-self: center; background: #182229; color: #8696a0; font: 700 11px var(--mono);
+      padding: 4px 12px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.06);
+    }
+    .wa-row { display: flex; align-items: flex-end; gap: 8px; max-width: 94%; }
+    .wa-row.boss { align-self: flex-end; flex-direction: row-reverse; }
+    .wa-msg {
+      background: #202c33; border-radius: 14px; border-top-left-radius: 4px; padding: 9px 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.28); flex: 1; border: 1px solid rgba(255,255,255,0.05);
+    }
+    .wa-row.boss .wa-msg { background: #005c4b; border-top-left-radius: 14px; border-top-right-radius: 4px; }
+    .wa-row.highlight .wa-msg { border-color: var(--sky); box-shadow: 0 0 0 2px rgba(6,182,212,0.35); }
+    .wa-sender { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: 12px; font-weight: 800; }
+    .wa-reply-quote {
+      background: rgba(0,0,0,0.26); border-left: 3px solid var(--sky); border-radius: 6px;
+      padding: 5px 8px; margin-bottom: 6px; font-size: 11.5px; color: #cbd5e1;
+    }
+    .wa-text { font-size: 13.2px; color: #e9edef; line-height: 1.5; white-space: pre-line; }
+    .wa-meta { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 4px; font: 600 10px var(--mono); color: #8696a0; }
+    .wa-foot {
+      background: #202c33; padding: 10px 12px; display: flex; gap: 8px; align-items: center;
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }
+    .wa-input {
+      flex: 1; background: #2a3942; border: 0; border-radius: 22px; padding: 10px 16px;
+      color: #e9edef; font-family: var(--sans); font-size: 13.5px; outline: none;
+    }
+    .wa-send {
+      width: 40px; height: 40px; border-radius: 50%; border: 0; background: #00a884; color: #090d16;
+      font-weight: 900; font-size: 16px; display: grid; place-items: center; flex-shrink: 0;
+    }
+    .wa-send:hover { background: #06cf9c; }
+
+    .tag { font: 800 9.5px var(--mono); padding: 2px 6px; border-radius: 6px; text-transform: uppercase; background: rgba(6,182,212,0.16); color: var(--sky); }
+    .tag.alerta { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .tag.acuerdo { background: rgba(16,185,129,0.2); color: #6ee7b7; }
+    .tag.debate { background: rgba(234,179,8,0.2); color: #fde047; }
+
+    .prop-card { background: var(--bg2); border: 1.5px solid var(--border); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
+    .prop-preview { margin: 10px 0; background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+    .tc-input { width: 100%; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; color: var(--text); font-family: var(--sans); font-size: 13px; outline: none; }
     .tc-input:focus { border-color: var(--sky); }
   </style>
 </head>
@@ -127,28 +243,62 @@
       <div class="kpi"><div class="kpi-lbl">Cupo Email Hoy</div><div class="kpi-val" id="kpi-mail">0 / 40</div></div>
     </section>
 
-    <!-- MAPA DE LOS 9 DISTRITOS -->
-    <h2 style="font-size:18px;margin-bottom:12px">🏙️ Mapa de los 9 Distritos <small style="font-size:12px;color:var(--muted);font-weight:500">(clica un agente para filtrar sus propuestas)</small></h2>
-    <section class="districts-grid" id="districts-grid"></section>
+    <!-- PESTAÑAS DE ORGANIZACIÓN -->
+    <div class="view-tabs">
+      <button type="button" class="vtab active" data-tab="todo" onclick="cambiarVista('todo', this)">👁️ Vista Completa</button>
+      <button type="button" class="vtab" data-tab="ciudad" onclick="cambiarVista('ciudad', this)">🏙️ Ciudad + Chat WhatsApp</button>
+      <button type="button" class="vtab" data-tab="bandeja" onclick="cambiarVista('bandeja', this)">📥 Bandeja «Tú Mandas» (<span id="tab-pend-badge">0</span>)</button>
+      <button type="button" class="btn" style="margin-left:auto;padding:7px 12px;font-size:12px" onclick="cargarCiudad()">🔄 Actualizar</button>
+    </div>
 
-    <!-- SALA DE JUNTAS + BANDEJA TÚ MANDAS -->
-    <section class="main-split">
-      <!-- SALA DE JUNTAS + BUZÓN DEL JEFE -->
-      <div class="panel-box">
-        <h2 style="font-size:18px;margin-bottom:12px">🏛️ Sala de Juntas en Vivo</h2>
-        <form onsubmit="event.preventDefault(); enviarTemaBuzon();" style="display:flex;gap:8px;margin-bottom:16px">
-          <input id="buzon-tema-in" class="tc-input" placeholder="Tirar tema a la próxima Junta (ej. Plan 10 alumnos gratis)...">
-          <button type="submit" class="btn btn-gold" style="white-space:nowrap">Enviar →</button>
-        </form>
-        <div id="junta-hilo"><div style="color:var(--muted);font-size:13px">Cargando última acta de la Junta...</div></div>
+    <!-- MAPA DE LA CIUDAD CON PERSONITAS ANIMADAS -->
+    <section class="city-stage" id="sec-ciudad">
+      <div class="city-header">
+        <div>
+          <h2 style="font-size:18px">🏙️ Ciudad TecnoCore · Tus 9 Personitas en Directo</h2>
+          <p style="font-size:12px;color:var(--muted)">Clica en cualquier personita para ver sus mensajes en el WhatsApp y filtrar sus propuestas.</p>
+        </div>
+        <button type="button" id="btn-clear-filter" class="btn" style="display:none;padding:6px 12px;font-size:12px" onclick="seleccionarAgente('')">✕ Ver los 9 agentes</button>
+      </div>
+      <div class="city-map" id="districts-grid"></div>
+    </section>
+
+    <!-- CHAT ESTILO WHATSAPP + BANDEJA TÚ MANDAS -->
+    <section class="main-split" id="main-split">
+      <!-- SALA DE JUNTAS ESTILO WHATSAPP -->
+      <div class="panel-box" id="sec-whatsapp" style="padding:14px">
+        <div class="wa-phone">
+          <div class="wa-head">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0">
+              <div class="wa-group-ava">🏛️</div>
+              <div style="min-width:0">
+                <div style="font:700 14.5px var(--display);color:#e9edef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Junta Directiva TecnoCore (9)</div>
+                <div style="font-size:11px;color:#8696a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Rodolfo, Paco, Keka, Carmela, Pili, Lolo, Rufi, Evaristo, Facundo</div>
+              </div>
+            </div>
+            <select id="select-reunion" class="tc-input" style="width:auto;max-width:170px;padding:5px 8px;font-size:11.5px;background:#2a3942;border:0" onchange="renderJuntas()">
+              <option value="0">Última Junta</option>
+            </select>
+          </div>
+          <div class="wa-body" id="junta-hilo">
+            <div class="wa-date-pill">Cargando mensajes del grupo...</div>
+          </div>
+          <form class="wa-foot" onsubmit="event.preventDefault(); enviarTemaBuzon();">
+            <input id="buzon-tema-in" class="wa-input" placeholder="Escribe un tema o orden al grupo para la próxima Junta...">
+            <button type="submit" class="wa-send" title="Enviar al buzón de la Junta">➤</button>
+          </form>
+        </div>
       </div>
 
       <!-- BANDEJA CENTRAL TÚ MANDAS -->
-      <div class="panel-box">
+      <div class="panel-box" id="sec-bandeja">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
-          <h2 style="font-size:18px">📥 Bandeja «Tú Mandas»</h2>
+          <div>
+            <h2 style="font-size:18px">📥 Bandeja «Tú Mandas»</h2>
+            <div id="filtro-activo-lbl" style="font-size:12px;color:var(--sky);margin-top:2px">Mostrando todos los agentes</div>
+          </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button type="button" class="btn" style="padding:5px 10px;font-size:11.5px" onclick="filtroAgente='';renderPropuestas()">Todos</button>
+            <button type="button" class="btn" style="padding:5px 10px;font-size:11.5px" onclick="seleccionarAgente('')">Todos</button>
             <select id="filtro-estado-prop" class="tc-input" style="width:auto;padding:6px 10px;font-size:12px" onchange="renderPropuestas()">
               <option value="pendiente">Pendientes de OK</option>
               <option value="aprobada">Aprobadas</option>
@@ -165,7 +315,80 @@
 
   <script>
     const ICONS = { rodolfo: "🎬", paco: "📚", keka: "🔍", carmela: "🎯", pili: "📧", lolo: "🔥", rufi: "🛡️", evaristo: "🖍️", facundo: "🧾" };
-    let agentesCache = [], propuestasCache = [], filtroAgente = "";
+    const AGENT_STYLE = {
+      rodolfo:  { color: "#06b6d4", shirt: "#0284c7", hair: "#1e293b", prop: "🎬", district: 1 },
+      paco:     { color: "#10b981", shirt: "#059669", hair: "#451a03", prop: "📚", district: 2 },
+      evaristo: { color: "#f97316", shirt: "#ea580c", hair: "#64748b", prop: "🖍️", district: 2 },
+      keka:     { color: "#f59e0b", shirt: "#d97706", hair: "#78350f", prop: "🔍", district: 3 },
+      rufi:     { color: "#ef4444", shirt: "#dc2626", hair: "#312e81", prop: "🛡️", district: 3 },
+      carmela:  { color: "#ec4899", shirt: "#db2777", hair: "#4a044e", prop: "🎯", district: 4 },
+      pili:     { color: "#a855f7", shirt: "#9333ea", hair: "#3b0764", prop: "📧", district: 4 },
+      lolo:     { color: "#3b82f6", shirt: "#2563eb", hair: "#172554", prop: "🔥", district: 5 },
+      facundo:  { color: "#14b8a6", shirt: "#0f766e", hair: "#cbd5e1", prop: "🧾", district: 5 }
+    };
+    const DISTRITOS = [
+      { id: 1, titulo: "🎬 Estudio Multimedia", sub: "Reels, Shorts & MP4", cls: "" },
+      { id: 2, titulo: "📚 Facultad Curricular", sub: "Cursos, Tests & Boli Rojo", cls: "" },
+      { id: 3, titulo: "🛡️ Torre SEO & QA Web", sub: "Google, Guías & HTML", cls: "" },
+      { id: 4, titulo: "🎯 Agencia de Crecimiento", sub: "Leads, WhatsApp & Emails", cls: "" },
+      { id: 5, titulo: "🏛️ Ayuntamiento & Club", sub: "Retos, Costes 0€ & Finanzas", cls: "ayuntamiento" }
+    ];
+    let agentesCache = [], propuestasCache = [], reunionesCache = [], buzonCache = [], filtroAgente = "";
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+    }
+
+    function personitaSvg(slug, size = 48) {
+      const st = AGENT_STYLE[slug] || { color: "#06b6d4", shirt: "#0284c7", hair: "#1e293b", prop: "🤖" };
+      const isGlasses = slug === "facundo" || slug === "evaristo" || slug === "keka";
+      return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <ellipse cx="32" cy="59" rx="16" ry="4" fill="rgba(0,0,0,0.45)"/>
+        <path d="M16 56C16 44 22 39 32 39C42 39 48 44 48 56H16Z" fill="${st.shirt}"/>
+        <path d="M27 39L32 45L37 39" fill="#e2e8f0"/>
+        <circle cx="32" cy="24" r="13" fill="#fed7aa"/>
+        <path d="M19 22C19 13 25 9 32 9C39 9 45 13 45 22C42 17 37 16 32 16C27 16 22 17 19 22Z" fill="${st.hair}"/>
+        <circle cx="27" cy="24" r="2.1" fill="#0f172a"/>
+        <circle cx="37" cy="24" r="2.1" fill="#0f172a"/>
+        ${isGlasses ? `<rect x="22.5" y="20.5" width="8.5" height="6.5" rx="2" stroke="#0f172a" stroke-width="1.6" fill="rgba(255,255,255,0.2)"/><rect x="33" y="20.5" width="8.5" height="6.5" rx="2" stroke="#0f172a" stroke-width="1.6" fill="rgba(255,255,255,0.2)"/><line x1="31" y1="23.5" x2="33" y2="23.5" stroke="#0f172a" stroke-width="1.6"/>` : ""}
+        <path d="M28 30C29.5 32 34.5 32 36 30" stroke="#9a3412" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="51" cy="45" r="10" fill="#0f172a" stroke="${st.color}" stroke-width="2"/>
+        <text x="51" y="49" text-anchor="middle" font-size="11">${st.prop}</text>
+      </svg>`;
+    }
+
+    function cambiarVista(tab, btn) {
+      document.querySelectorAll(".vtab").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      const ciudad = document.getElementById("sec-ciudad");
+      const wa = document.getElementById("sec-whatsapp");
+      const band = document.getElementById("sec-bandeja");
+      const split = document.getElementById("main-split");
+      if (tab === "todo") {
+        ciudad.style.display = ""; wa.style.display = ""; band.style.display = "";
+        split.classList.remove("single");
+      } else if (tab === "ciudad") {
+        ciudad.style.display = ""; wa.style.display = ""; band.style.display = "none";
+        split.classList.add("single");
+      } else if (tab === "bandeja") {
+        ciudad.style.display = "none"; wa.style.display = "none"; band.style.display = "";
+        split.classList.add("single");
+      }
+    }
+
+    function seleccionarAgente(slug) {
+      filtroAgente = (filtroAgente === slug) ? "" : slug;
+      const btnClear = document.getElementById("btn-clear-filter");
+      const lbl = document.getElementById("filtro-activo-lbl");
+      if (btnClear) btnClear.style.display = filtroAgente ? "" : "none";
+      if (lbl) {
+        const ag = agentesCache.find(x => x.slug === filtroAgente);
+        lbl.textContent = filtroAgente ? `Filtrando por ${ag?.nombre || filtroAgente} (${ag?.apodo || ""})` : "Mostrando todos los agentes";
+      }
+      renderAgentes();
+      renderJuntas();
+      renderPropuestas();
+    }
 
     function showToast(msg, isError = false) {
       let el = document.getElementById("ciudad-toast");
@@ -195,18 +418,30 @@
         const res = await window.TC_API.ciudad.resumen();
         agentesCache = res.agentes || [];
         propuestasCache = res.propuestas || [];
+        reunionesCache = res.reuniones || [];
+        buzonCache = res.buzon || [];
         const stats = res.stats || {};
         const alumnos = stats.alumnos_activos || 0;
+        const pend = propuestasCache.filter(p => p.estado === "pendiente").length;
+
         document.getElementById("war-mode-pill").textContent = alumnos < 5 ? `🚀 MODO CAPTACIÓN · ${alumnos} ALUMNOS` : `📈 MODO CRECIMIENTO · ${alumnos} ALUMNOS`;
-        document.getElementById("kpi-pend").textContent = propuestasCache.filter(p => p.estado === "pendiente").length;
+        document.getElementById("kpi-pend").textContent = pend;
+        document.getElementById("tab-pend-badge").textContent = pend;
         document.getElementById("kpi-vid").textContent = propuestasCache.filter(p => (p.payload_json?.video_preview_url || p.datos_json?.video_preview_url)).length;
         document.getElementById("kpi-cur").textContent = propuestasCache.filter(p => p.agente_slug === "paco" || p.tipo_accion === "nuevo_curso").length;
         document.getElementById("kpi-vis").textContent = stats.visitas_7d || 0;
         document.getElementById("kpi-usr").textContent = `${stats.usuarios_total || 0} / ${alumnos}`;
         document.getElementById("kpi-mail").textContent = `${stats.emails_hoy || 0} / 40`;
 
+        const sel = document.getElementById("select-reunion");
+        if (sel) {
+          sel.innerHTML = reunionesCache.length
+            ? reunionesCache.map((r, i) => `<option value="${i}">${i === 0 ? "Última" : "Acta"} · ${new Date(r.created_at || r.fecha || r.fecha_inicio).toLocaleDateString("es-ES")}</option>`).join("")
+            : `<option value="0">Sin actas aún</option>`;
+        }
+
         renderAgentes();
-        renderJuntas(res.reuniones || [], res.buzon || []);
+        renderJuntas();
         renderPropuestas();
       } catch (err) {
         showToast("❌ Error cargando Ciudad IA: " + (err.message || err), true);
@@ -214,54 +449,123 @@
     }
 
     function renderAgentes() {
-      document.getElementById("districts-grid").innerHTML = agentesCache.map(a => {
-        const slug = a.slug || "paco";
-        const count = propuestasCache.filter(p => p.agente_slug === slug && p.estado === "pendiente").length;
-        return `<div class="agent-card ${filtroAgente === slug ? 'active' : ''}" onclick="filtroAgente=(filtroAgente==='${slug}'?'':'${slug}');renderAgentes();renderPropuestas()">
-          <div class="agent-head">
-            <div style="display:flex;align-items:center;gap:10px">
-              <div class="agent-ava">${ICONS[slug] || "🤖"}</div>
-              <div>
-                <div style="font-weight:800;font-size:14.5px">${a.nombre}</div>
-                <div style="font-size:11px;color:var(--sky)">${a.apodo || a.departamento || ""}</div>
-              </div>
+      const grid = document.getElementById("districts-grid");
+      grid.innerHTML = DISTRITOS.map(dist => {
+        const miembros = agentesCache.filter(a => (AGENT_STYLE[a.slug]?.district || 5) === dist.id);
+        return `
+          <div class="district-bldg ${dist.cls}">
+            <div class="bldg-sign">
+              <span>${dist.titulo}</span>
+              <span style="font-size:10px;color:var(--muted);font-weight:600">${dist.sub}</span>
             </div>
-            <span class="state-pill ${a.estado || ''}">${a.estado || "activo"} ${count ? `(${count})` : ""}</span>
+            <div class="citizens-row">
+              ${miembros.map(a => {
+                const slug = a.slug || "paco";
+                const count = propuestasCache.filter(p => p.agente_slug === slug && p.estado === "pendiente").length;
+                const st = AGENT_STYLE[slug] || { color: "#06b6d4" };
+                const estado = a.estado || "reposo";
+                return `
+                  <div class="citizen ${filtroAgente === slug ? 'active' : ''}" onclick="seleccionarAgente('${slug}')">
+                    <div class="citizen-top">
+                      <div class="person-svg-wrap ${estado}">
+                        ${personitaSvg(slug, 48)}
+                        ${count ? `<span class="pend-dot" title="${count} propuestas esperando tu OK">${count}</span>` : ""}
+                      </div>
+                      <div style="min-width:0;flex:1">
+                        <div style="font:800 13.5px var(--display);color:${st.color};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.nombre)}</div>
+                        <div style="font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.apodo || a.departamento || "")}</div>
+                        <span class="state-pill ${estado}" style="margin-top:3px">${esc(estado)}</span>
+                      </div>
+                    </div>
+                    <div class="speech-bubble">“${esc(a.bocadillo_actual || a.bocadillo || "Listo para trabajar.")}”</div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
           </div>
-          <div class="bubble">${a.bocadillo_actual || a.bocadillo || "Listo para trabajar."}</div>
-        </div>`;
+        `;
       }).join("");
     }
 
-    function renderJuntas(reuniones, buzon = []) {
+    function renderJuntas() {
       const box = document.getElementById("junta-hilo");
-      const buzonHtml = buzon.length
-        ? `<div style="margin-bottom:14px;padding:10px 12px;border-radius:12px;background:rgba(234,179,8,0.1);border:1px solid rgba(234,179,8,0.35);font-size:12.5px">
-             <strong style="color:var(--gold)">📬 En cola para la próxima Junta (${buzon.length}):</strong>
-             ${buzon.map(b => `<div style="margin-top:4px;color:#fde68a">• ${b.tema}</div>`).join("")}
-           </div>`
-        : "";
-      if (!reuniones.length) {
-        box.innerHTML = buzonHtml + `<div style="color:var(--muted);font-size:13px">Aún no hay actas registradas. Pulsa <strong>Convocar Junta ahora</strong>.</div>`;
-        return;
+      const selIdx = parseInt(document.getElementById("select-reunion")?.value || "0", 10) || 0;
+      const r = reunionesCache[selIdx];
+
+      let html = "";
+      if (r) {
+        const fechaR = new Date(r.created_at || r.fecha || r.fecha_inicio);
+        const horaBase = fechaR.getTime();
+        html += `<div class="wa-date-pill">${fechaR.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short", year: "numeric" })} · ${(r.modo_academia || "captacion_cero").toUpperCase()}</div>`;
+        html += `<div style="background:#182229;border:1px solid rgba(6,182,212,0.28);border-radius:12px;padding:10px 12px;font-size:12.5px;color:#cbd5e1">
+          <div style="font-weight:800;color:var(--sky);margin-bottom:3px">📌 ${esc(r.titulo || "Junta de Dirección")}</div>
+          <div>${esc(r.resumen_ejecutivo || r.acta_resumen || "")}</div>
+        </div>`;
+
+        const msgs = Array.isArray(r.mensajes_json) ? r.mensajes_json : [];
+        if (!msgs.length) {
+          html += `<div class="wa-date-pill">Esta reunión no tiene mensajes de chat registrados.</div>`;
+        } else {
+          msgs.forEach((m, idx) => {
+            const slug = m.agente_slug || "paco";
+            const ag = agentesCache.find(x => x.slug === slug);
+            const st = AGENT_STYLE[slug] || { color: "#06b6d4" };
+            const horaStr = new Date(horaBase + idx * 60000).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+            const isHi = filtroAgente && (slug === filtroAgente || m.responde_a === filtroAgente);
+            const citedMsg = m.responde_a ? msgs.find(x => x.agente_slug === m.responde_a) : null;
+
+            html += `
+              <div class="wa-row ${isHi ? 'highlight' : ''}">
+                <div style="flex-shrink:0;cursor:pointer" onclick="seleccionarAgente('${slug}')" title="Filtrar por ${esc(ag?.nombre || slug)}">
+                  ${personitaSvg(slug, 34)}
+                </div>
+                <div class="wa-msg">
+                  <div class="wa-sender">
+                    <span style="color:${st.color};cursor:pointer" onclick="seleccionarAgente('${slug}')">${esc(ag?.nombre || slug)} <small style="font-weight:500;color:#8696a0">· ${esc(ag?.apodo || "")}</small></span>
+                    <span class="tag ${esc(m.etiqueta || 'debate')}">${esc(m.etiqueta || "debate")}</span>
+                  </div>
+                  ${m.responde_a ? `
+                    <div class="wa-reply-quote" style="border-left-color:${(AGENT_STYLE[m.responde_a]?.color || '#06b6d4')}">
+                      <strong style="color:${(AGENT_STYLE[m.responde_a]?.color || '#06b6d4')}">@${esc(m.responde_a)}</strong>
+                      ${citedMsg ? `<div>${esc(citedMsg.texto).slice(0, 95)}${citedMsg.texto.length > 95 ? "…" : ""}</div>` : ""}
+                    </div>
+                  ` : ""}
+                  <div class="wa-text">${esc(m.texto)}</div>
+                  <div class="wa-meta"><span>${horaStr}</span><span style="color:#53bdeb">✓✓</span></div>
+                </div>
+              </div>
+            `;
+          });
+        }
+
+        const acuerdos = Array.isArray(r.acuerdos_json) ? r.acuerdos_json : [];
+        if (acuerdos.length) {
+          html += `<div style="background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);border-radius:12px;padding:10px 12px;font-size:12px;color:#a7f3d0">
+            <strong>🤝 Acuerdos cerrados:</strong>
+            ${acuerdos.map(a => `<div style="margin-top:3px">• ${esc(a)}</div>`).join("")}
+          </div>`;
+        }
+      } else {
+        html += `<div class="wa-date-pill">Sin actas registradas aún. Pulsa «Convocar Junta ahora».</div>`;
       }
-      const r = reuniones[0];
-      box.innerHTML = buzonHtml + `
-        <div style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border)">
-          <div style="font:800 11px var(--mono);color:var(--sky)">${(r.modo_academia || "captacion_cero").toUpperCase()} · ${new Date(r.created_at || r.fecha || r.fecha_inicio).toLocaleString("es-ES")}</div>
-          <h3 style="font-size:16px;margin:4px 0">${r.titulo || "Junta de Dirección"}</h3>
-          <p style="font-size:13px;color:var(--muted)">${r.resumen_ejecutivo || r.acta_resumen || ""}</p>
-        </div>
-        ${(r.mensajes_json || []).map(m => `
-          <div class="chat-msg">
-            <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-              <strong>${ICONS[m.agente_slug] || "🤖"} ${m.agente_slug} ${m.responde_a ? `<span style="color:var(--muted);font-weight:500">→ @${m.responde_a}</span>` : ""}</strong>
-              <span class="tag">${m.etiqueta || "debate"}</span>
+
+      if (buzonCache.length) {
+        html += `<div class="wa-date-pill" style="color:#fde047;border-color:rgba(234,179,8,0.35)">📬 Tu cola para la próxima Junta (${buzonCache.length})</div>`;
+        buzonCache.forEach(b => {
+          html += `
+            <div class="wa-row boss">
+              <div class="wa-msg">
+                <div class="wa-sender"><span style="color:#6ee7b7">Tú (Carlos · Jefe)</span><span class="tag">EN COLA</span></div>
+                <div class="wa-text">${esc(b.tema)}</div>
+                <div class="wa-meta"><span>${new Date(b.created_at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span><span>✓</span></div>
+              </div>
             </div>
-            <div style="color:#cbd5e1;line-height:1.5">${m.texto}</div>
-          </div>
-        `).join("")}
-      `;
+          `;
+        });
+      }
+
+      box.innerHTML = html;
+      box.scrollTop = box.scrollHeight;
     }
 
     function renderPreview(p) {

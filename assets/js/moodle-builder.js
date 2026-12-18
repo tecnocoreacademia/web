@@ -553,7 +553,7 @@ window.TCMoodleBuilder = (() => {
             currentCfg = saved.config;
           }
           window.tcToast && window.tcToast("Generando preguntas con IA...", "info");
-          const gen = await apiEx("examenes/generar-ia", "POST", { tema: titulo, cantidad: 5 });
+          const gen = await apiEx("examenes/generar-ia", "POST", { leccion_id: leccionId, tema: titulo, cantidad: 10 });
           const ins = await apiEx("examenes/preguntas", "POST", { examen_id: currentCfg.id, preguntas: gen.preguntas });
           preguntas = preguntas.concat(ins.preguntas || []);
           window.tcToast && window.tcToast("Preguntas añadidas ✓", "success");

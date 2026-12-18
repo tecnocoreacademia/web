@@ -263,6 +263,7 @@
         <button type="button" id="btn-clear-filter" class="btn" style="display:none;padding:6px 12px;font-size:12px" onclick="seleccionarAgente('')">✕ Ver los 9 agentes</button>
       </div>
       <div class="city-map" id="districts-grid"></div>
+      <div id="agent-command-panel" style="display:none;margin-top:16px;background:rgba(15,23,42,0.94);border:1.5px solid var(--sky);border-radius:18px;padding:16px"></div>
     </section>
 
     <!-- CHAT ESTILO WHATSAPP + BANDEJA TÚ MANDAS -->
@@ -318,15 +319,15 @@
   <script>
     const ICONS = { rodolfo: "🎬", paco: "📚", keka: "🔍", carmela: "🎯", pili: "📧", lolo: "🔥", rufi: "🛡️", evaristo: "🖍️", facundo: "🧾" };
     const AGENT_STYLE = {
-      rodolfo:  { color: "#06b6d4", shirt: "#0284c7", hair: "#1e293b", prop: "🎬", district: 1 },
-      paco:     { color: "#10b981", shirt: "#059669", hair: "#451a03", prop: "📚", district: 2 },
-      evaristo: { color: "#f97316", shirt: "#ea580c", hair: "#64748b", prop: "🖍️", district: 2 },
-      keka:     { color: "#f59e0b", shirt: "#d97706", hair: "#78350f", prop: "🔍", district: 3 },
-      rufi:     { color: "#ef4444", shirt: "#dc2626", hair: "#312e81", prop: "🛡️", district: 3 },
-      carmela:  { color: "#ec4899", shirt: "#db2777", hair: "#4a044e", prop: "🎯", district: 4 },
-      pili:     { color: "#a855f7", shirt: "#9333ea", hair: "#3b0764", prop: "📧", district: 4 },
-      lolo:     { color: "#3b82f6", shirt: "#2563eb", hair: "#172554", prop: "🔥", district: 5 },
-      facundo:  { color: "#14b8a6", shirt: "#0f766e", hair: "#cbd5e1", prop: "🧾", district: 5 }
+      rodolfo:  { color: "#06b6d4", shirt: "#0284c7", hair: "#1e293b", prop: "🎬", district: 1, mode: "solo_rodolfo_video", actions: ["🎬 Crear Reel/Short MP4 sobre subnetting o chmod", "🎬 Vídeo respondiendo duda real de Tecnito", "🎬 Vídeo promo Apertura Febrero 2027"] },
+      paco:     { color: "#10b981", shirt: "#059669", hair: "#451a03", prop: "📚", district: 2, mode: "solo_paco_curso", actions: ["📚 Crear curso completo (5+ temas + PDFs + Test 10 preg.)", "📝 Crear examen autocorregible de 10 preguntas", "📄 Compilar PDFs pendientes de cursos"] },
+      evaristo: { color: "#f97316", shirt: "#ea580c", hair: "#64748b", prop: "🖍️", district: 2, mode: "solo_evaristo_qa", actions: ["📝 Diseñar simulacro oficial de 10 preguntas", "🖍️ Auditar calidad de cursos y exámenes", "🔍 Revisar prácticas y tests pendientes"] },
+      keka:     { color: "#f59e0b", shirt: "#d97706", hair: "#78350f", prop: "🔍", district: 3, mode: "solo_keka_seo", actions: ["🔍 Redactar guía SEO HTML indexable", "🤖 Optimizar llms.txt y JSON-LD", "📈 Atacar keywords de exámenes SMR/ASIR"] },
+      rufi:     { color: "#ef4444", shirt: "#dc2626", hair: "#312e81", prop: "🛡️", district: 3, mode: "solo_rufi_web", actions: ["🛡️ Auditar fugas de conversión en portada y cursos", "📱 Revisar UX móvil y botones CTA", "🔧 Detectar enlaces rotos o fallos HTML"] },
+      carmela:  { color: "#ec4899", shirt: "#db2777", hair: "#4a044e", prop: "🎯", district: 4, mode: "solo_carmela_captacion", actions: ["🎯 Pack de guiones para captar en TikTok/Instagram", "📲 Plantilla de cierre por WhatsApp para leads", "🏫 Anuncio optimizado para Superprof/Discord"] },
+      pili:     { color: "#a855f7", shirt: "#9333ea", hair: "#3b0764", prop: "📧", district: 4, mode: "solo_pili_emails", actions: ["📧 Email prelanzamiento Alumnos Fundadores 2027", "🎁 Email de bienvenida con ficha gratuita", "🔥 Campaña aviso plazas clases particulares"] },
+      lolo:     { color: "#3b82f6", shirt: "#2563eb", hair: "#172554", prop: "🔥", district: 5, mode: "junta_completa", actions: ["🔥 Reto semanal viral para compartir en WhatsApp", "🏆 Mecánica de racha Día 1 / Día 3 / Día 7", "⚔️ Duelo 1vs1 SMR vs ASIR"] },
+      facundo:  { color: "#14b8a6", shirt: "#0f766e", hair: "#cbd5e1", prop: "🧾", district: 5, mode: "solo_facundo_cuentas", actions: ["🧾 Generar factura modelo PDF y revisar tarifas", "📊 Marcador hacia los primeros 100 alumnos", "🧹 Auditar cuota gratuita Storage / Actions"] }
     };
     const DISTRITOS = [
       { id: 1, titulo: "🎬 Estudio Multimedia", sub: "Reels, Shorts & MP4", cls: "" },
@@ -388,8 +389,45 @@
         lbl.textContent = filtroAgente ? `Filtrando por ${ag?.nombre || filtroAgente} (${ag?.apodo || ""})` : "Mostrando todos los agentes";
       }
       renderAgentes();
+      renderAgentCommandPanel();
       renderJuntas();
       renderPropuestas();
+    }
+
+    function renderAgentCommandPanel() {
+      const panel = document.getElementById("agent-command-panel");
+      if (!panel) return;
+      if (!filtroAgente) {
+        panel.style.display = "none";
+        return;
+      }
+      const a = agentesCache.find(x => x.slug === filtroAgente) || { slug: filtroAgente, nombre: filtroAgente };
+      const st = AGENT_STYLE[filtroAgente] || { color: "#06b6d4", mode: "junta_completa", actions: [] };
+      panel.style.display = "block";
+      panel.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px">
+          <div style="display:flex;align-items:center;gap:12px">
+            ${personitaSvg(filtroAgente, 46)}
+            <div>
+              <div style="font:800 16px var(--display);color:${st.color}">${esc(a.nombre)} <small style="color:var(--muted);font-weight:500">· ${esc(a.apodo || a.departamento || "")}</small></div>
+              <div style="font-size:12.5px;color:#cbd5e1">💬 “${esc(a.bocadillo_actual || a.bocadillo || "Listo para recibir órdenes.")}”</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a href="https://github.com/tecnocoreacademia/web/actions/workflows/tecnocore_city.yml" target="_blank" class="btn btn-gold" style="padding:7px 12px;font-size:12px">⚡ Ejecutar (${esc(st.mode)}) →</a>
+            <button type="button" class="btn" style="padding:7px 12px;font-size:12px" onclick="seleccionarAgente('')">✕ Cerrar</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+          ${(st.actions || []).map(act => `
+            <button type="button" class="btn" style="padding:6px 11px;font-size:12px;border-color:${st.color}55" onclick="encargarAgente('${filtroAgente}', ${JSON.stringify(act).replace(/"/g, '&quot;')})">${esc(act)}</button>
+          `).join("")}
+        </div>
+        <form onsubmit="event.preventDefault(); enviarOrdenDirecta('${filtroAgente}');" style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="orden-directa-in" class="tc-input" style="flex:1;min-width:240px" placeholder="Dile exactamente a ${esc(a.nombre)} lo que quieres que haga...">
+          <button type="submit" class="btn btn-sky" style="white-space:nowrap">🚀 Mandar orden a ${esc(a.nombre)}</button>
+        </form>
+      `;
     }
 
     function showToast(msg, isError = false) {
@@ -480,6 +518,9 @@
                       </div>
                     </div>
                     <div class="speech-bubble">“${esc(a.bocadillo_actual || a.bocadillo || "Listo para trabajar.")}”</div>
+                    <div style="display:flex;gap:6px;margin-top:2px">
+                      <button type="button" class="btn" style="flex:1;padding:5px 8px;font-size:11px;justify-content:center" onclick="event.stopPropagation(); abrirChatAgente('${slug}')">💬 Hablar / Mandar tarea</button>
+                    </div>
                   </div>
                 `;
               }).join("")}
@@ -801,6 +842,36 @@
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = "📄 Ver PDFs y Temas"; }
       }
+    }
+
+    async function abrirChatAgente(slug) {
+      if (filtroAgente !== slug) seleccionarAgente(slug);
+      const inp = document.getElementById("orden-directa-in");
+      if (inp) {
+        inp.scrollIntoView({ behavior: "smooth", block: "center" });
+        inp.focus();
+      }
+    }
+
+    async function encargarAgente(slug, textoOrden) {
+      const clean = String(textoOrden || "").trim();
+      if (!clean) return;
+      try {
+        await window.TC_API.ciudad.enviarBuzon(`[PARA @${slug}] ${clean}`);
+        const st = AGENT_STYLE[slug] || {};
+        showToast(`✅ Orden guardada para @${slug}. Lanza '${st.mode || "junta_completa"}' en Actions para que la ejecute ahora.`);
+        await cargarCiudad();
+      } catch (err) {
+        showToast("❌ " + (err.message || "Error enviando orden"), true);
+      }
+    }
+
+    async function enviarOrdenDirecta(slug) {
+      const inp = document.getElementById("orden-directa-in");
+      if (!inp || !inp.value.trim()) return;
+      const txt = inp.value.trim();
+      inp.value = "";
+      await encargarAgente(slug, txt);
     }
 
     async function pedirExamenIA() {

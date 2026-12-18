@@ -614,13 +614,23 @@ def producir_factura_modelo_facundo(sb: Any, uri_logo: str, snap: Dict[str, Any]
     }
 
 
-def generar_examen_completo_ia(titulo_tema: str, curso_titulo: str = "", num_preguntas: int = 8) -> Dict[str, Any]:
-    """Paco y Evaristo diseñan un examen autocorregible completo de FP (SMR/ASIR) con 5 tipos de preguntas."""
+def generar_examen_completo_ia(
+    titulo_tema: str,
+    curso_titulo: str = "",
+    num_preguntas: int = 10,
+    temas_contexto: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """Paco y Evaristo diseñan un examen autocorregible completo de 10 preguntas basado en los temas del bloque."""
+    ctx_txt = "\n".join(f"- {t}" for t in (temas_contexto or []) if t)
     prompt = f"""
 Sois Paco (Arquitecto de Tests) y Evaristo (Auditor QA Docente) de TecnoCore Academia.
-Diseñad un EXAMEN AUTOCORREGIBLE completo de {num_preguntas} preguntas reales para: "{titulo_tema}" {f'(curso "{curso_titulo}")' if curso_titulo else ''}.
-Mezcla tipos variados: opcion_unica, opcion_multiple, verdadero_falso, respuesta_corta (comandos Linux/SQL/IP) y rellenar_hueco.
-Devuelve JSON estricto:
+Diseñad un EXAMEN AUTOCORREGIBLE con EXACTAMENTE {num_preguntas} preguntas ÚNICAS y ESPECÍFICAS para: "{titulo_tema}" {f'del curso "{curso_titulo}"' if curso_titulo else ''}.
+
+TEMARIO REAL QUE ENTRA EN ESTE EXAMEN (basad las {num_preguntas} preguntas EXCLUSIVAMENTE en estos temas, sin repetir preguntas genéricas):
+{ctx_txt or f'- {titulo_tema} ({curso_titulo})'}
+
+Mezclad los 5 tipos: opcion_unica, opcion_multiple, verdadero_falso, respuesta_corta (comandos exactos) y rellenar_hueco.
+Devuelve JSON estricto con EXACTAMENTE {num_preguntas} elementos en "preguntas":
 {{
   "titulo": "Examen Autocorregible: {titulo_tema[:80]}",
   "descripcion": "Evaluación práctica diseñada por Paco y validada por Evaristo.",
@@ -697,10 +707,16 @@ def celebrar_junta_directiva(sb: Any, snap: Dict[str, Any], uri_logo: str, solo_
     tema_admin = ""
     buzon_id = None
     try:
-        bz = sb.table("ia_buzon_junta").select("*").eq("estado", "pendiente").order("created_at", desc=False).limit(1).execute()
-        if bz.data:
-            buzon_id = bz.data[0]["id"]
-            tema_admin = bz.data[0]["tema"]
+        bz_all = sb.table("ia_buzon_junta").select("*").eq("estado", "pendiente").order("created_at", desc=False).limit(20).execute().data or []
+        elegido = None
+        if solo_agente:
+            pref = f"[PARA @{solo_agente}]"
+            elegido = next((b for b in bz_all if pref.lower() in str(b.get("tema") or "").lower()), None)
+        if not elegido and bz_all:
+            elegido = bz_all[0]
+        if elegido:
+            buzon_id = elegido["id"]
+            tema_admin = re.sub(r"^\[PARA @[a-z0-9_]+\]\s*", "", str(elegido.get("tema") or ""), flags=re.IGNORECASE).strip()
     except Exception:
         pass
 
@@ -723,6 +739,11 @@ def celebrar_junta_directiva(sb: Any, snap: Dict[str, Any], uri_logo: str, solo_
             "prioridad": "alta",
             "estado": "pendiente",
         }).execute()
+        if buzon_id:
+            try:
+                sb.table("ia_buzon_junta").update({"estado": "debatido"}).eq("id", buzon_id).execute()
+            except Exception:
+                pass
         actualizar_agente(sb, solo_agente, "esperando_ok", "✅ Propuesta lista en tu bandeja.")
         return
 
@@ -946,8 +967,20 @@ def compilar_pdfs_curso_completo(sb: Any, curso_id: int, curso_titulo: str, uri_
                 if ex_id:
                     q_res = sb.table("examenes_preguntas").select("id").eq("examen_id", ex_id).execute().data or []
                     num_q = len(q_res)
-                if not ex_id or num_q < 5:
-                    ex_gen = generar_examen_completo_ia(lec.get("titulo") or b_tit, curso_titulo, 8)
+                if not ex_id or num_q < 10:
+                    b_num_actual = lec.get("bloque_numero") or 1
+                    temas_bloque = [
+                        f"{l.get('titulo')}: {(l.get('resumen_corto') or l.get('contenido_teoria') or '')[:180]}"
+                        for l in lecs
+                        if (l.get("bloque_numero") or 1) == b_num_actual and (l.get("tipo_item") or "leccion") != "examen_bloque"
+                    ]
+                    if not temas_bloque:
+                        temas_bloque = [
+                            f"{l.get('titulo')}: {(l.get('resumen_corto') or '')[:140]}"
+                            for l in lecs
+                            if (l.get("tipo_item") or "leccion") != "examen_bloque"
+                        ]
+                    ex_gen = generar_examen_completo_ia(lec.get("titulo") or b_tit, curso_titulo, 10, temas_bloque)
                     if not ex_id:
                         ins_cfg = sb.table("examenes_config").insert({
                             "leccion_id": lid,

@@ -799,9 +799,11 @@ def ejecutar_propuestas_aprobadas(sb: Any, uri_logo: str = "") -> None:
                 cp = payload["curso_propuesto_json"]
                 curso_id = payload.get("curso_creado_id")
                 if not curso_id:
-                    c_slug = slugify(cp.get("titulo") or prop["titulo"]) + f"-{int(time.time()) % 1000}"
+                    uniq = f"{int(time.time()) % 100000:05d}"
+                    raw_code = re.sub(r"[^A-Z0-9-]+", "", str(cp.get("codigo_curso") or "TC-IA").upper())[:13] or "TC-IA"
+                    c_slug = slugify(cp.get("titulo") or prop["titulo"]) + f"-{uniq}"
                     c_ins = sb.table("cursos").insert({
-                        "codigo_curso": str(cp.get("codigo_curso") or f"TC-{int(time.time()) % 9999}")[:20],
+                        "codigo_curso": f"{raw_code}-{uniq}"[:20],
                         "titulo": str(cp.get("titulo") or prop["titulo"])[:150],
                         "subtitulo": str(cp.get("subtitulo") or "")[:250],
                         "slug": c_slug,

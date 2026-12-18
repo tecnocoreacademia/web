@@ -591,6 +591,10 @@
 
         box.style.display = "block";
         window.switchAulaWs && window.switchAulaWs("practica");
+        if (data.config.modo === "autocorregible") {
+          const modEx = document.getElementById("modulo-examen");
+          if (modEx) modEx.style.display = "none";
+        }
         const c = data.config;
         const qs = data.preguntas;
         const ints = data.intentos || [];

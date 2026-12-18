@@ -215,6 +215,7 @@
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button type="button" class="btn btn-sky" onclick="convocarJuntaAhora()">🏛️ Convocar Junta ahora</button>
+      <button type="button" class="btn" onclick="pedirExamenIA()">📝 Pedir Examen IA</button>
       <a href="https://github.com/tecnocoreacademia/web/actions/workflows/tecnocore_city.yml" target="_blank" class="btn btn-gold" title="Ejecutar en GitHub Actions">⚡ Motor Actions</a>
       <a href="admin.html" class="btn">← Volver al Admin</a>
     </div>
@@ -770,25 +771,48 @@
       try {
         const res = await window.TC_API.ciudad.cursoEstado(cursoId);
         const lecs = res.lecciones || [];
+        const cSlug = res.curso?.slug || "";
         if (!lecs.length) {
           box.innerHTML = `<div style="font-size:12px;color:var(--muted)">No hay lecciones registradas aún.</div>`;
         } else {
-          box.innerHTML = lecs.map(l => `
+          box.innerHTML = lecs.map(l => {
+            const ex = l.examen_info;
+            const exHtml = l.tipo_item === "examen_bloque"
+              ? (ex && ex.total_preguntas > 0
+                  ? `<span style="color:var(--emerald);font-weight:700">📝 ${ex.total_preguntas} preg. (${esc(ex.modo)})</span>${cSlug ? ` <a href="aula.html?curso=${encodeURIComponent(cSlug)}&leccion=${encodeURIComponent(l.slug || '')}" target="_blank" style="color:var(--sky);font-weight:700">Probar en Aula ↗</a>` : ""}`
+                  : `<span style="color:#fde047">Sin preguntas aún (ejecuta compilar_pdfs_cursos)</span>`)
+              : "";
+            return `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;background:var(--bg2);border-radius:8px;margin-top:4px;font-size:12px">
               <span>${l.tipo_item === "practica_guiada" ? "🛠️" : (l.tipo_item === "examen_bloque" ? "📝" : "📖")} ${esc(l.titulo)}</span>
-              <span style="display:flex;gap:6px;flex-wrap:wrap">
+              <span style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
                 ${l.pdf_apuntes_url ? `<a href="${l.pdf_apuntes_url}" target="_blank" style="color:var(--sky);font-weight:700">PDF Apuntes ↗</a>` : ""}
                 ${l.pdf_boletin_url ? `<a href="${l.pdf_boletin_url}" target="_blank" style="color:var(--gold);font-weight:700">PDF Actividades ↗</a>` : ""}
                 ${l.solucionario_url ? `<a href="${l.solucionario_url}" target="_blank" style="color:var(--emerald);font-weight:700">PDF Solucionario ↗</a>` : ""}
+                ${exHtml}
                 ${(!l.pdf_apuntes_url && !l.pdf_boletin_url && l.tipo_item !== "examen_bloque") ? `<span style="color:var(--muted)">Pendiente compilar</span>` : ""}
               </span>
             </div>
-          `).join("");
+          `;
+          }).join("");
         }
       } catch (err) {
         box.innerHTML = `<div style="font-size:12px;color:#fca5a5">❌ ${esc(err.message || err)}</div>`;
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = "📄 Ver PDFs y Temas"; }
+      }
+    }
+
+    async function pedirExamenIA() {
+      const tema = prompt("¿Sobre qué tema quieres que Paco y Evaristo diseñen un Examen/Simulacro autocorregible?", "Simulacro oficial de Redes IPv4 y Linux SMR/ASIR");
+      if (!tema || !tema.trim()) return;
+      try {
+        await window.TC_API.ciudad.enviarBuzon(`Diseñar simulacro o examen autocorregible: ${tema.trim()}`);
+        showToast("✅ Encargo enviado a Paco y Evaristo. Lanza 'solo_paco_curso' o 'junta_completa' en Actions.");
+        await cargarCiudad();
+        window.open("https://github.com/tecnocoreacademia/web/actions/workflows/tecnocore_city.yml", "_blank");
+      } catch (err) {
+        showToast("❌ " + (err.message || "Error enviando encargo"), true);
       }
     }
 

@@ -43,6 +43,10 @@
         <span>🏆 Cursos Completados y Diplomas</span>
         <span class="tc-tab-count" id="count-completados">0</span>
       </button>
+      <button class="tc-tab-btn" data-tab="examenes" onclick="switchCampusTab('examenes')">
+        <span>📝 Exámenes y Tests</span>
+        <span class="tc-tab-count" id="count-examenes">0</span>
+      </button>
       <button class="tc-tab-btn" data-tab="catalogo" onclick="switchCampusTab('catalogo')">
         <span>🚀 Catálogo</span>
         <span class="tc-tab-count" id="count-catalogo">0</span>
@@ -79,6 +83,13 @@
         <div id="campus-ranking-list" style="display:grid;gap:8px">
           <div style="color:var(--muted);font-size:13px">Cargando clasificación...</div>
         </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA: EXÁMENES Y TESTS AUTOCORREGIBLES -->
+    <section id="tab-panel-examenes" class="tc-tab-panel">
+      <div id="campus-examenes-grid" class="grid-2" style="margin-top:0">
+        <div style="text-align:center;padding:30px;color:var(--muted);grid-column:1/-1">Cargando exámenes disponibles...</div>
       </div>
     </section>
 
@@ -369,6 +380,9 @@
         window._campusCatalogoNoMat = todosCursos.filter(c => !matriculadosCursoIds.includes(c.id));
         document.getElementById("count-catalogo").textContent = window._campusCatalogoNoMat.length;
         renderCampusCatalogo();
+
+        // 3. Cargar Exámenes y Tests Autocorregibles disponibles
+        cargarCampusExamenes();
       } catch (err) {
         console.error("Error al cargar campus:", err);
         document.getElementById("mis-cursos-grid").innerHTML = `
@@ -467,6 +481,53 @@
           </button>
         </div>
       ` : '');
+    }
+
+    async function cargarCampusExamenes() {
+      const box = document.getElementById("campus-examenes-grid");
+      const cnt = document.getElementById("count-examenes");
+      if (!box) return;
+      try {
+        const cfg = window.TC_CONFIG || {};
+        const token = localStorage.getItem("tc_jwt_token") || "";
+        const res = await fetch(`${cfg.FUNCTIONS_URL}/api/examenes/disponibles`, {
+          headers: {
+            "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
+            "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`,
+            ...(token ? { "x-user-token": token } : {})
+          }
+        });
+        const data = await res.json();
+        const lista = data.examenes || [];
+        if (cnt) cnt.textContent = lista.length;
+        if (!lista.length) {
+          box.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted);padding:26px">Todavía no hay exámenes autocorregibles disponibles en tus cursos.</div>`;
+          return;
+        }
+        box.innerHTML = lista.map(ex => {
+          const r = ex.mi_resumen;
+          const badge = r
+            ? (r.aprobado ? `<span class="badge badge-publicado">✅ Aprobado (${r.mejor_nota}/10)</span>` : `<span class="badge" style="background:rgba(234,179,8,0.18);color:#fde047">Intentos: ${r.intentos} · Mejor: ${r.mejor_nota}/10</span>`)
+            : `<span class="badge" style="background:rgba(6,182,212,0.16);color:var(--sky)">${ex.es_publico_gancho ? "🎁 Gratis / Abierto" : "Pendiente"}</span>`;
+          return `
+            <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                  <span style="font:700 11px var(--mono);color:var(--accent-text)">📚 ${ex.curso_titulo}</span>
+                  ${badge}
+                </div>
+                <h4 style="font-size:16px;margin-bottom:6px">📝 ${ex.titulo}</h4>
+                <div style="font-size:12.5px;color:var(--muted)">
+                  ${ex.total_preguntas} preguntas · Nota mínima: ${ex.nota_minima}/10${ex.tiempo_limite_min ? ` · ⏱️ ${ex.tiempo_limite_min} min` : ""}
+                </div>
+              </div>
+              <a href="aula.html?curso=${encodeURIComponent(ex.curso_slug)}&leccion=${encodeURIComponent(ex.leccion_slug)}" class="btn btn-primary" style="width:100%">🚀 Hacer Examen en el Aula →</a>
+            </div>
+          `;
+        }).join("");
+      } catch (err) {
+        box.innerHTML = `<div class="card" style="grid-column:1/-1;color:#fca5a5">No se pudieron cargar los exámenes: ${err.message}</div>`;
+      }
     }
   </script>
 </body>

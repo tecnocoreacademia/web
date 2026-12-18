@@ -748,7 +748,7 @@ Genera JSON estricto con 1 reunión realista multi-turno donde:
 
 
 def compilar_pdfs_curso_completo(sb: Any, curso_id: int, curso_titulo: str, uri_logo: str) -> Tuple[int, int]:
-    """Genera los PDFs extensos (portada, logo y dibujitos SVG) de cada tema, actividades y solucionario aparte."""
+    """Garantiza >=5 temas teóricos + práctica guiada y genera los PDFs extensos (portada, logo y SVG)."""
     lecs = (
         sb.table("lecciones")
         .select("*")
@@ -759,6 +759,69 @@ def compilar_pdfs_curso_completo(sb: Any, curso_id: int, curso_titulo: str, uri_
         .data
         or []
     )
+
+    # Si un curso venía incompleto (< 5 temas teóricos o sin practica_guiada), lo completamos antes de compilar PDFs
+    teoricos_actuales = [l for l in lecs if (l.get("tipo_item") or "leccion") == "leccion"]
+    practicas_actuales = [l for l in lecs if (l.get("tipo_item") or "") == "practica_guiada"]
+    next_ord = max([int(l.get("orden_leccion") or 1) for l in lecs] or [0]) + 1
+    b_num = max([int(l.get("bloque_numero") or 1) for l in lecs] or [1])
+    b_tit_def = next((l.get("bloque_titulo") for l in reversed(lecs) if l.get("bloque_titulo")), f"Bloque {b_num}")
+
+    faltan_temas = max(0, 5 - len(teoricos_actuales))
+    if faltan_temas > 0 or not practicas_actuales:
+        plan_extra = llamar_gemini_json(
+            f'Completa el curso "{curso_titulo}" generando {faltan_temas} títulos de temas teóricos nuevos y 1 práctica guiada. '
+            f'Devuelve JSON: {{"temas": [{{"titulo": "...", "resumen": "..."}}], "practica_titulo": "Actividades prácticas: ..."}}',
+            0.55,
+        ) or {}
+        extra_temas = plan_extra.get("temas") or []
+        for idx in range(faltan_temas):
+            t_info = extra_temas[idx] if idx < len(extra_temas) else {}
+            tit_t = str(t_info.get("titulo") or f"Tema {len(teoricos_actuales) + idx + 1}: Ampliación práctica de {curso_titulo}")[:140]
+            sb.table("lecciones").insert({
+                "curso_id": curso_id,
+                "bloque_numero": b_num,
+                "bloque_titulo": b_tit_def,
+                "orden_leccion": next_ord,
+                "titulo": tit_t,
+                "slug": slugify(tit_t) + f"-{next_ord}",
+                "tipo_item": "leccion",
+                "resumen_corto": str(t_info.get("resumen") or "Contenido ampliado paso a paso.")[:250],
+                "contenido_teoria": "Manual completo disponible en el PDF de apuntes del tema.",
+                "duracion_minutos": 18,
+                "es_gratis_preview": False,
+                "estado": "publicado",
+            }).execute()
+            next_ord += 1
+        if not practicas_actuales:
+            p_tit = str(plan_extra.get("practica_titulo") or f"Actividades Prácticas: {curso_titulo}")[:140]
+            sb.table("lecciones").insert({
+                "curso_id": curso_id,
+                "bloque_numero": b_num,
+                "bloque_titulo": b_tit_def,
+                "orden_leccion": next_ord,
+                "titulo": p_tit,
+                "slug": slugify(p_tit) + f"-{next_ord}",
+                "tipo_item": "practica_guiada",
+                "resumen_corto": "Boletín de ejercicios en PDF + Solucionario oficial aparte.",
+                "contenido_teoria": "Descarga el boletín de actividades y resuelve los ejercicios paso a paso.",
+                "tiene_actividad": True,
+                "mostrar_solucionario": False,
+                "duracion_minutos": 30,
+                "es_gratis_preview": False,
+                "estado": "publicado",
+            }).execute()
+
+        lecs = (
+            sb.table("lecciones")
+            .select("*")
+            .eq("curso_id", curso_id)
+            .order("bloque_numero", desc=False)
+            .order("orden_leccion", desc=False)
+            .execute()
+            .data
+            or []
+        )
     pdfs_temas = 0
     pdfs_practicas = 0
     total_bloques = max([int(l.get("bloque_numero") or 1) for l in lecs] or [1])
@@ -816,13 +879,16 @@ def compilar_pdfs_curso_completo(sb: Any, curso_id: int, curso_titulo: str, uri_
 
 
 def compilar_cursos_pendientes_pdfs(sb: Any, uri_logo: str) -> None:
-    """Completa PDFs de cursos ya aprobados desde ciudad-ia.html que quedaron marcados con pendiente_pdfs=true."""
+    """Completa PDFs de cualquier curso creado por IA cuyas lecciones aún no tengan apuntes/boletín/solucionario."""
     res = sb.table("ia_propuestas").select("*").eq("estado", "ejecutada").order("created_at", desc=False).execute()
     for prop in (res.data or []):
         payload = prop.get("payload_json") or prop.get("datos_json") or {}
-        if not payload.get("pendiente_pdfs") or not payload.get("curso_creado_id"):
+        cid = payload.get("curso_creado_id")
+        if not cid:
             continue
-        cid = int(payload["curso_creado_id"])
+        if payload.get("pdfs_compilados") is True and not payload.get("pendiente_pdfs"):
+            continue
+        cid = int(cid)
         ctit = (payload.get("curso_propuesto_json") or {}).get("titulo") or prop.get("titulo") or f"Curso #{cid}"
         try:
             actualizar_agente(sb, "paco", "trabajando", f"Compilando PDFs y solucionarios para {ctit[:60]}...")

@@ -325,6 +325,9 @@ const TC_API = (() => {
           method: "POST",
           body: JSON.stringify({ id })
         });
+      },
+      async cursoEstado(cursoId) {
+        return await request(`ciudad-ia/curso-estado?curso_id=${encodeURIComponent(cursoId)}`, { method: "GET" });
       }
     }
   };

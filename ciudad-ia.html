@@ -215,6 +215,7 @@
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button type="button" class="btn btn-sky" onclick="convocarJuntaAhora()">🏛️ Convocar Junta ahora</button>
+      <a href="https://github.com/tecnocoreacademia/web/actions/workflows/tecnocore_city.yml" target="_blank" class="btn btn-gold" title="Ejecutar en GitHub Actions">⚡ Motor Actions</a>
       <a href="admin.html" class="btn">← Volver al Admin</a>
     </div>
   </header>
@@ -583,26 +584,54 @@
       if (d.curso_propuesto_json) {
         const c = d.curso_propuesto_json;
         const ex = d.examen_json || c.examen_json || {};
+        const bloques = Array.isArray(c.bloques) ? c.bloques : [];
+        const temarioHtml = bloques.map(b => {
+          const lecs = Array.isArray(b.lecciones) ? b.lecciones : [];
+          return `<div style="margin-top:8px;padding:8px 10px;background:var(--bg2);border-radius:10px;border:1px solid var(--border)">
+            <div style="font:700 12px var(--display);color:#e2e8f0;margin-bottom:4px">📦 ${esc(b.bloque_titulo || "Bloque")}</div>
+            ${lecs.map(l => {
+              const t = l.tipo_item || "leccion";
+              const ico = t === "practica_guiada" ? "🛠️" : (t === "examen_bloque" ? "📝" : "📖");
+              return `<div style="font-size:11.5px;color:#cbd5e1;padding:2px 0">${ico} ${esc(l.titulo)}</div>`;
+            }).join("")}
+          </div>`;
+        }).join("");
         return `<div class="prop-preview">
           ${resBanner}
-          <div style="font-weight:700;color:var(--sky);margin-bottom:4px">📚 ${c.titulo || ""} (${c.precio ? c.precio + " €" : "GRATIS"})</div>
-          <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">${c.por_que_se_busca || ""}</div>
-          ${(ex.preguntas || []).slice(0, 3).map((q, i) => `<div style="font-size:12px;padding:6px 8px;background:var(--bg2);border-radius:8px;margin-top:4px">✅ P${i + 1}: ${q.enunciado}</div>`).join("")}
-          ${d.pendiente_pdfs ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(234,179,8,0.12);border:1px solid rgba(234,179,8,0.35);color:#fde047;font-size:12px">⏳ PDFs completos (apuntes + actividades + solucionario aparte) en cola para compilar. <a href="https://github.com/tecnocoreacademia/web/actions/workflows/tecnocore_city.yml" target="_blank" style="text-decoration:underline;color:#fff;font-weight:700">Compilar ahora →</a></div>` : ""}
-          ${d.curso_creado_id ? `<div style="margin-top:10px"><a href="admin.html" class="btn btn-sky" style="padding:6px 12px;font-size:12px">🏫 Abrir Curso #${d.curso_creado_id} en Admin</a></div>` : ""}
+          <div style="font-weight:700;color:var(--sky);margin-bottom:4px">📚 ${esc(c.titulo || "")} (${c.precio ? c.precio + " €" : "GRATIS"})</div>
+          <div style="font-size:12.5px;color:var(--muted);margin-bottom:6px">${esc(c.por_que_se_busca || "")}</div>
+          ${temarioHtml}
+          <div style="margin-top:8px;font:700 11.5px var(--mono);color:var(--emerald)">📝 Test Autocorregible (${(ex.preguntas || []).length} preguntas)</div>
+          ${(ex.preguntas || []).slice(0, 2).map((q, i) => `<div style="font-size:12px;padding:5px 8px;background:var(--bg2);border-radius:8px;margin-top:4px">✅ P${i + 1}: ${esc(q.enunciado)}</div>`).join("")}
+          ${d.pendiente_pdfs ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(234,179,8,0.12);border:1px solid rgba(234,179,8,0.35);color:#fde047;font-size:12px">⏳ PDFs completos (apuntes + actividades + solucionario aparte) en cola para compilar. <a href="https://github.com/tecnocoreacademia/web/actions/workflows/tecnocore_city.yml" target="_blank" style="text-decoration:underline;color:#fff;font-weight:700">Lanzar compilar_pdfs_cursos →</a></div>` : ""}
+          ${d.curso_creado_id ? `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+              <a href="admin.html" class="btn btn-sky" style="padding:6px 12px;font-size:12px">🏫 Abrir Curso #${d.curso_creado_id} en Admin</a>
+              <button type="button" class="btn" style="padding:6px 12px;font-size:12px" onclick="verPdfsCurso(${d.curso_creado_id}, ${p.id}, this)">📄 Ver PDFs y Temas</button>
+            </div>
+            <div id="pdfs-curso-${p.id}" style="margin-top:8px"></div>
+          ` : ""}
         </div>`;
       }
       if (d.email_html) {
-        return `<div class="prop-preview">${resBanner}<div style="font-size:12.5px;margin-bottom:6px"><strong>Asunto A:</strong> ${d.asunto_a || ""} | <strong>B:</strong> ${d.asunto_b || ""}</div><iframe sandbox="" srcdoc="${String(d.email_html).replace(/"/g, "&quot;")}" style="width:100%;height:220px;border:1px solid var(--border);border-radius:10px;background:#fff"></iframe><div style="margin-top:8px"><button type="button" class="btn" style="padding:6px 12px;font-size:12px" onclick="enviarPruebaEmail(${p.id}, this)">📧 Enviarme prueba</button></div></div>`;
+        return `<div class="prop-preview">${resBanner}<div style="font-size:12.5px;margin-bottom:6px"><strong>Asunto A:</strong> ${esc(d.asunto_a || "")} | <strong>B:</strong> ${esc(d.asunto_b || "")}</div><iframe sandbox="" srcdoc="${String(d.email_html).replace(/"/g, "&quot;")}" style="width:100%;height:220px;border:1px solid var(--border);border-radius:10px;background:#fff"></iframe><div style="margin-top:8px"><button type="button" class="btn" style="padding:6px 12px;font-size:12px" onclick="enviarPruebaEmail(${p.id}, this)">📧 Enviarme prueba</button></div></div>`;
       }
       if (d.whatsapp_url || d.guion_captacion) {
-        return `<div class="prop-preview">${resBanner}<p style="font-size:12.5px;color:#cbd5e1;margin-bottom:8px">${d.guion_captacion || d.mensaje_whatsapp || ""}</p>${d.whatsapp_url ? `<a href="${d.whatsapp_url}" target="_blank" class="btn btn-ok" style="padding:6px 12px;font-size:12px">📲 Abrir WhatsApp</a>` : ""}</div>`;
+        const txt = d.guion_captacion || d.mensaje_whatsapp || "";
+        return `<div class="prop-preview">${resBanner}<div style="font-size:11.5px;color:var(--sky);margin-bottom:4px">📍 ${esc(d.donde_publicar || "Redes / Comunidades")}</div><p style="font-size:12.5px;color:#cbd5e1;margin-bottom:8px;white-space:pre-line">${esc(txt)}</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" style="padding:6px 12px;font-size:12px" onclick="copiarTextoCiudad(this, ${JSON.stringify(txt).replace(/"/g, '&quot;')})">📋 Copiar guion</button>${d.whatsapp_url ? `<a href="${d.whatsapp_url}" target="_blank" class="btn btn-ok" style="padding:6px 12px;font-size:12px">📲 Abrir WhatsApp</a>` : ""}</div></div>`;
+      }
+      if (d.reto_semanal || d.mensaje_bienvenida_d1) {
+        const fullTxt = `RETO: ${d.reto_semanal || ""}\n\nDÍA 1: ${d.mensaje_bienvenida_d1 || ""}\n\nDÍA 3: ${d.mensaje_d3 || ""}`;
+        return `<div class="prop-preview">${resBanner}<div style="font-size:12.5px;color:#cbd5e1;line-height:1.5"><div><strong style="color:var(--sky)">🔥 Reto semanal:</strong> ${esc(d.reto_semanal || "")}</div><div style="margin-top:6px"><strong style="color:var(--emerald)">👋 Día 1:</strong> ${esc(d.mensaje_bienvenida_d1 || "")}</div><div style="margin-top:6px"><strong style="color:var(--gold)">⚡ Día 3:</strong> ${esc(d.mensaje_d3 || "")}</div></div><button type="button" class="btn" style="margin-top:8px;padding:6px 12px;font-size:12px" onclick="copiarTextoCiudad(this, ${JSON.stringify(fullTxt).replace(/"/g, '&quot;')})">📋 Copiar mensajes</button></div>`;
+      }
+      if (d.bloque_html_sugerido || d.archivo_objetivo) {
+        return `<div class="prop-preview">${resBanner}<div style="font:700 11.5px var(--mono);color:var(--sky);margin-bottom:4px">📁 Archivo: ${esc(d.archivo_objetivo || "web")}</div><p style="font-size:12.5px;color:#cbd5e1;margin-bottom:8px">${esc(d.resumen_cambio || "")}</p>${d.bloque_html_sugerido ? `<pre style="font:11px var(--mono);color:#94a3b8;background:var(--bg2);padding:8px;border-radius:8px;max-height:130px;overflow:auto;white-space:pre-wrap">${esc(d.bloque_html_sugerido)}</pre><button type="button" class="btn" style="margin-top:8px;padding:6px 12px;font-size:12px" onclick="copiarTextoCiudad(this, ${JSON.stringify(d.bloque_html_sugerido).replace(/"/g, '&quot;')})">📋 Copiar bloque HTML</button>` : ""}</div>`;
       }
       if (d.pdf_url) {
-        return `<div class="prop-preview">${resBanner}<div style="font-size:13px;margin-bottom:8px">${d.plan_tarifas || ""} · ${d.marcador_100 || ""}</div><a href="${d.pdf_url}" target="_blank" class="btn btn-gold" style="padding:6px 12px;font-size:12px">📄 Ver Factura Modelo PDF</a></div>`;
+        return `<div class="prop-preview">${resBanner}<div style="font-size:13px;margin-bottom:8px">${esc(d.plan_tarifas || "")} · ${esc(d.marcador_100 || "")}</div><a href="${d.pdf_url}" target="_blank" class="btn btn-gold" style="padding:6px 12px;font-size:12px">📄 Ver Factura Modelo PDF</a></div>`;
       }
       if (d.auditoria_qa) {
-        return `<div class="prop-preview">${resBanner}${(d.auditoria_qa || []).map(x => `<div style="font-size:12.5px;margin-bottom:4px">${x}</div>`).join("")}</div>`;
+        return `<div class="prop-preview">${resBanner}${(d.auditoria_qa || []).map(x => `<div style="font-size:12.5px;margin-bottom:4px">${esc(x)}</div>`).join("")}${d.nota_sugerida !== undefined ? `<div style="margin-top:6px;font:800 12px var(--mono);color:var(--gold)">Nota sugerida: ${d.nota_sugerida}/10</div>` : ""}</div>`;
       }
       return `<div class="prop-preview">${resBanner}<pre style="font:11.5px var(--mono);color:var(--muted);white-space:pre-wrap;max-height:160px;overflow:auto">${JSON.stringify(d, null, 2)}</pre></div>`;
     }
@@ -709,6 +738,46 @@
         showToast("❌ " + (err.message || "Error guardando tema"), true);
       }
       window.open("https://github.com/tecnocoreacademia/web/actions/workflows/tecnocore_city.yml", "_blank");
+    }
+
+    async function copiarTextoCiudad(btn, texto) {
+      try {
+        await navigator.clipboard.writeText(texto || "");
+        const prev = btn.textContent;
+        btn.textContent = "✅ Copiado";
+        setTimeout(() => { btn.textContent = prev; }, 2000);
+      } catch (_) {
+        showToast("No se pudo copiar automáticamente.", true);
+      }
+    }
+
+    async function verPdfsCurso(cursoId, propId, btn) {
+      const box = document.getElementById(`pdfs-curso-${propId}`);
+      if (!box) return;
+      if (btn) { btn.disabled = true; btn.textContent = "Cargando PDFs..."; }
+      try {
+        const res = await window.TC_API.ciudad.cursoEstado(cursoId);
+        const lecs = res.lecciones || [];
+        if (!lecs.length) {
+          box.innerHTML = `<div style="font-size:12px;color:var(--muted)">No hay lecciones registradas aún.</div>`;
+        } else {
+          box.innerHTML = lecs.map(l => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;background:var(--bg2);border-radius:8px;margin-top:4px;font-size:12px">
+              <span>${l.tipo_item === "practica_guiada" ? "🛠️" : (l.tipo_item === "examen_bloque" ? "📝" : "📖")} ${esc(l.titulo)}</span>
+              <span style="display:flex;gap:6px;flex-wrap:wrap">
+                ${l.pdf_apuntes_url ? `<a href="${l.pdf_apuntes_url}" target="_blank" style="color:var(--sky);font-weight:700">PDF Apuntes ↗</a>` : ""}
+                ${l.pdf_boletin_url ? `<a href="${l.pdf_boletin_url}" target="_blank" style="color:var(--gold);font-weight:700">PDF Actividades ↗</a>` : ""}
+                ${l.solucionario_url ? `<a href="${l.solucionario_url}" target="_blank" style="color:var(--emerald);font-weight:700">PDF Solucionario ↗</a>` : ""}
+                ${(!l.pdf_apuntes_url && !l.pdf_boletin_url && l.tipo_item !== "examen_bloque") ? `<span style="color:var(--muted)">Pendiente compilar</span>` : ""}
+              </span>
+            </div>
+          `).join("");
+        }
+      } catch (err) {
+        box.innerHTML = `<div style="font-size:12px;color:#fca5a5">❌ ${esc(err.message || err)}</div>`;
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "📄 Ver PDFs y Temas"; }
+      }
     }
 
     cargarCiudad();

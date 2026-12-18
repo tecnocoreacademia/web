@@ -598,10 +598,59 @@ def producir_factura_modelo_facundo(sb: Any, uri_logo: str, snap: Dict[str, Any]
     }
 
 
+def generar_examen_completo_ia(titulo_tema: str, curso_titulo: str = "", num_preguntas: int = 8) -> Dict[str, Any]:
+    """Paco y Evaristo diseñan un examen autocorregible completo de FP (SMR/ASIR) con 5 tipos de preguntas."""
+    prompt = f"""
+Sois Paco (Arquitecto de Tests) y Evaristo (Auditor QA Docente) de TecnoCore Academia.
+Diseñad un EXAMEN AUTOCORREGIBLE completo de {num_preguntas} preguntas reales para: "{titulo_tema}" {f'(curso "{curso_titulo}")' if curso_titulo else ''}.
+Mezcla tipos variados: opcion_unica, opcion_multiple, verdadero_falso, respuesta_corta (comandos Linux/SQL/IP) y rellenar_hueco.
+Devuelve JSON estricto:
+{{
+  "titulo": "Examen Autocorregible: {titulo_tema[:80]}",
+  "descripcion": "Evaluación práctica diseñada por Paco y validada por Evaristo.",
+  "modo": "autocorregible",
+  "nota_minima": 5,
+  "tiempo_limite_min": 15,
+  "es_publico_gancho": true,
+  "preguntas": [
+    {{
+      "tipo": "opcion_unica",
+      "enunciado": "Pregunta clara 1",
+      "codigo_opcional": null,
+      "opciones_json": ["Opción A", "Opción B", "Opción C", "Opción D"],
+      "respuesta_correcta_json": 0,
+      "alternativas_validas_json": [],
+      "puntos": 1,
+      "explicacion": "Explicación didáctica de por qué A es correcta.",
+      "dificultad": "facil"
+    }},
+    {{
+      "tipo": "respuesta_corta",
+      "enunciado": "Comando exacto para...",
+      "codigo_opcional": "$ ...",
+      "opciones_json": [],
+      "respuesta_correcta_json": "comando",
+      "alternativas_validas_json": ["variante1", "variante2"],
+      "puntos": 1.5,
+      "explicacion": "Explicación del comando.",
+      "dificultad": "media"
+    }}
+  ]
+}}
+"""
+    ex = llamar_gemini_json(prompt, 0.5) or {}
+    if not isinstance(ex.get("preguntas"), list):
+        ex["preguntas"] = []
+    return ex
+
+
 def producir_entregable_agente(sb: Any, slug: str, titulo: str, snap: Dict[str, Any], uri_logo: str) -> Dict[str, Any]:
     if slug == "rodolfo":
         return producir_video_rodolfo(sb, snap, titulo)
     if slug == "paco":
+        if any(k in titulo.lower() for k in ("simulacro", "examen", "test autocorregible")) and "curso" not in titulo.lower():
+            ex = generar_examen_completo_ia(titulo, "", 10)
+            return {"examen_json": ex, "es_examen_independiente": True}
         return producir_curso_paco(snap, titulo)
     if slug == "pili":
         return producir_email_pili(snap, titulo)
@@ -613,6 +662,9 @@ def producir_entregable_agente(sb: Any, slug: str, titulo: str, snap: Dict[str, 
     if slug == "lolo":
         return llamar_gemini_json(f"Eres Lolo (El Rescata-Vagos). Diseña para: {titulo}. Devuelve JSON: {{\"reto_semanal\":\"...\",\"mensaje_bienvenida_d1\":\"...\",\"mensaje_d3\":\"...\"}}", 0.7)
     if slug == "evaristo":
+        if any(k in titulo.lower() for k in ("simulacro", "examen", "test")):
+            ex = generar_examen_completo_ia(titulo, "", 10)
+            return {"examen_json": ex, "es_examen_independiente": True}
         return llamar_gemini_json(f"Eres Evaristo (El Boli Rojo). Audita como docente exigente: {titulo} (modo {snap['modo_academia']}). Devuelve JSON: {{\"auditoria_qa\":[\"✅ ...\",\"❌ ...\"],\"nota_sugerida\":8.5,\"recomendacion\":\"...\"}}", 0.5)
     if slug in ("keka", "rufi"):
         return llamar_gemini_json(f"Eres {AGENTES_META[slug]['nombre']} de TecnoCore. Prepara mejora real para: {titulo}. Devuelve JSON: {{\"archivo_objetivo\":\"guias.html o index.html\",\"bloque_html_sugerido\":\"<section>...</section>\",\"resumen_cambio\":\"...\"}}", 0.5)
@@ -748,7 +800,12 @@ Genera JSON estricto con 1 reunión realista multi-turno donde:
 
 
 def compilar_pdfs_curso_completo(sb: Any, curso_id: int, curso_titulo: str, uri_logo: str) -> Tuple[int, int]:
-    """Garantiza >=5 temas teóricos + práctica guiada y genera los PDFs extensos (portada, logo y SVG)."""
+    """Garantiza >=5 temas teóricos + práctica guiada + examen completo y genera los PDFs extensos."""
+    c_exists = sb.table("cursos").select("id").eq("id", curso_id).limit(1).execute().data
+    if not c_exists:
+        log.info(f"ℹ️ Curso #{curso_id} ya no existe en BD; se omite compilación.")
+        return -1, -1
+
     lecs = (
         sb.table("lecciones")
         .select("*")
@@ -866,6 +923,46 @@ def compilar_pdfs_curso_completo(sb: Any, curso_id: int, curso_titulo: str, uri_
                 sb.table("lecciones").update(upd).eq("id", lid).execute()
                 pdfs_practicas += 1
                 log.info(f"🛠️ PDFs de actividades + solucionario aparte generados para lección #{lid}")
+            elif tipo == "examen_bloque":
+                ex_cfg = sb.table("examenes_config").select("id").eq("leccion_id", lid).limit(1).execute().data
+                ex_id = ex_cfg[0]["id"] if ex_cfg else None
+                num_q = 0
+                if ex_id:
+                    q_res = sb.table("examenes_preguntas").select("id").eq("examen_id", ex_id).execute().data or []
+                    num_q = len(q_res)
+                if not ex_id or num_q < 5:
+                    ex_gen = generar_examen_completo_ia(lec.get("titulo") or b_tit, curso_titulo, 8)
+                    if not ex_id:
+                        ins_cfg = sb.table("examenes_config").insert({
+                            "leccion_id": lid,
+                            "modo": "autocorregible",
+                            "nota_minima": float(ex_gen.get("nota_minima") or 5),
+                            "tiempo_limite_min": int(ex_gen.get("tiempo_limite_min") or 15),
+                            "es_publico_gancho": True,
+                        }).execute().data
+                        ex_id = ins_cfg[0]["id"] if ins_cfg else None
+                    if ex_id and ex_gen.get("preguntas"):
+                        if num_q > 0:
+                            sb.table("examenes_preguntas").delete().eq("examen_id", ex_id).execute()
+                        qs = [
+                            {
+                                "examen_id": ex_id,
+                                "orden": qi,
+                                "tipo": q.get("tipo") if q.get("tipo") in ("opcion_unica", "opcion_multiple", "verdadero_falso", "respuesta_corta", "rellenar_hueco") else "opcion_unica",
+                                "enunciado": q.get("enunciado") or f"Pregunta {qi}",
+                                "codigo_opcional": q.get("codigo_opcional"),
+                                "opciones_json": q.get("opciones_json") or [],
+                                "respuesta_correcta_json": q.get("respuesta_correcta_json", 0),
+                                "alternativas_validas_json": q.get("alternativas_validas_json") or [],
+                                "puntos": float(q.get("puntos") or 1),
+                                "explicacion": q.get("explicacion") or "",
+                                "dificultad": q.get("dificultad") if q.get("dificultad") in ("facil", "media", "dificil") else "media",
+                            }
+                            for qi, q in enumerate(ex_gen.get("preguntas") or [], 1)
+                        ]
+                        if qs:
+                            sb.table("examenes_preguntas").insert(qs).execute()
+                            log.info(f"📝 Examen autocorregible ({len(qs)} preg.) diseñado por Paco+Evaristo para lección #{lid}")
 
     try:
         sb.table("cursos").update({
@@ -895,7 +992,10 @@ def compilar_cursos_pendientes_pdfs(sb: Any, uri_logo: str) -> None:
             t_cnt, p_cnt = compilar_pdfs_curso_completo(sb, cid, ctit, uri_logo)
             payload["pendiente_pdfs"] = False
             payload["pdfs_compilados"] = True
-            payload["resultado_ejecucion"] = f"Curso #{cid} completo: {t_cnt} PDFs de temas + {p_cnt} packs (Actividades + Solucionario aparte)."
+            if t_cnt == -1:
+                payload["resultado_ejecucion"] = f"Curso #{cid} ya no existía en la base de datos (omitido)."
+            else:
+                payload["resultado_ejecucion"] = f"Curso #{cid} completo: {t_cnt} PDFs de temas + {p_cnt} packs (Actividades + Solucionario aparte) + Exámenes IA."
             sb.table("ia_propuestas").update({"datos_json": payload, "payload_json": payload}).eq("id", prop["id"]).execute()
             actualizar_agente(sb, "paco", "activo", f"✅ PDFs compilados para {ctit[:70]}.")
         except Exception as e:

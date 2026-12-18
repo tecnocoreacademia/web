@@ -613,6 +613,18 @@
           ` : ""}
         </div>`;
       }
+      if (d.examen_json && !d.curso_propuesto_json) {
+        const ex = d.examen_json;
+        const qs = Array.isArray(ex.preguntas) ? ex.preguntas : [];
+        return `<div class="prop-preview">
+          ${resBanner}
+          <div style="font-weight:700;color:var(--emerald);margin-bottom:4px">📝 ${esc(ex.titulo || p.titulo)} (${qs.length} preguntas · Mínimo ${ex.nota_minima || 5}/10)</div>
+          <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">${esc(ex.descripcion || "Examen autocorregible diseñado por Paco y Evaristo.")}</div>
+          ${qs.slice(0, 5).map((q, i) => `<div style="font-size:12px;padding:6px 9px;background:var(--bg2);border-radius:8px;margin-top:4px;border:1px solid var(--border)"><strong>P${i + 1} (${esc(q.tipo || "test")}):</strong> ${esc(q.enunciado)}</div>`).join("")}
+          ${qs.length > 5 ? `<div style="font-size:11.5px;color:var(--muted);margin-top:6px">...y ${qs.length - 5} preguntas más con explicación automática.</div>` : ""}
+          ${d.curso_destino_id ? `<div style="margin-top:10px"><a href="admin.html" class="btn btn-sky" style="padding:6px 12px;font-size:12px">🏫 Ver en Curso #${d.curso_destino_id}</a></div>` : ""}
+        </div>`;
+      }
       if (d.email_html) {
         return `<div class="prop-preview">${resBanner}<div style="font-size:12.5px;margin-bottom:6px"><strong>Asunto A:</strong> ${esc(d.asunto_a || "")} | <strong>B:</strong> ${esc(d.asunto_b || "")}</div><iframe sandbox="" srcdoc="${String(d.email_html).replace(/"/g, "&quot;")}" style="width:100%;height:220px;border:1px solid var(--border);border-radius:10px;background:#fff"></iframe><div style="margin-top:8px"><button type="button" class="btn" style="padding:6px 12px;font-size:12px" onclick="enviarPruebaEmail(${p.id}, this)">📧 Enviarme prueba</button></div></div>`;
       }

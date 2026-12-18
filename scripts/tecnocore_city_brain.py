@@ -38,6 +38,14 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 BASE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = BASE_DIR.parent
 LOGO_PATH = REPO_ROOT / "logo.png" if (REPO_ROOT / "logo.png").exists() else (BASE_DIR / "logo.png")
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from pdf_cursos_builder import (  # noqa: E402
+    generar_pdf_tema,
+    generar_pdfs_practica_y_solucionario,
+    subir_pdf_storage,
+)
 
 ENV_FILE = BASE_DIR / ".env"
 if ENV_FILE.exists():
@@ -407,11 +415,15 @@ Devuelve JSON estricto para autopilot/generar_reel.py:
 
 
 def producir_curso_paco(snap: Dict[str, Any], foco: str) -> Dict[str, Any]:
-    """Paco diseña un curso útil + examen autocorregible JSON completo listo para aula.html."""
+    """Paco diseña un curso completo (mínimo 5 temas teóricos + actividades + test) con JSON listo para compilar PDFs."""
     prompt = f"""
 Eres Paco ("Sudo Quiz"), arquitecto de cursos y exámenes de TecnoCore Academia (SMR/ASIR).
 Modo={snap['modo_academia']} (alumnos_activos={snap['alumnos_activos']}). En captacion_cero prioriza mini-cursos imán gratuitos o cursos estrella muy buscados.
 Tema encargado por la Junta: {foco}
+
+REGLA OBLIGATORIA: El curso DEBE tener COMO MÍNIMO 5 temas teóricos ("leccion") repartidos en 2 bloques, MÁS un tema de actividades ("practica_guiada") por bloque y un test autocorregible ("examen_bloque").
+Cada tema de teoría tendrá después su propio PDF extenso con portada, logo y dibujitos; cada "practica_guiada" tendrá su PDF de actividades y otro PDF de solucionario aparte.
+
 Devuelve JSON estricto:
 {{
   "titulo": "Título claro del curso",
@@ -426,11 +438,23 @@ Devuelve JSON estricto:
   "bloques": [
     {{
       "bloque_numero": 1,
-      "bloque_titulo": "Bloque 1: Fundamentos Prácticos",
+      "bloque_titulo": "Bloque 1: Fundamentos y Primeros Pasos",
       "lecciones": [
-        {{"tipo_item": "leccion", "titulo": "Clase 1: Bases sin rodeos", "resumen": "Qué aprenderás", "contenido_teorico": "Explicación clara con ejemplos.", "duracion_minutos": 12, "es_gratis_preview": true}},
-        {{"tipo_item": "practica_guiada", "titulo": "Práctica 1: Laboratorio en terminal", "resumen": "Ejercicio guiado", "contenido_teorico": "Pasos de la práctica.", "duracion_minutos": 20, "es_gratis_preview": true}},
-        {{"tipo_item": "examen_bloque", "titulo": "Test Autocorregible del Bloque 1", "resumen": "Comprueba tu nivel", "contenido_teorico": "Supera al menos 5/10.", "duracion_minutos": 10, "es_gratis_preview": true}}
+        {{"tipo_item": "leccion", "titulo": "Tema 1: Introducción y arquitectura base", "resumen": "Qué aprenderás en el tema 1", "contenido_teorico": "Explicación clara y didáctica.", "duracion_minutos": 15, "es_gratis_preview": true}},
+        {{"tipo_item": "leccion", "titulo": "Tema 2: Primeros comandos y conceptos clave", "resumen": "Qué aprenderás en el tema 2", "contenido_teorico": "Explicación paso a paso.", "duracion_minutos": 18, "es_gratis_preview": true}},
+        {{"tipo_item": "leccion", "titulo": "Tema 3: Casos prácticos esenciales", "resumen": "Qué aprenderás en el tema 3", "contenido_teorico": "Ejemplos comentados.", "duracion_minutos": 20, "es_gratis_preview": true}},
+        {{"tipo_item": "practica_guiada", "titulo": "Actividades Bloque 1: Laboratorio práctico guiado", "resumen": "Boletín PDF de 5 ejercicios + Solucionario PDF aparte", "contenido_teorico": "Descarga el boletín de actividades del bloque 1 y resuelve los 5 ejercicios antes de revisar el solucionario.", "duracion_minutos": 30, "es_gratis_preview": true}},
+        {{"tipo_item": "examen_bloque", "titulo": "Test Autocorregible del Bloque 1", "resumen": "Comprueba tu nivel", "contenido_teorico": "Supera al menos 5/10.", "duracion_minutos": 12, "es_gratis_preview": true}}
+      ]
+    }},
+    {{
+      "bloque_numero": 2,
+      "bloque_titulo": "Bloque 2: Dominio Real y Resolución de Fallos",
+      "lecciones": [
+        {{"tipo_item": "leccion", "titulo": "Tema 4: Configuración avanzada y buenas prácticas", "resumen": "Qué aprenderás en el tema 4", "contenido_teorico": "Explicación detallada.", "duracion_minutos": 20, "es_gratis_preview": false}},
+        {{"tipo_item": "leccion", "titulo": "Tema 5: Diagnóstico de errores reales y examen FP", "resumen": "Qué aprenderás en el tema 5", "contenido_teorico": "Casos de examen.", "duracion_minutos": 22, "es_gratis_preview": false}},
+        {{"tipo_item": "practica_guiada", "titulo": "Actividades Bloque 2: Reto final paso a paso", "resumen": "Boletín PDF de actividades + Solucionario PDF aparte", "contenido_teorico": "Resuelve el reto práctico del bloque 2.", "duracion_minutos": 35, "es_gratis_preview": false}},
+        {{"tipo_item": "examen_bloque", "titulo": "Test Final Autocorregible del Curso", "resumen": "Evaluación global del curso", "contenido_teorico": "Demuestra todo lo aprendido.", "duracion_minutos": 15, "es_gratis_preview": false}}
       ]
     }}
   ],
@@ -441,12 +465,33 @@ Devuelve JSON estricto:
     "preguntas": [
       {{"tipo": "opcion_unica", "enunciado": "Pregunta técnica clara 1", "codigo_opcional": null, "opciones_json": ["A", "B", "C", "D"], "respuesta_correcta_json": 0, "alternativas_validas_json": [], "puntos": 1, "explicacion": "Por qué A es correcta.", "dificultad": "facil"}},
       {{"tipo": "verdadero_falso", "enunciado": "Afirmación técnica 2", "codigo_opcional": null, "opciones_json": ["Verdadero", "Falso"], "respuesta_correcta_json": 0, "alternativas_validas_json": [], "puntos": 1, "explicacion": "Explicación breve.", "dificultad": "facil"}},
-      {{"tipo": "respuesta_corta", "enunciado": "Escribe el comando Linux para listar permisos detallados:", "codigo_opcional": "$ ...", "opciones_json": [], "respuesta_correcta_json": "ls -l", "alternativas_validas_json": ["ls -la", "ls -al"], "puntos": 1, "explicacion": "ls -l muestra permisos, dueño, grupo y tamaño.", "dificultad": "media"}}
+      {{"tipo": "respuesta_corta", "enunciado": "Escribe el comando Linux para listar permisos detallados:", "codigo_opcional": "$ ...", "opciones_json": [], "respuesta_correcta_json": "ls -l", "alternativas_validas_json": ["ls -la", "ls -al"], "puntos": 1, "explicacion": "ls -l muestra permisos, dueño, grupo y tamaño.", "dificultad": "media"}},
+      {{"tipo": "opcion_unica", "enunciado": "Pregunta técnica clara 4", "codigo_opcional": null, "opciones_json": ["Opción 1", "Opción 2", "Opción 3", "Opción 4"], "respuesta_correcta_json": 1, "alternativas_validas_json": [], "puntos": 1, "explicacion": "Explicación clara.", "dificultad": "media"}},
+      {{"tipo": "verdadero_falso", "enunciado": "Afirmación técnica 5", "codigo_opcional": null, "opciones_json": ["Verdadero", "Falso"], "respuesta_correcta_json": 1, "alternativas_validas_json": [], "puntos": 1, "explicacion": "Explicación final.", "dificultad": "dificil"}}
     ]
   }}
 }}
 """
     curso = llamar_gemini_json(prompt, temperature=0.55)
+    # Garantizar al menos 5 temas teóricos si la IA devolviera menos
+    bloques = curso.get("bloques") if isinstance(curso.get("bloques"), list) else []
+    if not bloques:
+        bloques = [{"bloque_numero": 1, "bloque_titulo": "Bloque 1: Temario Principal", "lecciones": []}]
+        curso["bloques"] = bloques
+    teoricos = sum(1 for b in bloques for l in (b.get("lecciones") or []) if (l.get("tipo_item") or "leccion") == "leccion")
+    while teoricos < 5:
+        teoricos += 1
+        bloques[0].setdefault("lecciones", []).insert(
+            max(0, len(bloques[0].get("lecciones") or []) - 1),
+            {
+                "tipo_item": "leccion",
+                "titulo": f"Tema {teoricos}: Profundización práctica en {curso.get('titulo') or foco}",
+                "resumen": f"Ampliación didáctica del tema {teoricos}.",
+                "contenido_teorico": "Contenido ampliado paso a paso.",
+                "duracion_minutos": 15,
+                "es_gratis_preview": teoricos <= 3,
+            },
+        )
     return {"curso_propuesto_json": curso, "examen_json": curso.get("examen_json", {})}
 
 
@@ -652,10 +697,99 @@ Genera JSON estricto con 1 reunión realista multi-turno donde:
             actualizar_agente(sb, slug, "activo", msg_final)
 
 
+def compilar_pdfs_curso_completo(sb: Any, curso_id: int, curso_titulo: str, uri_logo: str) -> Tuple[int, int]:
+    """Genera los PDFs extensos (portada, logo y dibujitos SVG) de cada tema, actividades y solucionario aparte."""
+    lecs = (
+        sb.table("lecciones")
+        .select("*")
+        .eq("curso_id", curso_id)
+        .order("bloque_numero", desc=False)
+        .order("orden_leccion", desc=False)
+        .execute()
+        .data
+        or []
+    )
+    pdfs_temas = 0
+    pdfs_practicas = 0
+    total_bloques = max([int(l.get("bloque_numero") or 1) for l in lecs] or [1])
+    total_temas = sum(1 for l in lecs if (l.get("tipo_item") or "leccion") == "leccion")
+    total_ej = sum(1 for l in lecs if (l.get("tipo_item") or "") == "practica_guiada")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        for lec in lecs:
+            tipo = lec.get("tipo_item") or "leccion"
+            lid = lec["id"]
+            b_tit = lec.get("bloque_titulo") or f"Bloque {lec.get('bloque_numero') or 1}"
+            if tipo == "leccion" and not lec.get("pdf_apuntes_url"):
+                pdf_local = tmp_dir / f"tema_{lid}.pdf"
+                resumen_ext = generar_pdf_tema(llamar_gemini_json, curso_titulo, b_tit, lec, uri_logo, pdf_local)
+                url_pdf = subir_pdf_storage(sb, pdf_local, "apuntes", f"cursos/curso_{curso_id}/tema_{lid}_{int(time.time())}.pdf")
+                if url_pdf:
+                    upd = {"pdf_apuntes_url": url_pdf}
+                    if resumen_ext and len(str(lec.get("contenido_teoria") or "")) < 180:
+                        upd["contenido_teoria"] = f"{lec.get('contenido_teoria') or ''}\n\n{resumen_ext}".strip()
+                    sb.table("lecciones").update(upd).eq("id", lid).execute()
+                    pdfs_temas += 1
+                    log.info(f"📖 PDF de apuntes generado para lección #{lid}: {lec.get('titulo')}")
+            elif tipo == "practica_guiada" and (not lec.get("pdf_boletin_url") or not lec.get("solucionario_url")):
+                bol_local = tmp_dir / f"actividades_{lid}.pdf"
+                sol_local = tmp_dir / f"solucionario_{lid}.pdf"
+                escenario = generar_pdfs_practica_y_solucionario(
+                    llamar_gemini_json, curso_titulo, b_tit, lec.get("titulo") or "Actividades Prácticas", uri_logo, bol_local, sol_local
+                )
+                url_bol = subir_pdf_storage(sb, bol_local, "boletines", f"cursos/curso_{curso_id}/actividades_{lid}_{int(time.time())}.pdf")
+                url_sol = subir_pdf_storage(sb, sol_local, "boletines", f"cursos/curso_{curso_id}/solucionario_{lid}_{int(time.time())}.pdf")
+                upd = {
+                    "tiene_actividad": True,
+                    "titulo_actividad": lec.get("titulo") or "Actividades del bloque",
+                    "instrucciones_actividad": escenario or lec.get("contenido_teoria") or "Descarga el boletín PDF y resuelve los ejercicios.",
+                    "mostrar_solucionario": False,
+                }
+                if url_bol:
+                    upd["pdf_boletin_url"] = url_bol
+                if url_sol:
+                    upd["solucionario_url"] = url_sol
+                sb.table("lecciones").update(upd).eq("id", lid).execute()
+                pdfs_practicas += 1
+                log.info(f"🛠️ PDFs de actividades + solucionario aparte generados para lección #{lid}")
+
+    try:
+        sb.table("cursos").update({
+            "total_bloques": total_bloques,
+            "total_temas": total_temas,
+            "total_ejercicios": total_ej,
+        }).eq("id", curso_id).execute()
+    except Exception:
+        pass
+    return pdfs_temas, pdfs_practicas
+
+
+def compilar_cursos_pendientes_pdfs(sb: Any, uri_logo: str) -> None:
+    """Completa PDFs de cursos ya aprobados desde ciudad-ia.html que quedaron marcados con pendiente_pdfs=true."""
+    res = sb.table("ia_propuestas").select("*").eq("estado", "ejecutada").order("created_at", desc=False).execute()
+    for prop in (res.data or []):
+        payload = prop.get("payload_json") or prop.get("datos_json") or {}
+        if not payload.get("pendiente_pdfs") or not payload.get("curso_creado_id"):
+            continue
+        cid = int(payload["curso_creado_id"])
+        ctit = (payload.get("curso_propuesto_json") or {}).get("titulo") or prop.get("titulo") or f"Curso #{cid}"
+        try:
+            actualizar_agente(sb, "paco", "trabajando", f"Compilando PDFs y solucionarios para {ctit[:60]}...")
+            t_cnt, p_cnt = compilar_pdfs_curso_completo(sb, cid, ctit, uri_logo)
+            payload["pendiente_pdfs"] = False
+            payload["pdfs_compilados"] = True
+            payload["resultado_ejecucion"] = f"Curso #{cid} completo: {t_cnt} PDFs de temas + {p_cnt} packs (Actividades + Solucionario aparte)."
+            sb.table("ia_propuestas").update({"datos_json": payload, "payload_json": payload}).eq("id", prop["id"]).execute()
+            actualizar_agente(sb, "paco", "activo", f"✅ PDFs compilados para {ctit[:70]}.")
+        except Exception as e:
+            log.error(f"❌ Error compilando PDFs del curso #{cid}: {e}")
+
+
 # ==============================================================================
 # EJECUCIÓN DE PROPUESTAS SOLO TRAS CLIC EXPLÍCITO DEL ADMIN (estado="aprobada")
 # ==============================================================================
-def ejecutar_propuestas_aprobadas(sb: Any) -> None:
+def ejecutar_propuestas_aprobadas(sb: Any, uri_logo: str = "") -> None:
     res = sb.table("ia_propuestas").select("*").eq("estado", "aprobada").order("created_at", desc=False).execute()
     for prop in (res.data or []):
         slug = prop.get("agente_slug") or "paco"
@@ -663,67 +797,74 @@ def ejecutar_propuestas_aprobadas(sb: Any) -> None:
         try:
             if (prop.get("tipo_accion") == "nuevo_curso" or prop.get("tipo") == "nuevo_curso") and payload.get("curso_propuesto_json"):
                 cp = payload["curso_propuesto_json"]
-                c_slug = slugify(cp.get("titulo") or prop["titulo"]) + f"-{int(time.time()) % 1000}"
-                c_ins = sb.table("cursos").insert({
-                    "codigo_curso": str(cp.get("codigo_curso") or f"TC-{int(time.time()) % 9999}")[:20],
-                    "titulo": str(cp.get("titulo") or prop["titulo"])[:150],
-                    "subtitulo": str(cp.get("subtitulo") or "")[:250],
-                    "slug": c_slug,
-                    "descripcion_corta": str(cp.get("por_que_se_busca") or prop.get("resumen") or "")[:280],
-                    "categoria": str(cp.get("categoria") or "Sistemas y Linux")[:50],
-                    "nivel": cp.get("nivel") if cp.get("nivel") in ("desde_cero", "basico", "intermedio", "avanzado") else "desde_cero",
-                    "tipo_acceso": "gratis" if float(cp.get("precio") or 0) == 0 else "pago_unico",
-                    "precio": float(cp.get("precio") or 0),
-                    "estado": "borrador",  # Nunca publica sin revisión final
-                }).execute()
-                curso_id = c_ins.data[0]["id"]
-                examen_data = payload.get("examen_json") or cp.get("examen_json")
-                for b in (cp.get("bloques") or []):
-                    for idx, lec in enumerate(b.get("lecciones") or [], 1):
-                        l_ins = sb.table("lecciones").insert({
-                            "curso_id": curso_id,
-                            "bloque_numero": int(b.get("bloque_numero") or 1),
-                            "bloque_titulo": str(b.get("bloque_titulo") or "Bloque 1"),
-                            "orden_leccion": idx,
-                            "titulo": str(lec.get("titulo") or f"Tema {idx}"),
-                            "slug": slugify(lec.get("titulo") or f"tema-{idx}") + f"-{idx}",
-                            "tipo_item": lec.get("tipo_item") or "leccion",
-                            "resumen_corto": str(lec.get("resumen") or "")[:250],
-                            "contenido_teoria": lec.get("contenido_teorico") or "",
-                            "duracion_minutos": int(lec.get("duracion_minutos") or 10),
-                            "es_gratis_preview": bool(lec.get("es_gratis_preview", True)),
-                            "estado": "publicado",
-                        }).execute()
-                        if (lec.get("tipo_item") == "examen_bloque" or idx == len(b.get("lecciones") or [])) and examen_data and l_ins.data:
-                            lec_id = l_ins.data[0]["id"]
-                            ex_cfg = sb.table("examenes_config").insert({
-                                "leccion_id": lec_id,
-                                "modo": "autocorregible",
-                                "nota_minima": float(examen_data.get("nota_minima") or 5),
-                                "es_publico_gancho": bool(examen_data.get("es_publico_gancho", True)),
+                curso_id = payload.get("curso_creado_id")
+                if not curso_id:
+                    c_slug = slugify(cp.get("titulo") or prop["titulo"]) + f"-{int(time.time()) % 1000}"
+                    c_ins = sb.table("cursos").insert({
+                        "codigo_curso": str(cp.get("codigo_curso") or f"TC-{int(time.time()) % 9999}")[:20],
+                        "titulo": str(cp.get("titulo") or prop["titulo"])[:150],
+                        "subtitulo": str(cp.get("subtitulo") or "")[:250],
+                        "slug": c_slug,
+                        "descripcion_corta": str(cp.get("por_que_se_busca") or prop.get("resumen") or "")[:280],
+                        "categoria": str(cp.get("categoria") or "Sistemas y Linux")[:50],
+                        "nivel": cp.get("nivel") if cp.get("nivel") in ("desde_cero", "basico", "intermedio", "avanzado") else "desde_cero",
+                        "tipo_acceso": "gratis" if float(cp.get("precio") or 0) == 0 else "pago_unico",
+                        "precio": float(cp.get("precio") or 0),
+                        "estado": "borrador",  # Nunca publica sin revisión final
+                    }).execute()
+                    curso_id = c_ins.data[0]["id"]
+                    examen_data = payload.get("examen_json") or cp.get("examen_json")
+                    for b in (cp.get("bloques") or []):
+                        for idx, lec in enumerate(b.get("lecciones") or [], 1):
+                            l_ins = sb.table("lecciones").insert({
+                                "curso_id": curso_id,
+                                "bloque_numero": int(b.get("bloque_numero") or 1),
+                                "bloque_titulo": str(b.get("bloque_titulo") or "Bloque 1"),
+                                "orden_leccion": idx,
+                                "titulo": str(lec.get("titulo") or f"Tema {idx}"),
+                                "slug": slugify(lec.get("titulo") or f"tema-{idx}") + f"-{idx}",
+                                "tipo_item": lec.get("tipo_item") or "leccion",
+                                "resumen_corto": str(lec.get("resumen") or "")[:250],
+                                "contenido_teoria": lec.get("contenido_teorico") or "",
+                                "duracion_minutos": int(lec.get("duracion_minutos") or 10),
+                                "es_gratis_preview": bool(lec.get("es_gratis_preview", True)),
+                                "estado": "publicado",
                             }).execute()
-                            if ex_cfg.data:
-                                ex_id = ex_cfg.data[0]["id"]
-                                qs = [
-                                    {
-                                        "examen_id": ex_id,
-                                        "orden": qi,
-                                        "tipo": q.get("tipo") or "opcion_unica",
-                                        "enunciado": q.get("enunciado") or "Pregunta",
-                                        "codigo_opcional": q.get("codigo_opcional"),
-                                        "opciones_json": q.get("opciones_json") or [],
-                                        "respuesta_correcta_json": q.get("respuesta_correcta_json", 0),
-                                        "alternativas_validas_json": q.get("alternativas_validas_json") or [],
-                                        "puntos": float(q.get("puntos") or 1),
-                                        "explicacion": q.get("explicacion") or "",
-                                        "dificultad": q.get("dificultad") or "media",
-                                    }
-                                    for qi, q in enumerate(examen_data.get("preguntas") or [], 1)
-                                ]
-                                if qs:
-                                    sb.table("examenes_preguntas").insert(qs).execute()
-                            examen_data = None
-                payload["curso_creado_id"] = curso_id
+                            if (lec.get("tipo_item") == "examen_bloque" or idx == len(b.get("lecciones") or [])) and examen_data and l_ins.data:
+                                lec_id = l_ins.data[0]["id"]
+                                ex_cfg = sb.table("examenes_config").insert({
+                                    "leccion_id": lec_id,
+                                    "modo": "autocorregible",
+                                    "nota_minima": float(examen_data.get("nota_minima") or 5),
+                                    "es_publico_gancho": bool(examen_data.get("es_publico_gancho", True)),
+                                }).execute()
+                                if ex_cfg.data:
+                                    ex_id = ex_cfg.data[0]["id"]
+                                    qs = [
+                                        {
+                                            "examen_id": ex_id,
+                                            "orden": qi,
+                                            "tipo": q.get("tipo") or "opcion_unica",
+                                            "enunciado": q.get("enunciado") or "Pregunta",
+                                            "codigo_opcional": q.get("codigo_opcional"),
+                                            "opciones_json": q.get("opciones_json") or [],
+                                            "respuesta_correcta_json": q.get("respuesta_correcta_json", 0),
+                                            "alternativas_validas_json": q.get("alternativas_validas_json") or [],
+                                            "puntos": float(q.get("puntos") or 1),
+                                            "explicacion": q.get("explicacion") or "",
+                                            "dificultad": q.get("dificultad") or "media",
+                                        }
+                                        for qi, q in enumerate(examen_data.get("preguntas") or [], 1)
+                                    ]
+                                    if qs:
+                                        sb.table("examenes_preguntas").insert(qs).execute()
+                                examen_data = None
+                    payload["curso_creado_id"] = curso_id
+
+                t_cnt, p_cnt = compilar_pdfs_curso_completo(sb, int(curso_id), str(cp.get("titulo") or prop["titulo"]), uri_logo)
+                payload["pendiente_pdfs"] = False
+                payload["pdfs_compilados"] = True
+                payload["resultado_ejecucion"] = f"Curso #{curso_id} completo: {t_cnt} PDFs de temas + {p_cnt} packs (Actividades + Solucionario aparte)."
 
             elif slug == "pili" and payload.get("email_html") and N8N_EMAIL_WEBHOOK_URL:
                 # Enviar campaña solo a opt-in respetando MAX_EMAILS_DIA
@@ -775,10 +916,16 @@ def main() -> None:
     log.info(f"📊 Diagnóstico real: {json.dumps(snap, ensure_ascii=False)}")
 
     if MODO_EJECUCION == "ejecutar_aprobadas":
-        ejecutar_propuestas_aprobadas(sb)
+        ejecutar_propuestas_aprobadas(sb, uri_logo)
+        compilar_cursos_pendientes_pdfs(sb, uri_logo)
         return
 
-    ejecutar_propuestas_aprobadas(sb)
+    if MODO_EJECUCION == "compilar_pdfs_cursos":
+        compilar_cursos_pendientes_pdfs(sb, uri_logo)
+        return
+
+    ejecutar_propuestas_aprobadas(sb, uri_logo)
+    compilar_cursos_pendientes_pdfs(sb, uri_logo)
 
     mapa_solo = {
         "solo_rodolfo_video": "rodolfo",

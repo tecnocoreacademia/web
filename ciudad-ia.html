@@ -585,6 +585,7 @@
           <div style="font-weight:700;color:var(--sky);margin-bottom:4px">📚 ${c.titulo || ""} (${c.precio ? c.precio + " €" : "GRATIS"})</div>
           <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">${c.por_que_se_busca || ""}</div>
           ${(ex.preguntas || []).slice(0, 3).map((q, i) => `<div style="font-size:12px;padding:6px 8px;background:var(--bg2);border-radius:8px;margin-top:4px">✅ P${i + 1}: ${q.enunciado}</div>`).join("")}
+          ${d.pendiente_pdfs ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(234,179,8,0.12);border:1px solid rgba(234,179,8,0.35);color:#fde047;font-size:12px">⏳ PDFs completos (apuntes + actividades + solucionario aparte) en cola para compilar. <a href="https://github.com/tecnocoreacademia/web/actions/workflows/tecnocore_city.yml" target="_blank" style="text-decoration:underline;color:#fff;font-weight:700">Compilar ahora →</a></div>` : ""}
           ${d.curso_creado_id ? `<div style="margin-top:10px"><a href="admin.html" class="btn btn-sky" style="padding:6px 12px;font-size:12px">🏫 Abrir Curso #${d.curso_creado_id} en Admin</a></div>` : ""}
         </div>`;
       }

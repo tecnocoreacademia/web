@@ -18,6 +18,7 @@ on:
           - solo_evaristo_qa
           - solo_rufi_web
           - solo_facundo_cuentas
+          - compilar_pdfs_cursos
           - ejecutar_aprobadas
   schedule:
     # Ejecuta cada 3 horas (ajusta si prefieres otro ritmo para no gastar cuota)
@@ -134,7 +135,7 @@ jobs:
             exit 1
           fi
 
-          python -m py_compile scripts/tecnocore_city_brain.py
+          python -m py_compile scripts/tecnocore_city_brain.py scripts/pdf_cursos_builder.py
           if [ -f "scripts/generar_curso_ia.py" ]; then
             python -m py_compile scripts/generar_curso_ia.py
           fi

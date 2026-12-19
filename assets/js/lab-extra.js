@@ -18,12 +18,24 @@
   ];
 
   const COLORS_568B = [
-    ["Blanco/Naranja", "#fdba74"], ["Naranja", "#f97316"], ["Blanco/Verde", "#86efac"], ["Azul", "#2563eb"],
-    ["Blanco/Azul", "#93c5fd"], ["Verde", "#16a34a"], ["Blanco/Marrón", "#d6d3d1"], ["Marrón", "#78350f"]
+    { name: "Blanco / Naranja", solid: "#f97316", striped: true, role: "TX+ (Datos +)" },
+    { name: "Naranja", solid: "#f97316", striped: false, role: "TX- (Datos -)" },
+    { name: "Blanco / Verde", solid: "#16a34a", striped: true, role: "RX+ (Recibe +)" },
+    { name: "Azul", solid: "#2563eb", striped: false, role: "Par 1 (Voz / PoE)" },
+    { name: "Blanco / Azul", solid: "#2563eb", striped: true, role: "Par 1 (Voz / PoE)" },
+    { name: "Verde", solid: "#16a34a", striped: false, role: "RX- (Recibe -)" },
+    { name: "Blanco / Marrón", solid: "#78350f", striped: true, role: "Par 4 (Gigabit / PoE)" },
+    { name: "Marrón", solid: "#78350f", striped: false, role: "Par 4 (Gigabit / PoE)" }
   ];
   const COLORS_568A = [
-    ["Blanco/Verde", "#86efac"], ["Verde", "#16a34a"], ["Blanco/Naranja", "#fdba74"], ["Azul", "#2563eb"],
-    ["Blanco/Azul", "#93c5fd"], ["Naranja", "#f97316"], ["Blanco/Marrón", "#d6d3d1"], ["Marrón", "#78350f"]
+    { name: "Blanco / Verde", solid: "#16a34a", striped: true, role: "RX+ / TX+" },
+    { name: "Verde", solid: "#16a34a", striped: false, role: "RX- / TX-" },
+    { name: "Blanco / Naranja", solid: "#f97316", striped: true, role: "TX+ / RX+" },
+    { name: "Azul", solid: "#2563eb", striped: false, role: "Par 1 (Voz / PoE)" },
+    { name: "Blanco / Azul", solid: "#2563eb", striped: true, role: "Par 1 (Voz / PoE)" },
+    { name: "Naranja", solid: "#f97316", striped: false, role: "TX- / RX-" },
+    { name: "Blanco / Marrón", solid: "#78350f", striped: true, role: "Par 4 (Gigabit / PoE)" },
+    { name: "Marrón", solid: "#78350f", striped: false, role: "Par 4 (Gigabit / PoE)" }
   ];
 
   function copyTxt(txt) {
@@ -99,12 +111,14 @@
       <!-- RJ45 T568A/B -->
       <section id="lab-rj45" class="lab-panel card">
         <h2>🔌 Simulador de Cableado RJ45 (T568A vs T568B)</h2>
-        <p style="font-size:13.5px;color:var(--muted);margin-bottom:12px">Compara cable directo (PC-Switch) vs cruzado y memoriza el código de colores de 1º SMR.</p>
+        <p style="font-size:13.5px;color:var(--muted);margin-bottom:12px">Vista frontal del conector RJ45 (pines dorados hacia ti, pestaña detrás). Compara cable directo y cruzado pin a pin.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
-          <button type="button" class="btn btn-primary" onclick="tcRenderRJ45('directo')">Cable Directo (T568B - T568B)</button>
-          <button type="button" class="btn btn-gold" onclick="tcRenderRJ45('cruzado')">Cable Cruzado (T568A - T568B)</button>
+          <button type="button" class="btn btn-primary" onclick="tcRenderRJ45('directo')">Cable Directo (T568B – T568B)</button>
+          <button type="button" class="btn btn-ghost" onclick="tcRenderRJ45('directo_a')">Cable Directo (T568A – T568A)</button>
+          <button type="button" class="btn btn-gold" onclick="tcRenderRJ45('cruzado')">Cable Cruzado (T568A – T568B)</button>
         </div>
-        <div id="rj45-view" class="grid-2" style="gap:14px"></div>
+        <div id="rj45-view" class="grid-2" style="gap:16px"></div>
+        <div id="rj45-tip" class="tc-alert tip" style="margin-top:14px"></div>
       </section>
 
       <!-- RAID -->
@@ -245,10 +259,70 @@ git switch -c feat/nueva && git add -A && git commit -m "ok"</pre>
 
     // 4. Funciones de cálculo
     window.tcRenderRJ45 = (modo) => {
-      const sideA = modo === "cruzado" ? COLORS_568A : COLORS_568B;
-      const sideB = COLORS_568B;
-      const renderPins = (arr, tit) => `<div class="sub-box"><div class="sub-lbl" style="margin-bottom:8px">${tit}</div>${arr.map(([n, c], i) => `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px"><span style="width:18px;height:18px;border-radius:5px;background:${c};border:1px solid #334155;display:inline-block"></span><strong>Pin ${i + 1}:</strong> ${n}</div>`).join("")}</div>`;
-      document.getElementById("rj45-view").innerHTML = renderPins(sideA, modo === "cruzado" ? "Extremo A (T568A)" : "Extremo A (T568B)") + renderPins(sideB, "Extremo B (T568B)");
+      const sideA = (modo === "cruzado" || modo === "directo_a") ? COLORS_568A : COLORS_568B;
+      const sideB = modo === "directo_a" ? COLORS_568A : COLORS_568B;
+      const uid = modo + "_" + Math.floor(Math.random() * 1000);
+
+      const drawConnectorSvg = (arr, label) => {
+        const defs = arr.map((w, i) => w.striped
+          ? `<pattern id="pat_${uid}_${label}_${i}" width="8" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="8" height="10" fill="#f8fafc"/><rect width="4" height="10" fill="${w.solid}"/></pattern>`
+          : ""
+        ).join("");
+
+        const wires = arr.map((w, i) => {
+          const x = 44 + i * 32;
+          const fill = w.striped ? `url(#pat_${uid}_${label}_${i})` : w.solid;
+          return `
+            <rect x="${x}" y="28" width="16" height="32" rx="3" fill="#fbbf24" stroke="#b45309" stroke-width="1.5"/>
+            <text x="${x + 8}" y="20" text-anchor="middle" fill="#94a3b8" font-size="12" font-weight="800" font-family="JetBrains Mono,monospace">${i + 1}</text>
+            <path d="M ${x + 8} 60 L ${x + 8} 195 Q ${x + 8} 218 ${132 + (i - 3.5) * 11} 232 L ${132 + (i - 3.5) * 11} 275" fill="none" stroke="${fill}" stroke-width="13" stroke-linecap="round"/>
+            <path d="M ${x + 8} 60 L ${x + 8} 195" fill="none" stroke="rgba(15,23,42,0.35)" stroke-width="1"/>
+          `;
+        }).join("");
+
+        return `
+          <svg viewBox="0 0 328 295" style="width:100%;max-width:340px;display:block;margin:0 auto 12px" role="img" aria-label="Diagrama conector RJ45 ${label}">
+            <defs>${defs}</defs>
+            <!-- Pestaña trasera sombreada -->
+            <rect x="114" y="6" width="100" height="20" rx="6" fill="rgba(56,189,248,0.12)" stroke="rgba(56,189,248,0.35)" stroke-dasharray="4 3"/>
+            <!-- Carcasa transparente RJ45 -->
+            <rect x="26" y="24" width="276" height="175" rx="16" fill="rgba(148,163,184,0.12)" stroke="#38bdf8" stroke-width="2.5"/>
+            <!-- Presilla de crimpado -->
+            <rect x="64" y="168" width="200" height="22" rx="6" fill="rgba(15,23,42,0.75)" stroke="rgba(148,163,184,0.4)"/>
+            ${wires}
+            <!-- Funda exterior del cable UTP -->
+            <path d="M 102 225 L 226 225 L 218 292 L 110 292 Z" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+            <text x="164" y="264" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="800" font-family="JetBrains Mono,monospace">CAT6 UTP</text>
+          </svg>
+        `;
+      };
+
+      const renderSide = (arr, tit, sideTag) => `
+        <div class="sub-box" style="padding:16px">
+          <div class="sub-lbl" style="margin-bottom:10px;text-align:center;font-size:14px">${tit}</div>
+          ${drawConnectorSvg(arr, sideTag)}
+          <div style="display:grid;gap:6px">
+            ${arr.map((w, i) => `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.15);font-size:12.5px">
+                <span style="display:flex;align-items:center;gap:8px">
+                  <span style="width:18px;height:18px;border-radius:5px;border:1px solid #475569;display:inline-block;background:${w.striped ? `repeating-linear-gradient(45deg,#f8fafc 0 4px,${w.solid} 4px 8px)` : w.solid}"></span>
+                  <strong>Pin ${i + 1}:</strong> ${w.name}
+                </span>
+                <span style="color:var(--sky);font-family:var(--mono);font-size:11px">${w.role}</span>
+              </div>`).join("")}
+          </div>
+        </div>`;
+
+      document.getElementById("rj45-view").innerHTML =
+        renderSide(sideA, modo === "directo" ? "Extremo A · T568B" : "Extremo A · T568A", "A") +
+        renderSide(sideB, modo === "directo_a" ? "Extremo B · T568A" : "Extremo B · T568B", "B");
+
+      const tip = document.getElementById("rj45-tip");
+      if (tip) {
+        tip.innerHTML = modo === "cruzado"
+          ? "🔀 <strong>Cable Cruzado (Crossover):</strong> cruza los pares de transmisión y recepción (<strong>Pin 1↔3</strong> y <strong>Pin 2↔6</strong>). Antes se usaba para unir PC-PC o Switch-Switch; hoy casi todos los puertos Gigabit tienen <em>Auto-MDI/MDIX</em>."
+          : "🔌 <strong>Cable Directo:</strong> ambos extremos usan el mismo estándar (<strong>T568B</strong> es el estándar más extendido en España). Se usa para conectar <strong>PC ↔ Switch</strong> o <strong>Switch ↔ Router</strong>.";
+      }
     };
 
     window.tcCalcRaid = () => {

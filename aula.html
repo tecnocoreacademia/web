@@ -275,7 +275,7 @@
       const box = document.getElementById("aula-comentarios-list");
       if (!box || !currentLeccionId) return;
       try {
-        const data = await window.TC_API.request(`/api/lecciones/comentarios?leccion_id=${currentLeccionId}`);
+        const data = await window.TC_API.request(`aula-comentarios?leccion_id=${currentLeccionId}`);
         const list = data.comentarios || [];
         box.innerHTML = list.length
           ? list.map(c => `<div style="padding:8px 12px;border-radius:10px;background:var(--bg-2);border:1px solid var(--border);font-size:13px"><div style="display:flex;justify-content:space-between;color:var(--sky);font-weight:700;font-size:12px"><span>@${escHtml(c.autor || "alumno")}</span><span>${(c.created_at || "").slice(0,10)}</span></div><div style="margin-top:4px">${escHtml(c.texto)}</div></div>`).join("")
@@ -289,7 +289,7 @@
       const texto = (inp?.value || "").trim();
       if (!texto || !currentLeccionId) return;
       try {
-        const res = await window.TC_API.request("/api/lecciones/comentarios", {
+        const res = await window.TC_API.request("aula-comentarios", {
           method: "POST",
           body: JSON.stringify({ leccion_id: currentLeccionId, texto })
         });

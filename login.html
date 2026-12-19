@@ -457,7 +457,7 @@
       if (!ident) { msg.textContent = "⚠️ Escribe tu usuario o correo."; return; }
       msg.textContent = "⏳ Procesando...";
       try {
-        const data = await window.TC_API.request("/api/auth-recuperar", {
+        const data = await window.TC_API.request("auth-recuperar", {
           method: "POST",
           body: JSON.stringify({ identificador: ident })
         });

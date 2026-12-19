@@ -805,7 +805,7 @@
 
     async function lanzarActions1Clic() {
       try {
-        const res = await window.TC_API.request("/api/ciudad-ia/dispatch", { method: "POST" });
+        const res = await window.TC_API.request("ciudad-ia/dispatch", { method: "POST" });
         if (res.ok) {
           alert("✅ " + (res.mensaje || "Motor lanzado en GitHub Actions."));
         } else if (res.fallback_url) {

@@ -3346,3 +3346,94 @@ body.tc-mode-light:not(.tc-platform-mode) .tc-announce-close { background: #ffff
 .tc-copy-btn:hover { border-color: var(--sky); color: #fff; }
 .tc-table-scroll { width: 100%; overflow-x: auto; border-radius: 14px; border: 1px solid var(--border); }
 
+/* =========================================================================
+   OPTIMIZACIÓN ULTRA-LIGERA Y UX MÓVIL PROFESIONAL (<= 768px)
+   ========================================================================= */
+@media (max-width: 768px) {
+  /* 1-6: Tipografía anti-zoom iOS y prevención absoluta de scroll horizontal */
+  html, body {
+    overflow-x: clip !important;
+    max-width: 100vw !important;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  input, select, textarea, .tc-input, .tc-select, .tc-textarea {
+    font-size: 16px !important;
+    min-height: 44px;
+  }
+
+  /* 7-14: Rendimiento ligero (sin grid fijo ni múltiples blur pesados en GPU móvil) */
+  body::before { display: none !important; }
+  .topbar, .tc-announce-bar, .drawer-backdrop, .modal-bg, .card, .hero-box {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .tc-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .card, section {
+    content-visibility: auto;
+    contain-intrinsic-size: 1px 280px;
+  }
+  .card:hover, .btn:hover { transform: none !important; }
+
+  /* 15-24: Espaciado compacto, botones táctiles >= 44px y lectura cómoda */
+  .wrap, .tc-shell { padding-left: 12px !important; padding-right: 12px !important; }
+  .section { padding: 20px 0 !important; }
+  .card { padding: 14px 13px !important; border-radius: 16px !important; }
+  .hero-box { padding: 18px 14px !important; border-radius: 18px !important; }
+  h1 { font-size: clamp(24px, 7.2vw, 34px) !important; line-height: 1.14 !important; }
+  h2 { font-size: clamp(19px, 5.4vw, 26px) !important; }
+  .lead, p { font-size: 14.5px; line-height: 1.58; }
+  .btn, button, .tc-tool-pill, .tc-tab-btn { min-height: 44px; }
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr !important; gap: 12px !important; }
+
+  /* 25-32: Tablas, código y media responsivos sin romper el ancho */
+  table { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  pre, code { max-width: 100%; overflow-x: auto; word-break: break-word; }
+  img, video, iframe { max-width: 100%; height: auto; }
+  .tc-announce-bar { font-size: 12px !important; padding: 8px 36px 8px 10px !important; line-height: 1.35; }
+  .tc-tabs-bar { overflow-x: auto; flex-wrap: nowrap !important; scrollbar-width: none; padding-bottom: 4px; }
+  .tc-tabs-bar::-webkit-scrollbar { display: none; }
+  .tc-tab-btn { white-space: nowrap; flex-shrink: 0; }
+
+  /* 33-38: Tutor TECNITO a pantalla casi completa tipo chat nativo en móvil */
+  #tc-tutor-modal .modal-card {
+    height: 92dvh !important;
+    max-height: 92dvh !important;
+    width: 100vw !important;
+    padding: 14px 12px calc(14px + env(safe-area-inset-bottom)) !important;
+  }
+  #tc-tutor-fab {
+    bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+    left: 12px !important;
+    padding: 9px 13px !important;
+    font-size: 12px !important;
+  }
+
+  /* 39-52: LMS Móvil (Aula, Campus, Admin, Profesor) */
+  .moodle-layout { grid-template-columns: 1fr !important; gap: 12px !important; }
+  .tc-pomodoro { padding: 4px 8px !important; font-size: 11.5px !important; }
+  .tc-pomodoro button { min-height: 30px !important; min-width: 30px !important; }
+  .tc-table-wrap { overflow-x: auto !important; -webkit-overflow-scrolling: touch; border-radius: 12px; }
+  .tc-table th, .tc-table td { padding: 9px 10px !important; font-size: 12.5px !important; white-space: nowrap; }
+  .aula-ws-tabs, .tc-ws-tabs { display: flex; overflow-x: auto; flex-wrap: nowrap !important; gap: 6px; scrollbar-width: none; }
+  .aula-ws-tabs::-webkit-scrollbar, .tc-ws-tabs::-webkit-scrollbar { display: none; }
+  .aula-ws-tab { flex-shrink: 0; white-space: nowrap; min-height: 44px !important; }
+  #aula-prev-next { flex-direction: column; align-items: stretch !important; }
+  #aula-prev-next .btn { width: 100% !important; }
+  .tc-hero-box, .hero-box { text-align: left; }
+  .tc-copy-btn { padding: 6px 10px !important; min-height: 34px !important; font-size: 11.5px !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

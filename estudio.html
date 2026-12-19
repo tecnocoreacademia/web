@@ -22,6 +22,14 @@
     .badge-wall{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
     .ach-card{background:var(--bg-2);border:1.5px solid var(--border);border-radius:16px;padding:16px;text-align:center;opacity:.45}
     .ach-card.on{opacity:1;border-color:var(--gold);background:rgba(234,179,8,0.08)}
+    @media (max-width:768px){
+      .est-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding-bottom:6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+      .est-tabs::-webkit-scrollbar{display:none}
+      .est-tab{flex:0 0 auto;white-space:nowrap;min-height:44px}
+      .pomo-time{font-size:42px}
+      .flashcard{min-height:140px;padding:18px;font-size:16px}
+      .badge-wall{grid-template-columns:repeat(2,1fr);gap:8px}
+    }
   </style>
   <meta property="og:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
   <meta property="og:image:secure_url" content="https://tecnocoreacademia.github.io/web/og-banner.png">
@@ -42,7 +50,7 @@
       <button type="button" class="btn btn-ghost" style="font-size:13px;padding:9px 15px" onclick="window.print()">🖨️ Imprimir Resumen PDF</button>
     </div>
 
-    <div class="est-tabs tc-mobile-snap" id="est-tabs">
+    <div class="est-tabs" id="est-tabs">
       <button type="button" class="est-tab active" data-tab="pomo" onclick="switchEst('pomo')">⏱️ Pomodoro &amp; Baúl</button>
       <button type="button" class="est-tab" data-tab="flash" onclick="switchEst('flash')">🃏 Flashcards &amp; Media FP</button>
       <button type="button" class="est-tab" data-tab="tecnito" onclick="switchEst('tecnito')">🤖 Corrector Tecnito</button>

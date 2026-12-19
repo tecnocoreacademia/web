@@ -74,6 +74,16 @@
     .quiz-q { background: var(--bg-2); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
     .quiz-opt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; cursor: pointer; margin-top: 6px; border: 1px solid transparent; transition: 0.15s; }
     .quiz-opt:hover { background: rgba(56,189,248,0.08); border-color: var(--border); }
+    @media (max-width: 768px) {
+      .sub-grid, .chmod-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .sub-box { padding: 10px; }
+      .sub-val { font-size: 13.5px; }
+      .chmod-col label { min-height: 40px; }
+      .quiz-opt { min-height: 44px; }
+    }
+    @media (max-width: 480px) {
+      .chmod-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body data-page="laboratorio">

@@ -71,6 +71,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ANIMACIONES DE APARICIÓN AL HACER SCROLL (INTERSECTION OBSERVER)
   // =========================================================================
   const initScrollAnimations = () => {
+    if (window.innerWidth <= 768) return;
     const targets = document.querySelectorAll(
       ".card, .tc-timeline-step, .sobremi-block, .sobremi-kpi, .sobremi-exp-card, .tc-book-section"
     );
@@ -461,12 +462,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       document.body.appendChild(splash);
       setTimeout(() => {
         splash.classList.add("hide");
-        setTimeout(() => splash.remove(), 420);
-      }, 950);
+        setTimeout(() => splash.remove(), 220);
+      }, 360);
     }
 
     // Bottom Tab Bar móvil estilo app nativa (Inicio, Cursos, Juegos, Lab, Campus)
-    const tabPages = ["inicio", "cursos", "laboratorio", "juegos", "estudio", "guias", "ahora", "clases", "sobre-mi", "verificar", "campus", "aula", "perfil", "404", "legal"];
+    const tabPages = ["inicio", "cursos", "laboratorio", "juegos", "simulacros", "estudio", "guias", "ahora", "clases", "sobre-mi", "verificar", "campus", "aula", "perfil", "404", "legal"];
     if (tabPages.includes(currentPage) && !document.getElementById("tc-mobile-tabbar")) {
       const campusHref = sessionUser
         ? (sessionUser.rol === "admin" ? "admin.html" : sessionUser.rol === "profesor" ? "profesor.html" : "campus.html")
@@ -502,7 +503,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // Bot oficial TECNITO Contextual (Chat visible 24/7 en voz de TecnoCore)
-    const tutorPages = ["inicio", "cursos", "laboratorio", "juegos", "estudio", "guias", "ahora", "clases", "sobre-mi", "campus", "aula"];
+    const tutorPages = ["inicio", "cursos", "laboratorio", "juegos", "simulacros", "estudio", "guias", "ahora", "clases", "sobre-mi", "campus", "aula"];
     if (tutorPages.includes(currentPage) && !document.getElementById("tc-tutor-fab")) {
       const fab = document.createElement("button");
       fab.id = "tc-tutor-fab";
@@ -535,6 +536,11 @@ document.addEventListener("DOMContentLoaded", async () => {
           "¿Cómo calculo mi nota media de FP?",
           "Consejos para aprobar Redes en ASIR",
           "Explícame este error de consola"
+        ],
+        simulacros: [
+          "Explícame esta pregunta de examen",
+          "¿Cómo calcular subredes IPv4 rápido?",
+          "Dame 3 ideas de TFC para SMR/ASIR"
         ]
       };
       const activeChips = chipPresets[currentPage] || [

@@ -23,8 +23,9 @@
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Cómo se calculan los hosts útiles de una subred IPv4?","acceptedAnswer":{"@type":"Answer","text":"Se aplica la fórmula 2^h - 2, donde h es el número de bits de host (32 menos el prefijo CIDR). Se restan 2 porque la primera IP es la dirección de red y la última el broadcast."}},{"@type":"Question","name":"¿Cómo hacer VLSM paso a paso sin equivocarse en examen?","acceptedAnswer":{"@type":"Answer","text":"Ordena siempre las subredes de mayor a menor número de hosts requeridos y asigna bloques contiguos ajustados a la potencia de 2 más cercana."}}]}
   </script>
+  <link rel="manifest" href="manifest.json">
 </head>
-<body>
+<body data-page="laboratorio">
   <div class="tc-shell">
     <section class="hero-box" style="margin-bottom:22px">
       <div class="eyebrow">🌐 HERRAMIENTA GRATIS SMR / ASIR</div>

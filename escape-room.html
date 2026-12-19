@@ -51,6 +51,7 @@
         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
           <span id="arc-xp-badge" class="pill">⚡ 0 XP Arcade</span>
           <button id="arc-mute-btn" class="btn btn-ghost" type="button" onclick="toggleArcSound()">🔊 Sonido ON</button>
+          <button class="btn btn-ghost" type="button" onclick="shareArcScore()">📲 Compartir</button>
           <a href="juegos.html" class="btn btn-ghost">← Volver a Juegos</a>
         </div>
       </div>
@@ -180,6 +181,10 @@
       arcXp += pts;
       localStorage.setItem('tc_arcade_xp', String(arcXp));
       document.getElementById('arc-xp-badge').textContent = `⚡ ${arcXp} XP Arcade`;
+    }
+    function shareArcScore() {
+      const txt = `🎮 Llevo ${arcXp} XP en el Escape Room Linux & Arcade Técnico de TecnoCore Academia. ¿Me superas? https://tecnocoreacademia.github.io/web/escape-room.html`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
     }
     function toggleArcSound() {
       arcMuted = !arcMuted;

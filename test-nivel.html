@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Test de Nivel Informática Gratis (SMR / ASIR) | TecnoCore Academia</title>
+  <meta name="description" content="Descubre en 2 minutos tu nivel real en Linux, Redes, SQL y Programación. Obtén un plan de estudio personalizado para aprobar SMR o ASIR.">
+  <link rel="canonical" href="https://tecnocoreacademia.github.io/web/test-nivel.html">
+  <meta property="og:title" content="Test de Nivel Informática (SMR / ASIR) | TecnoCore Academia">
+  <meta property="og:description" content="8 preguntas rápidas para saber por dónde empezar hoy en TecnoCore.">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="assets/tecnocore.css">
+</head>
+<body data-page="cursos">
+  <main class="wrap" style="padding-top:24px;padding-bottom:64px">
+    <section class="card tc-spotlight" style="max-width:780px;margin:0 auto">
+      <span class="pill">🎯 DIAGNÓSTICO EN 2 MINUTOS</span>
+      <h1 style="margin:8px 0 6px">Test de Nivel <span class="grad">SMR &amp; ASIR</span></h1>
+      <p class="lead" style="margin-bottom:18px">Responde 8 preguntas prácticas y te recomendamos exactamente con qué herramienta, juego y ruta empezar hoy.</p>
+      <div id="tn-stage"></div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    const QS = [
+      { q: "1. ¿Qué muestra el comando 'pwd' en Linux?", opts: ["La contraseña del usuario", "La ruta absoluta del directorio actual", "Los procesos activos"], ok: 1 },
+      { q: "2. ¿Cuál es el permiso octal equivalente a rwxr-xr-x?", opts: ["644", "755", "777"], ok: 1 },
+      { q: "3. ¿Cuántos hosts útiles tiene una red /24?", opts: ["254", "256", "128"], ok: 0 },
+      { q: "4. ¿Qué puerto TCP usa HTTPS por defecto?", opts: ["80", "22", "443"], ok: 2 },
+      { q: "5. En SQL, ¿qué cláusula filtra filas antes de agrupar?", opts: ["WHERE", "HAVING", "ORDER BY"], ok: 0 },
+      { q: "6. ¿Para qué sirve el archivo /etc/fstab en Linux?", opts: ["Configurar el firewall", "Definir montajes automáticos de discos/particiones", "Guardar contraseñas de usuarios"], ok: 1 },
+      { q: "7. En Docker, ¿qué archivo define varios contenedores a la vez?", opts: ["compose.yml / docker-compose.yml", "package.json", ".htaccess"], ok: 0 },
+      { q: "8. ¿Qué cableado RJ45 se usa en la inmensa mayoría de redes locales modernas?", opts: ["T568B directo", "Coaxial BNC", "Token Ring"], ok: 0 }
+    ];
+    let idx = 0, score = 0;
+
+    function renderQ() {
+      const stage = document.getElementById("tn-stage");
+      if (idx >= QS.length) {
+        let lvl = "Base / Desde Cero", msg = "Te conviene empezar por las guías base y los niveles 1-5 de los videojuegos.", link = "curso-smr-gratis.html", cta = "Ver Plan SMR Gratis →";
+        if (score >= 4 && score <= 6) {
+          lvl = "Intermedio (Listo para Prácticas)";
+          msg = "Tienes buena base. Entra directo al Laboratorio IDE y al Escape Room Linux para coger soltura.";
+          link = "laboratorio.html"; cta = "Abrir Laboratorio IDE →";
+        } else if (score >= 7) {
+          lvl = "Avanzado (Nivel ASIR / SysAdmin)";
+          msg = "¡Dominas los fundamentos! Ponte a prueba con los Simulacros oficiales y el Roadmap de 2º ASIR.";
+          link = "curso-asir-gratis.html"; cta = "Ver Plan ASIR Gratis →";
+        }
+        stage.innerHTML = `
+          <div style="text-align:center;padding:12px 0">
+            <div style="font:900 42px var(--mono);color:var(--sky)">${score} / ${QS.length}</div>
+            <h2 style="margin:8px 0">${lvl}</h2>
+            <p style="color:var(--muted);max-width:520px;margin:0 auto 18px">${msg}</p>
+            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+              <a href="${link}" class="btn btn-primary">${cta}</a>
+              <a href="roadmap.html" class="btn btn-ghost">🗺️ Abrir Roadmap</a>
+              <button type="button" class="btn btn-ghost" onclick="idx=0;score=0;renderQ()">↻ Repetir</button>
+            </div>
+          </div>`;
+        return;
+      }
+      const item = QS[idx];
+      stage.innerHTML = `
+        <div style="font:700 12px var(--mono);color:var(--sky);margin-bottom:8px">PREGUNTA ${idx + 1} DE ${QS.length}</div>
+        <h2 style="font-size:1.15rem;margin-bottom:14px">${item.q}</h2>
+        <div style="display:grid;gap:10px">
+          ${item.opts.map((o, i) => `<button type="button" class="btn btn-ghost" style="justify-content:flex-start;text-align:left;min-height:48px" onclick="ansQ(${i})">${o}</button>`).join("")}
+        </div>`;
+    }
+    function ansQ(i) {
+      if (i === QS[idx].ok) score++;
+      idx++;
+      renderQ();
+    }
+    renderQ();
+  </script>
+</body>
+</html>

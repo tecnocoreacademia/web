@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Equivalencias Comandos Windows vs Linux (CMD/PowerShell vs Bash) | TecnoCore</title>
+  <meta name="description" content="Tabla interactiva de equivalencias entre comandos de Windows (CMD y PowerShell) y Linux (Bash) para estudiantes de SMR, ASIR y administradores de sistemas.">
+  <link rel="canonical" href="https://tecnocoreacademia.github.io/web/comandos-windows-linux.html">
+  <meta property="og:title" content="Comandos Windows vs Linux | Chuleta Interactiva TecnoCore">
+  <meta property="og:description" content="Encuentra al instante el equivalente exacto en Linux de cualquier comando de Windows y viceversa.">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="assets/tecnocore.css">
+</head>
+<body data-page="guias">
+  <main class="wrap" style="padding-top:24px;padding-bottom:64px">
+    <section class="card tc-spotlight" style="margin-bottom:20px">
+      <span class="pill">⚖️ CHULETA DE SUPERVIVENCIA SMR / ASIR</span>
+      <h1 style="margin:8px 0 6px">Comandos <span class="grad">Windows vs Linux</span></h1>
+      <p class="lead" style="margin-bottom:14px">¿Sabes hacerlo en Windows pero te bloqueas en Linux (o al revés)? Busca cualquier acción o comando y cópialo en un clic.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <input id="wl-q" class="tc-input" style="flex:1;min-width:220px" placeholder="Filtrar (ej. ipconfig, procesos, puertos, copiar, ping, servicio...)" oninput="renderWL()">
+        <button type="button" class="btn btn-ghost" onclick="window.print()">🖨️ Imprimir A4</button>
+      </div>
+    </section>
+
+    <section class="card tc-table-wrap">
+      <table style="width:100%;border-collapse:collapse;font-size:13.5px">
+        <thead>
+          <tr style="text-align:left;border-bottom:1px solid var(--border)">
+            <th style="padding:10px">Acción</th>
+            <th style="padding:10px">Windows (CMD / PowerShell)</th>
+            <th style="padding:10px">Linux (Bash)</th>
+          </tr>
+        </thead>
+        <tbody id="wl-body"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    const PAIRS = [
+      ["Listar archivos y carpetas", "dir / Get-ChildItem", "ls -la"],
+      ["Ver directorio actual", "cd / Get-Location", "pwd"],
+      ["Cambiar de carpeta", "cd ruta", "cd ruta"],
+      ["Crear carpeta", "mkdir nombre", "mkdir -p nombre"],
+      ["Copiar archivo", "copy a b / Copy-Item", "cp a b"],
+      ["Mover o renombrar", "move a b / Move-Item", "mv a b"],
+      ["Borrar archivo", "del archivo / Remove-Item", "rm archivo"],
+      ["Mostrar contenido de archivo", "type archivo / Get-Content", "cat archivo"],
+      ["Limpiar pantalla", "cls / Clear-Host", "clear"],
+      ["Ver configuración IP", "ipconfig /all", "ip a"],
+      ["Ver tabla de rutas", "route print", "ip route"],
+      ["Ver puertos abiertos", "netstat -ano", "ss -tulnp"],
+      ["Listar procesos", "tasklist / Get-Process", "ps aux"],
+      ["Matar un proceso por PID", "taskkill /PID 1234 /F", "kill -9 1234"],
+      ["Buscar texto en archivo", "findstr \"ERR\" log.txt", "grep \"ERR\" log.txt"],
+      ["Reiniciar servicio", "Restart-Service nginx", "sudo systemctl restart nginx"],
+      ["Ver espacio en disco", "wmic logicaldisk / Get-PSDrive", "df -h"],
+      ["Consulta DNS", "nslookup dominio.com", "dig dominio.com"],
+      ["Descargar archivo por HTTP", "Invoke-WebRequest URL -OutFile f", "curl -LO URL"],
+      ["Ver usuario actual", "whoami", "whoami"],
+      ["Apagar / Reiniciar equipo", "shutdown /r /t 0", "sudo reboot"]
+    ];
+    function copyCmd(txt) {
+      navigator.clipboard?.writeText(txt).then(() => window.tcToast && window.tcToast(`Copiado: ${txt}`, "success"));
+    }
+    function renderWL() {
+      const q = (document.getElementById("wl-q").value || "").trim().toLowerCase();
+      const rows = PAIRS.filter(r => !q || r.some(c => c.toLowerCase().includes(q)));
+      document.getElementById("wl-body").innerHTML = rows.map(([act, win, lin]) => `
+        <tr style="border-bottom:1px solid rgba(148,163,184,0.12)">
+          <td style="padding:10px;font-weight:600">${act}</td>
+          <td style="padding:10px"><code style="cursor:pointer;color:var(--sky)" onclick="copyCmd('${win.replace(/'/g,"\\'")}')">${win}</code></td>
+          <td style="padding:10px"><code style="cursor:pointer;color:#34d399" onclick="copyCmd('${lin.replace(/'/g,"\\'")}')">${lin}</code></td>
+        </tr>`).join("") || `<tr><td colspan="3" style="padding:16px;text-align:center;color:var(--muted)">Sin resultados.</td></tr>`;
+    }
+    renderWL();
+  </script>
+</body>
+</html>

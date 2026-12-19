@@ -1355,7 +1355,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       { t: "Calculadora Subnetting & VLSM", sub: "Herramienta IPv4 directa", url: "calculadora-subnetting-vlsm.html", ico: "🌐" },
       { t: "Simulador Chmod Linux", sub: "Permisos octales 755 / 644 / 600", url: "simulador-chmod-linux.html", ico: "🐧" },
       { t: "Guía Oficial SMR Gratis", sub: "Módulos 1º y 2º Grado Medio", url: "curso-smr-gratis.html", ico: "📘" },
-      { t: "Guía Oficial ASIR Gratis", sub: "Módulos 1º y 2º Grado Superior", url: "curso-asir-gratis.html", ico: "📙" }
+      { t: "Guía Oficial ASIR Gratis", sub: "Módulos 1º y 2º Grado Superior", url: "curso-asir-gratis.html", ico: "📙" },
+      { t: "Test de Nivel SMR/ASIR", sub: "Diagnóstico en 2 minutos para saber por dónde empezar", url: "test-nivel.html", ico: "🎯" },
+      { t: "Comandos Windows vs Linux", sub: "Equivalencias CMD/PowerShell frente a Bash", url: "comandos-windows-linux.html", ico: "⚖️" }
     ];
 
     const cmdModal = document.createElement("div");
@@ -1406,10 +1408,42 @@ document.addEventListener("DOMContentLoaded", async () => {
         await fetch(`${cfg.FUNCTIONS_URL}/api/sugerencia`, {
           method: "POST",
           headers: { "Content-Type": "application/json", "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "", "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}` },
-          body: JSON.stringify({ tema: txt.trim(), pagina: location.pathname.split("/").pop() || "index.html" })
+          body: JSON.stringify({ mensaje: txt.trim(), tipo: "sugerencia", pagina: location.pathname.split("/").pop() || "index.html" })
         });
         window.tcToast && window.tcToast("✅ ¡Gracias! Tu sugerencia ya está en el buzón de TecnoCore.", "success");
       } catch (_) {}
     };
+
+    // 6. Racha diaria de práctica (localStorage)
+    (function updateDailyStreak() {
+      try {
+        const today = new Date().toISOString().slice(0, 10);
+        const last = localStorage.getItem("tc_streak_last");
+        let streak = Number(localStorage.getItem("tc_daily_streak") || 0);
+        if (last !== today) {
+          const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+          streak = last === yesterday ? streak + 1 : 1;
+          localStorage.setItem("tc_streak_last", today);
+          localStorage.setItem("tc_daily_streak", String(streak));
+        }
+        window.tcDailyStreak = streak;
+      } catch (_) {}
+    })();
+
+    // 7. Service Worker PWA + Prompt de instalación
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+    let deferredInstallPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      window.tcInstallApp = async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice.catch(() => {});
+        deferredInstallPrompt = null;
+      };
+    });
   })();
 });

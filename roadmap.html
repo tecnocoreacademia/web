@@ -34,7 +34,11 @@
           <h1 style="margin: 8px 0 4px;">Roadmap Interactivo SMR &amp; ASIR</h1>
           <p class="muted" style="margin:0;">Marca cada competencia que ya dominas. Tu progreso se guarda en tu navegador y te sugiere el siguiente paso.</p>
         </div>
-        <button class="btn btn-ghost" type="button" onclick="resetRoadmap()">↺ Reiniciar progreso</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost" type="button" onclick="window.print()">🖨️ Imprimir A4</button>
+          <button class="btn btn-ghost" type="button" onclick="shareRoadmap()">📲 Compartir</button>
+          <button class="btn btn-ghost" type="button" onclick="resetRoadmap()">↺ Reiniciar</button>
+        </div>
       </div>
       <div class="rm-bar"><div id="rm-fill" class="rm-fill"></div></div>
       <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:.92rem;">
@@ -126,6 +130,10 @@
       rmDone = {};
       localStorage.removeItem('tc_roadmap_done');
       renderRoadmap();
+    }
+    function shareRoadmap() {
+      const txt = `🗺️ Estoy completando el Roadmap Oficial SMR & ASIR en TecnoCore Academia: ${document.getElementById('rm-stats').textContent}. Pruébalo gratis: https://tecnocoreacademia.github.io/web/roadmap.html`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
     }
     document.addEventListener('DOMContentLoaded', renderRoadmap);
   </script>

@@ -3509,3 +3509,28 @@ body.tc-dyslexia p, body.tc-dyslexia li { line-height: 1.8 !important; }
 .tc-term-dots { display: flex; gap: 6px; }
 .tc-term-dots span { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 
+/* =========================================================================
+   MODO IMPRESIÓN LIMPIO A4 (@media print)
+   ========================================================================= */
+@media print {
+  header, nav, footer, .tc-topbar, .tc-announce, .tc-mobile-tabbar,
+  #tc-tutor-fab, #tc-tutor-modal, #tc-read-progress, .btn, button,
+  .tc-mobile-sticky-bar {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .card, .glo-card, .rm-item {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+  a { color: #0369a1 !important; text-decoration: none !important; }
+}
+

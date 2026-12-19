@@ -23,6 +23,8 @@
 - [Glosario Técnico A–Z](https://tecnocoreacademia.github.io/web/glosario.html): Diccionario con más de 150 términos clave de Redes, Linux, SQL, Hardware y Ciberseguridad.
 - [Curso SMR Gratis](https://tecnocoreacademia.github.io/web/curso-smr-gratis.html): Plan completo gratuito por módulos de Grado Medio SMR.
 - [Curso ASIR Gratis](https://tecnocoreacademia.github.io/web/curso-asir-gratis.html): Plan completo gratuito por módulos de Grado Superior ASIR.
+- [Test de Nivel SMR y ASIR](https://tecnocoreacademia.github.io/web/test-nivel.html): Diagnóstico interactivo de 8 preguntas en 2 minutos para recomendar itinerario.
+- [Comandos Windows vs Linux](https://tecnocoreacademia.github.io/web/comandos-windows-linux.html): Tabla de equivalencias CMD/PowerShell frente a Bash con copia en 1 clic.
 
 ## Contacto y Redes
 - Email: tecnocoreacademia@gmail.com

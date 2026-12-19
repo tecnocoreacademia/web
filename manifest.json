@@ -1,12 +1,18 @@
 {
   "name": "TecnoCore Academia",
   "short_name": "TecnoCore",
-  "description": "Plataforma LMS de formación práctica en Linux, Bash y FP Informática",
-  "start_url": "/index.html",
+  "description": "Plataforma LMS de formación práctica en Linux, Bash, Redes, SQL, Python y FP Informática (SMR/ASIR)",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#090d16",
   "theme_color": "#090d16",
   "icons": [
-    { "src": "logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
   ]
 }

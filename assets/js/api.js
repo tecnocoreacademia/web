@@ -70,6 +70,7 @@ const TC_API = (() => {
   }
 
   return {
+    request,
     auth: {
       async login(identificador, password) {
         const res = await request("auth-login", {
@@ -328,6 +329,24 @@ const TC_API = (() => {
       },
       async cursoEstado(cursoId) {
         return await request(`ciudad-ia/curso-estado?curso_id=${encodeURIComponent(cursoId)}`, { method: "GET" });
+      },
+      async cursoMonitor() {
+        return await request("ciudad-ia/curso-monitor", { method: "GET" });
+      },
+      async recompilarCurso(cursoId) {
+        return await request("ciudad-ia/recompilar-curso", {
+          method: "POST",
+          body: JSON.stringify({ curso_id: cursoId })
+        });
+      },
+      async liveStudio(agente, tema) {
+        return await request("ciudad-ia/live-studio", {
+          method: "POST",
+          body: JSON.stringify({ agente, tema })
+        });
+      },
+      async dispatch() {
+        return await request("ciudad-ia/dispatch", { method: "POST" });
       }
     }
   };

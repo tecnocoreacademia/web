@@ -209,6 +209,7 @@
       ).join("");
     }
     function setCat(c) { activeCat = c; renderCats(); renderGlo(); }
+    const escHtml = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     function renderGlo() {
       const q = (document.getElementById("glo-q").value || "").trim().toLowerCase();
       const filtered = TERMS.filter(([t, c, d]) =>
@@ -217,8 +218,8 @@
       ).sort((a, b) => a[0].localeCompare(b[0], "es"));
       document.getElementById("glo-count").textContent = `${filtered.length} términos`;
       document.getElementById("glo-grid").innerHTML = filtered.map(([t, c, d]) =>
-        `<article class="glo-card"><span class="glo-cat">${c}</span><h2 style="font-size:1.05rem;margin:0 0 6px">${t}</h2><p style="font-size:13.5px;color:var(--muted);margin:0">${d}</p></article>`
-      ).join("") || `<div class="card" style="grid-column:1/-1;text-align:center">No hay términos que coincidan con "${q}".</div>`;
+        `<article class="glo-card"><span class="glo-cat">${escHtml(c)}</span><h2 style="font-size:1.05rem;margin:0 0 6px">${escHtml(t)}</h2><p style="font-size:13.5px;color:var(--muted);margin:0">${escHtml(d)}</p></article>`
+      ).join("") || `<div class="card" style="grid-column:1/-1;text-align:center">No hay términos que coincidan con "${escHtml(q)}".</div>`;
     }
     renderCats(); renderGlo();
   </script>

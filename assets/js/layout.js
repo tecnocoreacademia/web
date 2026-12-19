@@ -553,29 +553,29 @@ document.addEventListener("DOMContentLoaded", async () => {
       tModal.className = "modal-bg";
       tModal.id = "tc-tutor-modal";
       tModal.innerHTML = `
-        <div class="modal-card" style="max-width:820px;width:95vw;height:min(85vh,740px);display:flex;flex-direction:column;padding:20px 22px;border-radius:22px">
-          <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--border)">
-            <div style="display:flex;align-items:center;gap:12px">
-              <div style="width:42px;height:42px;border-radius:12px;background:rgba(6,182,212,0.16);border:1.5px solid var(--sky);display:grid;place-items:center;font-size:22px">🤖</div>
-              <div>
-                <div style="font:800 16px var(--display, var(--sans));color:var(--text)">TECNITO · Asistente Oficial de TecnoCore</div>
-                <div style="font:700 11px var(--mono);color:#4ade80;display:flex;align-items:center;gap:6px"><span class="tc-pulse-dot"></span> EN LÍNEA 24/7 · CONECTADO A TU CONTEXTO</div>
+        <div class="modal-card" style="max-width:820px;width:95vw;height:min(82dvh,720px);display:flex;flex-direction:column;overflow:hidden;padding:16px 18px;border-radius:22px">
+          <div style="flex-shrink:0;display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--border)">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0">
+              <div style="width:38px;height:38px;border-radius:12px;background:rgba(6,182,212,0.16);border:1.5px solid var(--sky);display:grid;place-items:center;font-size:20px;flex-shrink:0">🤖</div>
+              <div style="min-width:0">
+                <div style="font:800 15px var(--display, var(--sans));color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">TECNITO · Asistente Oficial</div>
+                <div style="font:700 10.5px var(--mono);color:#4ade80;display:flex;align-items:center;gap:6px"><span class="tc-pulse-dot"></span> EN LÍNEA 24/7</div>
               </div>
             </div>
-            <button type="button" class="drawer-close" aria-label="Cerrar" onclick="window.closeTecnito && window.closeTecnito()">✕</button>
+            <button type="button" class="drawer-close" aria-label="Cerrar" onclick="window.closeTecnito && window.closeTecnito()" style="flex-shrink:0">✕</button>
           </div>
-          <div id="tc-tutor-chat" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:16px;background:var(--bg-2);border:1px solid var(--border);margin-bottom:10px;font-size:14px;line-height:1.6">
+          <div id="tc-tutor-chat" style="flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:16px;background:var(--bg-2);border:1px solid var(--border);margin-bottom:10px;font-size:14px;line-height:1.6">
             <div style="align-self:flex-start;max-width:88%;background:var(--surface);border:1px solid var(--border);padding:11px 14px;border-radius:16px 16px 16px 4px;color:var(--text)">
               <div style="font:800 10.5px var(--mono);color:var(--sky);margin-bottom:4px">TECNITO</div>
               ¡Hola! Soy <strong>Tecnito</strong>, el asistente de TecnoCore Academia. Aquí te ayudamos a dominar Linux, Bash, Redes, SQL, Python y a aprobar SMR/ASIR sin rodeos. ¿En qué te echo una mano hoy?
             </div>
           </div>
-          <div style="display:flex;gap:7px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:none">
+          <div style="flex-shrink:0;display:flex;gap:7px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:none">
             ${activeChips.map(c => `<button type="button" class="tc-term-chip" style="flex-shrink:0;white-space:nowrap" onclick="window.askTecnito('${c.replace(/'/g, "\\'")}')">${c}</button>`).join("")}
           </div>
-          <form id="tc-tutor-form" style="display:flex;gap:8px;align-items:center">
-            <input type="text" id="tc-tutor-in" class="tc-input" placeholder="Pregúntale cualquier duda a Tecnito..." required style="flex:1;min-width:0;min-height:46px;font-size:16px">
-            <button type="submit" class="btn btn-primary" style="width:auto;flex-shrink:0;padding:11px 18px;min-height:46px">Enviar →</button>
+          <form id="tc-tutor-form" style="flex-shrink:0;display:flex;gap:8px;align-items:center;width:100%">
+            <input type="text" id="tc-tutor-in" class="tc-input" placeholder="Escribe aquí tu duda a Tecnito..." required style="flex:1 1 auto;min-width:0;min-height:46px;font-size:16px;background:var(--bg);border:1.5px solid var(--border-hi);color:var(--text)">
+            <button type="submit" class="btn btn-primary" style="width:auto;flex:0 0 auto;padding:11px 18px;min-height:46px">Enviar →</button>
           </form>
         </div>
       `;

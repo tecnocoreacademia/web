@@ -3403,10 +3403,13 @@ body.tc-mode-light:not(.tc-platform-mode) .tc-announce-close { background: #ffff
   /* 33-38: Tutor TECNITO a pantalla casi completa tipo chat nativo en móvil */
   #tc-tutor-modal { z-index: 1300 !important; }
   #tc-tutor-modal .modal-card {
-    height: 92dvh !important;
-    max-height: 92dvh !important;
+    height: 84dvh !important;
+    max-height: 84dvh !important;
     width: 100vw !important;
-    padding: 14px 12px calc(14px + env(safe-area-inset-bottom)) !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 12px 12px calc(14px + env(safe-area-inset-bottom)) !important;
   }
   #tc-tutor-fab {
     bottom: calc(74px + env(safe-area-inset-bottom)) !important;

@@ -457,17 +457,15 @@
       if (!ident) { msg.textContent = "⚠️ Escribe tu usuario o correo."; return; }
       msg.textContent = "⏳ Procesando...";
       try {
-        const res = await fetch(`${window.TC_API_BASE || ""}/api/auth-recuperar`, {
+        const data = await window.TC_API.request("/api/auth-recuperar", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ identificador: ident })
         });
-        const data = await res.json().catch(() => ({}));
-        msg.style.color = res.ok ? "#4ade80" : "#fbbf24";
-        msg.textContent = data.mensaje || (res.ok ? "✅ Si la cuenta existe, revisa tu correo o contacta con el profesor." : "⚠️ No se pudo procesar ahora mismo.");
-      } catch (_) {
+        msg.style.color = "#4ade80";
+        msg.textContent = data.mensaje || "✅ Si la cuenta existe, revisa tu correo o contacta con el profesor.";
+      } catch (err) {
         msg.style.color = "#fbbf24";
-        msg.textContent = "⚠️ Contacta con tu profesor en Formulario de Contacto para restablecerla al instante.";
+        msg.textContent = "⚠️ " + (err.message || "Contacta con tu profesor para restablecerla al instante.");
       }
     }
     applyLoginTheme(localStorage.getItem("tc_theme") || "dark");

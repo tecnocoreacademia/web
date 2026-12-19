@@ -512,8 +512,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       fab.setAttribute("aria-label", "Abrir chat con TECNITO");
       fab.innerHTML = `<span class="tc-pulse-dot"></span><span>🤖 <strong>TECNITO</strong> · ¿Dudas?</span>`;
       fab.style.cssText = window.innerWidth <= 768
-        ? "position:fixed;left:12px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:900;padding:9px 14px;border-radius:99px;border:1.5px solid var(--sky);background:linear-gradient(135deg,#071329,#0c2247);color:#f8fafc;font:600 12px var(--sans);cursor:pointer;box-shadow:0 8px 24px rgba(2,132,199,0.42);display:inline-flex;align-items:center;gap:7px;"
-        : "position:fixed;left:20px;bottom:22px;z-index:900;padding:11px 18px;border-radius:99px;border:1.5px solid var(--sky);background:linear-gradient(135deg,#071329,#0c2247);color:#f8fafc;font:600 13px var(--sans);cursor:pointer;box-shadow:0 10px 28px rgba(2,132,199,0.45);display:inline-flex;align-items:center;gap:8px;";
+        ? "position:fixed;left:12px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:800;padding:9px 14px;border-radius:99px;border:1.5px solid var(--sky);background:linear-gradient(135deg,#071329,#0c2247);color:#f8fafc;font:600 12px var(--sans);cursor:pointer;box-shadow:0 8px 24px rgba(2,132,199,0.42);display:inline-flex;align-items:center;gap:7px;"
+        : "position:fixed;left:20px;bottom:22px;z-index:800;padding:11px 18px;border-radius:99px;border:1.5px solid var(--sky);background:linear-gradient(135deg,#071329,#0c2247);color:#f8fafc;font:600 13px var(--sans);cursor:pointer;box-shadow:0 10px 28px rgba(2,132,199,0.45);display:inline-flex;align-items:center;gap:8px;";
       document.body.appendChild(fab);
 
       const chipPresets = {
@@ -637,6 +637,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       window.closeTecnito = () => {
         tModal.classList.remove("open");
         document.body.classList.remove("modal-open", "tc-tutor-open");
+        fab.style.setProperty("display", "inline-flex", "important");
       };
       tModal.addEventListener("click", (e) => {
         if (e.target === tModal) window.closeTecnito();
@@ -644,6 +645,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       window.openTecnito = (prefill = "") => {
         tModal.classList.add("open");
         document.body.classList.add("modal-open", "tc-tutor-open");
+        fab.style.setProperty("display", "none", "important");
         if (prefill) sendTecnitoMsg(prefill);
         else setTimeout(() => document.getElementById("tc-tutor-in")?.focus(), 50);
       };
@@ -1153,6 +1155,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   const checkModalsOpen = () => {
     const anyOpen = document.querySelector(".modal-bg.open") !== null;
     document.body.classList.toggle("modal-open", anyOpen);
+    const tFab = document.getElementById("tc-tutor-fab");
+    if (tFab) tFab.style.setProperty("display", anyOpen ? "none" : "inline-flex", "important");
   };
   const modalObserver = new MutationObserver(checkModalsOpen);
   modalObserver.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });

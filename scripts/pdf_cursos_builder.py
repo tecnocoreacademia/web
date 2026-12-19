@@ -506,12 +506,21 @@ Devuelve JSON estricto con 5 ejercicios prácticos progresivos:
 
 
 def subir_pdf_storage(sb: Any, local_path: Path, bucket_preferido: str, remote_rel_path: str) -> str:
-    """Sube un PDF al bucket indicado; si no existe, usa 'entregas' como fallback."""
+    """Sube un PDF al bucket indicado (creándolo público si falta); usa 'entregas' como fallback."""
+    if not local_path.exists() or local_path.stat().st_size == 0:
+        return ""
     data = local_path.read_bytes()
+    try:
+        sb.storage.create_bucket(bucket_preferido, options={"public": True, "allowed_mime_types": ["application/pdf"]})
+    except Exception:
+        pass
     for bucket in (bucket_preferido, "entregas"):
-        try:
-            sb.storage.from_(bucket).upload(remote_rel_path, data, {"content-type": "application/pdf", "upsert": "true"})
-            return sb.storage.from_(bucket).get_public_url(remote_rel_path)
-        except Exception:
-            continue
+        for intento in range(2):
+            try:
+                sb.storage.from_(bucket).upload(remote_rel_path, data, {"content-type": "application/pdf", "upsert": "true"})
+                return sb.storage.from_(bucket).get_public_url(remote_rel_path)
+            except Exception as e:
+                if intento == 1:
+                    print(f"[PDF-STORAGE] Aviso subiendo a '{bucket}/{remote_rel_path}': {e}")
+                continue
     return ""

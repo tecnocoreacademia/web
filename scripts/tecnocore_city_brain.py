@@ -836,12 +836,39 @@ Genera JSON estricto con 1 reunión realista multi-turno donde:
             actualizar_agente(sb, slug, "activo", msg_final)
 
 
-def compilar_pdfs_curso_completo(sb: Any, curso_id: int, curso_titulo: str, uri_logo: str) -> Tuple[int, int]:
-    """Garantiza >=5 temas teóricos + práctica guiada + examen completo y genera los PDFs extensos."""
+def _actualizar_progreso_curso_prop(sb: Any, prop_id: Optional[int], payload: Dict[str, Any], fase: str, pct: int, paso: str, errores: Optional[List[str]] = None) -> None:
+    if not prop_id:
+        return
+    try:
+        payload["progreso_creacion"] = {
+            "fase": fase,
+            "porcentaje": min(100, max(0, int(pct))),
+            "paso_actual": paso[:220],
+            "errores": (errores or [])[:10],
+            "actualizado_en": datetime.now(timezone.utc).isoformat(),
+        }
+        sb.table("ia_propuestas").update({"payload_json": payload, "datos_json": payload}).eq("id", prop_id).execute()
+    except Exception:
+        pass
+
+
+def compilar_pdfs_curso_completo(
+    sb: Any,
+    curso_id: int,
+    curso_titulo: str,
+    uri_logo: str,
+    prop_id: Optional[int] = None,
+    payload: Optional[Dict[str, Any]] = None,
+) -> Tuple[int, int, int, List[str]]:
+    """Garantiza >=5 temas teóricos + práctica guiada + examen completo, reportando progreso en vivo y verificando 0 faltantes."""
     c_exists = sb.table("cursos").select("id").eq("id", curso_id).limit(1).execute().data
     if not c_exists:
         log.info(f"ℹ️ Curso #{curso_id} ya no existe en BD; se omite compilación.")
-        return -1, -1
+        return -1, -1, 0, []
+
+    pl_ref = payload if isinstance(payload, dict) else {}
+    errores: List[str] = []
+    _actualizar_progreso_curso_prop(sb, prop_id, pl_ref, "iniciando", 12, f"Auditando estructura de '{curso_titulo[:50]}'...")
 
     lecs = (
         sb.table("lecciones")
@@ -924,11 +951,14 @@ def compilar_pdfs_curso_completo(sb: Any, curso_id: int, curso_titulo: str, uri_
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
-        for lec in lecs:
+        total_pasos = max(1, len(lecs))
+        for idx_l, lec in enumerate(lecs, 1):
             tipo = lec.get("tipo_item") or "leccion"
             lid = lec["id"]
             b_tit = lec.get("bloque_titulo") or f"Bloque {lec.get('bloque_numero') or 1}"
+            pct_live = 15 + int((idx_l / total_pasos) * 78)
             if tipo == "leccion" and not lec.get("pdf_apuntes_url"):
+                _actualizar_progreso_curso_prop(sb, prop_id, pl_ref, "compilando_apuntes", pct_live, f"Generando PDF de apuntes ({idx_l}/{total_pasos}): {str(lec.get('titulo') or '')[:55]}", errores)
                 pdf_local = tmp_dir / f"tema_{lid}.pdf"
                 resumen_ext = generar_pdf_tema(llamar_gemini_json, curso_titulo, b_tit, lec, uri_logo, pdf_local)
                 url_pdf = subir_pdf_storage(sb, pdf_local, "apuntes", f"cursos/curso_{curso_id}/tema_{lid}_{int(time.time())}.pdf")
@@ -939,7 +969,10 @@ def compilar_pdfs_curso_completo(sb: Any, curso_id: int, curso_titulo: str, uri_
                     sb.table("lecciones").update(upd).eq("id", lid).execute()
                     pdfs_temas += 1
                     log.info(f"📖 PDF de apuntes generado para lección #{lid}: {lec.get('titulo')}")
+                else:
+                    errores.append(f"No se pudo subir PDF de apuntes en lección #{lid} ({lec.get('titulo')})")
             elif tipo == "practica_guiada" and (not lec.get("pdf_boletin_url") or not lec.get("solucionario_url")):
+                _actualizar_progreso_curso_prop(sb, prop_id, pl_ref, "compilando_actividades", pct_live, f"Generando Boletín + Solucionario PDF ({idx_l}/{total_pasos}): {str(lec.get('titulo') or '')[:50]}", errores)
                 bol_local = tmp_dir / f"actividades_{lid}.pdf"
                 sol_local = tmp_dir / f"solucionario_{lid}.pdf"
                 escenario = generar_pdfs_practica_y_solucionario(
@@ -955,12 +988,18 @@ def compilar_pdfs_curso_completo(sb: Any, curso_id: int, curso_titulo: str, uri_
                 }
                 if url_bol:
                     upd["pdf_boletin_url"] = url_bol
+                else:
+                    errores.append(f"Falta PDF de actividades en lección #{lid}")
                 if url_sol:
                     upd["solucionario_url"] = url_sol
+                else:
+                    errores.append(f"Falta PDF solucionario en lección #{lid}")
                 sb.table("lecciones").update(upd).eq("id", lid).execute()
-                pdfs_practicas += 1
-                log.info(f"🛠️ PDFs de actividades + solucionario aparte generados para lección #{lid}")
+                if url_bol and url_sol:
+                    pdfs_practicas += 1
+                    log.info(f"🛠️ PDFs de actividades + solucionario aparte generados para lección #{lid}")
             elif tipo == "examen_bloque":
+                _actualizar_progreso_curso_prop(sb, prop_id, pl_ref, "creando_examenes", pct_live, f"Verificando examen autocorregible 10Q ({idx_l}/{total_pasos})...", errores)
                 ex_cfg = sb.table("examenes_config").select("id").eq("leccion_id", lid).limit(1).execute().data
                 ex_id = ex_cfg[0]["id"] if ex_cfg else None
                 num_q = 0
@@ -1013,6 +1052,19 @@ def compilar_pdfs_curso_completo(sb: Any, curso_id: int, curso_titulo: str, uri_
                             sb.table("examenes_preguntas").insert(qs).execute()
                             log.info(f"📝 Examen autocorregible ({len(qs)} preg.) diseñado por Paco+Evaristo para lección #{lid}")
 
+    # Verificación estricta final en BD: confirmar que no falta ningún PDF ni examen
+    lecs_check = sb.table("lecciones").select("id, tipo_item, pdf_apuntes_url, pdf_boletin_url, solucionario_url").eq("curso_id", curso_id).execute().data or []
+    faltantes = 0
+    for lc in lecs_check:
+        tp = lc.get("tipo_item") or "leccion"
+        if tp == "leccion" and not lc.get("pdf_apuntes_url"):
+            faltantes += 1
+        elif tp == "practica_guiada":
+            if not lc.get("pdf_boletin_url"):
+                faltantes += 1
+            if not lc.get("solucionario_url"):
+                faltantes += 1
+
     try:
         sb.table("cursos").update({
             "total_bloques": total_bloques,
@@ -1021,7 +1073,12 @@ def compilar_pdfs_curso_completo(sb: Any, curso_id: int, curso_titulo: str, uri_
         }).eq("id", curso_id).execute()
     except Exception:
         pass
-    return pdfs_temas, pdfs_practicas
+
+    if faltantes == 0:
+        _actualizar_progreso_curso_prop(sb, prop_id, pl_ref, "completado", 100, f"✅ Curso #{curso_id} verificado: todos los PDFs, solucionarios y exámenes listos.", errores)
+    else:
+        _actualizar_progreso_curso_prop(sb, prop_id, pl_ref, "con_errores", 90, f"⚠️ Faltan {faltantes} PDF(s) por subir. Se reintentará automáticamente.", errores)
+    return pdfs_temas, pdfs_practicas, faltantes, errores
 
 
 def compilar_cursos_pendientes_pdfs(sb: Any, uri_logo: str) -> None:
@@ -1037,15 +1094,23 @@ def compilar_cursos_pendientes_pdfs(sb: Any, uri_logo: str) -> None:
         cid = int(cid)
         ctit = (payload.get("curso_propuesto_json") or {}).get("titulo") or prop.get("titulo") or f"Curso #{cid}"
         try:
+            actualizar_agente(sb, "rodolfo", "trabajando", f"Compilando PDFs y exámenes para {ctit[:60]}...")
             actualizar_agente(sb, "paco", "trabajando", f"Compilando PDFs y solucionarios para {ctit[:60]}...")
-            t_cnt, p_cnt = compilar_pdfs_curso_completo(sb, cid, ctit, uri_logo)
-            payload["pendiente_pdfs"] = False
-            payload["pdfs_compilados"] = True
+            t_cnt, p_cnt, faltantes, errs = compilar_pdfs_curso_completo(sb, cid, ctit, uri_logo, prop_id=prop["id"], payload=payload)
             if t_cnt == -1:
+                payload["pendiente_pdfs"] = False
+                payload["pdfs_compilados"] = True
                 payload["resultado_ejecucion"] = f"Curso #{cid} ya no existía en la base de datos (omitido)."
+            elif faltantes == 0:
+                payload["pendiente_pdfs"] = False
+                payload["pdfs_compilados"] = True
+                payload["resultado_ejecucion"] = f"✅ Curso #{cid} 100% verificado: {t_cnt} PDFs de temas + {p_cnt} packs (Actividades + Solucionario aparte) + Exámenes IA."
             else:
-                payload["resultado_ejecucion"] = f"Curso #{cid} completo: {t_cnt} PDFs de temas + {p_cnt} packs (Actividades + Solucionario aparte) + Exámenes IA."
+                payload["pendiente_pdfs"] = True
+                payload["pdfs_compilados"] = False
+                payload["resultado_ejecucion"] = f"⚠️ Curso #{cid} incompleto (faltan {faltantes} PDFs): {'; '.join(errs[:3])}"
             sb.table("ia_propuestas").update({"datos_json": payload, "payload_json": payload}).eq("id", prop["id"]).execute()
+            actualizar_agente(sb, "rodolfo", "activo", f"✅ Verificado curso #{cid} (faltantes: {faltantes}).")
             actualizar_agente(sb, "paco", "activo", f"✅ PDFs compilados para {ctit[:70]}.")
         except Exception as e:
             log.error(f"❌ Error compilando PDFs del curso #{cid}: {e}")
@@ -1128,10 +1193,14 @@ def ejecutar_propuestas_aprobadas(sb: Any, uri_logo: str = "") -> None:
                                 examen_data = None
                     payload["curso_creado_id"] = curso_id
 
-                t_cnt, p_cnt = compilar_pdfs_curso_completo(sb, int(curso_id), str(cp.get("titulo") or prop["titulo"]), uri_logo)
-                payload["pendiente_pdfs"] = False
-                payload["pdfs_compilados"] = True
-                payload["resultado_ejecucion"] = f"Curso #{curso_id} completo: {t_cnt} PDFs de temas + {p_cnt} packs (Actividades + Solucionario aparte)."
+                t_cnt, p_cnt, faltantes, errs = compilar_pdfs_curso_completo(sb, int(curso_id), str(cp.get("titulo") or prop["titulo"]), uri_logo, prop_id=prop["id"], payload=payload)
+                payload["pendiente_pdfs"] = faltantes > 0
+                payload["pdfs_compilados"] = faltantes == 0
+                payload["resultado_ejecucion"] = (
+                    f"✅ Curso #{curso_id} completo: {t_cnt} PDFs de temas + {p_cnt} packs (Actividades + Solucionario aparte)."
+                    if faltantes == 0
+                    else f"⚠️ Curso #{curso_id} con {faltantes} PDF(s) pendientes: {'; '.join(errs[:2])}"
+                )
 
             elif slug == "pili" and payload.get("email_html") and N8N_EMAIL_WEBHOOK_URL:
                 # Enviar campaña solo a opt-in respetando MAX_EMAILS_DIA

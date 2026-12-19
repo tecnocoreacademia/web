@@ -274,10 +274,25 @@
     <!-- PESTAÑAS DE ORGANIZACIÓN -->
     <div class="view-tabs">
       <button type="button" class="vtab active" data-tab="todo" onclick="cambiarVista('todo', this)">👁️ Vista Completa</button>
+      <button type="button" class="vtab" data-tab="monitor" onclick="cambiarVista('monitor', this)">🎓 Monitor Cursos &amp; PDFs en Directo</button>
       <button type="button" class="vtab" data-tab="ciudad" onclick="cambiarVista('ciudad', this)">🏙️ Ciudad + Chat WhatsApp</button>
       <button type="button" class="vtab" data-tab="bandeja" onclick="cambiarVista('bandeja', this)">📥 Bandeja «Tú Mandas» (<span id="tab-pend-badge">0</span>)</button>
-      <button type="button" class="btn" style="margin-left:auto;padding:7px 12px;font-size:12px" onclick="cargarCiudad()">🔄 Actualizar</button>
+      <button type="button" class="btn" style="margin-left:auto;padding:7px 12px;font-size:12px" onclick="cargarCiudad();cargarMonitorCursos();">🔄 Actualizar</button>
     </div>
+
+    <!-- MONITOR EN DIRECTO DE CREACIÓN DE CURSOS, PDFS Y EXÁMENES -->
+    <section class="panel-box" id="sec-monitor" style="margin-bottom:20px;border-color:rgba(6,182,212,0.45)">
+      <div class="panel-head">
+        <div>
+          <h2 style="font-size:18px;margin:0">🎓 Monitor en Directo · Cursos, PDFs, Solucionarios y Exámenes</h2>
+          <p style="font-size:12px;color:var(--muted);margin:3px 0 0">Control en tiempo real lección por lección. Se actualiza automáticamente cada 6s mientras un curso está compilándose.</p>
+        </div>
+        <button type="button" class="btn" style="padding:6px 12px;font-size:12px" onclick="cargarMonitorCursos()">↻ Refrescar Monitor</button>
+      </div>
+      <div id="monitor-cursos-list" style="display:grid;gap:14px">
+        <div style="color:var(--muted);font-size:13px">Cargando estado real de cursos y PDFs...</div>
+      </div>
+    </section>
 
     <!-- MAPA DE LA CIUDAD CON PERSONITAS ANIMADAS -->
     <section class="city-stage" id="sec-ciudad">
@@ -389,17 +404,24 @@
     function cambiarVista(tab, btn) {
       document.querySelectorAll(".vtab").forEach(b => b.classList.remove("active"));
       if (btn) btn.classList.add("active");
+      const mon = document.getElementById("sec-monitor");
       const ciudad = document.getElementById("sec-ciudad");
       const wa = document.getElementById("sec-whatsapp");
       const band = document.getElementById("sec-bandeja");
       const split = document.getElementById("main-split");
       if (tab === "todo") {
+        if (mon) mon.style.display = "";
         ciudad.style.display = ""; wa.style.display = ""; band.style.display = "";
         split.classList.remove("single");
+      } else if (tab === "monitor") {
+        if (mon) mon.style.display = "";
+        ciudad.style.display = "none"; wa.style.display = "none"; band.style.display = "none";
       } else if (tab === "ciudad") {
+        if (mon) mon.style.display = "none";
         ciudad.style.display = ""; wa.style.display = ""; band.style.display = "none";
         split.classList.add("single");
       } else if (tab === "bandeja") {
+        if (mon) mon.style.display = "none";
         ciudad.style.display = "none"; wa.style.display = "none"; band.style.display = "";
         split.classList.add("single");
       }
@@ -509,8 +531,96 @@
         renderAgentes();
         renderJuntas();
         renderPropuestas();
+        cargarMonitorCursos();
       } catch (err) {
         showToast("❌ Error cargando Ciudad IA: " + (err.message || err), true);
+      }
+    }
+
+    let monitorTimer = null;
+    async function cargarMonitorCursos() {
+      const box = document.getElementById("monitor-cursos-list");
+      if (!box) return;
+      try {
+        const res = await window.TC_API.request("ciudad-ia/curso-monitor");
+        const cursos = res.cursos || [];
+        if (!cursos.length) {
+          box.innerHTML = `<div style="color:var(--muted);font-size:13px">No hay cursos creados todavía.</div>`;
+          return;
+        }
+        let hayCompilando = false;
+        box.innerHTML = cursos.map(c => {
+          const prog = c.progreso_creacion || {};
+          const pct = Math.max(c.porcentaje_real || 0, c.pendiente_pdfs ? (prog.porcentaje || 10) : 0);
+          if (c.pendiente_pdfs || (prog.fase && !["completado", "con_errores"].includes(prog.fase))) {
+            hayCompilando = true;
+          }
+          const badge = c.porcentaje_real === 100
+            ? `<span style="background:rgba(16,185,129,0.2);color:#34d399;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800">✅ 100% Completo (${c.items_ok}/${c.items_total})</span>`
+            : `<span style="background:rgba(245,158,11,0.2);color:#fbbf24;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800">⏳ ${c.porcentaje_real}% (${c.items_ok}/${c.items_total})</span>`;
+
+          const lecRows = (c.lecciones || []).map(l => {
+            const tp = l.tipo_item || "leccion";
+            let statusHtml = "";
+            if (tp === "leccion") {
+              statusHtml = l.pdf_apuntes_url
+                ? `<a href="${l.pdf_apuntes_url}" target="_blank" style="color:#34d399;font-weight:700;text-decoration:none">📖 PDF Apuntes ✅</a>`
+                : `<span style="color:#f87171;font-weight:700">📖 Falta PDF Apuntes ❌</span>`;
+            } else if (tp === "practica_guiada") {
+              const bOk = l.pdf_boletin_url ? `<a href="${l.pdf_boletin_url}" target="_blank" style="color:#34d399;font-weight:700;text-decoration:none">📝 Actividades ✅</a>` : `<span style="color:#f87171;font-weight:700">📝 Falta Actividades ❌</span>`;
+              const sOk = l.solucionario_url ? `<a href="${l.solucionario_url}" target="_blank" style="color:#34d399;font-weight:700;text-decoration:none">🔑 Solucionario ✅</a>` : `<span style="color:#f87171;font-weight:700">🔑 Falta Solucionario ❌</span>`;
+              statusHtml = `${bOk} · ${sOk}`;
+            } else if (tp === "examen_bloque") {
+              statusHtml = l.examen_preguntas >= 10
+                ? `<span style="color:#34d399;font-weight:700">🧪 Examen (${l.examen_preguntas}/10) ✅</span>`
+                : `<span style="color:#f87171;font-weight:700">🧪 Examen (${l.examen_preguntas}/10) ❌</span>`;
+            }
+            return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;background:rgba(15,23,42,0.55);font-size:12px;flex-wrap:wrap">
+              <span>${String(l.titulo || "").replace(/</g, "&lt;")}</span>
+              <span>${statusHtml}</span>
+            </div>`;
+          }).join("");
+
+          return `
+            <div style="padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--bg-2)">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+                <div>
+                  <strong>#${c.id} · ${String(c.titulo || "").replace(/</g, "&lt;")}</strong>
+                  <span style="font-size:11px;color:var(--muted);margin-left:8px">${c.estado}</span>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                  ${badge}
+                  ${c.porcentaje_real < 100 ? `<button type="button" class="btn btn-gold" style="padding:5px 10px;font-size:11.5px" onclick="recompilarCurso(${c.id})">🔄 Recompilar Faltantes</button>` : ""}
+                </div>
+              </div>
+              <div style="height:8px;background:rgba(148,163,184,0.16);border-radius:999px;overflow:hidden;margin-bottom:8px">
+                <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#06b6d4,#10b981);transition:width .35s"></div>
+              </div>
+              ${prog.paso_actual ? `<div style="font-size:12px;color:var(--sky);margin-bottom:8px">⚡ En directo: ${String(prog.paso_actual).replace(/</g, "&lt;")}</div>` : ""}
+              ${Array.isArray(prog.errores) && prog.errores.length ? `<div style="font-size:11.5px;color:#fca5a5;margin-bottom:8px">⚠️ ${prog.errores.map(e => String(e).replace(/</g, "&lt;")).join(" | ")}</div>` : ""}
+              <div style="display:grid;gap:5px">${lecRows || `<div style="font-size:12px;color:var(--muted)">Sin lecciones todavía.</div>`}</div>
+            </div>`;
+        }).join("");
+
+        clearTimeout(monitorTimer);
+        if (hayCompilando) {
+          monitorTimer = setTimeout(cargarMonitorCursos, 6000);
+        }
+      } catch (e) {
+        box.innerHTML = `<div style="color:#f87171;font-size:12.5px">Error cargando monitor: ${e.message || e}</div>`;
+      }
+    }
+
+    async function recompilarCurso(cursoId) {
+      try {
+        const res = await window.TC_API.request("ciudad-ia/recompilar-curso", {
+          method: "POST",
+          body: JSON.stringify({ curso_id: cursoId })
+        });
+        showToast(res.mensaje || "Recompilación iniciada ✓");
+        cargarMonitorCursos();
+      } catch (e) {
+        showToast("❌ " + (e.message || e), true);
       }
     }
 

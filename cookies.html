@@ -1,56 +1,38 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Política de Cookies · TecnoCore Academia</title>
-  <meta name="description" content="Información sobre el uso de cookies técnicas y almacenamiento local (localStorage) en TecnoCore Academia.">
-  <meta name="robots" content="index, follow">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Política de Cookies y Almacenamiento Local · TecnoCore Academia</title>
+  <meta name="description" content="Información transparente sobre las cookies y el almacenamiento local técnico utilizado en TecnoCore Academia.">
   <link rel="canonical" href="https://tecnocoreacademia.github.io/web/cookies.html">
-  <link rel="icon" type="image/png" href="logo.png">
-  <link rel="stylesheet" href="assets/tecnocore.css">
-  <link rel="manifest" href="manifest.json">
   <meta property="og:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="assets/tecnocore.css">
 </head>
 <body data-page="legal">
-  <main class="wrap" style="padding-top:24px;padding-bottom:60px;max-width:860px;margin:0 auto">
-    <nav class="tc-breadcrumb" aria-label="Ruta de navegación">
-      <a href="index.html">Inicio</a><span class="sep"></span><span>Política de Cookies</span>
-    </nav>
+  <main class="wrap" style="padding-top:28px;padding-bottom:64px">
+    <article class="card" style="max-width:860px;margin:0 auto;line-height:1.78">
+      <div class="pill"><span class="tc-pulse-dot"></span> TRANSPARENCIA · COOKIES Y STORAGE</div>
+      <h1 style="margin:10px 0 6px">Política de Cookies y Almacenamiento Local</h1>
+      <p style="font-size:13px;color:var(--muted)">Última actualización: diciembre de 2026</p>
 
-    <div class="pill"><span class="dot"></span> TRANSPARENCIA TÉCNICA</div>
-    <h1 style="margin-bottom:8px">Política de <span class="grad">Cookies</span></h1>
-    <p class="lead">Última actualización: Diciembre de 2026</p>
+      <h2 style="margin-top:20px">1. ¿Qué tecnologías utilizamos?</h2>
+      <p>TecnoCore Academia prioriza tu privacidad: <strong>no utilizamos cookies de publicidad ni rastreadores de redes publicitarias de terceros</strong>. Empleamos almacenamiento local del navegador (<code>localStorage</code> y <code>sessionStorage</code>) estrictamente necesario para que la plataforma funcione correctamente.</p>
 
-    <div class="card" style="display:grid;gap:20px;line-height:1.75;font-size:14.5px;color:var(--muted)">
-      <section>
-        <h2 style="font-size:18px;color:var(--text);margin-bottom:8px">1. Qué son las cookies y el almacenamiento local</h2>
-        <p>Las cookies y tecnologías similares (como <code>localStorage</code>) son pequeños archivos o registros que el navegador guarda para recordar preferencias, mantener la sesión iniciada o mejorar el funcionamiento de una web.</p>
-      </section>
+      <h2 style="margin-top:20px">2. Categorías Utilizadas</h2>
+      <ul style="padding-left:20px">
+        <li><strong>Técnicas y de sesión (Necesarias):</strong> token de sesión del Campus (<code>tc_jwt_token</code>), preferencia de tema claro/oscuro/terminal (<code>tc_theme</code>), modo dislexia y registro de tu elección en el aviso de cookies (<code>tc_cookie_consent</code>).</li>
+        <li><strong>Funcionales de aprendizaje (Opcionales / Locales):</strong> guardado en tu propio dispositivo del progreso de juegos, flashcards, notas del Baúl de Apuntes y checklist del Roadmap.</li>
+      </ul>
 
-      <section>
-        <h2 style="font-size:18px;color:var(--text);margin-bottom:8px">2. Uso en TecnoCore Academia</h2>
-        <p><strong>TecnoCore Academia no utiliza cookies publicitarias ni de rastreo comercial de terceros.</strong> Únicamente empleamos almacenamiento local estrictamente técnico y funcional para que el Campus Virtual funcione correctamente:</p>
-        <ul style="margin-left:20px;margin-top:8px;display:grid;gap:6px">
-          <li><code>tc_jwt_token</code>: Token técnico para mantener tu sesión iniciada de forma segura dentro del Campus Virtual.</li>
-          <li><code>tc_theme</code>: Guarda tu preferencia visual entre Modo Oscuro y Modo Claro.</li>
-          <li><code>tc_remember_user</code>: Recuerda tu nombre de usuario en el formulario de acceso si marcas la casilla "Recordarme".</li>
-          <li><code>tc_last_lesson_*</code> y cuaderno de notas: Recuerda la última lección que visitaste en el Aula Virtual y tus apuntes locales.</li>
-        </ul>
-      </section>
-
-      <section>
-        <h2 style="font-size:18px;color:var(--text);margin-bottom:8px">3. Contenido incrustado de terceros</h2>
-        <p>Algunas lecciones o vistas previas pueden incluir reproductores de vídeo externos (por ejemplo, YouTube) o enlaces a Amazon. Al reproducir o abrir contenido de terceros, dichas plataformas pueden aplicar sus propias políticas de cookies.</p>
-      </section>
-
-      <section>
-        <h2 style="font-size:18px;color:var(--text);margin-bottom:8px">4. Cómo desactivar o borrar el almacenamiento</h2>
-        <p>Puedes borrar o bloquear las cookies y los datos de sitios web en cualquier momento desde la configuración de privacidad de tu navegador (Chrome, Firefox, Edge, Safari). Ten en cuenta que, si borras los datos locales, tendrás que volver a iniciar sesión en el Campus Virtual.</p>
-      </section>
-    </div>
+      <h2 style="margin-top:20px">3. Cambiar tu Preferencia</h2>
+      <p>Puedes revisar o cambiar tu preferencia de cookies en cualquier momento pulsando el botón siguiente:</p>
+      <button type="button" class="btn btn-primary" onclick="localStorage.removeItem('tc_cookie_consent');window.tcOpenCookieBanner && window.tcOpenCookieBanner()">🍪 Configurar Cookies Ahora</button>
+    </article>
   </main>
   <script src="js/config.js"></script>
   <script src="assets/js/api.js"></script>

@@ -3694,3 +3694,68 @@ body.tc-xmas #tc-tutor-fab {
   #tc-snow-layer, .tc-snowflake { display: none !important; }
 }
 
+/* =========================================================================
+   ACCESIBILIDAD TECLADO (:focus-visible, Skip Link) + AVISO COOKIES BONITO
+   ========================================================================= */
+.tc-skip-link {
+  position: fixed;
+  left: 12px;
+  top: -80px;
+  z-index: 9999;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: #06b6d4;
+  color: #041019;
+  font-weight: 800;
+  text-decoration: none;
+  transition: top 0.18s;
+}
+.tc-skip-link:focus { top: 12px; }
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2.5px solid #22d3ee !important;
+  outline-offset: 2px !important;
+}
+
+#tc-cookie-banner {
+  position: fixed;
+  left: 18px;
+  right: 18px;
+  bottom: 18px;
+  max-width: 720px;
+  margin: 0 auto;
+  z-index: 920;
+  background: rgba(13, 21, 38, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 18px;
+  padding: 16px 18px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  color: #f8fafc;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+body.tc-mode-light #tc-cookie-banner {
+  background: rgba(255, 255, 255, 0.97);
+  color: #0f172a;
+  border-color: rgba(2, 132, 199, 0.3);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+}
+@media (max-width: 768px) {
+  #tc-cookie-banner {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    left: 10px;
+    right: 10px;
+    padding: 14px;
+  }
+}
+

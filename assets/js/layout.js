@@ -1495,5 +1495,50 @@ document.addEventListener("DOMContentLoaded", async () => {
         deferredInstallPrompt = null;
       };
     });
+
+    // 8. Accesibilidad con teclado: Skip Link + cerrar modales/drawers con Escape
+    if (!document.querySelector(".tc-skip-link")) {
+      const mainEl = document.querySelector("main") || document.body;
+      if (mainEl && !mainEl.id) mainEl.id = "tc-main-content";
+      const skip = document.createElement("a");
+      skip.className = "tc-skip-link";
+      skip.href = "#" + (mainEl ? mainEl.id : "tc-main-content");
+      skip.textContent = "Saltar al contenido principal";
+      document.body.prepend(skip);
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        document.querySelectorAll(".modal-bg.open").forEach((m) => m.classList.remove("open"));
+        if (typeof window.closeTecnito === "function") window.closeTecnito();
+        if (typeof window.closeDrawer === "function") window.closeDrawer();
+      }
+    });
+
+    // 9. Aviso de Cookies bonito (RGPD / LSSI-CE: aceptar, rechazar opcionales o configurar)
+    window.tcOpenCookieBanner = () => {
+      if (document.getElementById("tc-cookie-banner")) return;
+      const b = document.createElement("aside");
+      b.id = "tc-cookie-banner";
+      b.setAttribute("role", "dialog");
+      b.setAttribute("aria-label", "Preferencias de cookies y privacidad");
+      b.innerHTML = `
+        <div style="flex:1;min-width:230px">
+          <div style="font:800 13.5px var(--sans);margin-bottom:4px">🍪 Tu privacidad en TecnoCore</div>
+          <div style="font-size:12.5px;opacity:0.85;line-height:1.45">
+            Usamos almacenamiento local técnico necesario para sesión, tema y progreso de tus juegos (sin anuncios ni rastreadores de terceros).
+            <a href="cookies.html" style="color:var(--sky);font-weight:700;text-decoration:underline">Política de Cookies</a> ·
+            <a href="privacidad.html" style="color:var(--sky);font-weight:700;text-decoration:underline">Privacidad</a>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn btn-ghost" style="padding:8px 12px;min-height:38px;font-size:12px" onclick="localStorage.setItem('tc_cookie_consent','necessary');document.getElementById('tc-cookie-banner')?.remove()">Solo necesarias</button>
+          <button type="button" class="btn btn-primary" style="padding:8px 14px;min-height:38px;font-size:12px" onclick="localStorage.setItem('tc_cookie_consent','all');document.getElementById('tc-cookie-banner')?.remove()">Aceptar todas ✓</button>
+        </div>
+      `;
+      document.body.appendChild(b);
+    };
+    if (!localStorage.getItem("tc_cookie_consent") && !["admin", "profesor", "aula"].includes(currentPage)) {
+      setTimeout(window.tcOpenCookieBanner, 700);
+    }
   })();
 });

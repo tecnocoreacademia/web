@@ -158,6 +158,13 @@
             <textarea id="lead-msg" class="tc-textarea" placeholder="Explícanos tu situación actual y tu disponibilidad..."></textarea>
           </div>
 
+          <div style="display:grid;gap:8px;margin:10px 0 14px;font-size:12.5px;color:var(--muted)">
+            <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">
+              <input type="checkbox" id="lead-legal-ok" required style="width:18px;height:18px;margin-top:2px;flex-shrink:0">
+              <span>He leído y acepto la <a href="privacidad.html" target="_blank" style="color:var(--sky);font-weight:700">Política de Privacidad</a> y los <a href="terminos.html" target="_blank" style="color:var(--sky);font-weight:700">Términos y Devoluciones</a>. (Si eres menor de 14 años, esta solicitud debe enviarla tu padre/madre o tutor legal). *</span>
+            </label>
+          </div>
+
           <button type="submit" id="btn-submit-lead" class="btn btn-gold" style="width:100%;font-size:16px">Enviar solicitud de clase →</button>
           <div id="lead-status" class="status-msg"></div>
         </form>

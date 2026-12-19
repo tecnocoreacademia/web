@@ -32,9 +32,12 @@
             <div><span style="color:var(--muted)">Miembro desde:</span> <span id="perfil-fecha" style="color:var(--muted)">-</span></div>
           </div>
 
-          <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border)">
+          <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);display:grid;gap:10px">
             <button class="btn btn-danger" style="font-size:13px;width:100%" onclick="cerrarSesion()">
               Cerrar Sesión Activa
+            </button>
+            <button type="button" id="btn-borrar-cuenta" class="btn btn-ghost" style="font-size:12.5px;width:100%;border-color:rgba(239,68,68,0.45);color:#fca5a5" onclick="borrarMiCuentaRGPD()">
+              🗑️ Borrar mi cuenta y todos mis datos (RGPD)
             </button>
           </div>
         </div>
@@ -173,6 +176,21 @@
         btn.textContent = "Actualizar Contraseña";
       }
     });
+
+    async function borrarMiCuentaRGPD() {
+      if (!confirm("⚠️ ¿Seguro que quieres eliminar permanentemente tu cuenta, progreso, entregas y datos personales de TecnoCore? Esta acción no se puede deshacer.")) return;
+      const btn = document.getElementById("btn-borrar-cuenta");
+      if (btn) { btn.disabled = true; btn.textContent = "Eliminando datos..."; }
+      try {
+        await window.TC_API.request("auth-borrar-cuenta", { method: "POST" });
+        window.TC_API.auth.logout();
+        alert("✅ Tu cuenta y todos tus datos han sido eliminados.");
+        window.location.href = "index.html";
+      } catch (err) {
+        if (btn) { btn.disabled = false; btn.textContent = "🗑️ Borrar mi cuenta y todos mis datos (RGPD)"; }
+        alert("❌ " + (err.message || "No se pudo eliminar la cuenta."));
+      }
+    }
   </script>
 </body>
 </html>

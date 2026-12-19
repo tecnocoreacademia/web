@@ -708,6 +708,10 @@
       } catch (_) {}
     }
 
+    function escHtml(s) {
+      return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+    }
+
     async function cargarHistorialEntregas(leccionId) {
       const container = document.getElementById("entregas-historial-list");
       try {
@@ -725,7 +729,7 @@
               <span class="badge badge-${ent.estado_entrega}">${ent.estado_entrega.toUpperCase().replace('_', ' ')}</span>
             </div>
             ${ent.nota !== null ? `<div style="font-size:14px;color:var(--accent-text);font-weight:800;margin:4px 0">Nota: ${ent.nota} / 10</div>` : ''}
-            ${ent.feedback_profesor ? `<div style="background:var(--accent-soft);padding:6px 10px;border-radius:6px;margin-top:6px;color:var(--text)"><strong>Comentario del profesor:</strong> ${ent.feedback_profesor}</div>` : ''}
+            ${ent.feedback_profesor ? `<div style="background:var(--accent-soft);padding:6px 10px;border-radius:6px;margin-top:6px;color:var(--text)"><strong>Comentario del profesor:</strong> ${escHtml(ent.feedback_profesor)}</div>` : ''}
             <div style="font-size:11px;color:var(--muted);margin-top:4px;font-family:var(--mono)">Entregado: ${new Date(ent.fecha_entrega).toLocaleString()}</div>
           </div>
         `).join('');
@@ -751,7 +755,7 @@
               <span class="badge badge-${ex.estado_evaluacion}">${ex.estado_evaluacion.toUpperCase()}</span>
             </div>
             ${ex.nota !== null ? `<div style="font-size:16px;color:${ex.aprobado ? 'var(--green)' : 'var(--red)'};font-weight:900;margin:6px 0">Nota: ${ex.nota} / 10 (${ex.aprobado ? 'APROBADO' : 'SUSPENSO'})</div>` : ''}
-            ${ex.feedback_profesor ? `<div style="margin-top:6px;color:var(--text)"><strong>Feedback:</strong> ${ex.feedback_profesor}</div>` : ''}
+            ${ex.feedback_profesor ? `<div style="margin-top:6px;color:var(--text)"><strong>Feedback:</strong> ${escHtml(ex.feedback_profesor)}</div>` : ''}
           </div>
         `).join('');
       } catch (e) {
@@ -831,7 +835,7 @@
         const fin = entRes.finalizacion;
         status.className = "status-msg " + (ev && !ev.aprobado ? "err" : "ok");
         if (ev) {
-          let htmlMsg = `<strong>${ev.aprobado ? "✅ Actividad corregida y APROBADA por la IA" : "❌ Actividad corregida por la IA (necesitas mejorar)"}: ${ev.nota}/10</strong><br><span style="font-size:13px">${ev.feedback}</span>`;
+          let htmlMsg = `<strong>${ev.aprobado ? "✅ Actividad corregida y APROBADA por la IA" : "❌ Actividad corregida por la IA (necesitas mejorar)"}: ${ev.nota}/10</strong><br><span style="font-size:13px">${escHtml(ev.feedback)}</span>`;
           if (fin && fin.curso_finalizado) {
             if (window.tcConfetti) window.tcConfetti();
             htmlMsg += `<div style="margin-top:12px;padding:12px;border-radius:12px;background:rgba(234,179,8,0.18);border:1px solid #eab308"><strong>🎓 ¡Curso Finalizado al 100%!</strong>${fin.codigo_diploma ? ` · Diploma <code>${fin.codigo_diploma}</code> <a href="diploma.html?codigo=${encodeURIComponent(fin.codigo_diploma)}" style="color:#fde047;font-weight:800;text-decoration:underline;margin-left:6px">Ver Diploma →</a>` : ""}</div>`;

@@ -12,7 +12,12 @@
   <meta property="og:description" content="Guías HTML indexables y fichas PDF gratis sobre Linux, Bash, Subnetting IPv4, SQL y Python.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://tecnocoreacademia.github.io/web/guias.html">
-  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/logo.png">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:image:secure_url" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="TecnoCore Academia · Linux, Redes, Python y FP SMR/ASIR">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="assets/tecnocore.css">
@@ -224,6 +229,49 @@ ORDER BY a.nombre ASC;</pre></div>
         document.getElementById("guias-grid").innerHTML = `<div class="card" style="grid-column:1/-1;color:var(--muted)">No se pudieron cargar las guías PDF.</div>`;
       }
     });
+
+    async function enviarPackGuias(ev) {
+      ev.preventDefault();
+      const email = document.getElementById("guias-pack-email").value.trim();
+      const msg = document.getElementById("guias-pack-msg");
+      msg.textContent = "Enviando pack gratis a tu correo...";
+      try {
+        await window.TC_API.leads.enviar({
+          tipo_solicitud: "recurso_gratuito",
+          nombre: email.split("@")[0],
+          email,
+          recurso_solicitado: "Pack Chuletas PDF SMR/ASIR",
+          acepta_promos: true
+        });
+        msg.style.color = "#4ade80";
+        msg.textContent = "✅ ¡Enviado! Revisa tu correo (o Spam) con el Pack completo.";
+      } catch (err) {
+        msg.style.color = "#fca5a5";
+        msg.textContent = "❌ " + (err.message || "Error al enviar");
+      }
+    }
+  </script>
+  <script>
+    (() => {
+      const sh = document.querySelector(".tc-shell");
+      if (!sh) return;
+      const sec = document.createElement("section");
+      sec.className = "card";
+      sec.style.cssText = "margin-top:24px;background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(6,182,212,0.08));border-color:rgba(16,185,129,0.4)";
+      sec.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px">
+        <div style="flex:1;min-width:250px">
+          <div class="eyebrow" style="margin-bottom:6px">🎁 PACK CHULETAS PDF EN TU CORREO</div>
+          <h2 style="font-size:19px;margin:0 0 6px">Llévate todas las chuletas + Simulacros SMR/ASIR gratis</h2>
+          <p style="font-size:13.5px;color:var(--muted);margin:0">Te mandamos el acceso directo al instante y te avisamos en la apertura oficial de febrero 2027.</p>
+        </div>
+        <form onsubmit="enviarPackGuias(event)" style="display:flex;gap:8px;flex-wrap:wrap;flex:1;min-width:260px;max-width:450px">
+          <input id="guias-pack-email" type="email" required class="tc-input" placeholder="tu-correo@ejemplo.com" style="flex:1;min-width:190px">
+          <button type="submit" class="btn btn-primary">Recibir Gratis →</button>
+          <div id="guias-pack-msg" style="width:100%;font-size:12.5px"></div>
+        </form>
+      </div>`;
+      sh.appendChild(sec);
+    })();
   </script>
 </body>
 </html>

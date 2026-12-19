@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ejercicios Bash y SQL Resueltos SMR y ASIR | TecnoCore Academia</title>
+  <meta name="description" content="Colección de ejercicios resueltos de Bash Scripting y consultas SQL (SELECT, JOIN, GROUP BY) para aprobar prácticas y exámenes de SMR y ASIR.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://tecnocoreacademia.github.io/web/ejercicios-bash-sql-resueltos.html">
+  <meta property="og:title" content="Ejercicios Bash y SQL Resueltos SMR y ASIR | TecnoCore Academia">
+  <meta property="og:description" content="Scripts Bash reales y consultas SQL comentadas paso a paso + juegos interactivos gratis.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tecnocoreacademia.github.io/web/ejercicios-bash-sql-resueltos.html">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:image:secure_url" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="assets/tecnocore.css">
+</head>
+<body>
+  <div class="tc-shell">
+    <section class="hero-box" style="margin-bottom:22px">
+      <div class="eyebrow">🐧 BASH & 🗄️ SQL RESUELTOS</div>
+      <h1>Ejercicios Resueltos de Bash Scripting y SQL para FP</h1>
+      <p>Modelos reales que caen en prácticas de Sistemas Operativos, Administración de Bases de Datos y exámenes finales.</p>
+    </section>
+
+    <section class="grid-2" style="margin-bottom:22px">
+      <article class="card">
+        <h2>🐧 Ejercicio Bash: Copia de seguridad si existe directorio</h2>
+        <pre style="background:#050912;padding:12px;border-radius:10px;color:#34d399;overflow:auto">#!/bin/bash
+if [ -d "$1" ]; then
+  tar -czf "backup_$(date +%F).tar.gz" "$1"
+  echo "Backup completado"
+else
+  echo "Error: el directorio no existe" >&2
+  exit 1
+fi</pre>
+        <a href="juego.html?lang=bash" class="btn btn-primary" style="margin-top:10px">Practicar Bash en Juego Gratis →</a>
+      </article>
+
+      <article class="card">
+        <h2>🗄️ Ejercicio SQL: Media y conteo por curso</h2>
+        <pre style="background:#050912;padding:12px;border-radius:10px;color:#7dd3fc;overflow:auto">SELECT c.titulo, COUNT(m.id) AS alumnos, ROUND(AVG(m.nota_final), 2) AS media
+FROM cursos c
+LEFT JOIN matriculas m ON m.curso_id = c.id
+GROUP BY c.id, c.titulo
+HAVING COUNT(m.id) >= 1
+ORDER BY media DESC;</pre>
+        <a href="laboratorio.html?tool=sql" class="btn btn-gold" style="margin-top:10px">Probar en Playground SQL →</a>
+      </article>
+    </section>
+
+    <section class="card" style="text-align:center">
+      <h2>¿Quieres poner a prueba tu nivel en 5 minutos?</h2>
+      <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <a href="simulacros.html" class="btn btn-primary">📝 Hacer Simulacro Gratis →</a>
+        <a href="guias.html" class="btn btn-ghost">📚 Ver Todas las Guías PDF →</a>
+      </div>
+    </section>
+  </div>
+  <script src="js/config.js"></script><script src="assets/js/api.js"></script><script src="assets/js/layout.js"></script>
+</body>
+</html>

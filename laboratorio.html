@@ -12,7 +12,12 @@
   <meta property="og:description" content="Calculadora IPv4, Simulador chmod, SQL Playground en el navegador, Generador Bash y Simulacro de Examen SMR/ASIR.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://tecnocoreacademia.github.io/web/laboratorio.html">
-  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/logo.png">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:image:secure_url" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="TecnoCore Academia · Linux, Redes, Python y FP SMR/ASIR">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="assets/tecnocore.css">
   <script src="https://cdn.jsdelivr.net/npm/alasql@4.4.0/dist/alasql.min.js" defer></script>
@@ -675,9 +680,24 @@
     document.addEventListener("DOMContentLoaded", () => {
       calcSubnet(); calcChmod(); genBash(); renderQuiz();
       calcVlsm(); explainCmd(); genCron(); genUfw(); calcConv(); renderPorts(); genSql(); calcSec(); genSeo();
-      const h = location.hash.replace("#", "");
-      const mapHash = { subnetting: "subnet", chmod: "chmod", sql: "sql", bash: "bash", test: "test", vlsm: "vlsm", explain: "explain", cron: "cron", conv: "conv", json: "json", sec: "sec" };
+      const h = (new URLSearchParams(location.search).get("tool") || location.hash.replace("#", "")).toLowerCase();
+      const mapHash = { subnetting: "subnet", subnet: "subnet", chmod: "chmod", sql: "sql", bash: "bash", test: "test", vlsm: "vlsm", explain: "explain", cron: "cron", conv: "conv", json: "json", sec: "sec" };
       if (mapHash[h]) switchLab(mapHash[h]);
+      // Añadir barra de compartir rápido en WhatsApp debajo de los paneles del laboratorio
+      const mainArea = document.querySelector(".lab-main") || document.querySelector(".tc-shell");
+      if (mainArea && !document.getElementById("lab-share-wa")) {
+        const bar = document.createElement("div");
+        bar.id = "lab-share-wa";
+        bar.className = "card";
+        bar.style.cssText = "margin-top:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-color:rgba(16,185,129,0.4)";
+        bar.innerHTML = `
+          <div><strong style="font-size:14px">📲 ¿Te ha salvado la práctica? Compártelo con tu clase</strong><div style="font-size:12.5px;color:var(--muted)">Envía esta herramienta directa por WhatsApp o Discord a tus compañeros de SMR/ASIR.</div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-primary" onclick="window.open('https://wa.me/?text='+encodeURIComponent('Mira esta herramienta gratis para prácticas de SMR/ASIR en TecnoCore: '+location.href),'_blank')">📲 Compartir por WhatsApp</button>
+            <a href="simulacros.html" class="btn btn-gold">📝 Hacer Simulacro Gratis →</a>
+          </div>`;
+        mainArea.appendChild(bar);
+      }
       setTimeout(() => { initSqlDb(); runSql(); }, 450);
     });
   </script>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Simulador Chmod Linux Octal y Simbólico (755, 644) | TecnoCore</title>
+  <meta name="description" content="Calcula permisos Linux con chmod en formato octal (755, 644, 600) y simbólico (rwxr-xr-x) al instante. Guía completa para SMR y ASIR.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://tecnocoreacademia.github.io/web/simulador-chmod-linux.html">
+  <meta property="og:title" content="Simulador Chmod Linux Octal y Simbólico | TecnoCore Academia">
+  <meta property="og:description" content="Calcula chmod 755, 644, 700 al momento y entiende r=4, w=2, x=1 sin memorizar.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tecnocoreacademia.github.io/web/simulador-chmod-linux.html">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:image:secure_url" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="assets/tecnocore.css">
+</head>
+<body>
+  <div class="tc-shell">
+    <section class="hero-box" style="margin-bottom:22px">
+      <div class="eyebrow">🐧 LINUX Y BASH GRATIS</div>
+      <h1>Simulador Visual de Permisos Chmod en Linux</h1>
+      <p>Marca las casillas de Propietario, Grupo y Otros para obtener el comando exacto <code>chmod</code> en octal y simbólico.</p>
+    </section>
+
+    <section class="card" style="margin-bottom:22px">
+      <div class="grid-3" style="gap:12px;margin-bottom:16px">
+        <div class="card" style="background:var(--bg-2)"><strong>👤 Propietario (u)</strong><label style="display:block;margin-top:8px"><input type="checkbox" id="u4" checked onchange="calcChmod()"> Lectura (r=4)</label><label style="display:block"><input type="checkbox" id="u2" checked onchange="calcChmod()"> Escritura (w=2)</label><label style="display:block"><input type="checkbox" id="u1" checked onchange="calcChmod()"> Ejecución (x=1)</label></div>
+        <div class="card" style="background:var(--bg-2)"><strong>👥 Grupo (g)</strong><label style="display:block;margin-top:8px"><input type="checkbox" id="g4" checked onchange="calcChmod()"> Lectura (r=4)</label><label style="display:block"><input type="checkbox" id="g2" onchange="calcChmod()"> Escritura (w=2)</label><label style="display:block"><input type="checkbox" id="g1" checked onchange="calcChmod()"> Ejecución (x=1)</label></div>
+        <div class="card" style="background:var(--bg-2)"><strong>🌍 Otros (o)</strong><label style="display:block;margin-top:8px"><input type="checkbox" id="o4" checked onchange="calcChmod()"> Lectura (r=4)</label><label style="display:block"><input type="checkbox" id="o2" onchange="calcChmod()"> Escritura (w=2)</label><label style="display:block"><input type="checkbox" id="o1" checked onchange="calcChmod()"> Ejecución (x=1)</label></div>
+      </div>
+      <div id="chmod-res" style="padding:14px;border-radius:12px;background:#050912;border:1px solid rgba(6,182,212,0.4);font:800 18px var(--mono);color:#34d399"></div>
+    </section>
+
+    <section class="card">
+      <h2>📌 Combinaciones típicas en exámenes SMR y ASIR</h2>
+      <ul>
+        <li><code>chmod 755 script.sh</code> → Dueño todo (7), grupo y otros leen y ejecutan (5).</li>
+        <li><code>chmod 644 index.html</code> → Dueño lee/escribe (6), resto solo lee (4).</li>
+        <li><code>chmod 600 id_rsa</code> → Clave privada SSH: solo el dueño lee/escribe.</li>
+      </ul>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <a href="laboratorio.html?tool=chmod" class="btn btn-primary">Abrir Laboratorio Completo →</a>
+        <a href="simulacros.html" class="btn btn-gold">Hacer Test de Linux Gratis →</a>
+      </div>
+    </section>
+  </div>
+  <script src="js/config.js"></script><script src="assets/js/api.js"></script><script src="assets/js/layout.js"></script>
+  <script>
+    function grp(p){ const r=document.getElementById(p+"4").checked,w=document.getElementById(p+"2").checked,x=document.getElementById(p+"1").checked; return [(r?4:0)+(w?2:0)+(x?1:0), (r?"r":"-")+(w?"w":"-")+(x?"x":"-")]; }
+    function calcChmod(){ const u=grp("u"),g=grp("g"),o=grp("o"); document.getElementById("chmod-res").textContent = `chmod ${u[0]}${g[0]}${o[0]} archivo   |   -${u[1]}${g[1]}${o[1]}`; }
+    calcChmod();
+  </script>
+</body>
+</html>

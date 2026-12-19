@@ -10,7 +10,6 @@
   <link rel="canonical" href="https://tecnocoreacademia.github.io/web/juegos.html">
   <meta property="og:title" content="Juegos TecnoCore · Aprende Código y Sistemas Jugando">
   <meta property="og:description" content="8 videojuegos educativos estilo Duolingo con Tecnito: Python, PHP, HTML, CSS, JS, PowerShell, SQL y Bash.">
-  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/logo.png">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="assets/tecnocore.css">
   <script type="application/ld+json">
@@ -36,6 +35,12 @@
     .game-prog-track{height:8px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;margin:12px 0 6px}
     .game-prog-fill{height:100%;background:linear-gradient(90deg,#38bdf8,#22c55e);border-radius:999px;width:0%;transition:width .4s ease}
   </style>
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:image:secure_url" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="TecnoCore Academia · Linux, Redes, Python y FP SMR/ASIR">
 </head>
 <body data-page="juegos">
 
@@ -121,7 +126,10 @@
             <span>${done}/10 niveles</span>
             <span style="color:var(--sky)">💎 ${xp} XP</span>
           </div>
-          <a href="${g.href}" class="btn btn-primary" style="width:100%">🎮 Jugar ${g.name.replace(" Quest","")} →</a>
+          <div style="display:flex;gap:8px">
+            <a href="${g.href}" class="btn btn-primary" style="flex:1">🎮 Jugar ${g.name.replace(" Quest","")} →</a>
+            <a href="https://wa.me/?text=${encodeURIComponent(`Llevo ${done}/10 niveles (${xp} XP) en ${g.name} de TecnoCore Academia. ¿Me superas? https://tecnocoreacademia.github.io/web/${g.href}`)}" target="_blank" class="btn btn-ghost" title="Retar por WhatsApp">📲</a>
+          </div>
         </div>
       </div>`;
     }).join("");

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Simulacros Gratis SMR y ASIR · Exámenes Autocorregibles | TecnoCore</title>
+  <meta name="description" content="Practica gratis sin registrarte con simulacros de examen autocorregibles de Linux, Redes IPv4/VLSM, Bash y SQL para FP SMR y ASIR. Nota al instante.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://tecnocoreacademia.github.io/web/simulacros.html">
+  <meta property="og:title" content="Simulacros Gratis de Examen SMR y ASIR · TecnoCore Academia">
+  <meta property="og:description" content="Haz tests autocorregibles de Linux, Subnetting, Bash y SQL sin registro, obtén tu nota al instante y reta a tu clase por WhatsApp.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tecnocoreacademia.github.io/web/simulacros.html">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:image:secure_url" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="TecnoCore Academia · Simulacros Gratis SMR y ASIR">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="assets/tecnocore.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Simulacros Gratis SMR y ASIR TecnoCore",
+    "url": "https://tecnocoreacademia.github.io/web/simulacros.html",
+    "applicationCategory": "EducationalApplication",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+  }
+  </script>
+</head>
+<body data-tc-page="simulacros">
+  <div class="tc-shell">
+    <section class="hero-box" style="margin-bottom:24px">
+      <div class="eyebrow">📝 SIN REGISTRO · CORRECCIÓN INSTANTÁNEA</div>
+      <h1>Simulacros de Examen SMR y ASIR</h1>
+      <p style="max-width:740px">Pon a prueba tu nivel en <strong>Linux, Redes IPv4/VLSM, Bash y SQL</strong> antes del examen real. Obtén tu nota sobre 10 al instante, revisa las explicaciones y reta a tus compañeros por WhatsApp.</p>
+    </section>
+
+    <section id="sim-grid" class="grid-2" style="margin-bottom:28px">
+      <div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted)">Cargando simulacros autocorregibles...</div>
+    </section>
+
+    <section id="sim-runner-wrap" class="card" style="display:none;margin-bottom:28px;border-color:rgba(6,182,212,0.5)">
+      <div id="sim-runner"></div>
+    </section>
+
+    <!-- CAPTACIÓN PACK CHULETAS PDF -->
+    <section class="card" style="margin-bottom:28px;background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(6,182,212,0.08));border-color:rgba(16,185,129,0.4)">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px">
+        <div style="flex:1;min-width:260px">
+          <div class="eyebrow" style="margin-bottom:6px">🎁 RECURSO GRATUITO POR EMAIL</div>
+          <h2 style="font-size:20px;margin:0 0 6px">Recibe el Pack de Chuletas SMR/ASIR + Aviso Febrero 2027</h2>
+          <p style="font-size:13.5px;color:var(--muted);margin:0">Te enviamos al momento el enlace directo a las guías PDF de Subnetting, chmod, Bash y SQL, y ventajas de Alumno Fundador.</p>
+        </div>
+        <form id="sim-pack-form" onsubmit="enviarPackEmail(event, 'sim-pack-email', 'sim-pack-msg')" style="display:flex;gap:8px;flex-wrap:wrap;flex:1;min-width:280px;max-width:460px">
+          <input id="sim-pack-email" type="email" required class="tc-input" placeholder="tu-correo@ejemplo.com" style="flex:1;min-width:190px">
+          <button type="submit" class="btn btn-primary">Enviar Pack Gratis →</button>
+          <div id="sim-pack-msg" style="width:100%;font-size:12.5px"></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- GENERADOR DE IDEAS TFC SMR/ASIR CON TECNITO -->
+    <section class="card" style="margin-bottom:24px">
+      <h2 style="font-size:19px;margin:0 0 8px">🎓 Generador Rápido de Ideas de TFC / Proyecto Fin de Grado</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:12px">¿No sabes qué proyecto hacer en 2º de SMR o ASIR? Elige tu ciclo y pide una propuesta realista con arquitectura y defensa.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <select id="tfc-ciclo" class="tc-select" style="width:auto">
+          <option value="2º ASIR (Sistemas, Redes, Docker, Cloud, Seguridad)">2º ASIR</option>
+          <option value="2º SMR (Redes locales, Servidores, Web, Hardware)">2º SMR</option>
+        </select>
+        <input id="tfc-gusto" class="tc-input" style="flex:1;min-width:210px" placeholder="Qué te gusta más (ej. ciberseguridad, Proxmox, automatización...)">
+        <button type="button" class="btn btn-gold" onclick="pedirIdeaTFC()">✨ Generar Idea de TFC con Tecnito</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    const cfg = window.TC_CONFIG || {};
+    let simList = [];
+
+    async function cargarSimulacros() {
+      const box = document.getElementById("sim-grid");
+      try {
+        const res = await fetch(`${cfg.FUNCTIONS_URL}/api/examenes/disponibles`, {
+          headers: { "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "", "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}` }
+        });
+        const data = await res.json();
+        simList = (data.examenes || []).filter(e => e.es_publico_gancho);
+        if (!simList.length) {
+          box.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted)">No hay simulacros públicos activos en este momento. <a href="juegos.html" style="color:var(--sky);font-weight:700">Ir a los Juegos Gratis →</a></div>`;
+          return;
+        }
+        box.innerHTML = simList.map(ex => `
+          <article class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                <span class="badge badge-publicado">🎁 GRATIS SIN REGISTRO</span>
+                <span style="font:700 11px var(--mono);color:var(--muted)">${ex.total_preguntas} PREGUNTAS</span>
+              </div>
+              <h3 style="font-size:17px;margin:0 0 6px">📝 ${ex.titulo}</h3>
+              <p style="font-size:13px;color:var(--muted);margin:0">${ex.curso_titulo} · Nota mínima: ${ex.nota_minima}/10</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-primary" style="flex:1" onclick="iniciarSimulacro(${ex.leccion_id}, '${encodeURIComponent(ex.titulo)}')">🚀 Empezar Simulacro →</button>
+              <a class="btn btn-ghost" href="https://wa.me/?text=${encodeURIComponent('Haz gratis este simulacro de examen SMR/ASIR en TecnoCore a ver cuánto sacas: https://tecnocoreacademia.github.io/web/simulacros.html')}" target="_blank">📲 Retar</a>
+            </div>
+          </article>
+        `).join("");
+      } catch (err) {
+        box.innerHTML = `<div class="card" style="grid-column:1/-1;color:#fca5a5">Error cargando simulacros: ${err.message}</div>`;
+      }
+    }
+
+    async function iniciarSimulacro(leccionId, encTitulo) {
+      const wrap = document.getElementById("sim-runner-wrap");
+      const box = document.getElementById("sim-runner");
+      const titulo = decodeURIComponent(encTitulo);
+      wrap.style.display = "block";
+      box.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted)">Cargando preguntas de ${titulo}...</div>`;
+      wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+
+      try {
+        const res = await fetch(`${cfg.FUNCTIONS_URL}/api/examenes/tomar?leccion_id=${leccionId}`, {
+          headers: { "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "", "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}` }
+        });
+        const data = await res.json();
+        const qs = data.preguntas || [];
+        if (!qs.length) { box.innerHTML = `<div style="color:var(--muted)">Este simulacro no tiene preguntas todavía.</div>`; return; }
+
+        let sec = 0;
+        const tId = setInterval(() => {
+          sec++;
+          const el = document.getElementById("sim-timer");
+          if (el) el.textContent = `⏱️ ${String(Math.floor(sec/60)).padStart(2,"0")}:${String(sec%60).padStart(2,"0")}`;
+        }, 1000);
+
+        box.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border)">
+            <h2 style="margin:0;font-size:18px">📝 ${titulo}</h2>
+            <span id="sim-timer" style="font:800 13px var(--mono);color:var(--sky)">⏱️ 00:00</span>
+          </div>
+          <div style="display:grid;gap:14px">
+            ${qs.map((q, idx) => `
+              <div style="background:var(--bg-2);border:1px solid var(--border);border-radius:14px;padding:14px">
+                <div style="font-weight:700;font-size:14px;margin-bottom:8px">${idx + 1}. ${q.enunciado}</div>
+                ${q.codigo_opcional ? `<pre style="background:#050912;padding:10px;border-radius:10px;font:12.5px var(--mono);color:#7dd3fc;margin-bottom:10px;overflow-x:auto">${q.codigo_opcional}</pre>` : ""}
+                ${(q.tipo === "opcion_unica" || q.tipo === "verdadero_falso") ? (q.opciones_json || []).map((op, oi) => `
+                  <label style="display:flex;align-items:center;gap:8px;padding:6px 8px;cursor:pointer;font-size:13.5px"><input type="radio" name="simq-${q.id}" value="${oi}"> <span>${op}</span></label>
+                `).join("") : q.tipo === "opcion_multiple" ? (q.opciones_json || []).map((op, oi) => `
+                  <label style="display:flex;align-items:center;gap:8px;padding:6px 8px;cursor:pointer;font-size:13.5px"><input type="checkbox" name="simq-${q.id}" value="${oi}"> <span>${op}</span></label>
+                `).join("") : `<input type="text" class="tc-input" id="simq-txt-${q.id}" placeholder="Escribe tu respuesta exacta..." style="font-family:var(--mono)">`}
+              </div>
+            `).join("")}
+          </div>
+          <button type="button" id="sim-submit-btn" class="btn btn-gold" style="width:100%;margin-top:16px">Corregir Simulacro Ahora →</button>
+        `;
+
+        document.getElementById("sim-submit-btn").onclick = async () => {
+          clearInterval(tId);
+          const respuestas = {};
+          qs.forEach(q => {
+            if (q.tipo === "opcion_unica" || q.tipo === "verdadero_falso") {
+              const sel = document.querySelector(`input[name="simq-${q.id}"]:checked`);
+              respuestas[String(q.id)] = sel ? Number(sel.value) : null;
+            } else if (q.tipo === "opcion_multiple") {
+              respuestas[String(q.id)] = [...document.querySelectorAll(`input[name="simq-${q.id}"]:checked`)].map(x => Number(x.value));
+            } else {
+              respuestas[String(q.id)] = document.getElementById(`simq-txt-${q.id}`)?.value || "";
+            }
+          });
+          const sRes = await fetch(`${cfg.FUNCTIONS_URL}/api/examenes/entregar`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "", "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}` },
+            body: JSON.stringify({ leccion_id: leccionId, respuestas, duracion_seg: sec })
+          });
+          const out = await sRes.json();
+          if (out.aprobado && window.tcConfetti) window.tcConfetti();
+          const waMsg = `Acabo de sacar ${out.nota_sobre_10}/10 en el simulacro "${titulo}" de TecnoCore Academia. ¿Me superas? Hazlo gratis aquí: https://tecnocoreacademia.github.io/web/simulacros.html`;
+          box.innerHTML = `
+            <div style="text-align:center;padding:12px 0 18px">
+              <div style="font:900 44px var(--mono);color:${out.aprobado ? '#4ade80' : '#f87171'}">${out.nota_sobre_10} / 10</div>
+              <div style="font-weight:800;font-size:17px;margin-bottom:8px">${out.aprobado ? "🎉 ¡Simulacro Aprobado!" : "⚠️ Casi, repasa los fallos y reinténtalo"}</div>
+              <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:10px">
+                <a href="https://wa.me/?text=${encodeURIComponent(waMsg)}" target="_blank" class="btn btn-gold">📲 Retar a mi clase por WhatsApp</a>
+                <a href="registro.html" class="btn btn-primary">🎓 Crear cuenta gratis para guardar notas →</a>
+              </div>
+            </div>
+            <div style="display:grid;gap:8px;margin-bottom:14px">
+              ${(out.detalle || []).map((d, i) => `
+                <div style="background:var(--bg-2);border:1px solid ${d.correcta ? 'rgba(16,185,129,0.45)' : 'rgba(239,68,68,0.45)'};border-radius:10px;padding:10px 12px;font-size:13px">
+                  <div><strong>${d.correcta ? "✅" : "❌"} ${i + 1}. ${d.enunciado}</strong></div>
+                  ${d.explicacion ? `<div style="color:var(--muted);margin-top:4px">💡 ${d.explicacion}</div>` : ""}
+                </div>
+              `).join("")}
+            </div>
+            <button type="button" class="btn btn-ghost" onclick="iniciarSimulacro(${leccionId}, '${encodeURIComponent(titulo)}')">🔄 Volver a intentarlo</button>
+          `;
+        };
+      } catch (err) {
+        box.innerHTML = `<div style="color:#fca5a5">Error: ${err.message}</div>`;
+      }
+    }
+
+    async function enviarPackEmail(ev, inputId, msgId) {
+      ev.preventDefault();
+      const email = document.getElementById(inputId).value.trim();
+      const msg = document.getElementById(msgId);
+      msg.textContent = "Enviando pack gratis a tu correo...";
+      try {
+        await window.TC_API.leads.enviar({
+          tipo_solicitud: "recurso_gratuito",
+          nombre: email.split("@")[0],
+          email,
+          recurso_solicitado: "Pack Chuletas SMR/ASIR PDF + Aviso 2027",
+          acepta_promos: true
+        });
+        msg.style.color = "#4ade80";
+        msg.textContent = "✅ ¡Enviado! Revisa tu correo (también Spam) con el Pack de Chuletas.";
+      } catch (err) {
+        msg.style.color = "#fca5a5";
+        msg.textContent = "❌ " + (err.message || "Error al enviar");
+      }
+    }
+
+    function pedirIdeaTFC() {
+      const ciclo = document.getElementById("tfc-ciclo").value;
+      const gusto = document.getElementById("tfc-gusto").value.trim() || "redes, Linux y automatización";
+      const q = `Propón 3 ideas originales de TFC / Proyecto Fin de Grado para ${ciclo} enfocadas en "${gusto}", indicando tecnologías concretas y por qué sacaría un 10.`;
+      if (window.tcAskTecnito) window.tcAskTecnito(q);
+    }
+
+    cargarSimulacros();
+  </script>
+</body>
+</html>

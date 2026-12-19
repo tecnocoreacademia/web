@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Generador Crontab Linux Online Gratis | TecnoCore Academia</title>
+  <meta name="description" content="Crea tareas programadas en cron / crontab de Linux al instante sin equivocarte en los 5 campos. Ejemplos resueltos para ASIR y DevOps.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://tecnocoreacademia.github.io/web/generador-crontab-online.html">
+  <meta property="og:title" content="Generador Crontab Linux Online | TecnoCore Academia">
+  <meta property="og:description" content="Genera expresiones cron paso a paso para copias de seguridad y scripts en Linux.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tecnocoreacademia.github.io/web/generador-crontab-online.html">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:image:secure_url" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="assets/tecnocore.css">
+</head>
+<body>
+  <div class="tc-shell">
+    <section class="hero-box" style="margin-bottom:22px">
+      <div class="eyebrow">⏱️ AUTOMATIZACIÓN LINUX</div>
+      <h1>Generador de Expresiones Crontab Online</h1>
+      <p>Configura los 5 campos de <code>crontab -e</code> (minuto, hora, día mes, mes, día semana) y copia la línea lista para tu servidor.</p>
+    </section>
+
+    <section class="card" style="margin-bottom:22px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px">
+        <div><label>Minuto (0-59)</label><input id="cm" class="tc-input" value="0" oninput="upCron()"></div>
+        <div><label>Hora (0-23)</label><input id="ch" class="tc-input" value="3" oninput="upCron()"></div>
+        <div><label>Día Mes (1-31)</label><input id="cd" class="tc-input" value="*" oninput="upCron()"></div>
+        <div><label>Mes (1-12)</label><input id="cmo" class="tc-input" value="*" oninput="upCron()"></div>
+        <div><label>Día Semana (0-6)</label><input id="cdw" class="tc-input" value="1-5" oninput="upCron()"></div>
+      </div>
+      <input id="ccmd" class="tc-input" value="/usr/local/bin/backup.sh >> /var/log/backup.log 2>&1" oninput="upCron()" style="margin-bottom:12px;font-family:var(--mono)">
+      <div id="cout" style="padding:14px;border-radius:12px;background:#050912;border:1px solid rgba(6,182,212,0.4);font:800 15px var(--mono);color:#67e8f9"></div>
+    </section>
+
+    <section class="card">
+      <h2>💡 Chuleta Crontab para Examen ASIR</h2>
+      <ul>
+        <li><code>*/15 * * * *</code> → Cada 15 minutos.</li>
+        <li><code>30 2 * * 0</code> → Todos los domingos a las 02:30.</li>
+        <li><code>0 8 1 * *</code> → El día 1 de cada mes a las 08:00.</li>
+      </ul>
+      <a href="laboratorio.html?tool=cron" class="btn btn-primary" style="margin-top:10px">Ver 11 Herramientas en el Laboratorio →</a>
+    </section>
+  </div>
+  <script src="js/config.js"></script><script src="assets/js/api.js"></script><script src="assets/js/layout.js"></script>
+  <script>
+    function upCron(){ document.getElementById("cout").textContent = `${document.getElementById("cm").value||"*"} ${document.getElementById("ch").value||"*"} ${document.getElementById("cd").value||"*"} ${document.getElementById("cmo").value||"*"} ${document.getElementById("cdw").value||"*"} ${document.getElementById("ccmd").value}`; }
+    upCron();
+  </script>
+</body>
+</html>

@@ -13,6 +13,11 @@
 - [Clases Particulares SMR y ASIR](https://tecnocoreacademia.github.io/web/clases-particulares.html): Tutorías personalizadas 1 a 1 o en grupos reducidos (online y presencial).
 - [Sobre Carlos Prieto](https://tecnocoreacademia.github.io/web/sobre-mi.html): Trayectoria académica, experiencia Full-Stack y sistemas.
 - [Verificador Oficial de Diplomas](https://tecnocoreacademia.github.io/web/verificar-diploma.html): Validación pública por código único.
+- [Simulacros Gratis SMR y ASIR](https://tecnocoreacademia.github.io/web/simulacros.html): Exámenes autocorregibles públicos sin registro y generador de ideas de TFC.
+- [Calculadora Subnetting y VLSM](https://tecnocoreacademia.github.io/web/calculadora-subnetting-vlsm.html): Herramienta IPv4 paso a paso con tabla CIDR.
+- [Simulador Chmod Linux](https://tecnocoreacademia.github.io/web/simulador-chmod-linux.html): Permisos octales y simbólicos.
+- [Generador Crontab Linux](https://tecnocoreacademia.github.io/web/generador-crontab-online.html): Programación de tareas cron.
+- [Ejercicios Bash y SQL Resueltos](https://tecnocoreacademia.github.io/web/ejercicios-bash-sql-resueltos.html): Modelos prácticos de examen FP.
 
 ## Contacto y Redes
 - Email: tecnocoreacademia@gmail.com

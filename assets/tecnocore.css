@@ -53,7 +53,8 @@ body::before {
 }
 
 a { text-decoration: none; color: inherit; }
-.wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 18px; }
+.wrap, .tc-shell { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 18px; }
+.tc-shell { padding-top: 22px; padding-bottom: 68px; }
 
 /* TOPBAR CON BOTÓN BOCADILLO A LA IZQUIERDA */
 .topbar {
@@ -291,7 +292,7 @@ h2 { font-size: clamp(24px, 5.5vw, 36px); font-weight: 900; line-height: 1.15; l
 
 .modal-bg {
   position: fixed; inset: 0; background: rgba(2, 5, 14, 0.82); backdrop-filter: blur(8px);
-  z-index: 200; display: none; place-items: start center; padding: 20px 16px;
+  z-index: 1200; display: none; place-items: start center; padding: 20px 16px;
   overflow-y: auto;
 }
 .modal-bg.open { display: grid; }
@@ -3400,6 +3401,7 @@ body.tc-mode-light:not(.tc-platform-mode) .tc-announce-close { background: #ffff
   .tc-tab-btn { white-space: nowrap; flex-shrink: 0; }
 
   /* 33-38: Tutor TECNITO a pantalla casi completa tipo chat nativo en móvil */
+  #tc-tutor-modal { z-index: 1300 !important; }
   #tc-tutor-modal .modal-card {
     height: 92dvh !important;
     max-height: 92dvh !important;
@@ -3411,6 +3413,19 @@ body.tc-mode-light:not(.tc-platform-mode) .tc-announce-close { background: #ffff
     left: 12px !important;
     padding: 9px 13px !important;
     font-size: 12px !important;
+    z-index: 880 !important;
+  }
+  body.modal-open #tc-tutor-fab,
+  body.tc-tutor-open #tc-tutor-fab {
+    display: none !important;
+  }
+  /* Evitar que .btn (width:100%) rompa barras flex horizontales en móvil */
+  .tc-tecnito-search .btn,
+  #tc-tutor-form .btn,
+  form[style*="display:flex"] > .btn,
+  div[style*="display:flex"] > .btn {
+    width: auto;
+    flex-shrink: 0;
   }
 
   /* 39-52: LMS Móvil (Aula, Campus, Admin, Profesor) */

@@ -58,7 +58,7 @@
     .tc-reveal{opacity:0;transform:translateY(28px) scale(0.985);transition:opacity .65s cubic-bezier(.22,1,.36,1),transform .65s cubic-bezier(.22,1,.36,1)}
     .tc-reveal.visible{opacity:1;transform:translateY(0) scale(1)}
     .tc-bento-footer-grid{display:grid;grid-template-columns:1.1fr 0.9fr;gap:18px;align-items:stretch}
-    @media(max-width:920px){.tc-bento-footer-grid{grid-template-columns:1fr}.tc-spotlight-hero{min-height:auto;padding-top:16px;padding-bottom:18px}.tc-hero-logo{width:74px;height:74px;border-radius:20px}.tc-hero-logo-glow{display:none}.tc-tecnito-search{padding:6px 6px 6px 14px;backdrop-filter:none}.tc-tecnito-search button span.hide-xs{display:none}.tc-pill-cloud{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:4px 2px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tc-pill-cloud::-webkit-scrollbar{display:none}.tc-tool-pill{flex-shrink:0;white-space:nowrap}}
+    @media(max-width:920px){.tc-bento-footer-grid{grid-template-columns:1fr}.tc-spotlight-hero{min-height:auto;padding-top:14px;padding-bottom:16px}.tc-hero-logo{width:70px;height:70px;border-radius:18px}.tc-hero-logo-glow{display:none}.tc-tecnito-search{padding:4px 4px 4px 12px;gap:6px;backdrop-filter:none}.tc-tecnito-search input{font-size:14.5px !important;min-height:40px !important}.tc-tecnito-search .btn{width:auto !important;flex:0 0 auto !important;padding:8px 14px !important;min-height:40px !important;font-size:13px !important}.tc-tecnito-search .hide-xs{display:none}.tc-pill-cloud{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:4px 2px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tc-pill-cloud::-webkit-scrollbar{display:none}.tc-tool-pill{flex-shrink:0;white-space:nowrap}}
   </style>
   <script type="application/ld+json">
   {
@@ -148,9 +148,9 @@
 
       <!-- BUSCADOR DIRECTO CON TECNITO -->
       <form class="tc-tecnito-search" onsubmit="event.preventDefault(); tcAskHeroTecnito();">
-        <span style="font-size:20px" aria-hidden="true">🤖</span>
+        <span class="hide-xs" style="font-size:20px" aria-hidden="true">🤖</span>
         <input type="text" id="tc-hero-tecnito-in" placeholder="Pregunta a TECNITO: chmod 755, subredes VLSM, SQL, cursos..." autocomplete="off" aria-label="Buscar o preguntar a TECNITO">
-        <button type="submit" class="btn btn-primary" style="border-radius:980px;padding:10px 20px;font-size:13.5px;min-height:auto">
+        <button type="submit" class="btn btn-primary" style="width:auto;flex-shrink:0;border-radius:980px;padding:10px 18px;font-size:13.5px;min-height:auto">
           Preguntar <span class="hide-xs">a TECNITO</span> →
         </button>
       </form>

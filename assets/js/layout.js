@@ -562,20 +562,20 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <div style="font:700 11px var(--mono);color:#4ade80;display:flex;align-items:center;gap:6px"><span class="tc-pulse-dot"></span> EN LÍNEA 24/7 · CONECTADO A TU CONTEXTO</div>
               </div>
             </div>
-            <button type="button" class="drawer-close" aria-label="Cerrar" onclick="document.getElementById('tc-tutor-modal').classList.remove('open')">✕</button>
+            <button type="button" class="drawer-close" aria-label="Cerrar" onclick="window.closeTecnito && window.closeTecnito()">✕</button>
           </div>
-          <div id="tc-tutor-chat" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:16px;background:var(--bg-2);border:1px solid var(--border);margin-bottom:12px;font-size:14.5px;line-height:1.65">
-            <div style="align-self:flex-start;max-width:82%;background:var(--surface);border:1px solid var(--border);padding:12px 16px;border-radius:16px 16px 16px 4px;color:var(--text)">
+          <div id="tc-tutor-chat" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:16px;background:var(--bg-2);border:1px solid var(--border);margin-bottom:10px;font-size:14px;line-height:1.6">
+            <div style="align-self:flex-start;max-width:88%;background:var(--surface);border:1px solid var(--border);padding:11px 14px;border-radius:16px 16px 16px 4px;color:var(--text)">
               <div style="font:800 10.5px var(--mono);color:var(--sky);margin-bottom:4px">TECNITO</div>
               ¡Hola! Soy <strong>Tecnito</strong>, el asistente de TecnoCore Academia. Aquí te ayudamos a dominar Linux, Bash, Redes, SQL, Python y a aprobar SMR/ASIR sin rodeos. ¿En qué te echo una mano hoy?
             </div>
           </div>
-          <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px">
-            ${activeChips.map(c => `<button type="button" class="tc-term-chip" onclick="window.askTecnito('${c.replace(/'/g, "\\'")}')">${c}</button>`).join("")}
+          <div style="display:flex;gap:7px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:none">
+            ${activeChips.map(c => `<button type="button" class="tc-term-chip" style="flex-shrink:0;white-space:nowrap" onclick="window.askTecnito('${c.replace(/'/g, "\\'")}')">${c}</button>`).join("")}
           </div>
-          <form id="tc-tutor-form" style="display:flex;gap:10px;align-items:center">
-            <input type="text" id="tc-tutor-in" class="tc-input" placeholder="Pregúntale cualquier duda a Tecnito..." required style="flex:1;min-height:46px;font-size:14.5px">
-            <button type="submit" class="btn btn-primary" style="padding:11px 22px;min-height:46px">Enviar →</button>
+          <form id="tc-tutor-form" style="display:flex;gap:8px;align-items:center">
+            <input type="text" id="tc-tutor-in" class="tc-input" placeholder="Pregúntale cualquier duda a Tecnito..." required style="flex:1;min-width:0;min-height:46px;font-size:16px">
+            <button type="submit" class="btn btn-primary" style="width:auto;flex-shrink:0;padding:11px 18px;min-height:46px">Enviar →</button>
           </form>
         </div>
       `;
@@ -634,11 +634,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         chat.scrollTop = chat.scrollHeight;
       };
 
+      window.closeTecnito = () => {
+        tModal.classList.remove("open");
+        document.body.classList.remove("modal-open", "tc-tutor-open");
+      };
+      tModal.addEventListener("click", (e) => {
+        if (e.target === tModal) window.closeTecnito();
+      });
       window.openTecnito = (prefill = "") => {
         tModal.classList.add("open");
+        document.body.classList.add("modal-open", "tc-tutor-open");
         if (prefill) sendTecnitoMsg(prefill);
         else setTimeout(() => document.getElementById("tc-tutor-in")?.focus(), 50);
       };
+      window.tcAskTecnito = (q) => window.openTecnito(q);
       window.askTecnito = (q) => sendTecnitoMsg(q);
       fab.onclick = () => window.openTecnito();
 
@@ -1161,6 +1170,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       document.querySelectorAll(".modal-bg.open").forEach((m) => m.classList.remove("open"));
+      document.body.classList.remove("modal-open", "tc-tutor-open");
       if (typeof window.closeDrawer === "function") window.closeDrawer();
       if (typeof window.closePlatformSidebar === "function") window.closePlatformSidebar();
       const aulaSide = document.getElementById("sidebar-temario");

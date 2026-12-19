@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Glosario Técnico A–Z de Informática (SMR &amp; ASIR) | TecnoCore Academia</title>
+  <meta name="description" content="Diccionario técnico de informática con más de 150 términos clave de Linux, Redes, SQL, Ciberseguridad, Hardware, Windows Server y Programación.">
+  <link rel="canonical" href="https://tecnocoreacademia.github.io/web/glosario.html">
+  <meta property="og:title" content="Glosario Técnico A–Z de Informática | TecnoCore Academia">
+  <meta property="og:description" content="Más de 150 conceptos de SMR y ASIR explicados claro y con ejemplos reales.">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="assets/tecnocore.css">
+  <style>
+    .glo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+    .glo-card { padding: 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--bg-2); transition: .2s; }
+    .glo-card:hover { border-color: var(--sky); transform: translateY(-2px); }
+    .glo-cat { display: inline-block; font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: rgba(56,189,248,.14); color: var(--sky); margin-bottom: 8px; }
+    .glo-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+    .glo-chip { min-height: 38px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-2); color: var(--text); font-weight: 700; cursor: pointer; font-size: 13px; }
+    .glo-chip.active { background: var(--sky); color: #041019; border-color: transparent; }
+  </style>
+</head>
+<body data-page="guias">
+  <main class="wrap" style="padding-top:24px;padding-bottom:64px">
+    <section class="card tc-spotlight" style="margin-bottom:22px">
+      <span class="pill">📖 DICCIONARIO TÉCNICO A–Z · SEO &amp; REPASO</span>
+      <h1 style="margin:8px 0 6px">Glosario de Informática <span class="grad">SMR &amp; ASIR</span></h1>
+      <p class="lead" style="margin-bottom:14px">Busca cualquier sigla, comando o protocolo de examen. Más de 150 conceptos explicados sin rodeos.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <input id="glo-q" class="tc-input" style="flex:1;min-width:220px" placeholder="Buscar término (ej. DHCP, chmod, RAID, SQL, VLAN, Kernel...)" oninput="renderGlo()">
+        <span id="glo-count" class="pill" style="align-self:center">Cargando...</span>
+      </div>
+      <div class="glo-chips" id="glo-cats"></div>
+    </section>
+
+    <div id="glo-grid" class="glo-grid"></div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    const TERMS = [
+      // Redes
+      ["ACK","Redes","Flag TCP de confirmación de recepción de paquetes."],
+      ["ACL","Redes","Lista de control de acceso usada en routers y firewalls para filtrar tráfico."],
+      ["ARP","Redes","Protocolo que traduce una dirección IPv4 en su dirección física MAC."],
+      ["BGP","Redes","Protocolo de enrutamiento exterior que conecta sistemas autónomos en Internet."],
+      ["Broadcast","Redes","Dirección IP especial que envía un paquete a todos los hosts de la subred."],
+      ["CIDR","Redes","Notación sin clases (ej. /24) que indica cuántos bits pertenecen a la red."],
+      ["CSMA/CD","Redes","Método de acceso al medio en Ethernet cableado clásico para evitar colisiones."],
+      ["DHCP","Redes","Protocolo (UDP 67/68) que asigna automáticamente IP, máscara, puerta de enlace y DNS."],
+      ["DNS","Redes","Sistema de nombres de dominio (puerto 53) que traduce nombres como google.com a IPs."],
+      ["DMZ","Redes","Zona desmilitarizada: subred aislada donde se alojan servidores expuestos a Internet."],
+      ["FTP","Redes","Protocolo de transferencia de archivos (puertos 20 y 21) sin cifrado."],
+      ["Gateway","Redes","Puerta de enlace predeterminada: router que saca el tráfico fuera de la red local."],
+      ["HTTP / HTTPS","Redes","Protocolo web en texto plano (80) y cifrado con TLS (443)."],
+      ["ICMP","Redes","Protocolo de control y diagnóstico usado por ping y traceroute."],
+      ["IMAP","Redes","Protocolo de correo (143/993) que sincroniza mensajes manteniendo copias en el servidor."],
+      ["IPv4 / IPv6","Redes","Direcciones IP de 32 bits (4 octetos) y de 128 bits (hexadecimal)."],
+      ["MAC","Redes","Dirección física única de 48 bits grabada en la tarjeta de red (NIC)."],
+      ["MTU","Redes","Unidad máxima de transmisión: tamaño máximo de paquete sin fragmentar (1500 B en Ethernet)."],
+      ["NAT / PAT","Redes","Traducción de direcciones privadas a una IP pública para salir a Internet."],
+      ["OSPF","Redes","Protocolo de enrutamiento dinámico interior basado en estado de enlace."],
+      ["OSI (Modelo)","Redes","Modelo de 7 capas: Física, Enlace, Red, Transporte, Sesión, Presentación, Aplicación."],
+      ["PoE","Redes","Power over Ethernet: suministra energía eléctrica por el mismo cable UTP."],
+      ["Puerto 22 (SSH)","Redes","Acceso remoto seguro a consola cifrado mediante clave o contraseña."],
+      ["RJ45","Redes","Conector estándar de 8 pines para cableado Ethernet de par trenzado."],
+      ["RIP","Redes","Protocolo de enrutamiento por vector distancia limitado a 15 saltos."],
+      ["SFTP","Redes","Transferencia de archivos segura sobre el túnel cifrado de SSH (puerto 22)."],
+      ["SMB / CIFS","Redes","Protocolo de compartición de archivos e impresoras en red Windows/Samba (puerto 445)."],
+      ["SMTP","Redes","Protocolo estándar para el envío de correo electrónico saliente (25/587)."],
+      ["SNMP","Redes","Protocolo de monitorización y gestión de dispositivos de red (161/162)."],
+      ["STP","Redes","Spanning Tree Protocol: evita bucles físicos en redes con switches redundantes."],
+      ["Subnetting","Redes","División de una red IP en subredes más pequeñas optimizando direcciones."],
+      ["Switch","Redes","Dispositivo de capa 2 que conmuta tramas usando una tabla de direcciones MAC."],
+      ["TCP","Redes","Protocolo de transporte orientado a conexión y fiable (handshake de 3 vías)."],
+      ["Traceroute / tracert","Redes","Herramienta que muestra cada salto de router hasta un destino."],
+      ["UDP","Redes","Protocolo de transporte sin conexión, rápido y ligero (DNS, streaming, VoIP)."],
+      ["VLAN","Redes","Red de área local virtual (802.1Q) que segmenta lógicamente un mismo switch."],
+      ["VLSM","Redes","Máscara de subred de longitud variable para ajustar cada subred a los hosts reales."],
+      ["VPN","Redes","Red privada virtual que crea un túnel cifrado sobre Internet (WireGuard, OpenVPN)."],
+      ["Wildcard","Redes","Máscara inversa usada en ACLs de Cisco y OSPF (ej. 0.0.0.255 para /24)."],
+      // Linux & Sistemas
+      ["apt / dnf","Linux","Gestores de paquetes en Debian/Ubuntu (apt) y RHEL/Fedora (dnf)."],
+      ["Bash","Linux","Intérprete de comandos y lenguaje de scripting estándar en GNU/Linux."],
+      ["chmod","Linux","Cambia los permisos de lectura (4), escritura (2) y ejecución (1) de archivos."],
+      ["chown","Linux","Cambia el usuario propietario y grupo propietario de un archivo o carpeta."],
+      ["cron / crontab","Linux","Programador de tareas periódicas en segundo plano."],
+      ["Daemon","Linux","Servicio que se ejecuta en segundo plano (ej. sshd, nginx)."],
+      ["df -h","Linux","Muestra el espacio libre y ocupado de los sistemas de archivos montados."],
+      ["du -sh","Linux","Calcula el tamaño ocupado en disco por una carpeta o archivo."],
+      ["ext4","Linux","Sistema de archivos estándar moderno con journaling en Linux."],
+      ["fstab","Linux","Archivo /etc/fstab que define qué particiones se montan al arrancar."],
+      ["grep","Linux","Filtra líneas de texto que coinciden con un patrón o expresión regular."],
+      ["Inodo","Linux","Estructura de datos que almacena los metadatos de un archivo (permisos, dueño, bloques)."],
+      ["iptables / nftables","Linux","Motor del firewall integrado en el kernel Linux."],
+      ["journalctl","Linux","Consulta los registros centralizados del sistema gestionados por systemd."],
+      ["Kernel","Linux","Núcleo del sistema operativo que comunica el hardware con los procesos."],
+      ["kill -9","Linux","Envía la señal SIGKILL para terminar un proceso de forma inmediata."],
+      ["LVM","Linux","Gestor de volúmenes lógicos que permite redimensionar particiones en caliente."],
+      ["Pipe (|)","Linux","Redirige la salida estándar de un comando hacia la entrada del siguiente."],
+      ["PID","Linux","Identificador numérico único de cada proceso en ejecución."],
+      ["ps aux","Linux","Lista todos los procesos activos del sistema con su usuario, CPU y RAM."],
+      ["Root","Linux","Superusuario con UID 0 y control total sobre el sistema."],
+      ["rsync","Linux","Sincroniza archivos y copias de seguridad transfiriendo solo diferencias."],
+      ["SCP","Linux","Copia archivos de forma segura entre máquinas usando SSH."],
+      ["Shebang (#!)","Linux","Primera línea de un script que indica el intérprete (ej. #!/bin/bash)."],
+      ["ss -tulnp","Linux","Muestra sockets y puertos TCP/UDP en escucha junto con su proceso."],
+      ["sudo","Linux","Permite ejecutar un comando puntual con privilegios de administrador."],
+      ["Swap","Linux","Espacio en disco usado como apoyo cuando se agota la memoria RAM."],
+      ["Symlink (ln -s)","Linux","Enlace simbólico o acceso directo que apunta a la ruta de otro archivo."],
+      ["systemd / systemctl","Linux","Sistema de arranque y gestor de servicios moderno en Linux."],
+      ["tar -czvf","Linux","Empaqueta y comprime archivos en formato .tar.gz."],
+      ["TTY","Linux","Terminal de texto del sistema (Ctrl+Alt+F1..F6)."],
+      ["UFW","Linux","Interfaz simplificada para configurar el firewall de Ubuntu/Debian."],
+      ["umask","Linux","Máscara que define los permisos por defecto al crear archivos nuevos."],
+      // Windows & Hardware
+      ["Active Directory","Sistemas","Servicio de directorio de Windows Server para gestionar usuarios, equipos y GPOs."],
+      ["BIOS / UEFI","Hardware","Firmware encargado de inicializar el hardware y arrancar el sistema operativo."],
+      ["CPU / Caché L1-L3","Hardware","Procesador central y memorias ultrarrápidas integradas junto a los núcleos."],
+      ["Dual Channel","Hardware","Configuración de dos módulos de RAM que duplica el ancho de banda."],
+      ["GPO","Sistemas","Directiva de grupo en Active Directory para aplicar reglas masivas a usuarios/PCs."],
+      ["GPT / MBR","Hardware","Tablas de particiones: MBR (hasta 2 TB, 4 primarias) y GPT (UEFI, >2 TB)."],
+      ["Hypervisor","Sistemas","Software que permite ejecutar máquinas virtuales (Tipo 1: ESXi/Proxmox; Tipo 2: VirtualBox)."],
+      ["NTFS","Sistemas","Sistema de archivos estándar de Windows con permisos ACL y cifrado."],
+      ["NVMe","Hardware","Protocolo de almacenamiento SSD conectado por PCIe mucho más rápido que SATA."],
+      ["POST","Hardware","Autoprueba de encendido que realiza la placa base antes de cargar el SO."],
+      ["PowerShell","Sistemas","Consola y lenguaje de scripting orientado a objetos en Windows."],
+      ["Proxmox VE","Sistemas","Plataforma open-source de virtualización (KVM + LXC) muy usada en ASIR."],
+      ["RAID 0 / 1 / 5 / 10","Hardware","Arreglos de discos para rendimiento (0), espejo (1), paridad (5) o ambos (10)."],
+      ["RDP","Sistemas","Protocolo de Escritorio Remoto de Microsoft (puerto TCP 3389)."],
+      ["SAI / UPS","Hardware","Sistema de alimentación ininterrumpida que protege servidores ante cortes eléctricos."],
+      ["TPM 2.0","Hardware","Chip criptográfico en placa base requerido para BitLocker y Windows 11."],
+      // Bases de Datos & SQL
+      ["1FN / 2FN / 3FN","SQL","Formas normales para eliminar redundancias y dependencias parciales/transitivas."],
+      ["ACID","SQL","Propiedades de una transacción segura: Atomicidad, Consistencia, Aislamiento, Durabilidad."],
+      ["Clave Primaria (PK)","SQL","Columna o conjunto de columnas que identifica de forma única cada fila."],
+      ["Clave Foránea (FK)","SQL","Columna que referencia la clave primaria de otra tabla garantizando integridad."],
+      ["DDL","SQL","Lenguaje de definición de datos: CREATE, ALTER, DROP."],
+      ["DML","SQL","Lenguaje de manipulación de datos: SELECT, INSERT, UPDATE, DELETE."],
+      ["GROUP BY","SQL","Agrupa filas con valores iguales para aplicar funciones como COUNT, SUM o AVG."],
+      ["HAVING","SQL","Filtra grupos ya creados por GROUP BY (a diferencia de WHERE)."],
+      ["Índice (INDEX)","SQL","Estructura que acelera las búsquedas SELECT a costa de algo más de escritura."],
+      ["INNER JOIN","SQL","Combina filas de dos tablas solo cuando existe coincidencia en ambas."],
+      ["LEFT JOIN","SQL","Devuelve todas las filas de la tabla izquierda aunque no haya coincidencia."],
+      ["NoSQL","SQL","Bases de datos no relacionales (documentos JSON, clave-valor) como MongoDB o Redis."],
+      ["PostgreSQL","SQL","SGBD objeto-relacional open-source avanzado y muy robusto."],
+      ["Trigger","SQL","Disparador que ejecuta automáticamente código SQL tras un INSERT, UPDATE o DELETE."],
+      ["Vista (VIEW)","SQL","Consulta guardada que se comporta como una tabla virtual."],
+      // Ciberseguridad
+      ["2FA / MFA","Seguridad","Autenticación multifactor: combina contraseña con código temporal o llave física."],
+      ["AES-256","Seguridad","Algoritmo de cifrado simétrico robusto usado para proteger discos y túneles."],
+      ["Bcrypt / Argon2","Seguridad","Funciones de hash lentas con salt diseñadas específicamente para guardar contraseñas."],
+      ["Brute Force","Seguridad","Ataque que prueba miles de combinaciones de contraseñas automáticamente."],
+      ["CSRF","Seguridad","Falsificación de petición en sitios cruzados usando la sesión abierta del usuario."],
+      ["CVE","Seguridad","Identificador público estándar de vulnerabilidades de software conocidas."],
+      ["DDoS","Seguridad","Ataque distribuido de denegación de servicio que satura un servidor con tráfico masivo."],
+      ["Fail2ban","Seguridad","Servicio Linux que banea IPs tras detectar múltiples intentos fallidos de login."],
+      ["Hash (SHA-256)","Seguridad","Función unidireccional que genera una huella única e irreversible de un dato."],
+      ["HTTPS / TLS","Seguridad","Cifrado de extremo a extremo entre navegador y servidor mediante certificados digitales."],
+      ["IDS / IPS","Seguridad","Sistema de detección (IDS) o prevención (IPS) de intrusiones en la red."],
+      ["MITM","Seguridad","Man-in-the-Middle: atacante intercepta y altera comunicaciones entre dos partes."],
+      ["Nmap","Seguridad","Escáner de red para descubrir hosts, puertos abiertos y versiones de servicios."],
+      ["Pentesting","Seguridad","Auditoría ética controlada para encontrar fallos antes que un atacante real."],
+      ["Phishing","Seguridad","Ingeniería social por correo o web falsa para robar credenciales."],
+      ["Principio Mínimo Privilegio","Seguridad","Dar a cada usuario o proceso solo los permisos estrictamente necesarios."],
+      ["Ransomware","Seguridad","Malware que cifra archivos y exige rescate económico para descifrarlos."],
+      ["RSA","Seguridad","Cifrado asimétrico con clave pública y privada usado en firmas y SSH."],
+      ["SQL Injection","Seguridad","Inyección de código SQL malicioso por entradas no sanitizadas; se evita con prepared statements."],
+      ["XSS","Seguridad","Cross-Site Scripting: inyección de JavaScript malicioso en páginas vistas por otros usuarios."],
+      ["Zero-Day","Seguridad","Vulnerabilidad recién descubierta que aún no tiene parche oficial."],
+      // Programación & Web
+      ["API REST","Programación","Interfaz web basada en HTTP (GET, POST, PUT, DELETE) que intercambia JSON."],
+      ["Array / Lista","Programación","Estructura ordenada de elementos indexados desde 0."],
+      ["Async / Await","Programación","Sintaxis moderna en JS y Python para manejar operaciones asíncronas sin bloquear."],
+      ["Bootstrap / CSS Grid","Programación","Sistemas para maquetar interfaces responsivas en cuadrícula."],
+      ["CLI","Programación","Interfaz de línea de comandos para operar programas desde terminal."],
+      ["CORS","Programación","Política de seguridad del navegador que controla peticiones entre distintos orígenes."],
+      ["CRUD","Programación","Las cuatro operaciones básicas: Create, Read, Update, Delete."],
+      ["Docker","Programación","Plataforma de contenedores que empaqueta la app con todas sus dependencias."],
+      ["DOM","Programación","Modelo de objetos del documento HTML manipulable desde JavaScript."],
+      ["Git","Programación","Sistema de control de versiones distribuido (commit, branch, merge, push)."],
+      ["HTML Semántico","Programación","Etiquetas con significado (<header>, <main>, <article>) clave para SEO y accesibilidad."],
+      ["IDE","Programación","Entorno de desarrollo integrado (VS Code, PyCharm) con depurador y autocompletado."],
+      ["JSON","Programación","Formato ligero de intercambio de datos basado en pares clave-valor."],
+      ["JWT","Programación","JSON Web Token firmado usado para autenticar sesiones stateless en APIs."],
+      ["Nginx / Apache","Programación","Servidores web y proxies inversos líderes en producción Linux."],
+      ["POO","Programación","Programación Orientada a Objetos: clases, herencia, encapsulación y polimorfismo."],
+      ["Regex","Programación","Expresiones regulares para validar o extraer patrones de texto."],
+      ["Reverse Proxy","Programación","Servidor intermedio (ej. Nginx) que recibe tráfico externo y lo reparte a backends."],
+      ["SEO Técnico","Programación","Optimización de estructura HTML, velocidad, canonical, sitemap y Schema.org para Google."],
+      ["Variable de Entorno (.env)","Programación","Configuración sensible (claves API, URLs) separada del código fuente."],
+      ["VirtualHost","Programación","Configuración para alojar múltiples dominios web en un mismo servidor."],
+      ["Webhook","Programación","Llamada HTTP automática que notifica un evento en tiempo real entre servicios."],
+      ["XPath","Programación","Lenguaje para navegar y consultar nodos dentro de documentos XML/HTML."]
+    ];
+
+    let activeCat = "Todas";
+    const cats = ["Todas", ...new Set(TERMS.map(t => t[1]))];
+    function renderCats() {
+      document.getElementById("glo-cats").innerHTML = cats.map(c =>
+        `<button type="button" class="glo-chip ${c === activeCat ? 'active' : ''}" onclick="setCat('${c}')">${c}</button>`
+      ).join("");
+    }
+    function setCat(c) { activeCat = c; renderCats(); renderGlo(); }
+    function renderGlo() {
+      const q = (document.getElementById("glo-q").value || "").trim().toLowerCase();
+      const filtered = TERMS.filter(([t, c, d]) =>
+        (activeCat === "Todas" || c === activeCat) &&
+        (!q || t.toLowerCase().includes(q) || d.toLowerCase().includes(q) || c.toLowerCase().includes(q))
+      ).sort((a, b) => a[0].localeCompare(b[0], "es"));
+      document.getElementById("glo-count").textContent = `${filtered.length} términos`;
+      document.getElementById("glo-grid").innerHTML = filtered.map(([t, c, d]) =>
+        `<article class="glo-card"><span class="glo-cat">${c}</span><h2 style="font-size:1.05rem;margin:0 0 6px">${t}</h2><p style="font-size:13.5px;color:var(--muted);margin:0">${d}</p></article>`
+      ).join("") || `<div class="card" style="grid-column:1/-1;text-align:center">No hay términos que coincidan con "${q}".</div>`;
+    }
+    renderCats(); renderGlo();
+  </script>
+</body>
+</html>

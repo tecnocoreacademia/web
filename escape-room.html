@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Escape Room Linux &amp; Arcade Técnico | TecnoCore Academia</title>
+  <meta name="description" content="Resuelve el Escape Room de Terminal Linux en 10 salas, caza bugs en código real, supera el Arcade de Puertos TCP/UDP en 60s, Subnetting Speedrun y Ahorcado Técnico.">
+  <link rel="canonical" href="https://tecnocoreacademia.github.io/web/escape-room.html">
+  <meta property="og:title" content="Escape Room Linux & Arcade Técnico | TecnoCore Academia">
+  <meta property="og:description" content="5 minijuegos interactivos de informática para dominar Linux, Redes, Puertos y Debugging gratis.">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="assets/tecnocore.css">
+  <style>
+    .arc-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    .arc-tab { min-height: 44px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-2); color: var(--text); font-weight: 700; cursor: pointer; font-family: inherit; transition: all .2s; }
+    .arc-tab.active { background: linear-gradient(135deg, #06b6d4, #10b981); color: #041019; border-color: transparent; }
+    .arc-panel { display: none; }
+    .arc-panel.active { display: block; animation: fadeIn .25s ease; }
+    .term-box { background: #070b14; border: 1px solid rgba(6,182,212,.3); border-radius: 14px; overflow: hidden; font-family: 'JetBrains Mono', monospace; }
+    .term-out { padding: 16px; min-height: 190px; max-height: 290px; overflow-y: auto; font-size: .88rem; line-height: 1.55; color: #e2e8f0; }
+    .term-in-row { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: rgba(15,23,42,.95); border-top: 1px solid rgba(148,163,184,.16); }
+    .term-in { flex: 1; background: transparent; border: none; color: #22d3ee; font-family: 'JetBrains Mono', monospace; font-size: 16px; outline: none; min-height: 36px; }
+    .bug-line { display: flex; gap: 12px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-2); cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: .88rem; margin-bottom: 8px; transition: .18s; text-align: left; width: 100%; color: var(--text); }
+    .bug-line:hover { border-color: #06b6d4; transform: translateX(3px); }
+    .bug-line.ok { border-color: #10b981; background: rgba(16,185,129,.16); }
+    .bug-line.bad { border-color: #ef4444; background: rgba(239,68,68,.16); }
+    .kb-grid { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 14px; }
+    .kb-key { min-width: 40px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-2); color: var(--text); font-weight: 800; cursor: pointer; }
+    .kb-key:disabled { opacity: .35; cursor: not-allowed; }
+    .arc-hud { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .badge-pill { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; font-size:.82rem; font-weight:700; background:rgba(6,182,212,.14); border:1px solid rgba(6,182,212,.35); color:var(--sky); }
+    .btn-outline { background:transparent; border:1px solid var(--border); color:var(--text); }
+    .btn-outline:hover { border-color:var(--sky); color:var(--sky); }
+    :root { --cyan: #06b6d4; --emerald: #10b981; }
+  </style>
+</head>
+<body data-page="juegos">
+  <main class="wrap" style="padding-top: 28px; padding-bottom: 64px;">
+    <section class="card tc-spotlight" style="margin-bottom: 22px;">
+      <div class="arc-hud">
+        <div>
+          <span class="pill">🔐 Zona Arcade &amp; Retos</span>
+          <h1 style="margin: 8px 0 4px;">Terminal Escape Room &amp; Arcade Técnico</h1>
+          <p class="muted" style="margin:0;">5 modos rápidos para entrenar reflejos de SysAdmin: Linux, Debugging, Puertos, Subnetting y Vocabulario.</p>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <span id="arc-xp-badge" class="pill">⚡ 0 XP Arcade</span>
+          <button id="arc-mute-btn" class="btn btn-ghost" type="button" onclick="toggleArcSound()">🔊 Sonido ON</button>
+          <a href="juegos.html" class="btn btn-ghost">← Volver a Juegos</a>
+        </div>
+      </div>
+
+      <div class="arc-tabs" role="tablist">
+        <button class="arc-tab active" data-tab="escape" onclick="switchArcTab('escape')">🔐 Escape Room (10 Salas)</button>
+        <button class="arc-tab" data-tab="bug" onclick="switchArcTab('bug')">🐛 Caza el Bug</button>
+        <button class="arc-tab" data-tab="puertos" onclick="switchArcTab('puertos')">🔌 Puertos 60s</button>
+        <button class="arc-tab" data-tab="subnet" onclick="switchArcTab('subnet')">🌐 Subnetting Speedrun</button>
+        <button class="arc-tab" data-tab="ahorcado" onclick="switchArcTab('ahorcado')">🔤 Ahorcado Técnico</button>
+      </div>
+    </section>
+
+    <!-- 1. ESCAPE ROOM -->
+    <section id="panel-escape" class="arc-panel active card">
+      <div class="arc-hud">
+        <div>
+          <span class="badge-pill" id="esc-room-badge">Sala 1 / 10</span>
+          <h2 id="esc-title" style="margin:8px 0 4px;">Cargando sala...</h2>
+          <p id="esc-story" class="muted" style="margin:0;"></p>
+        </div>
+        <button class="btn btn-outline" type="button" onclick="escShowHint()">💡 Pista</button>
+      </div>
+      <div id="esc-hint" class="tc-alert tip" style="display:none; margin-bottom:14px;"></div>
+      <div class="term-box">
+        <div class="tc-term-head"><div class="tc-term-dots"><span></span><span></span><span></span></div><span style="font-size:.8rem;color:#94a3b8;">root@tecnocore-escape:~#</span></div>
+        <div id="esc-out" class="term-out"></div>
+        <form class="term-in-row" onsubmit="escSubmit(event)">
+          <span style="color:#10b981;font-weight:800;">$</span>
+          <input id="esc-input" class="term-in" type="text" placeholder="Escribe el comando exacto para abrir la puerta..." autocomplete="off" autocapitalize="none" spellcheck="false">
+          <button class="btn btn-primary" type="submit" style="min-height:44px;">Ejecutar</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 2. CAZA EL BUG -->
+    <section id="panel-bug" class="arc-panel card">
+      <div class="arc-hud">
+        <div>
+          <span class="badge-pill" id="bug-badge">Reto 1 / 6</span>
+          <h2 id="bug-title" style="margin:8px 0 4px;">Caza el Bug</h2>
+          <p id="bug-desc" class="muted" style="margin:0;">Haz clic en la línea que contiene el fallo de seguridad, sintaxis o lógica.</p>
+        </div>
+        <button class="btn btn-outline" type="button" onclick="nextBug()">Siguiente →</button>
+      </div>
+      <div id="bug-lines"></div>
+      <div id="bug-feedback" style="margin-top:12px;"></div>
+    </section>
+
+    <!-- 3. PUERTOS ARCADE 60s -->
+    <section id="panel-puertos" class="arc-panel card">
+      <div class="arc-hud">
+        <div>
+          <h2 style="margin:0 0 4px;">🔌 Puertos TCP/UDP Arcade (60s)</h2>
+          <p class="muted" style="margin:0;">Acierta el puerto estándar lo más rápido posible antes de que acabe el minuto.</p>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <span class="badge-pill" id="prt-timer">⏱️ 60s</span>
+          <span class="badge-pill" id="prt-score">🏆 0 pts</span>
+          <button class="btn btn-primary" type="button" onclick="startPuertos()">▶ Empezar</button>
+        </div>
+      </div>
+      <div id="prt-stage" style="text-align:center; padding: 24px 12px;">
+        <p class="muted">Pulsa <strong>Empezar</strong> para iniciar la ronda de 60 segundos.</p>
+      </div>
+    </section>
+
+    <!-- 4. SUBNETTING SPEEDRUN -->
+    <section id="panel-subnet" class="arc-panel card">
+      <div class="arc-hud">
+        <div>
+          <h2 style="margin:0 0 4px;">🌐 Subnetting Speedrun</h2>
+          <p class="muted" style="margin:0;">Calcula máscara, hosts útiles o prefijo CIDR sin calculadora.</p>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <span class="badge-pill" id="sub-streak">🔥 Racha: 0</span>
+          <button class="btn btn-outline" type="button" onclick="genSubnetQ()">Nueva IP</button>
+        </div>
+      </div>
+      <div id="sub-stage" style="padding:16px 0;"></div>
+    </section>
+
+    <!-- 5. AHORCADO TÉCNICO -->
+    <section id="panel-ahorcado" class="arc-panel card">
+      <div class="arc-hud">
+        <div>
+          <h2 style="margin:0 0 4px;">🔤 Ahorcado Técnico (SMR / ASIR)</h2>
+          <p id="aho-hint" class="muted" style="margin:0;">Adivina el término informático antes de quedarte sin intentos.</p>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <span class="badge-pill" id="aho-lives">❤️ 6 vidas</span>
+          <button class="btn btn-outline" type="button" onclick="initAhorcado()">Nueva palabra</button>
+        </div>
+      </div>
+      <div id="aho-word" style="text-align:center; font-family:'JetBrains Mono',monospace; font-size:2rem; letter-spacing:.3em; margin:18px 0; font-weight:800;"></div>
+      <div id="aho-status" style="text-align:center; margin-bottom:10px;"></div>
+      <div id="aho-kb" class="kb-grid"></div>
+    </section>
+  </main>
+
+  <div id="tc-footer"></div>
+  <script src="js/config.js"></script>
+  <script src="assets/js/supabase-client.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    let arcXp = Number(localStorage.getItem('tc_arcade_xp') || 0);
+    let arcMuted = localStorage.getItem('tc_arcade_muted') === '1';
+
+    function playTone(ok) {
+      if (arcMuted) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = ok ? 'triangle' : 'sawtooth';
+        osc.frequency.setValueAtTime(ok ? 587 : 190, ctx.currentTime);
+        if (ok) osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.19);
+      } catch (_) {}
+    }
+
+    function addArcXp(pts) {
+      arcXp += pts;
+      localStorage.setItem('tc_arcade_xp', String(arcXp));
+      document.getElementById('arc-xp-badge').textContent = `⚡ ${arcXp} XP Arcade`;
+    }
+    function toggleArcSound() {
+      arcMuted = !arcMuted;
+      localStorage.setItem('tc_arcade_muted', arcMuted ? '1' : '0');
+      document.getElementById('arc-mute-btn').textContent = arcMuted ? '🔇 Sonido OFF' : '🔊 Sonido ON';
+    }
+    function switchArcTab(id) {
+      document.querySelectorAll('.arc-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+      document.querySelectorAll('.arc-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + id));
+    }
+
+    // 1. ESCAPE ROOM (10 salas)
+    const ROOMS = [
+      { title: 'Sala 1: ¿Dónde estoy?', story: 'Acabas de despertar en una terminal oscura. Muestra la ruta absoluta del directorio actual.', check: c => c === 'pwd', hint: 'Print Working Directory (3 letras).', okMsg: 'Estás en /home/alumno/bunker. ¡Primera cerradura abierta!' },
+      { title: 'Sala 2: Archivos ocultos', story: 'Hay un archivo secreto que empieza por punto (.). Lista todos los archivos incluidos los ocultos.', check: c => /^ls\s+(-[a-z]*a[a-z]*|--all)/.test(c), hint: 'Usa ls con la bandera -a o -la.', okMsg: 'Aparece .llave_maestra en el listado. Pasas a la Sala 3.' },
+      { title: 'Sala 3: Permisos bloqueados', story: 'El script abrir.sh no tiene permisos de ejecución. Dale permisos 755.', check: c => /^chmod\s+(755|\+x)\s+abrir\.sh$/.test(c), hint: 'chmod 755 abrir.sh o chmod +x abrir.sh', okMsg: 'Permisos rwxr-xr-x aplicados correctamente.' },
+      { title: 'Sala 4: El puerto espía', story: 'Un servicio sospechoso escucha en TCP/UDP. Lista los puertos en escucha con ss.', check: c => /^ss\s+-[a-z]*t[a-z]*l/.test(c) || /^ss\s+-[a-z]*l[a-z]*t/.test(c) || c === 'ss -tulnp', hint: 'Prueba ss -tulnp.', okMsg: 'Detectado puerto 4444 abierto por proceso zombi.' },
+      { title: 'Sala 5: Busca el error', story: 'Encuentra la palabra ERROR dentro de /var/log/syslog usando grep.', check: c => /^grep\s+(-i\s+)?["']?ERROR["']?\s+\/var\/log\/syslog$/.test(c), hint: 'grep ERROR /var/log/syslog', okMsg: '¡Línea encontrada! El demonio nginx falló.' },
+      { title: 'Sala 6: Disco lleno', story: 'El servidor no arranca por falta de espacio. Muestra el uso de disco en formato legible.', check: c => /^df\s+-h/.test(c), hint: 'df -h (disk free human-readable).', okMsg: '/dev/sda1 al 99%. Liberas caché y continúas.' },
+      { title: 'Sala 7: Proceso rebelde', story: 'El PID 1337 está bloqueando la puerta. Mátalo a la fuerza (señal -9).', check: c => /^kill\s+(-9|-SIGKILL)\s+1337$/.test(c), hint: 'kill -9 1337', okMsg: 'Proceso 1337 terminado.' },
+      { title: 'Sala 8: Reinicia el servicio', story: 'Reinicia el servicio nginx usando systemctl.', check: c => /^(sudo\s+)?systemctl\s+restart\s+nginx$/.test(c), hint: 'systemctl restart nginx', okMsg: 'nginx vuelve a estar active (running).' },
+      { title: 'Sala 9: Prueba de DNS', story: 'Consulta los registros DNS de google.com con dig o nslookup.', check: c => /^(dig|nslookup)\s+google\.com$/.test(c), hint: 'dig google.com o nslookup google.com', okMsg: 'Resolución DNS correcta.' },
+      { title: 'Sala 10: La salida final', story: 'Has llegado a la puerta blindada. Crea un archivo llamado libre.txt para sellar tu escape.', check: c => /^(touch|>\s*)\s*libre\.txt$/.test(c) || c === 'touch libre.txt', hint: 'touch libre.txt', okMsg: '🎉 ¡ESCAPASTE DEL SERVIDOR! +100 XP bonus.' }
+    ];
+    let escIdx = Number(localStorage.getItem('tc_escape_idx') || 0);
+    if (escIdx >= ROOMS.length) escIdx = 0;
+
+    function renderEscape() {
+      const r = ROOMS[escIdx];
+      document.getElementById('esc-room-badge').textContent = `Sala ${escIdx + 1} / ${ROOMS.length}`;
+      document.getElementById('esc-title').textContent = r.title;
+      document.getElementById('esc-story').textContent = r.story;
+      document.getElementById('esc-hint').style.display = 'none';
+      const out = document.getElementById('esc-out');
+      out.innerHTML += `<div style="color:#38bdf8;margin-top:6px;">[SISTEMA] ${r.title}: ${r.story}</div>`;
+      out.scrollTop = out.scrollHeight;
+    }
+    function escShowHint() {
+      const h = document.getElementById('esc-hint');
+      h.textContent = '💡 Pista: ' + ROOMS[escIdx].hint;
+      h.style.display = 'block';
+    }
+    function escSubmit(e) {
+      e.preventDefault();
+      const inp = document.getElementById('esc-input');
+      const cmd = inp.value.trim();
+      if (!cmd) return;
+      const out = document.getElementById('esc-out');
+      out.innerHTML += `<div><span style="color:#10b981;">$</span> ${cmd.replace(/</g,'&lt;')}</div>`;
+      if (ROOMS[escIdx].check(cmd)) {
+        playTone(true);
+        out.innerHTML += `<div style="color:#34d399;">✅ ${ROOMS[escIdx].okMsg}</div>`;
+        addArcXp(escIdx === ROOMS.length - 1 ? 100 : 25);
+        escIdx = (escIdx + 1) % ROOMS.length;
+        localStorage.setItem('tc_escape_idx', String(escIdx));
+        setTimeout(renderEscape, 450);
+      } else {
+        playTone(false);
+        out.innerHTML += `<div style="color:#f87171;">❌ Acceso denegado. Revisa la sintaxis o pide una pista.</div>`;
+      }
+      inp.value = '';
+      out.scrollTop = out.scrollHeight;
+    }
+
+    // 2. CAZA EL BUG
+    const BUGS = [
+      { title: 'SQL Injection en Login PHP', desc: '¿Qué línea permite a un atacante colar un OR 1=1?', lines: ['$stmt = $pdo->prepare("SELECT id FROM users WHERE email = ?");', '$sql = "SELECT * FROM users WHERE user = \'" . $_POST["u"] . "\'";', '$hash = password_verify($pass, $row["password"]);', 'header("Location: campus.html");'], bad: 1, exp: 'Concatenar $_POST directamente en la query SQL sin sentencias preparadas provoca SQL Injection.' },
+      { title: 'Script Bash peligroso', desc: '¿Qué línea puede borrar el sistema si $DIR viene vacío?', lines: ['#!/bin/bash', 'DIR="/tmp/logs"', 'rm -rf $DIR/*', 'echo "Limpieza completada"'], bad: 2, exp: 'Sin comillas ni validación (${DIR:?}), si $DIR estuviera vacío ejecutaría rm -rf /*.' },
+      { title: 'Permisos inseguros en clave SSH', desc: '¿Qué línea hará que OpenSSH rechace la clave privada?', lines: ['mkdir -p ~/.ssh', 'chmod 700 ~/.ssh', 'chmod 777 ~/.ssh/id_rsa', 'ssh -i ~/.ssh/id_rsa admin@10.0.0.5'], bad: 2, exp: 'Una clave privada SSH debe tener permisos 600, nunca 777 (legible por todos).' },
+      { title: 'Bucle infinito en Python', desc: '¿Qué línea provoca que el bucle nunca termine?', lines: ['intentos = 3', 'while intentos > 0:', '    print("Probando...")', '    intentos = intentos + 1'], bad: 3, exp: 'Suma +1 en lugar de restar -= 1, por lo que intentos siempre será > 0.' },
+      { title: 'Regla de Firewall UFW abierta', desc: '¿Qué línea expone la base de datos MySQL a todo Internet?', lines: ['ufw default deny incoming', 'ufw allow 443/tcp', 'ufw allow from 0.0.0.0/0 to any port 3306', 'ufw enable'], bad: 2, exp: 'Abrir el puerto 3306 a 0.0.0.0/0 permite ataques directos al servidor MySQL.' },
+      { title: 'Variable JS compartida sin let/const', desc: '¿Qué línea compara por asignación (=) en vez de igualdad (===)?', lines: ['const rol = user.rol;', 'if (rol = "admin") {', '  abrirPanel();', '}'], bad: 1, exp: 'Un solo "=" asigna el valor en lugar de comparar. Además, rol es const y lanzará TypeError.' }
+    ];
+    let bugIdx = 0;
+    function renderBug() {
+      const b = BUGS[bugIdx];
+      document.getElementById('bug-badge').textContent = `Reto ${bugIdx + 1} / ${BUGS.length}`;
+      document.getElementById('bug-title').textContent = b.title;
+      document.getElementById('bug-desc').textContent = b.desc;
+      document.getElementById('bug-feedback').innerHTML = '';
+      document.getElementById('bug-lines').innerHTML = b.lines.map((ln, i) =>
+        `<button class="bug-line" onclick="checkBug(${i}, this)"><span style="color:#64748b;">${i + 1}</span><code>${ln.replace(/</g,'&lt;')}</code></button>`
+      ).join('');
+    }
+    function checkBug(i, el) {
+      const b = BUGS[bugIdx];
+      const fb = document.getElementById('bug-feedback');
+      if (i === b.bad) {
+        el.classList.add('ok'); playTone(true); addArcXp(20);
+        fb.innerHTML = `<div class="tc-alert tip">✅ ¡Bug cazado! ${b.exp}</div>`;
+      } else {
+        el.classList.add('bad'); playTone(false);
+        fb.innerHTML = `<div class="tc-alert warn">❌ Esa línea es correcta. Sigue buscando el fallo.</div>`;
+      }
+    }
+    function nextBug() { bugIdx = (bugIdx + 1) % BUGS.length; renderBug(); }
+
+    // 3. PUERTOS ARCADE 60s
+    const PORTS = [
+      { s: 'SSH', p: 22 }, { s: 'HTTP', p: 80 }, { s: 'HTTPS', p: 443 }, { s: 'DNS', p: 53 },
+      { s: 'FTP (Control)', p: 21 }, { s: 'SMTP', p: 25 }, { s: 'RDP', p: 3389 }, { s: 'MySQL', p: 3306 },
+      { s: 'PostgreSQL', p: 5432 }, { s: 'DHCP Servidor', p: 67 }, { s: 'IMAP', p: 143 }, { s: 'SMB', p: 445 }
+    ];
+    let prtTime = 60, prtScore = 0, prtTimerId = null;
+    function startPuertos() {
+      clearInterval(prtTimerId);
+      prtTime = 60; prtScore = 0;
+      document.getElementById('prt-score').textContent = '🏆 0 pts';
+      document.getElementById('prt-timer').textContent = '⏱️ 60s';
+      nextPuertoQ();
+      prtTimerId = setInterval(() => {
+        prtTime--;
+        document.getElementById('prt-timer').textContent = `⏱️ ${prtTime}s`;
+        if (prtTime <= 0) {
+          clearInterval(prtTimerId);
+          document.getElementById('prt-stage').innerHTML = `<h3>⏱️ ¡Tiempo!</h3><p>Puntuación final: <strong>${prtScore} pts</strong></p><button class="btn btn-primary" onclick="startPuertos()">Jugar otra vez</button>`;
+        }
+      }, 1000);
+    }
+    function nextPuertoQ() {
+      const target = PORTS[Math.floor(Math.random() * PORTS.length)];
+      const opts = new Set([target.p]);
+      while (opts.size < 4) opts.add(PORTS[Math.floor(Math.random() * PORTS.length)].p);
+      const arr = [...opts].sort(() => Math.random() - 0.5);
+      document.getElementById('prt-stage').innerHTML = `
+        <p class="muted">¿Qué puerto usa por defecto:</p>
+        <h3 style="font-size:2rem;margin:8px 0 18px;color:var(--cyan);">${target.s}</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;max-width:540px;margin:0 auto;">
+          ${arr.map(p => `<button class="btn btn-outline" style="min-height:48px;font-size:1.1rem;font-family:'JetBrains Mono',monospace;" onclick="ansPuerto(${p},${target.p})">${p}</button>`).join('')}
+        </div>`;
+    }
+    function ansPuerto(sel, ok) {
+      if (prtTime <= 0) return;
+      if (sel === ok) { prtScore += 10; playTone(true); addArcXp(10); }
+      else { prtScore = Math.max(0, prtScore - 5); playTone(false); }
+      document.getElementById('prt-score').textContent = `🏆 ${prtScore} pts`;
+      nextPuertoQ();
+    }
+
+    // 4. SUBNETTING SPEEDRUN
+    let subStreak = 0;
+    const SUB_QS = [
+      { q: '¿Cuántos hosts útiles tiene una red /24?', opts: ['254', '256', '126', '512'], ok: '254' },
+      { q: '¿Qué máscara decimal equivale a /26?', opts: ['255.255.255.192', '255.255.255.128', '255.255.255.224', '255.255.255.240'], ok: '255.255.255.192' },
+      { q: '¿Cuántos hosts útiles tiene una subred /30 (enlace punto a punto)?', opts: ['2', '4', '6', '14'], ok: '2' },
+      { q: '¿Qué prefijo CIDR equivale a 255.255.255.240?', opts: ['/28', '/27', '/29', '/25'], ok: '/28' },
+      { q: 'Dirección de broadcast de 192.168.10.0/24:', opts: ['192.168.10.255', '192.168.10.254', '192.168.10.1', '192.168.255.255'], ok: '192.168.10.255' },
+      { q: '¿Cuántas subredes /26 caben dentro de una red /24?', opts: ['4', '2', '8', '16'], ok: '4' }
+    ];
+    function genSubnetQ() {
+      const item = SUB_QS[Math.floor(Math.random() * SUB_QS.length)];
+      const opts = [...item.opts].sort(() => Math.random() - 0.5);
+      document.getElementById('sub-stage').innerHTML = `
+        <h3 style="margin-bottom:14px;">${item.q}</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;">
+          ${opts.map(o => `<button class="btn btn-outline" style="min-height:46px;font-family:'JetBrains Mono',monospace;" onclick="checkSubnet('${o}','${item.ok}')">${o}</button>`).join('')}
+        </div>`;
+    }
+    function checkSubnet(sel, ok) {
+      if (sel === ok) { subStreak++; playTone(true); addArcXp(15); }
+      else { subStreak = 0; playTone(false); }
+      document.getElementById('sub-streak').textContent = `🔥 Racha: ${subStreak}`;
+      genSubnetQ();
+    }
+
+    // 5. AHORCADO TÉCNICO
+    const WORDS = [
+      { w: 'KERNEL', h: 'Núcleo del sistema operativo que gestiona hardware y memoria.' },
+      { w: 'SUBNETTING', h: 'Técnica para dividir una red IP en subredes más pequeñas.' },
+      { w: 'SYSTEMCTL', h: 'Comando moderno en Linux para gestionar servicios systemd.' },
+      { w: 'FIREWALL', h: 'Sistema que filtra el tráfico de red entrante y saliente.' },
+      { w: 'DOCKER', h: 'Plataforma de contenedores ligeros.' },
+      { w: 'POSTGRESQL', h: 'Motor SGBD relacional avanzado usado en TecnoCore.' },
+      { w: 'POWERSHELL', h: 'Consola orientada a objetos de Windows.' }
+    ];
+    let ahoTarget = null, ahoGuessed = new Set(), ahoLives = 6;
+    function initAhorcado() {
+      ahoTarget = WORDS[Math.floor(Math.random() * WORDS.length)];
+      ahoGuessed = new Set(); ahoLives = 6;
+      renderAhorcado();
+    }
+    function renderAhorcado() {
+      document.getElementById('aho-hint').textContent = 'Pista: ' + ahoTarget.h;
+      document.getElementById('aho-lives').textContent = `❤️ ${ahoLives} vidas`;
+      const disp = [...ahoTarget.w].map(ch => ahoGuessed.has(ch) ? ch : '_').join(' ');
+      document.getElementById('aho-word').textContent = disp;
+      const won = !disp.includes('_');
+      const lost = ahoLives <= 0;
+      document.getElementById('aho-status').innerHTML = won
+        ? `<div class="tc-alert tip">🎉 ¡Correcto! Era ${ahoTarget.w}.</div>`
+        : lost ? `<div class="tc-alert warn">💀 Sin vidas. La palabra era ${ahoTarget.w}.</div>` : '';
+      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      document.getElementById('aho-kb').innerHTML = [...letters].map(l =>
+        `<button class="kb-key" ${ahoGuessed.has(l) || won || lost ? 'disabled' : ''} onclick="guessLetter('${l}')">${l}</button>`
+      ).join('');
+    }
+    function guessLetter(l) {
+      ahoGuessed.add(l);
+      if (ahoTarget.w.includes(l)) {
+        playTone(true);
+        if (![...ahoTarget.w].some(ch => !ahoGuessed.has(ch))) addArcXp(30);
+      } else {
+        ahoLives--; playTone(false);
+      }
+      renderAhorcado();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('arc-xp-badge').textContent = `⚡ ${arcXp} XP Arcade`;
+      document.getElementById('arc-mute-btn').textContent = arcMuted ? '🔇 Sonido OFF' : '🔊 Sonido ON';
+      renderEscape();
+      renderBug();
+      genSubnetQ();
+      initAhorcado();
+    });
+  </script>
+</body>
+</html>

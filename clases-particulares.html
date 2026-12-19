@@ -162,6 +162,35 @@
         </form>
       </div>
 
+      <section class="card tc-spotlight" style="margin-top:26px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+          <div>
+            <span class="pill">💶 TRANSPARENCIA TOTAL</span>
+            <h2 style="font-size:20px;margin:6px 0 4px">Calculadora Rápida de Bonos de Clases</h2>
+            <p style="font-size:13px;color:var(--muted);margin:0">Elige sesiones sueltas o bono mensual y calcula el coste por hora al instante.</p>
+          </div>
+          <a href="https://wa.me/?text=Mira%20estas%20clases%20particulares%20de%20SMR%20y%20ASIR%20con%20Carlos%20en%20TecnoCore%3A%20https%3A%2F%2Ftecnocoreacademia.github.io%2Fweb%2Fclases-particulares.html" target="_blank" rel="noopener noreferrer" class="btn btn-ghost">📲 Compartir en grupo WhatsApp</a>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;align-items:end">
+          <div>
+            <label style="font-size:12px;color:var(--muted)">Modalidad</label>
+            <select id="pk-mod" class="tc-input" onchange="calcPack()">
+              <option value="22">Individual 1 a 1 (22 €/h)</option>
+              <option value="14">Grupo reducido 2-3 alumnos (14 €/h)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12px;color:var(--muted)">Horas al mes</label>
+            <select id="pk-hrs" class="tc-input" onchange="calcPack()">
+              <option value="1">1 hora puntual</option>
+              <option value="4" selected>Bono 4 horas (-10%)</option>
+              <option value="8">Bono 8 horas (-15%)</option>
+            </select>
+          </div>
+          <div id="pk-out" style="padding:12px 16px;border-radius:12px;background:var(--bg-2);border:1px solid var(--border-hi);text-align:center"></div>
+        </div>
+      </section>
+
       <section style="margin-top:26px">
         <h2 style="font-size:20px;margin-bottom:12px">Preguntas frecuentes sobre las clases</h2>
         <div class="tc-accordion">
@@ -182,6 +211,16 @@
   <script src="assets/js/api.js"></script>
   <script src="assets/js/layout.js"></script>
   <script>
+    function calcPack() {
+      const rate = Number(document.getElementById("pk-mod")?.value || 22);
+      const hrs = Number(document.getElementById("pk-hrs")?.value || 4);
+      const disc = hrs === 8 ? 0.85 : hrs === 4 ? 0.90 : 1;
+      const total = Math.round(rate * hrs * disc);
+      const eff = (total / hrs).toFixed(1);
+      const out = document.getElementById("pk-out");
+      if (out) out.innerHTML = `<div style="font:900 22px var(--mono);color:var(--sky)">${total} €</div><div style="font-size:12px;color:var(--muted)">${eff} €/hora efectivo</div>`;
+    }
+    calcPack();
     document.getElementById("form-clases").addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = document.getElementById("btn-submit-lead");

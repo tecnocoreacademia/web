@@ -108,7 +108,14 @@
 
           <!-- CONTENIDO TEÓRICO PRINCIPAL -->
           <div class="card" id="lec-teoria-box" style="margin-bottom:18px">
-            <h3 style="font-size:16px;margin-bottom:12px;color:var(--accent-text)">📖 Desarrollo del Tema</h3>
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+              <h3 style="font-size:16px;margin:0;color:var(--accent-text)">📖 Desarrollo del Tema</h3>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn btn-ghost" style="padding:4px 10px;font-size:12px;min-height:34px" onclick="aulaFont(-1)" title="Reducir texto">A-</button>
+                <button type="button" class="btn btn-ghost" style="padding:4px 10px;font-size:12px;min-height:34px" onclick="aulaFont(1)" title="Aumentar texto">A+</button>
+                <button type="button" class="btn btn-ghost" style="padding:4px 10px;font-size:12px;min-height:34px" onclick="aulaSpeak()" title="Escuchar lectura en voz alta">🔊 Escuchar</button>
+              </div>
+            </div>
             <div id="lec-contenido-teoria" style="font-size:14.5px;line-height:1.75;color:var(--text);white-space:pre-wrap"></div>
           </div>
 
@@ -216,6 +223,18 @@
             </div>
             <textarea id="notas-privadas" class="tc-textarea" placeholder="Escribe aquí tus anotaciones personales, comandos clave o recordatorios para este tema..." style="min-height:90px;font-size:13.5px"></textarea>
           </div>
+          <!-- DUDAS Y COMENTARIOS DEL TEMA -->
+          <div class="card" style="margin-top:16px;padding:16px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+              <strong style="font-size:13.5px;color:var(--text)">💬 Dudas y Comentarios de la Lección</strong>
+              <button type="button" class="btn btn-ghost" style="padding:4px 10px;font-size:12px;min-height:32px" onclick="cargarComentariosAula()">↻ Actualizar</button>
+            </div>
+            <div id="aula-comentarios-list" style="display:grid;gap:8px;margin-bottom:10px;max-height:220px;overflow-y:auto"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input id="aula-com-in" class="tc-input" style="flex:1;min-width:180px;min-height:40px" placeholder="Pregunta una duda o comparte un truco sobre este tema...">
+              <button type="button" class="btn btn-primary" style="min-height:40px;padding:8px 14px" onclick="enviarComentarioAula()">Enviar</button>
+            </div>
+          </div>
           <!-- NAVEGACIÓN ANTERIOR / SIGUIENTE TEMA -->
           <div id="aula-prev-next" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)"></div>
         </div>
@@ -240,6 +259,46 @@
     let leccionActivaGlobal = null;
     let saveTimeout = null;
     const aulaCollapsed = {};
+
+    let aulaFontSize = Number(localStorage.getItem("tc_aula_font") || 14.5);
+    window.aulaFont = function (delta) {
+      aulaFontSize = Math.min(22, Math.max(12, aulaFontSize + delta * 1.5));
+      localStorage.setItem("tc_aula_font", String(aulaFontSize));
+      const el = document.getElementById("lec-contenido-teoria");
+      if (el) el.style.fontSize = aulaFontSize + "px";
+    };
+    window.aulaSpeak = function () {
+      const txt = document.getElementById("lec-contenido-teoria")?.textContent || "";
+      if (window.tcSpeakText && txt) window.tcSpeakText(txt);
+    };
+    window.cargarComentariosAula = async function () {
+      const box = document.getElementById("aula-comentarios-list");
+      if (!box || !currentLeccionId) return;
+      try {
+        const res = await fetch(`${window.TC_API_BASE || ""}/api/lecciones/comentarios?leccion_id=${currentLeccionId}`);
+        const data = await res.json().catch(() => ({}));
+        const list = data.comentarios || [];
+        box.innerHTML = list.length
+          ? list.map(c => `<div style="padding:8px 12px;border-radius:10px;background:var(--bg-2);border:1px solid var(--border);font-size:13px"><div style="display:flex;justify-content:space-between;color:var(--sky);font-weight:700;font-size:12px"><span>@${escHtml(c.autor || "alumno")}</span><span>${(c.created_at || "").slice(0,10)}</span></div><div style="margin-top:4px">${escHtml(c.texto)}</div></div>`).join("")
+          : `<div style="font-size:12.5px;color:var(--muted)">Aún no hay comentarios en este tema. ¡Sé el primero en preguntar!</div>`;
+      } catch (_) {
+        box.innerHTML = `<div style="font-size:12.5px;color:var(--muted)">Comentarios disponibles al conectar con el Campus.</div>`;
+      }
+    };
+    window.enviarComentarioAula = async function () {
+      const inp = document.getElementById("aula-com-in");
+      const texto = (inp?.value || "").trim();
+      if (!texto || !currentLeccionId) return;
+      try {
+        const res = await window.TC_API.request("/api/lecciones/comentarios", {
+          method: "POST",
+          body: JSON.stringify({ leccion_id: currentLeccionId, texto })
+        });
+        if (res) { inp.value = ""; cargarComentariosAula(); }
+      } catch (e) {
+        window.tcToast && window.tcToast(e.message || "Inicia sesión para comentar.", "info");
+      }
+    };
 
     window.switchAulaWs = function (ws) {
       document.querySelectorAll("#aula-ws-tabs .tc-tab-btn").forEach(b => b.classList.toggle("active", b.dataset.ws === ws));

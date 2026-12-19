@@ -469,6 +469,7 @@
               <path d="M50 26L55 37L67 38L58 46L60 58L50 52L40 58L42 46L33 38L45 37Z" fill="#FDE047"/>
             </svg>
             <div class="dip-code" id="d-codigo">TC-CODE</div>
+            <img id="d-qr" alt="QR de verificación oficial" width="68" height="68" style="display:none;margin:8px auto 0;border-radius:8px;background:#fff;padding:4px;border:1px solid #D8AE45" loading="lazy">
           </div>
 
           <div class="dip-sign-block">
@@ -517,6 +518,12 @@
           : new Date().toLocaleDateString("es-ES");
         document.getElementById("d-profesor").textContent = data.profesor_nombre || "Profesor TecnoCore";
         document.getElementById("d-codigo").textContent = data.codigo_diploma;
+        const qrImg = document.getElementById("d-qr");
+        if (qrImg) {
+          const verifyUrl = `https://tecnocoreacademia.github.io/web/verificar-diploma.html?codigo=${encodeURIComponent(data.codigo_diploma)}`;
+          qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(verifyUrl)}`;
+          qrImg.style.display = "block";
+        }
 
         document.title = `Diploma · ${data.alumno_nombre} · ${data.codigo_diploma}`;
         const liBtn = document.getElementById("btn-linkedin");

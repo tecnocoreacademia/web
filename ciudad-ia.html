@@ -240,7 +240,7 @@
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button type="button" class="btn btn-sky" onclick="convocarJuntaAhora()">🏛️ Convocar Junta ahora</button>
       <button type="button" class="btn" onclick="pedirExamenIA()">📝 Pedir Examen IA</button>
-      <a href="https://github.com/tecnocoreacademia/web/actions/workflows/tecnocore_city.yml" target="_blank" class="btn btn-gold" title="Ejecutar en GitHub Actions">⚡ Motor Actions</a>
+      <button type="button" class="btn btn-gold" onclick="lanzarActions1Clic()" title="Disparar ciclo completo de Ciudad IA">⚡ Lanzar Motor 1-Clic</button>
       <a href="admin.html" class="btn">← Volver al Admin</a>
     </div>
   </header>
@@ -800,6 +800,19 @@
         await cargarCiudad();
       } catch (err) {
         showToast("❌ " + (err.message || "No se pudo guardar el tema"), true);
+      }
+    }
+
+    async function lanzarActions1Clic() {
+      try {
+        const res = await window.TC_API.request("/api/ciudad-ia/dispatch", { method: "POST" });
+        if (res.ok) {
+          alert("✅ " + (res.mensaje || "Motor lanzado en GitHub Actions."));
+        } else if (res.fallback_url) {
+          window.open(res.fallback_url, "_blank");
+        }
+      } catch (e) {
+        window.open("https://github.com/tecnocoreacademia/web/actions/workflows/tecnocore_city.yml", "_blank");
       }
     }
 

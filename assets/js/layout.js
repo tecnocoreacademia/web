@@ -1299,4 +1299,117 @@ document.addEventListener("DOMContentLoaded", async () => {
       }),
     }).catch(() => {});
   })();
+
+  // =========================================================================
+  // BARRA DE PROGRESO DE LECTURA + BUSCADOR GLOBAL CTRL+K + TTS + SUGERENCIAS
+  // =========================================================================
+  (function initVipExtras() {
+    // 1. Barra de progreso de lectura
+    if (["guias", "aula", "sobre-mi", "curso-detalle"].includes(currentPage)) {
+      const bar = document.createElement("div");
+      bar.id = "tc-read-progress";
+      document.body.appendChild(bar);
+      window.addEventListener("scroll", () => {
+        const h = document.documentElement.scrollHeight - window.innerHeight;
+        bar.style.width = h > 0 ? `${Math.min(100, Math.round((window.scrollY / h) * 100))}%` : "0%";
+      }, { passive: true });
+    }
+
+    // 2. Modo Dislexia / Lectura cómoda persistente
+    if (localStorage.getItem("tc_dyslexia") === "1") document.body.classList.add("tc-dyslexia");
+    window.toggleTcDyslexia = () => {
+      const on = document.body.classList.toggle("tc-dyslexia");
+      localStorage.setItem("tc_dyslexia", on ? "1" : "0");
+      window.tcToast && window.tcToast(on ? "📖 Lectura cómoda activada" : "Lectura estándar restaurada", "info");
+    };
+
+    // 3. Lector de voz Web Speech API gratis (#91)
+    window.tcSpeakText = (text) => {
+      if (!("speechSynthesis" in window)) {
+        window.tcToast && window.tcToast("Tu navegador no soporta lectura por voz.", "error");
+        return;
+      }
+      if (window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        return;
+      }
+      const utt = new SpeechSynthesisUtterance(String(text || "").slice(0, 3500));
+      utt.lang = "es-ES";
+      utt.rate = 1.02;
+      window.speechSynthesis.speak(utt);
+    };
+
+    // 4. Buscador Global Ctrl+K (#93)
+    const CMDK_ITEMS = [
+      { t: "Inicio TecnoCore", sub: "Portada y buscador Tecnito", url: "index.html", ico: "🏠" },
+      { t: "Simulacros de Examen Gratis", sub: "Tests autocorregibles SMR/ASIR sin registro", url: "simulacros.html", ico: "📝" },
+      { t: "Laboratorio Interactivo (30+ Tools)", sub: "Subnetting, VLSM, chmod, RAID, RJ45, SQL, Cron", url: "laboratorio.html", ico: "🧪" },
+      { t: "Terminal Escape Room & Arcade", sub: "10 salas Linux, Caza el Bug, Puertos, Ahorcado", url: "escape-room.html", ico: "🕵️" },
+      { t: "Juegos por Niveles (8 Lenguajes)", sub: "Python, Bash, SQL, HTML, CSS, JS, PHP, PowerShell", url: "juegos.html", ico: "🎮" },
+      { t: "Roadmap Oficial SMR y ASIR", sub: "Checklist por asignaturas de 1º y 2º", url: "roadmap.html", ico: "🗺️" },
+      { t: "Glosario Técnico A–Z FP", sub: "Diccionario rápido de comandos y redes", url: "glosario.html", ico: "📖" },
+      { t: "Centro de Estudio & Flashcards", sub: "Pomodoro, Nota Media FP, Duelos 1vs1", url: "estudio.html", ico: "🎓" },
+      { t: "Guías y Chuletas PDF", sub: "Manuales descargables SMR/ASIR", url: "guias.html", ico: "📚" },
+      { t: "Catálogo de Cursos", sub: "Cursos por bloques con diploma verificable", url: "cursos.html", ico: "💻" },
+      { t: "Clases Particulares 1 a 1", sub: "Refuerzo online y presencial con Carlos", url: "clases-particulares.html", ico: "🧑‍🏫" },
+      { t: "Calculadora Subnetting & VLSM", sub: "Herramienta IPv4 directa", url: "calculadora-subnetting-vlsm.html", ico: "🌐" },
+      { t: "Simulador Chmod Linux", sub: "Permisos octales 755 / 644 / 600", url: "simulador-chmod-linux.html", ico: "🐧" },
+      { t: "Guía Oficial SMR Gratis", sub: "Módulos 1º y 2º Grado Medio", url: "curso-smr-gratis.html", ico: "📘" },
+      { t: "Guía Oficial ASIR Gratis", sub: "Módulos 1º y 2º Grado Superior", url: "curso-asir-gratis.html", ico: "📙" }
+    ];
+
+    const cmdModal = document.createElement("div");
+    cmdModal.className = "modal-bg";
+    cmdModal.id = "tc-cmdk-modal";
+    cmdModal.innerHTML = `
+      <div class="modal-card" style="max-width:600px;padding:16px">
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+          <span style="font-size:18px">🔎</span>
+          <input id="tc-cmdk-in" class="tc-input" placeholder="Buscar herramienta, juego, curso o guía (Ctrl+K)..." style="flex:1;min-height:42px">
+          <button type="button" class="drawer-close" onclick="document.getElementById('tc-cmdk-modal').classList.remove('open')">✕</button>
+        </div>
+        <div id="tc-cmdk-list" style="display:grid;gap:6px;max-height:55vh;overflow-y:auto"></div>
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)">
+          <span>Atajo: <code>Ctrl + K</code></span>
+          <button type="button" class="btn btn-ghost" style="width:auto;min-height:34px;padding:5px 10px;font-size:12px" onclick="window.tcOpenSugerencia()">💡 Sugerir herramienta o reportar fallo</button>
+        </div>
+      </div>`;
+    document.body.appendChild(cmdModal);
+
+    const renderCmdK = (q = "") => {
+      const k = q.trim().toLowerCase();
+      const hits = CMDK_ITEMS.filter(x => !k || x.t.toLowerCase().includes(k) || x.sub.toLowerCase().includes(k));
+      document.getElementById("tc-cmdk-list").innerHTML = hits.length
+        ? hits.map(x => `<a class="tc-cmdk-item" href="${x.url}"><div><strong>${x.ico} ${x.t}</strong><div style="font-size:12px;color:var(--muted)">${x.sub}</div></div><span style="color:var(--sky);font-weight:700">→</span></a>`).join("")
+        : `<div style="padding:18px;text-align:center;color:var(--muted)">Sin coincidencias. Prueba preguntar a Tecnito.</div>`;
+    };
+    window.openCmdK = () => {
+      cmdModal.classList.add("open");
+      renderCmdK("");
+      setTimeout(() => document.getElementById("tc-cmdk-in")?.focus(), 40);
+    };
+    document.getElementById("tc-cmdk-in")?.addEventListener("input", (e) => renderCmdK(e.target.value));
+    cmdModal.addEventListener("click", (e) => { if (e.target === cmdModal) cmdModal.classList.remove("open"); });
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        window.openCmdK();
+      }
+    });
+
+    // 5. Sugerir herramienta / reportar fallo -> Ciudad IA Buzón (#128)
+    window.tcOpenSugerencia = async () => {
+      const txt = prompt("¿Qué herramienta nueva quieres o qué fallo has visto? (Se envía directo a TecnoCore):");
+      if (!txt || !txt.trim()) return;
+      try {
+        const cfg = window.TC_CONFIG || {};
+        await fetch(`${cfg.FUNCTIONS_URL}/api/sugerencia`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "", "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}` },
+          body: JSON.stringify({ tema: txt.trim(), pagina: location.pathname.split("/").pop() || "index.html" })
+        });
+        window.tcToast && window.tcToast("✅ ¡Gracias! Tu sugerencia ya está en el buzón de TecnoCore.", "success");
+      } catch (_) {}
+    };
+  })();
 });

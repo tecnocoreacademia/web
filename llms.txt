@@ -18,6 +18,11 @@
 - [Simulador Chmod Linux](https://tecnocoreacademia.github.io/web/simulador-chmod-linux.html): Permisos octales y simbólicos.
 - [Generador Crontab Linux](https://tecnocoreacademia.github.io/web/generador-crontab-online.html): Programación de tareas cron.
 - [Ejercicios Bash y SQL Resueltos](https://tecnocoreacademia.github.io/web/ejercicios-bash-sql-resueltos.html): Modelos prácticos de examen FP.
+- [Terminal Escape Room y Arcade Técnico](https://tecnocoreacademia.github.io/web/escape-room.html): 5 minijuegos interactivos (Escape Room Linux 10 salas, Caza el Bug, Puertos 60s, Subnetting Speedrun y Ahorcado Técnico).
+- [Roadmap Interactivo SMR y ASIR](https://tecnocoreacademia.github.io/web/roadmap.html): Checklist oficial de competencias 1º y 2º con recomendaciones prácticas.
+- [Glosario Técnico A–Z](https://tecnocoreacademia.github.io/web/glosario.html): Diccionario con más de 150 términos clave de Redes, Linux, SQL, Hardware y Ciberseguridad.
+- [Curso SMR Gratis](https://tecnocoreacademia.github.io/web/curso-smr-gratis.html): Plan completo gratuito por módulos de Grado Medio SMR.
+- [Curso ASIR Gratis](https://tecnocoreacademia.github.io/web/curso-asir-gratis.html): Plan completo gratuito por módulos de Grado Superior ASIR.
 
 ## Contacto y Redes
 - Email: tecnocoreacademia@gmail.com

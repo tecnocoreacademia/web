@@ -91,25 +91,58 @@
       </div>
     </section>
 
-    <!-- 2. FLASHCARDS (#12) & CALCULADORA NOTA MEDIA FP (#15) -->
+    <!-- 2. FLASHCARDS (#12) & CALCULADORA NOTA MEDIA FP (#15) + COUNTDOWN EXÁMENES -->
     <section id="est-flash" class="est-panel card">
       <div class="grid-2" style="gap:20px">
         <div>
-          <h2>🃏 Flashcards SMR / ASIR</h2>
-          <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Haz clic en la tarjeta para girarla y comprobar la respuesta.</p>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+            <h2 style="margin:0">🃏 Flashcards Anki (Repaso Espaciado)</h2>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn btn-ghost" style="padding:6px 10px;font-size:12px" onclick="exportCardsJson()">⬇ JSON</button>
+              <button type="button" class="btn btn-ghost" style="padding:6px 10px;font-size:12px" onclick="importCardsJson()">⬆ Importar</button>
+            </div>
+          </div>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Haz clic en la tarjeta para girarla y evalúa tu recuerdo (Anki SRS).</p>
           <div class="flashcard" id="fc-box" onclick="flipCard()"></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+          <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px">
+            <button type="button" class="btn btn-ghost" style="font-size:12px;padding:8px 12px;border-color:rgba(239,68,68,.5)" onclick="rateCard('hard')">😰 Difícil (Hoy)</button>
+            <button type="button" class="btn btn-ghost" style="font-size:12px;padding:8px 12px;border-color:rgba(234,179,8,.5)" onclick="rateCard('good')">👍 Bien (+2d)</button>
+            <button type="button" class="btn btn-ghost" style="font-size:12px;padding:8px 12px;border-color:rgba(16,185,129,.5)" onclick="rateCard('easy')">🚀 Fácil (+5d)</button>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
             <button type="button" class="btn btn-ghost" onclick="stepCard(-1)">‹ Anterior</button>
             <span id="fc-idx" style="font:700 13px var(--mono);color:var(--sky)">1 / 6</span>
             <button type="button" class="btn btn-primary" onclick="stepCard(1)">Siguiente ›</button>
           </div>
+          <div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap">
+            <input id="fc-new-q" class="tc-input" placeholder="Nueva pregunta..." style="flex:1;min-width:130px;min-height:40px">
+            <input id="fc-new-a" class="tc-input" placeholder="Respuesta..." style="flex:1;min-width:130px;min-height:40px">
+            <button type="button" class="btn btn-primary" style="min-height:40px;padding:8px 12px" onclick="addCustomCard()">+ Añadir</button>
+          </div>
         </div>
 
         <div>
-          <h2>🎓 Calculadora Nota Media FP (SMR / ASIR)</h2>
-          <p style="font-size:13px;color:var(--muted);margin-bottom:10px">Introduce tus notas separadas por comas para ver tu media exacta.</p>
+          <h2>🎓 Calculadora Nota Media FP (con FCT / TFG)</h2>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:10px">Introduce tus notas de módulos separadas por comas y tu nota de Proyecto/TFG.</p>
           <input id="fp-notas" class="tc-input" value="9, 10, 9.5, 8.5, 10, 9.8" oninput="calcFp()">
-          <div id="fp-out" style="margin-top:14px;padding:18px;border-radius:14px;background:var(--bg-2);border:1.5px solid var(--border-hi);text-align:center"></div>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+            <input id="fp-tfg" type="number" min="0" max="10" step="0.1" class="tc-input" style="flex:1;min-width:120px" placeholder="Nota TFG / Proyecto (opcional)" oninput="calcFp()">
+            <select id="fp-fct" class="tc-input" style="flex:1;min-width:120px" onchange="calcFp()">
+              <option value="apto">FCT: Apto</option>
+              <option value="pendiente">FCT: Pendiente</option>
+            </select>
+          </div>
+          <div id="fp-out" style="margin-top:12px;padding:16px;border-radius:14px;background:var(--bg-2);border:1.5px solid var(--border-hi);text-align:center"></div>
+
+          <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border)">
+            <h3 style="font-size:15px;margin-bottom:8px">📅 Planificador Countdown de Exámenes</h3>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <input id="ex-name" class="tc-input" placeholder="Ej. Examen Redes /26" style="flex:2;min-width:130px;min-height:40px">
+              <input id="ex-date" type="date" class="tc-input" style="flex:1;min-width:130px;min-height:40px">
+              <button type="button" class="btn btn-primary" style="min-height:40px;padding:8px 12px" onclick="addExamCount()">+</button>
+            </div>
+            <div id="ex-list" style="display:grid;gap:6px;margin-top:8px"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -211,29 +244,93 @@
       } catch (_) {}
     })();
 
-    // 2. FLASHCARDS & NOTA FP
-    const CARDS = [
-      { q: "¿Qué puerto usa SSH por defecto?", a: "Puerto 22 (TCP cifrado)" },
-      { q: "¿Cuántos hosts útiles tiene una máscara /26?", a: "62 hosts (64 direcciones - red - broadcast)" },
-      { q: "¿Qué comando Linux muestra los puertos abiertos en escucha?", a: "ss -tulnp" },
-      { q: "¿Cuál es el permiso octal de rwxr-xr-x?", a: "755 (4+2+1, 4+1, 4+1)" },
-      { q: "¿Qué cláusula SQL filtra resultados antes de agrupar?", a: "WHERE" },
-      { q: "¿Cómo empieza todo script Bash?", a: "#!/usr/bin/env bash" }
+    // 2. FLASHCARDS ANKI + EXPORT/IMPORT + NOTA FP CON FCT/TFG + COUNTDOWN
+    const DEFAULT_CARDS = [
+      { q: "¿Qué puerto usa SSH por defecto?", a: "Puerto 22 (TCP cifrado)", lvl: "good" },
+      { q: "¿Cuántos hosts útiles tiene una máscara /26?", a: "62 hosts (64 direcciones - red - broadcast)", lvl: "good" },
+      { q: "¿Qué comando Linux muestra los puertos abiertos en escucha?", a: "ss -tulnp", lvl: "good" },
+      { q: "¿Cuál es el permiso octal de rwxr-xr-x?", a: "755 (4+2+1, 4+1, 4+1)", lvl: "good" },
+      { q: "¿Qué cláusula SQL filtra resultados antes de agrupar?", a: "WHERE", lvl: "good" },
+      { q: "¿Cómo empieza todo script Bash?", a: "#!/usr/bin/env bash", lvl: "good" }
     ];
+    let CARDS = JSON.parse(localStorage.getItem("tc_custom_cards") || "null") || DEFAULT_CARDS;
     let fcI = 0, fcFlipped = false;
     function renderCard() {
-      const c = CARDS[fcI];
+      const c = CARDS[fcI] || CARDS[0];
       document.getElementById("fc-idx").textContent = `${fcI + 1} / ${CARDS.length}`;
-      document.getElementById("fc-box").innerHTML = fcFlipped ? `<div style="color:#4ade80">💡 ${c.a}</div>` : `<div>${c.q}<div style="font-size:12px;color:var(--muted);margin-top:10px">(Toca para ver respuesta)</div></div>`;
+      const badge = c.lvl === "easy" ? "🚀 Fácil" : c.lvl === "hard" ? "😰 Difícil" : "👍 Bien";
+      document.getElementById("fc-box").innerHTML = fcFlipped
+        ? `<div style="color:#4ade80">💡 ${c.a}</div><div style="font-size:11px;color:var(--muted);margin-top:8px">Nivel SRS: ${badge}</div>`
+        : `<div>${c.q}<div style="font-size:12px;color:var(--muted);margin-top:10px">(Toca para ver respuesta · ${badge})</div></div>`;
     }
     function flipCard() { fcFlipped = !fcFlipped; renderCard(); }
     function stepCard(d) { fcI = (fcI + d + CARDS.length) % CARDS.length; fcFlipped = false; renderCard(); }
+    function rateCard(lvl) {
+      CARDS[fcI].lvl = lvl;
+      localStorage.setItem("tc_custom_cards", JSON.stringify(CARDS));
+      window.tcToast && window.tcToast(`Repaso guardado (${lvl})`, "success");
+      stepCard(1);
+    }
+    function addCustomCard() {
+      const q = document.getElementById("fc-new-q").value.trim();
+      const a = document.getElementById("fc-new-a").value.trim();
+      if (!q || !a) return;
+      CARDS.push({ q, a, lvl: "hard" });
+      localStorage.setItem("tc_custom_cards", JSON.stringify(CARDS));
+      document.getElementById("fc-new-q").value = "";
+      document.getElementById("fc-new-a").value = "";
+      fcI = CARDS.length - 1; fcFlipped = false; renderCard();
+    }
+    function exportCardsJson() {
+      const blob = new Blob([JSON.stringify(CARDS, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "tecnocore-flashcards.json"; a.click();
+    }
+    function importCardsJson() {
+      const raw = prompt("Pega aquí el JSON de flashcards exportado:");
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) {
+          CARDS = parsed;
+          localStorage.setItem("tc_custom_cards", JSON.stringify(CARDS));
+          fcI = 0; fcFlipped = false; renderCard();
+          window.tcToast && window.tcToast(`Importadas ${CARDS.length} tarjetas ✓`, "success");
+        }
+      } catch (_) { alert("JSON no válido."); }
+    }
 
     function calcFp() {
       const nums = document.getElementById("fp-notas").value.split(",").map(x => parseFloat(x.trim())).filter(x => !isNaN(x));
+      const tfg = parseFloat(document.getElementById("fp-tfg")?.value);
+      if (!isNaN(tfg)) nums.push(tfg);
       if (!nums.length) return;
+      const fct = document.getElementById("fp-fct")?.value || "apto";
       const avg = (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(3);
-      document.getElementById("fp-out").innerHTML = `<div style="font:900 34px var(--mono);color:var(--gold-light)">${avg}</div><div style="font-size:13px;color:var(--muted)">${avg >= 9 ? "🏆 Nivel Matrícula de Honor" : avg >= 5 ? "✅ Curso Aprobado" : "⚠️ Toca reforzar"}</div>`;
+      const fctTxt = fct === "apto" ? "FCT: Apto ✓" : "FCT: Pendiente";
+      document.getElementById("fp-out").innerHTML = `<div style="font:900 34px var(--mono);color:var(--gold-light)">${avg}</div><div style="font-size:13px;color:var(--muted)">${avg >= 9 ? "🏆 Nivel Matrícula de Honor" : avg >= 5 ? "✅ Curso Aprobado" : "⚠️ Toca reforzar"} · ${fctTxt}</div>`;
+    }
+
+    let examCounts = JSON.parse(localStorage.getItem("tc_exam_countdown") || "[]");
+    function renderExamCounts() {
+      const box = document.getElementById("ex-list");
+      if (!box) return;
+      const now = new Date(); now.setHours(0,0,0,0);
+      box.innerHTML = examCounts.map((ex, i) => {
+        const d = new Date(ex.date + "T00:00:00");
+        const diff = Math.ceil((d - now) / 86400000);
+        const badge = diff < 0 ? "Pasado" : diff === 0 ? "¡HOY!" : `Faltan ${diff}d`;
+        return `<div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg-2);padding:8px 12px;border-radius:10px;font-size:13px"><span>📅 <strong>${ex.name}</strong> (${ex.date})</span><span style="display:flex;gap:8px;align-items:center"><strong style="color:var(--sky)">${badge}</strong><button type="button" style="background:0;border:0;color:var(--red);cursor:pointer" onclick="examCounts.splice(${i},1);localStorage.setItem('tc_exam_countdown',JSON.stringify(examCounts));renderExamCounts()">✕</button></span></div>`;
+      }).join("") || `<div style="font-size:12px;color:var(--muted)">Añade fechas de tus exámenes para ver la cuenta atrás.</div>`;
+    }
+    function addExamCount() {
+      const name = document.getElementById("ex-name").value.trim();
+      const date = document.getElementById("ex-date").value;
+      if (!name || !date) return;
+      examCounts.push({ name, date });
+      localStorage.setItem("tc_exam_countdown", JSON.stringify(examCounts));
+      document.getElementById("ex-name").value = "";
+      renderExamCounts();
     }
 
     // 3. CORRECTOR TECNITO
@@ -317,7 +414,7 @@
       document.getElementById("ach-wall").innerHTML = list.map(a => `<div class="ach-card ${a.on ? "on" : ""}"><div style="font-size:32px">${a.ico}</div><div style="font-weight:800;margin:6px 0 4px">${a.t}</div><div style="font-size:12px;color:var(--muted)">${a.d}</div></div>`).join("");
     }
 
-    renderTodos(); renderCard(); calcFp(); renderMission(); renderDuel();
+    renderTodos(); renderCard(); calcFp(); renderExamCounts(); renderMission(); renderDuel();
     if (location.hash === "#duelo") switchEst("duelo");
   </script>
 </body>

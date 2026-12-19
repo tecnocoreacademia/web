@@ -423,15 +423,17 @@
         <h3 style="margin:0;font-size:18px">🔑 Recuperar Contraseña</h3>
         <button type="button" class="drawer-close" aria-label="Cerrar" onclick="document.getElementById('modal-forgot').classList.remove('open')">✕</button>
       </div>
-      <p style="font-size:13.5px;color:var(--muted);line-height:1.65;margin-bottom:16px">
-        Por seguridad académica, el restablecimiento de contraseñas lo gestiona directamente el administrador o tu profesor de TecnoCore.
+      <p style="font-size:13.5px;color:var(--muted);line-height:1.65;margin-bottom:12px">
+        Introduce tu correo electrónico o <strong>@usuario</strong> y te enviaremos un enlace temporal de recuperación si está configurado el envío automático, o podrás solicitar restablecimiento al instante.
       </p>
-      <p style="font-size:13px;color:var(--sky);margin-bottom:18px">
-        Contacta indicando tu <strong>@usuario</strong> o correo electrónico para recibir una clave temporal al instante.
-      </p>
+      <div style="display:grid;gap:8px;margin-bottom:12px">
+        <input id="rec-ident" class="tc-input" placeholder="Tu correo o @usuario" style="min-height:42px">
+        <button type="button" class="btn btn-primary" onclick="solicitarRecup()" style="width:100%">📩 Enviar enlace de recuperación</button>
+      </div>
+      <div id="rec-msg" style="font-size:13px;margin-bottom:12px"></div>
       <div style="display:flex;gap:10px;justify-content:flex-end">
-        <a href="clases-particulares.html" class="btn btn-ghost" style="font-size:13px">Formulario de Contacto</a>
-        <button type="button" class="btn btn-primary" style="font-size:13px" onclick="document.getElementById('modal-forgot').classList.remove('open')">Entendido</button>
+        <a href="clases-particulares.html" class="btn btn-ghost" style="font-size:13px">Soporte Directo</a>
+        <button type="button" class="btn btn-ghost" style="font-size:13px" onclick="document.getElementById('modal-forgot').classList.remove('open')">Cerrar</button>
       </div>
     </div>
   </div>
@@ -448,6 +450,25 @@
     }
     function toggleLoginTheme() {
       applyLoginTheme(document.body.classList.contains("tc-mode-light") ? "dark" : "light");
+    }
+    async function solicitarRecup() {
+      const ident = (document.getElementById("rec-ident")?.value || "").trim();
+      const msg = document.getElementById("rec-msg");
+      if (!ident) { msg.textContent = "⚠️ Escribe tu usuario o correo."; return; }
+      msg.textContent = "⏳ Procesando...";
+      try {
+        const res = await fetch(`${window.TC_API_BASE || ""}/api/auth-recuperar`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ identificador: ident })
+        });
+        const data = await res.json().catch(() => ({}));
+        msg.style.color = res.ok ? "#4ade80" : "#fbbf24";
+        msg.textContent = data.mensaje || (res.ok ? "✅ Si la cuenta existe, revisa tu correo o contacta con el profesor." : "⚠️ No se pudo procesar ahora mismo.");
+      } catch (_) {
+        msg.style.color = "#fbbf24";
+        msg.textContent = "⚠️ Contacta con tu profesor en Formulario de Contacto para restablecerla al instante.";
+      }
     }
     applyLoginTheme(localStorage.getItem("tc_theme") || "dark");
 

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Roadmap Interactivo SMR &amp; ASIR | TecnoCore Academia</title>
+  <meta name="description" content="Checklist interactivo de habilidades técnicas para 1º y 2º de SMR y ASIR. Marca lo que dominas y descubre qué curso o herramienta practicar hoy.">
+  <link rel="canonical" href="https://tecnocoreacademia.github.io/web/roadmap.html">
+  <meta property="og:title" content="Roadmap Interactivo SMR & ASIR | TecnoCore Academia">
+  <meta property="og:description" content="Mapa de habilidades paso a paso para aprobar SMR y ASIR con nota.">
+  <meta property="og:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://tecnocoreacademia.github.io/web/og-banner.png">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="assets/tecnocore.css">
+  <style>
+    .rm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+    .rm-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-2); margin-bottom: 10px; cursor: pointer; transition: .18s; }
+    .rm-item:hover { border-color: #06b6d4; }
+    .rm-item input { width: 20px; height: 20px; margin-top: 2px; accent-color: #10b981; flex-shrink: 0; }
+    .rm-item.done { border-color: rgba(16,185,129,.45); background: rgba(16,185,129,.08); }
+    .rm-bar { height: 10px; background: rgba(148,163,184,.18); border-radius: 999px; overflow: hidden; margin: 12px 0; }
+    .rm-fill { height: 100%; background: linear-gradient(90deg, #06b6d4, #10b981); width: 0%; transition: width .3s ease; }
+  </style>
+</head>
+<body data-page="cursos">
+  <main class="wrap" style="padding-top: 28px; padding-bottom: 64px;">
+    <section class="card tc-spotlight" style="margin-bottom: 22px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+          <span class="pill">🗺️ Ruta Oficial FP Informática</span>
+          <h1 style="margin: 8px 0 4px;">Roadmap Interactivo SMR &amp; ASIR</h1>
+          <p class="muted" style="margin:0;">Marca cada competencia que ya dominas. Tu progreso se guarda en tu navegador y te sugiere el siguiente paso.</p>
+        </div>
+        <button class="btn btn-ghost" type="button" onclick="resetRoadmap()">↺ Reiniciar progreso</button>
+      </div>
+      <div class="rm-bar"><div id="rm-fill" class="rm-fill"></div></div>
+      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:.92rem;">
+        <span id="rm-stats"><strong>0 / 16</strong> competencias dominadas (0%)</span>
+        <span id="rm-next" style="color:var(--cyan); font-weight:700;"></span>
+      </div>
+    </section>
+
+    <div class="rm-grid" id="rm-columns"></div>
+  </main>
+  <div id="tc-footer"></div>
+  <script src="js/config.js"></script>
+  <script src="assets/js/supabase-client.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    const ROADMAP = [
+      {
+        col: '1º SMR · Base Hardware y Redes',
+        items: [
+          { id: 'smr1_hw', title: 'Montaje PC, fuentes ATX y BIOS/UEFI', link: 'laboratorio.html?tool=puertas', cta: 'Simulador Puertas & Vatios' },
+          { id: 'smr1_os', title: 'Instalación dual Windows/Linux y particiones', link: 'guias.html', cta: 'Ver Guías' },
+          { id: 'smr1_rj45', title: 'Crimpado RJ45 T568A/T568B y cables', link: 'laboratorio.html?tool=rj45', cta: 'Simulador RJ45' },
+          { id: 'smr1_ip', title: 'IPv4, máscaras y puertas de enlace', link: 'laboratorio.html', cta: 'Calc Subnetting' }
+        ]
+      },
+      {
+        col: '2º SMR · Servicios y Web',
+        items: [
+          { id: 'smr2_dhcp', title: 'DHCP, DNS, HTTP y puertos esenciales', link: 'escape-room.html', cta: 'Puertos Arcade' },
+          { id: 'smr2_web', title: 'HTML5, CSS3 y JavaScript básico', link: 'juegos.html', cta: 'Juegos Web' },
+          { id: 'smr2_sec', title: 'Copias de seguridad, RAID y permisos', link: 'laboratorio.html?tool=raid', cta: 'Calculadora RAID' },
+          { id: 'smr2_sor', title: 'Active Directory y scripts PowerShell', link: 'juegos.html', cta: 'Juego PowerShell' }
+        ]
+      },
+      {
+        col: '1º ASIR · Sistemas, Redes y SQL',
+        items: [
+          { id: 'asir1_lin', title: 'Terminal Linux, permisos octales y grep', link: 'laboratorio.html', cta: 'Simulador chmod' },
+          { id: 'asir1_sub', title: 'Subnetting VLSM, CIDR y Wildcard', link: 'laboratorio.html?tool=wildcard', cta: 'Wildcard & ip route' },
+          { id: 'asir1_sql', title: 'Modelo E-R, Normalización 1FN–3FN y SQL', link: 'laboratorio.html?tool=normalizacion', cta: 'Normalización SQL' },
+          { id: 'asir1_mark', title: 'XML, JSON, XPath y automatización Bash', link: 'juegos.html', cta: 'Juego Bash' }
+        ]
+      },
+      {
+        col: '2º ASIR · Infraestructura y Seguridad',
+        items: [
+          { id: 'asir2_srv', title: 'VirtualHosts Apache/Nginx y SSL/TLS', link: 'laboratorio.html?tool=vhost', cta: 'Generador VirtualHost' },
+          { id: 'asir2_dock', title: 'Contenedores Docker y systemd/fstab', link: 'laboratorio.html?tool=docker', cta: 'Docker Compose' },
+          { id: 'asir2_py', title: 'Scripting Python para administración', link: 'juegos.html', cta: 'Curso Cero Python' },
+          { id: 'asir2_sec', title: 'Hardening, UFW/iptables y auditoría', link: 'escape-room.html', cta: 'Escape Room Linux' }
+        ]
+      }
+    ];
+
+    let rmDone = JSON.parse(localStorage.getItem('tc_roadmap_done') || '{}');
+    function renderRoadmap() {
+      const container = document.getElementById('rm-columns');
+      let total = 0, done = 0, firstPending = null;
+      container.innerHTML = ROADMAP.map(group => {
+        const rows = group.items.map(it => {
+          total++;
+          const ok = !!rmDone[it.id];
+          if (ok) done++;
+          else if (!firstPending) firstPending = it;
+          return `<label class="rm-item ${ok ? 'done' : ''}">
+            <input type="checkbox" ${ok ? 'checked' : ''} onchange="toggleRm('${it.id}')">
+            <div style="flex:1;">
+              <div style="font-weight:700; margin-bottom:4px;">${it.title}</div>
+              <a href="${it.link}" style="font-size:.82rem; color:var(--cyan); text-decoration:none; font-weight:600;">⚡ ${it.cta} →</a>
+            </div>
+          </label>`;
+        }).join('');
+        return `<section class="card"><h2 style="font-size:1.1rem;margin-bottom:14px;">${group.col}</h2>${rows}</section>`;
+      }).join('');
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById('rm-fill').style.width = pct + '%';
+      document.getElementById('rm-stats').innerHTML = `<strong>${done} / ${total}</strong> competencias dominadas (${pct}%)`;
+      document.getElementById('rm-next').innerHTML = firstPending
+        ? `Siguiente paso: <a href="${firstPending.link}" style="color:var(--emerald);">${firstPending.title} →</a>`
+        : '🏆 ¡Roadmap 100% completado!';
+    }
+    function toggleRm(id) {
+      rmDone[id] = !rmDone[id];
+      localStorage.setItem('tc_roadmap_done', JSON.stringify(rmDone));
+      renderRoadmap();
+    }
+    function resetRoadmap() {
+      rmDone = {};
+      localStorage.removeItem('tc_roadmap_done');
+      renderRoadmap();
+    }
+    document.addEventListener('DOMContentLoaded', renderRoadmap);
+  </script>
+</body>
+</html>

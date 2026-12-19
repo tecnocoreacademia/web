@@ -138,8 +138,35 @@ document.addEventListener("DOMContentLoaded", async () => {
     console.warn("No se pudo verificar modo mantenimiento:", mantErr.message);
   }
 
-  // Logotipo oficial TecnoCore (visible en toda la web y plataforma)
-  const svgLogo = `<img src="logo.png" alt="TecnoCore Logo" class="brand-logo-img">`;
+  // Modo Navidad Automático (activo en diciembre y del 1 al 9 de enero; se desactiva solo el 10 de enero)
+  const _xmasNow = new Date();
+  const IS_XMAS = _xmasNow.getMonth() === 11 || (_xmasNow.getMonth() === 0 && _xmasNow.getDate() < 10);
+  const SANTA_HAT_SVG = `<svg class="tc-santa-hat" viewBox="0 0 64 54" aria-hidden="true"><path d="M10 38 C14 14, 34 4, 52 16 C48 22, 46 30, 48 38 Z" fill="#dc2626" stroke="#991b1b" stroke-width="2"/><circle cx="53" cy="18" r="6.5" fill="#ffffff"/><rect x="6" y="34" width="44" height="11" rx="5.5" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/></svg>`;
+  const SANTA_HAT_SM = SANTA_HAT_SVG.replace('class="tc-santa-hat"', 'class="tc-santa-hat sm"');
+
+  if (IS_XMAS) {
+    document.body.classList.add("tc-xmas");
+    if (localStorage.getItem("tc_xmas_snow") !== "off" && !document.getElementById("tc-snow-layer")) {
+      const snowLayer = document.createElement("div");
+      snowLayer.id = "tc-snow-layer";
+      const flakes = ["❄", "❅", "❆", "•"];
+      let htmlFlakes = "";
+      for (let i = 0; i < 20; i++) {
+        const left = ((i * 5.1) % 98).toFixed(1);
+        const dur = (9 + (i % 6) * 2.2).toFixed(1);
+        const delay = (-1 * (i % 7) * 1.6).toFixed(1);
+        const size = 10 + (i % 4) * 4;
+        htmlFlakes += `<span class="tc-snowflake" style="left:${left}vw;font-size:${size}px;animation-duration:${dur}s;animation-delay:${delay}s">${flakes[i % flakes.length]}</span>`;
+      }
+      snowLayer.innerHTML = htmlFlakes;
+      document.body.appendChild(snowLayer);
+    }
+  }
+
+  // Logotipo oficial TecnoCore (con gorrito navideño automático hasta el 9 de enero)
+  const svgLogo = IS_XMAS
+    ? `<span class="tc-logo-xmas-wrap"><img src="logo.png" alt="TecnoCore Logo" class="brand-logo-img">${SANTA_HAT_SVG}</span>`
+    : `<img src="logo.png" alt="TecnoCore Logo" class="brand-logo-img">`;
 
   // Iconos SVG limpios para el menú de plataforma
   const icons = {
@@ -510,7 +537,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       fab.type = "button";
       fab.title = "Chatear con TECNITO (Asistente de TecnoCore)";
       fab.setAttribute("aria-label", "Abrir chat con TECNITO");
-      fab.innerHTML = `<span class="tc-pulse-dot"></span><span>🤖 <strong>TECNITO</strong> · ¿Dudas?</span>`;
+      fab.innerHTML = IS_XMAS
+        ? `<span class="tc-logo-xmas-wrap">${SANTA_HAT_SM}<span class="tc-pulse-dot"></span><span>🎅 <strong>TECNITO</strong> · ¡Felices Fiestas!</span></span>`
+        : `<span class="tc-pulse-dot"></span><span>🤖 <strong>TECNITO</strong> · ¿Dudas?</span>`;
       fab.style.cssText = window.innerWidth <= 768
         ? "position:fixed;left:12px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:800;padding:9px 14px;border-radius:99px;border:1.5px solid var(--sky);background:linear-gradient(135deg,#071329,#0c2247);color:#f8fafc;font:600 12px var(--sans);cursor:pointer;box-shadow:0 8px 24px rgba(2,132,199,0.42);display:inline-flex;align-items:center;gap:7px;"
         : "position:fixed;left:20px;bottom:22px;z-index:800;padding:11px 18px;border-radius:99px;border:1.5px solid var(--sky);background:linear-gradient(135deg,#071329,#0c2247);color:#f8fafc;font:600 13px var(--sans);cursor:pointer;box-shadow:0 10px 28px rgba(2,132,199,0.45);display:inline-flex;align-items:center;gap:8px;";
@@ -556,9 +585,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="modal-card" style="max-width:820px;width:95vw;height:min(82dvh,720px);display:flex;flex-direction:column;overflow:hidden;padding:16px 18px;border-radius:22px">
           <div style="flex-shrink:0;display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--border)">
             <div style="display:flex;align-items:center;gap:10px;min-width:0">
-              <div style="width:38px;height:38px;border-radius:12px;background:rgba(6,182,212,0.16);border:1.5px solid var(--sky);display:grid;place-items:center;font-size:20px;flex-shrink:0">🤖</div>
+              <div class="tc-logo-xmas-wrap" style="width:38px;height:38px;border-radius:12px;background:rgba(6,182,212,0.16);border:1.5px solid var(--sky);display:grid;place-items:center;font-size:20px;flex-shrink:0">${IS_XMAS ? `${SANTA_HAT_SM}🎅` : "🤖"}</div>
               <div style="min-width:0">
-                <div style="font:800 15px var(--display, var(--sans));color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">TECNITO · Asistente Oficial</div>
+                <div style="font:800 15px var(--display, var(--sans));color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${IS_XMAS ? "TECNITO Navideño · Asistente Oficial" : "TECNITO · Asistente Oficial"}</div>
                 <div style="font:700 10.5px var(--mono);color:#4ade80;display:flex;align-items:center;gap:6px"><span class="tc-pulse-dot"></span> EN LÍNEA 24/7</div>
               </div>
             </div>
@@ -567,7 +596,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div id="tc-tutor-chat" style="flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:16px;background:var(--bg-2);border:1px solid var(--border);margin-bottom:10px;font-size:14px;line-height:1.6">
             <div style="align-self:flex-start;max-width:88%;background:var(--surface);border:1px solid var(--border);padding:11px 14px;border-radius:16px 16px 16px 4px;color:var(--text)">
               <div style="font:800 10.5px var(--mono);color:var(--sky);margin-bottom:4px">TECNITO</div>
-              ¡Hola! Soy <strong>Tecnito</strong>, el asistente de TecnoCore Academia. Aquí te ayudamos a dominar Linux, Bash, Redes, SQL, Python y a aprobar SMR/ASIR sin rodeos. ¿En qué te echo una mano hoy?
+              ${IS_XMAS
+                ? "🎄 ¡Jo, jo, jo! Soy <strong>Tecnito Navideño</strong>, el asistente de TecnoCore Academia. Estas fiestas te ayudo a dominar Linux, Bash, Redes, SQL, Python y a aprobar SMR/ASIR sin rodeos. ¿En qué te echo una mano hoy?"
+                : "¡Hola! Soy <strong>Tecnito</strong>, el asistente de TecnoCore Academia. Aquí te ayudamos a dominar Linux, Bash, Redes, SQL, Python y a aprobar SMR/ASIR sin rodeos. ¿En qué te echo una mano hoy?"}
             </div>
           </div>
           <div style="flex-shrink:0;display:flex;gap:7px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:none">
@@ -1017,7 +1048,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     ${!sessionStorage.getItem("tc_announce_2027_closed") && !["aula", "admin", "profesor"].includes(currentPage) ? `
       <div class="tc-announce-bar" id="tc-announce-bar">
-        <span>✨ <strong>Nuevo Campus TecnoCore 2.0</strong> · Apertura Oficial en <strong>Febrero de 2027</strong> — Usa gratis desde hoy nuestro</span>
+        <span>${IS_XMAS ? "🎄 <strong>¡Felices Fiestas!</strong> Nuevo Campus TecnoCore 2.0 · Apertura en <strong>Febrero 2027</strong> — Disfruta gratis estas Navidades nuestro" : "✨ <strong>Nuevo Campus TecnoCore 2.0</strong> · Apertura Oficial en <strong>Febrero de 2027</strong> — Usa gratis desde hoy nuestro"}</span>
         <a href="laboratorio.html">Laboratorio, Juegos y Fichas de Estudio →</a>
         <button type="button" class="tc-announce-close" aria-label="Cerrar aviso" onclick="sessionStorage.setItem('tc_announce_2027_closed','1');document.getElementById('tc-announce-bar')?.remove()">✕</button>
       </div>

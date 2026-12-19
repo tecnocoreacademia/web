@@ -231,7 +231,8 @@
 </head>
 <body data-page="admin">
   <header class="topbar">
-    <div class="brand">
+    <div class="brand" style="position:relative">
+      <span id="city-xmas-hat"></span>
       <img src="logo.png" alt="Logo TecnoCore" width="42" height="42" decoding="async">
       <div>
         <h1>TecnoCore City 2.0</h1>
@@ -803,6 +804,14 @@
         showToast("❌ " + (err.message || "No se pudo guardar el tema"), true);
       }
     }
+
+    (function initCityXmas() {
+      const now = new Date();
+      if (now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() < 10)) {
+        const h = document.getElementById("city-xmas-hat");
+        if (h) h.innerHTML = `<svg style="position:absolute;top:-11px;left:22px;width:26px;height:22px;transform:rotate(16deg);pointer-events:none;z-index:4" viewBox="0 0 64 54" aria-hidden="true"><path d="M10 38 C14 14, 34 4, 52 16 C48 22, 46 30, 48 38 Z" fill="#dc2626" stroke="#991b1b" stroke-width="2"/><circle cx="53" cy="18" r="6.5" fill="#ffffff"/><rect x="6" y="34" width="44" height="11" rx="5.5" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/></svg>`;
+      }
+    })();
 
     async function lanzarActions1Clic() {
       try {

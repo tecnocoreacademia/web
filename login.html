@@ -367,7 +367,8 @@
   <div class="login-split">
     <!-- PANEL IZQUIERDO: BRANDING -->
     <div class="login-brand-panel">
-      <div class="login-logo-stage">
+      <div class="login-logo-stage" style="position:relative">
+        <span id="login-xmas-hat"></span>
         <div class="login-logo-halo"></div>
         <div class="login-logo-ring-outer"></div>
         <div class="login-logo-ring"></div>
@@ -449,6 +450,14 @@
       const b = document.getElementById("login-theme-btn");
       if (b) b.textContent = isLight ? "🌙 Modo Oscuro" : "☀️ Modo Claro";
     }
+    (function initLoginXmas() {
+      const now = new Date();
+      if (now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() < 10)) {
+        document.body.classList.add("tc-xmas");
+        const h = document.getElementById("login-xmas-hat");
+        if (h) h.innerHTML = `<svg class="tc-santa-hat lg" viewBox="0 0 64 54" aria-hidden="true"><path d="M10 38 C14 14, 34 4, 52 16 C48 22, 46 30, 48 38 Z" fill="#dc2626" stroke="#991b1b" stroke-width="2"/><circle cx="53" cy="18" r="6.5" fill="#ffffff"/><rect x="6" y="34" width="44" height="11" rx="5.5" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/></svg>`;
+      }
+    })();
     function toggleLoginTheme() {
       applyLoginTheme(document.body.classList.contains("tc-mode-light") ? "dark" : "light");
     }

@@ -149,17 +149,36 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (localStorage.getItem("tc_xmas_snow") !== "off" && !document.getElementById("tc-snow-layer")) {
       const snowLayer = document.createElement("div");
       snowLayer.id = "tc-snow-layer";
-      const flakes = ["❄", "❅", "❆", "•"];
+      const flakes = ["❄", "❅", "❆", "✦", "•"];
       let htmlFlakes = "";
-      for (let i = 0; i < 20; i++) {
-        const left = ((i * 5.1) % 98).toFixed(1);
-        const dur = (9 + (i % 6) * 2.2).toFixed(1);
-        const delay = (-1 * (i % 7) * 1.6).toFixed(1);
-        const size = 10 + (i % 4) * 4;
-        htmlFlakes += `<span class="tc-snowflake" style="left:${left}vw;font-size:${size}px;animation-duration:${dur}s;animation-delay:${delay}s">${flakes[i % flakes.length]}</span>`;
+      for (let i = 0; i < 32; i++) {
+        const left = ((i * 3.15) % 98).toFixed(1);
+        const dur = (7.5 + (i % 7) * 1.9).toFixed(1);
+        const delay = (-1 * (i % 9) * 1.3).toFixed(1);
+        const size = 11 + (i % 5) * 4;
+        const opacity = (0.45 + (i % 4) * 0.15).toFixed(2);
+        htmlFlakes += `<span class="tc-snowflake" style="left:${left}vw;font-size:${size}px;opacity:${opacity};animation-duration:${dur}s;animation-delay:${delay}s">${flakes[i % flakes.length]}</span>`;
       }
       snowLayer.innerHTML = htmlFlakes;
       document.body.appendChild(snowLayer);
+    }
+    // Regalo Navideño del Día (cambia cada día hasta el 9 de enero y desaparece el 10)
+    if (!["aula", "admin", "profesor"].includes(currentPage) && !document.getElementById("tc-xmas-gift")) {
+      const gifts = [
+        { t: "Escape Room Linux (10 salas)", u: "escape-room.html" },
+        { t: "Simulador RJ45 & Calculadora RAID", u: "laboratorio.html?tool=rj45" },
+        { t: "Test de Nivel SMR/ASIR en 2 min", u: "test-nivel.html" },
+        { t: "Comandos Windows vs Linux", u: "comandos-windows-linux.html" },
+        { t: "Roadmap Oficial SMR & ASIR", u: "roadmap.html" },
+        { t: "Glosario Técnico A–Z (+150 términos)", u: "glosario.html" },
+        { t: "Curso Cero Python Gamificado", u: "python-desde-cero.html" }
+      ];
+      const g = gifts[_xmasNow.getDate() % gifts.length];
+      const giftPill = document.createElement("a");
+      giftPill.id = "tc-xmas-gift";
+      giftPill.href = g.u;
+      giftPill.innerHTML = `🎁 <span>Regalo de hoy: <strong>${g.t}</strong> →</span>`;
+      document.body.appendChild(giftPill);
     }
   }
 
@@ -1038,12 +1057,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         </nav>
 
         <div style="display:flex;align-items:center;gap:8px">
-          <button type="button" class="drawer-close" data-tc-theme-toggle onclick="toggleTcTheme()" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema" style="width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--surface)">☀️</button>
           <div id="topbar-auth-cluster">
             ${authButtonHTML}
           </div>
         </div>
       </div>
+      ${IS_XMAS ? `<div class="tc-xmas-garland" aria-hidden="true">${Array.from({length: 18}, (_, i) => `<span class="tc-bulb b${i%4}"></span>`).join("")}</div>` : ""}
     </header>
 
     ${!sessionStorage.getItem("tc_announce_2027_closed") && !["aula", "admin", "profesor"].includes(currentPage) ? `

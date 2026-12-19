@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
-  <script src="assets/js/api.js"></script>
+  <script src="assets/js/api.js?v=20261219"></script>
   <script>
     (async () => {
       try {
@@ -612,12 +612,33 @@
       }
     }
 
+    async function apiReq(endpoint, options = {}) {
+      if (window.TC_API && typeof window.TC_API.request === "function") {
+        return await window.TC_API.request(endpoint, options);
+      }
+      const cfg = window.TC_CONFIG || {};
+      const token = localStorage.getItem("tc_jwt_token") || "";
+      const res = await fetch(`${String(cfg.FUNCTIONS_URL || "").replace(/\/+$/, "")}/api/${endpoint}`, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": cfg.SUPABASE_PUBLISHABLE_KEY || "",
+          "Authorization": `Bearer ${cfg.SUPABASE_PUBLISHABLE_KEY || ""}`,
+          ...(token ? { "x-user-token": token } : {}),
+          ...(options.headers || {})
+        }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || data?.mensaje || `Error ${res.status}`);
+      return data;
+    }
+
     let monitorTimer = null;
     async function cargarMonitorCursos() {
       const box = document.getElementById("monitor-cursos-list");
       if (!box) return;
       try {
-        const res = await window.TC_API.request("ciudad-ia/curso-monitor");
+        const res = await apiReq("ciudad-ia/curso-monitor");
         const cursos = res.cursos || [];
         if (!cursos.length) {
           box.innerHTML = `<div style="color:var(--muted);font-size:13px">No hay cursos creados todavía.</div>`;
@@ -688,7 +709,7 @@
 
     async function recompilarCurso(cursoId) {
       try {
-        const res = await window.TC_API.request("ciudad-ia/recompilar-curso", {
+        const res = await apiReq("ciudad-ia/recompilar-curso", {
           method: "POST",
           body: JSON.stringify({ curso_id: cursoId })
         });
@@ -1051,7 +1072,7 @@
       sheetBody.innerHTML = `<div style="color:#64748b">⏳ Preparando lienzo oficial de TecnoCore...</div>`;
 
       try {
-        const res = await window.TC_API.request("ciudad-ia/live-studio", {
+        const res = await apiReq("ciudad-ia/live-studio", {
           method: "POST",
           body: JSON.stringify({ agente, tema })
         });
@@ -1128,7 +1149,7 @@
 
     async function lanzarActions1Clic() {
       try {
-        const res = await window.TC_API.request("ciudad-ia/dispatch", { method: "POST" });
+        const res = await apiReq("ciudad-ia/dispatch", { method: "POST" });
         if (res.ok) {
           alert("✅ " + (res.mensaje || "Motor lanzado en GitHub Actions."));
         } else if (res.fallback_url) {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tecnocore-v2-static';
+const CACHE_NAME = 'tecnocore-v3-static';
 const PRECACHE_URLS = [
   './',
   './index.html',

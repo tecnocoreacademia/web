@@ -274,11 +274,77 @@
     <!-- PESTAÑAS DE ORGANIZACIÓN -->
     <div class="view-tabs">
       <button type="button" class="vtab active" data-tab="todo" onclick="cambiarVista('todo', this)">👁️ Vista Completa</button>
+      <button type="button" class="vtab" data-tab="studio" onclick="cambiarVista('studio', this)">🎨 Estudio en Directo</button>
       <button type="button" class="vtab" data-tab="monitor" onclick="cambiarVista('monitor', this)">🎓 Monitor Cursos &amp; PDFs en Directo</button>
       <button type="button" class="vtab" data-tab="ciudad" onclick="cambiarVista('ciudad', this)">🏙️ Ciudad + Chat WhatsApp</button>
       <button type="button" class="vtab" data-tab="bandeja" onclick="cambiarVista('bandeja', this)">📥 Bandeja «Tú Mandas» (<span id="tab-pend-badge">0</span>)</button>
       <button type="button" class="btn" style="margin-left:auto;padding:7px 12px;font-size:12px" onclick="cargarCiudad();cargarMonitorCursos();">🔄 Actualizar</button>
     </div>
+
+    <!-- LIVE DOCUMENT STUDIO (VER EN DIRECTO CÓMO DISEÑAN FACTURAS, PDFs, EXÁMENES Y REELS) -->
+    <section class="panel-box" id="sec-studio" style="margin-bottom:20px;border-color:rgba(168,85,247,0.45)">
+      <div class="panel-head" style="gap:10px;flex-wrap:wrap">
+        <div>
+          <h2 style="font-size:18px;margin:0">🎨 Estudio en Directo · Observa a tu IA Diseñar Paso a Paso</h2>
+          <p style="font-size:12px;color:var(--muted);margin:3px 0 0">Mira frase a frase cómo Don Facundo monta facturas, Paco redacta apuntes PDF, Evaristo crea exámenes y Rodolfo diseña Reels.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn" style="padding:6px 12px;font-size:12px" onclick="toggleTiktokStudio()">🎥 Modo TikTok</button>
+          <button type="button" class="btn" style="padding:6px 12px;font-size:12px" onclick="imprimirHojaStudio()">🖨️ Guardar / Imprimir PDF</button>
+        </div>
+      </div>
+
+      <div id="studio-controls" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+        <select id="studio-agente" class="tc-input" style="width:auto;min-width:210px;font-size:13px">
+          <option value="facundo">🧾 Don Facundo · Factura / Presupuesto</option>
+          <option value="paco">📚 Paco · Ficha / Apuntes PDF</option>
+          <option value="evaristo">🖍️ Evaristo · Examen Autocorregible</option>
+          <option value="rodolfo">🎬 Rodolfo · Guion y Escenas Reel 9:16</option>
+        </select>
+        <input id="studio-tema" class="tc-input" style="flex:1;min-width:220px;font-size:13px" placeholder="Ej: Bono 8h Clases Particulares ASIR / Permisos chmod / Subnetting...">
+        <button type="button" id="btn-run-studio" class="btn btn-sky" onclick="iniciarEstudioDirecto()">▶ Ver Diseñar en Directo</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:minmax(240px,1fr) minmax(300px,1.65fr);gap:14px;align-items:stretch" id="studio-split">
+        <!-- Consola del Agente -->
+        <div style="background:#050a14;border:1px solid rgba(56,189,248,0.3);border-radius:14px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;min-height:360px">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid rgba(148,163,184,0.16)">
+              <span id="studio-avatar" style="font-size:24px">🧾</span>
+              <div>
+                <div id="studio-agent-name" style="font-weight:800;font-size:13.5px;color:#38bdf8">Don Facundo · En espera</div>
+                <div id="studio-status" style="font-family:var(--mono);font-size:11px;color:#34d399">Listo para diseñar en vivo</div>
+              </div>
+            </div>
+            <div id="studio-log" style="font-family:var(--mono);font-size:12px;line-height:1.6;color:#cbd5e1;display:grid;gap:6px;max-height:260px;overflow-y:auto">
+              <div>> Selecciona un agente y pulsa <strong>Ver Diseñar en Directo</strong>.</div>
+            </div>
+          </div>
+          <div style="margin-top:12px">
+            <div style="height:6px;background:rgba(148,163,184,0.16);border-radius:999px;overflow:hidden">
+              <div id="studio-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#06b6d4,#10b981);transition:width .25s"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hoja A4 TecnoCore en Directo -->
+        <div id="studio-sheet" style="background:#ffffff;color:#0f172a;border-radius:14px;padding:24px;border:1px solid #cbd5e1;box-shadow:0 12px 32px rgba(0,0,0,0.35);min-height:360px;font-family:'Poppins',sans-serif;position:relative">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0284c7;padding-bottom:12px;margin-bottom:16px;gap:10px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <img src="logo.png" alt="TecnoCore" width="38" height="38" style="border-radius:10px">
+              <div>
+                <div id="sheet-title" style="font-weight:800;font-size:15px;color:#0f172a">TECNOCORE ACADEMIA · LIENZO A4</div>
+                <div id="sheet-sub" style="font-size:11.5px;color:#475569">Esperando orden de diseño en directo...</div>
+              </div>
+            </div>
+            <span id="sheet-code" style="font-family:var(--mono);font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;background:#e0f2fe;color:#0369a1">LIVE</span>
+          </div>
+          <div id="sheet-body" style="display:grid;gap:12px;font-size:13px;line-height:1.55">
+            <div style="color:#64748b;text-align:center;padding:40px 10px">Aquí verás aparecer en vivo las líneas de factura, explicaciones, código, tablas y preguntas de examen con el sello de TecnoCore.</div>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- MONITOR EN DIRECTO DE CREACIÓN DE CURSOS, PDFS Y EXÁMENES -->
     <section class="panel-box" id="sec-monitor" style="margin-bottom:20px;border-color:rgba(6,182,212,0.45)">
@@ -404,23 +470,32 @@
     function cambiarVista(tab, btn) {
       document.querySelectorAll(".vtab").forEach(b => b.classList.remove("active"));
       if (btn) btn.classList.add("active");
+      const stu = document.getElementById("sec-studio");
       const mon = document.getElementById("sec-monitor");
       const ciudad = document.getElementById("sec-ciudad");
       const wa = document.getElementById("sec-whatsapp");
       const band = document.getElementById("sec-bandeja");
       const split = document.getElementById("main-split");
       if (tab === "todo") {
+        if (stu) stu.style.display = "";
         if (mon) mon.style.display = "";
         ciudad.style.display = ""; wa.style.display = ""; band.style.display = "";
         split.classList.remove("single");
+      } else if (tab === "studio") {
+        if (stu) stu.style.display = "";
+        if (mon) mon.style.display = "none";
+        ciudad.style.display = "none"; wa.style.display = "none"; band.style.display = "none";
       } else if (tab === "monitor") {
+        if (stu) stu.style.display = "none";
         if (mon) mon.style.display = "";
         ciudad.style.display = "none"; wa.style.display = "none"; band.style.display = "none";
       } else if (tab === "ciudad") {
+        if (stu) stu.style.display = "none";
         if (mon) mon.style.display = "none";
         ciudad.style.display = ""; wa.style.display = ""; band.style.display = "none";
         split.classList.add("single");
       } else if (tab === "bandeja") {
+        if (stu) stu.style.display = "none";
         if (mon) mon.style.display = "none";
         ciudad.style.display = "none"; wa.style.display = "none"; band.style.display = "";
         split.classList.add("single");
@@ -922,6 +997,134 @@
         if (h) h.innerHTML = `<svg style="position:absolute;top:-11px;left:22px;width:26px;height:22px;transform:rotate(16deg);pointer-events:none;z-index:4" viewBox="0 0 64 54" aria-hidden="true"><path d="M10 38 C14 14, 34 4, 52 16 C48 22, 46 30, 48 38 Z" fill="#dc2626" stroke="#991b1b" stroke-width="2"/><circle cx="53" cy="18" r="6.5" fill="#ffffff"/><rect x="6" y="34" width="44" height="11" rx="5.5" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/></svg>`;
       }
     })();
+
+    let studioCancelToken = 0;
+    function toggleTiktokStudio() {
+      const ctrl = document.getElementById("studio-controls");
+      const isCam = ctrl.style.display === "none";
+      ctrl.style.display = isCam ? "flex" : "none";
+      document.querySelector(".topbar").style.display = isCam ? "" : "none";
+      document.querySelector(".war-bar").style.display = isCam ? "" : "none";
+      document.querySelector(".kpis").style.display = isCam ? "" : "none";
+      document.querySelector(".view-tabs").style.display = isCam ? "" : "none";
+      showToast(isCam ? "Modo normal restaurado" : "🎥 Modo TikTok activo: pulsa otra vez para salir");
+    }
+
+    function imprimirHojaStudio() {
+      const html = document.getElementById("studio-sheet").outerHTML;
+      const w = window.open("", "_blank");
+      if (!w) return;
+      w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>TecnoCore Documento</title><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet"></head><body style="margin:24px;font-family:Poppins,sans-serif">${html}</body></html>`);
+      w.document.close();
+      setTimeout(() => w.print(), 400);
+    }
+
+    async function typeTextInto(el, text, token, speed = 12) {
+      el.textContent = "";
+      for (let i = 0; i < text.length; i++) {
+        if (token !== studioCancelToken) return;
+        el.textContent += text[i];
+        if (i % 3 === 0) await new Promise(r => setTimeout(r, speed));
+      }
+    }
+
+    async function iniciarEstudioDirecto() {
+      const token = ++studioCancelToken;
+      const agente = document.getElementById("studio-agente").value;
+      const tema = document.getElementById("studio-tema").value.trim();
+      const btn = document.getElementById("btn-run-studio");
+      const logBox = document.getElementById("studio-log");
+      const sheetBody = document.getElementById("sheet-body");
+      const bar = document.getElementById("studio-bar");
+      const metaMap = {
+        facundo: ["🧾", "Don Facundo · Facturación"],
+        paco: ["📚", "Paco · Arquitecto PDF"],
+        evaristo: ["🖍️", "Evaristo · Exámenes IA"],
+        rodolfo: ["🎬", "Rodolfo · Director Reels"]
+      };
+      document.getElementById("studio-avatar").textContent = metaMap[agente][0];
+      document.getElementById("studio-agent-name").textContent = metaMap[agente][1];
+      document.getElementById("studio-status").textContent = "Conectando con Gemini en directo...";
+      btn.disabled = true;
+      bar.style.width = "12%";
+      logBox.innerHTML = `<div>> Iniciando sesión en vivo de <strong>${metaMap[agente][1]}</strong>...</div>`;
+      sheetBody.innerHTML = `<div style="color:#64748b">⏳ Preparando lienzo oficial de TecnoCore...</div>`;
+
+      try {
+        const res = await window.TC_API.request("ciudad-ia/live-studio", {
+          method: "POST",
+          body: JSON.stringify({ agente, tema })
+        });
+        if (token !== studioCancelToken) return;
+        const doc = res.doc || {};
+        document.getElementById("sheet-title").textContent = doc.titulo || "DOCUMENTO TECNOCORE";
+        document.getElementById("sheet-sub").textContent = doc.subtitulo || "TecnoCore Academia";
+        document.getElementById("sheet-code").textContent = doc.codigo || "LIVE";
+        sheetBody.innerHTML = "";
+        const secs = Array.isArray(doc.secciones) ? doc.secciones : [];
+
+        for (let idx = 0; idx < secs.length; idx++) {
+          if (token !== studioCancelToken) return;
+          const s = secs[idx];
+          bar.style.width = `${Math.round(((idx + 1) / Math.max(1, secs.length)) * 100)}%`;
+          document.getElementById("studio-status").textContent = s.paso_agente || "Escribiendo sección...";
+          logBox.innerHTML += `<div style="color:#38bdf8">> [${idx + 1}/${secs.length}] ${String(s.paso_agente || s.titulo || "").replace(/</g, "&lt;")}</div>`;
+          logBox.scrollTop = logBox.scrollHeight;
+
+          const card = document.createElement("div");
+          card.style.cssText = "padding:12px 14px;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc";
+          if (s.tipo === "nota" || s.tipo === "total") {
+            card.style.background = s.tipo === "total" ? "#ecfdf5" : "#fffbeb";
+            card.style.borderColor = s.tipo === "total" ? "#10b981" : "#f59e0b";
+          }
+          const h = document.createElement("div");
+          h.style.cssText = "font-weight:800;font-size:13.5px;color:#0284c7;margin-bottom:6px";
+          h.textContent = s.titulo || "";
+          card.appendChild(h);
+
+          const p = document.createElement("div");
+          p.style.cssText = "color:#1e293b;white-space:pre-wrap";
+          card.appendChild(p);
+          sheetBody.appendChild(card);
+
+          if (s.contenido) await typeTextInto(p, String(s.contenido), token, 10);
+
+          if (Array.isArray(s.filas) && s.filas.length) {
+            const tbl = document.createElement("table");
+            tbl.style.cssText = "width:100%;border-collapse:collapse;margin-top:8px;font-size:12px";
+            tbl.innerHTML = s.filas.map((row, ri) => `<tr style="border-bottom:1px solid #cbd5e1;${ri === 0 ? "background:#e0f2fe;font-weight:700" : ""}">${row.map(cell => `<td style="padding:6px 8px">${String(cell).replace(/</g, "&lt;")}</td>`).join("")}</tr>`).join("");
+            card.appendChild(tbl);
+          }
+          if (s.codigo) {
+            const pre = document.createElement("pre");
+            pre.style.cssText = "margin-top:8px;background:#0f172a;color:#34d399;padding:10px;border-radius:8px;font-size:12px;overflow:auto";
+            card.appendChild(pre);
+            await typeTextInto(pre, String(s.codigo), token, 8);
+          }
+          if (Array.isArray(s.opciones) && s.opciones.length) {
+            const ul = document.createElement("div");
+            ul.style.cssText = "display:grid;gap:4px;margin-top:8px;font-size:12px";
+            ul.innerHTML = s.opciones.map(o => `<div style="padding:5px 8px;border-radius:6px;background:#fff;border:1px solid #cbd5e1">${String(o).replace(/</g, "&lt;")}</div>`).join("");
+            card.appendChild(ul);
+            if (s.explicacion) {
+              const ex = document.createElement("div");
+              ex.style.cssText = "margin-top:6px;font-size:11.5px;color:#059669;font-weight:600";
+              card.appendChild(ex);
+              await typeTextInto(ex, "💡 " + String(s.explicacion), token, 9);
+            }
+          }
+          await new Promise(r => setTimeout(r, 220));
+        }
+
+        document.getElementById("studio-status").textContent = "✅ Documento diseñado y listo para PDF";
+        logBox.innerHTML += `<div style="color:#4ade80">> ✅ ¡Listo! Puedes guardarlo en PDF o grabarlo en Modo TikTok.</div>`;
+      } catch (e) {
+        document.getElementById("studio-status").textContent = "❌ Error en Estudio";
+        logBox.innerHTML += `<div style="color:#f87171">> ❌ ${String(e.message || e).replace(/</g, "&lt;")}</div>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
 
     async function lanzarActions1Clic() {
       try {

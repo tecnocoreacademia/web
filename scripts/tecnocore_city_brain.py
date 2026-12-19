@@ -840,10 +840,14 @@ def _actualizar_progreso_curso_prop(sb: Any, prop_id: Optional[int], payload: Di
     if not prop_id:
         return
     try:
+        prev = (payload.get("progreso_creacion") or {}).get("bloques_live") or []
+        if not prev or prev[-1] != paso[:180]:
+            prev = (prev + [paso[:180]])[-8:]
         payload["progreso_creacion"] = {
             "fase": fase,
             "porcentaje": min(100, max(0, int(pct))),
             "paso_actual": paso[:220],
+            "bloques_live": prev,
             "errores": (errores or [])[:10],
             "actualizado_en": datetime.now(timezone.utc).isoformat(),
         }
